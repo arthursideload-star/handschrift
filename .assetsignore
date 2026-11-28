@@ -9,3 +9,4 @@ supabase/
 **/node_modules
 **/.DS_Store
 _test/
+.wrangler/
