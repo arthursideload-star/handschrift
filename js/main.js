@@ -13,6 +13,7 @@ import {
 } from './templates.js';
 import { createEditor } from './editor.js';
 import { startAuthGate } from './auth-gate.js';
+import './tour.js'; // first-visit tour, starts on 'handschrift:authed'
 import { debounce, randomSeed, deliverFiles, toast, uuidUpper } from './util.js';
 
 const DEFAULTS = {

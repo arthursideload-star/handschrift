@@ -29,6 +29,7 @@ const SHELL = [
   './js/render.js',
   './js/store.js',
   './js/templates.js',
+  './js/tour.js',
   './js/util.js',
   './js/zip.js',
 ];

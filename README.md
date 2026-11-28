@@ -16,6 +16,8 @@ Getippten Text in die **eigene Handschrift** umwandeln – als Bild, PDF oder al
    - **Papier der Vorlage behalten** aus: das gewählte Papier der App (liniert, kariert, gepunktet, leer, Cornell) wird als Hintergrund-PDF eingesetzt.
    - an: das Papier der Vorlage bleibt; die App erkennt dessen Linien/Kästchen/Punkte im PDF und schreibt genau darauf.
 
+**Rundgang:** Beim ersten Besuch zeigt ein kurzer, überspringbarer Rundgang (`js/tour.js`, Schritte als Daten-Array `STEPS`) die wichtigsten Stellen. Er merkt sich das Ende in `localStorage` (`handschrift.tourDone`); über „Rundgang starten“ in der Fußzeile lässt er sich wiederholen. Start per `maybeStartTour()` (bei Login-Fenster erst nach dem Ereignis `handschrift:authed`).
+
 Link mit vorausgefülltem Text: `…/#text=Dein%20Text` (der Text bleibt hinter dem `#` und wird nicht an einen Server geschickt).
 
 ## Technik
