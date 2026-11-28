@@ -234,3 +234,29 @@ code { background: #efece4; padding: 2px 5px; border-radius: 5px; font-size: 12p
   .tabs { flex-wrap: wrap; border-radius: 18px; }
   .tabs button { font-size: 13px; padding: 7px 8px; }
 }
+
+/* ------------------------------------------------------------ Tour (Rundgang, js/tour.js) */
+.tour { position: fixed; inset: 0; z-index: 100; }
+.tour-block { position: absolute; inset: 0; }
+.tour-spot {
+  position: fixed; border-radius: 10px; pointer-events: none;
+  box-shadow: 0 0 0 3px var(--accent), 0 0 0 9999px rgba(20, 24, 36, 0.62);
+  transition: left .25s, top .25s, width .25s, height .25s;
+}
+.tour-card {
+  position: fixed; max-width: calc(100vw - 24px); max-height: calc(100vh - 24px); overflow: auto;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 14px 16px; box-shadow: 0 10px 40px rgba(0, 0, 0, .3); outline: none;
+}
+.tour-count { font-size: 12px; color: var(--muted); font-weight: 600; }
+.tour-title { margin: 2px 0 6px; font-size: 18px; }
+.tour-text { margin: 0 0 10px; }
+.tour-dots { display: flex; gap: 6px; margin-bottom: 12px; }
+.tour-dots span { width: 7px; height: 7px; border-radius: 50%; background: var(--line); }
+.tour-dots span.on { background: var(--accent); }
+.tour-actions { display: flex; align-items: center; gap: 8px; }
+.tour-actions .btn { min-height: 40px; }
+.tour-calm .tour-spot { transition: none; }
+@media (prefers-reduced-motion: reduce) { .tour-spot { transition: none; } }
+.site-footer { text-align: center; padding: 0 20px 28px; font-size: 13px; color: var(--muted); }
+.site-footer a { color: var(--accent); }
