@@ -1,12 +1,21 @@
-// Cloudflare Workers – nur statische Dateien, kein Server-Code, kein Build-Schritt.
-// Deploy: Cloudflare-Dashboard → Workers & Pages → Erstellen → "Repository importieren"
-// (Build-Befehl leer lassen, Deploy-Befehl: npx wrangler deploy).
-// Was NICHT hochgeladen wird, steht in .assetsignore.
+// Cloudflare Worker für deinehandschrift.com
+// Die App (HTML/CSS/JS/Icons) wird von scripts/build-worker.mjs in EIN Skript gepackt
+// (.build/worker.js); wrangler führt das vor jedem deploy/dev automatisch aus.
+// Veröffentlichen: npx wrangler deploy
 {
   "$schema": "https://unpkg.com/wrangler/config-schema.json",
   "name": "handschrift",
+  "main": ".build/worker.js",
   "compatibility_date": "2026-11-28",
-  "assets": {
-    "directory": "."
-  }
+  "build": {
+    "command": "node scripts/build-worker.mjs",
+    "watch_dir": ["index.html", "css", "js", "sw.js", "manifest.webmanifest"]
+  },
+  // Eigene Domains; Cloudflare legt DNS-Einträge und Zertifikate selbst an.
+  // www leitet der Worker auf die Hauptadresse um.
+  "routes": [
+    { "pattern": "deinehandschrift.com", "custom_domain": true },
+    { "pattern": "www.deinehandschrift.com", "custom_domain": true }
+  ],
+  "workers_dev": false
 }
