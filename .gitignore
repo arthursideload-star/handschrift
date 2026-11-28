@@ -1,3 +1,6 @@
 _test/
 node_modules/
 .DS_Store
+
+# Screenshots aus tests/auth.spec.mjs
+tests/screenshots/
