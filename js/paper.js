@@ -53,11 +53,34 @@ function linesTop(def, spacing, margin) {
   return Math.min(def.top, margin + spacing);
 }
 
+// A paper is a key of PAPERS or a definition object of the same shape. Papers
+// detected in a GoodNotes template (gn-paper.js) carry `fixed: true`: their lines
+// sit where the template draws them (top/bottom, offX/offY in mm) and are never moved.
+const defOf = (paper) => (paper && typeof paper === 'object' ? paper : PAPERS[paper] || PAPERS.liniert);
+
+// Text line distance on grid/dot paper: every 2nd row on small grids (the `spacing`
+// in PAPERS), always a whole number of rows.
+function gridSpacing(def, override) {
+  const g = def.grid;
+  const base = def.spacing || (g < 6 ? 2 * g : g);
+  if (!override) return base;
+  return Math.max(1, Math.round(override / g)) * g;
+}
+
+// First grid row/column in mm (template papers know theirs).
+function gridStart(def, page) {
+  if (def.fixed) return { x: def.offX, y: def.offY };
+  const off = gridOffset(page, def.grid);
+  return { x: off.x, y: off.y };
+}
+
 // Where text goes: baselines, margins.
-export function paperGeometry(paperKey, page, spacingOverride, margin = DEFAULT_MARGIN) {
-  const def = PAPERS[paperKey] || PAPERS.liniert;
-  const spacing = spacingOverride || def.spacing;
+export function paperGeometry(paper, page, spacingOverride, margin = DEFAULT_MARGIN) {
+  const def = defOf(paper);
+  let spacing = spacingOverride || def.spacing || 9;
   const m = Math.max(2, Number(margin) || DEFAULT_MARGIN);
+  if (def.kind === 'grid' || def.kind === 'dots') spacing = gridSpacing(def, spacingOverride);
+  else if (def.kind === 'lines' && def.fixed && spacingOverride) spacing = Math.max(1, Math.round(spacingOverride / def.spacing)) * def.spacing;
   const g = {
     spacing,
     left: def.marginLeft ? def.marginLeft + 3 : m,
@@ -65,15 +88,27 @@ export function paperGeometry(paperKey, page, spacingOverride, margin = DEFAULT_
     bottom: page.h - Math.max(6, m),
     firstBaseline: m + spacing,
   };
-  if (def.kind === 'lines') {
+  if (def.kind === 'lines' && def.fixed) {
+    // Template lines: write on them, starting with the first line below the margin.
+    let y = def.top;
+    while (y < m + def.spacing * 0.7 && y + def.spacing <= def.bottom) y += def.spacing;
+    g.firstBaseline = y;
+    g.bottom = Math.min(g.bottom, def.bottom + 0.01);
+  } else if (def.kind === 'lines') {
     const top = linesTop(def, spacing, m);
     g.firstBaseline = top + (def.cornell ? 0 : spacing);
     if (def.cornell) g.bottom = page.h - 62;
   } else if (def.kind === 'grid' || def.kind === 'dots') {
-    const off = gridOffset(page, def.grid);
-    let y = off.y;
+    // Baselines on grid lines / dot rows, text starts at a grid column.
+    const st = gridStart(def, page);
+    let y = st.y;
     while (y < m + spacing * 0.7) y += def.grid;
     g.firstBaseline = y;
+    if (!def.marginLeft) {
+      let x = st.x;
+      while (x < m - 0.01) x += def.grid;
+      g.left = x;
+    }
   }
   return g;
 }
@@ -83,12 +118,15 @@ function gridOffset(page, step) {
 }
 
 // Drawing operations for the paper, shared by canvas preview and PDF export.
-export function paperOps(paperKey, colorKey, page, spacingOverride, margin = DEFAULT_MARGIN) {
-  const def = PAPERS[paperKey] || PAPERS.liniert;
+export function paperOps(paper, colorKey, page, spacingOverride, margin = DEFAULT_MARGIN) {
+  const def = defOf(paper);
   const col = PAPER_COLORS[colorKey] || PAPER_COLORS.weiss;
   const ops = [];
   const line = (x1, y1, x2, y2, color, width = 0.2) => ops.push({ t: 'line', x1, y1, x2, y2, color, width });
-  if (def.kind === 'lines') {
+  if (def.kind === 'lines' && def.fixed) {
+    for (let y = def.top; y <= def.bottom + 0.01; y += def.spacing) line(0, y, page.w, y, col.line, 0.22);
+    if (def.marginLeft) line(def.marginLeft, 0, def.marginLeft, page.h, col.margin, 0.3);
+  } else if (def.kind === 'lines') {
     const spacing = spacingOverride || def.spacing;
     const top = linesTop(def, spacing, Math.max(2, Number(margin) || DEFAULT_MARGIN));
     for (let y = top; y <= page.h - 10; y += spacing) line(0, y, page.w, y, col.line, 0.22);
@@ -99,14 +137,17 @@ export function paperOps(paperKey, colorKey, page, spacingOverride, margin = DEF
       line(0, page.h - 55, page.w, page.h - 55, col.margin, 0.3);
     }
   } else if (def.kind === 'grid') {
-    const off = gridOffset(page, def.grid);
-    for (let x = off.x; x <= page.w; x += def.grid) line(x, 0, x, page.h, col.line, 0.15);
-    for (let y = off.y; y <= page.h; y += def.grid) line(0, y, page.w, y, col.line, 0.15);
+    const st = gridStart(def, page);
+    for (let x = st.x % def.grid; x <= page.w; x += def.grid) line(x, 0, x, page.h, col.line, 0.15);
+    for (let y = st.y % def.grid; y <= page.h; y += def.grid) line(0, y, page.w, y, col.line, 0.15);
     if (def.marginLeft) line(def.marginLeft, 0, def.marginLeft, page.h, col.margin, 0.3);
   } else if (def.kind === 'dots') {
-    const off = gridOffset(page, def.grid);
-    for (let y = off.y + def.grid; y < page.h; y += def.grid) {
-      for (let x = off.x + def.grid; x < page.w; x += def.grid) ops.push({ t: 'dot', x, y, r: 0.32, color: col.dot });
+    const st = gridStart(def, page);
+    // own papers leave the outermost row/column free, template dots stay where they are
+    const x0 = def.fixed ? st.x : st.x + def.grid;
+    const y0 = def.fixed ? st.y : st.y + def.grid;
+    for (let y = y0; y < page.h; y += def.grid) {
+      for (let x = x0; x < page.w; x += def.grid) ops.push({ t: 'dot', x, y, r: 0.32, color: col.dot });
     }
   }
   return { bg: col.bg, ops };

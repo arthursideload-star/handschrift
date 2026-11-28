@@ -33,8 +33,22 @@ export function pageContent({ pageMm, paper, strokes, pen, includePaper = true, 
         out.push(`${rgb(color)} RG ${n(Number(size) * MM)} w 0 J`);
         out.push(ops.map((o) => `${X(o.x1)} ${Y(o.y1)} m ${X(o.x2)} ${Y(o.y2)} l`).join('\n') + '\nS');
       } else {
-        out.push(`${rgb(color)} RG ${n(Number(size) * 2 * MM)} w 1 J`);
-        out.push(ops.map((o) => `${X(o.x)} ${Y(o.y)} m ${X(o.x)} ${Y(o.y)} l`).join('\n') + '\nS');
+        // Dots as small filled circles (zero-length round-cap lines are not drawn by every viewer).
+        const r = Number(size), k = r * 0.5523;
+        out.push(`${rgb(color)} rg`);
+        out.push(
+          ops
+            .map(({ x, y }) =>
+              [
+                `${X(x + r)} ${Y(y)} m`,
+                `${X(x + r)} ${Y(y + k)} ${X(x + k)} ${Y(y + r)} ${X(x)} ${Y(y + r)} c`,
+                `${X(x - k)} ${Y(y + r)} ${X(x - r)} ${Y(y + k)} ${X(x - r)} ${Y(y)} c`,
+                `${X(x - r)} ${Y(y - k)} ${X(x - k)} ${Y(y - r)} ${X(x)} ${Y(y - r)} c`,
+                `${X(x + k)} ${Y(y - r)} ${X(x + r)} ${Y(y - k)} ${X(x + r)} ${Y(y)} c`,
+              ].join(' '),
+            )
+            .join('\n') + '\nf',
+        );
       }
     }
   }
