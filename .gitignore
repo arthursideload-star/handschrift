@@ -4,3 +4,6 @@ node_modules/
 
 # Screenshots aus tests/auth.spec.mjs
 tests/screenshots/
+
+# Screenshots aus tests/tour.spec.mjs
+tests/shots/

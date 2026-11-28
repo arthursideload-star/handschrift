@@ -1,6 +1,7 @@
 // Test des Rundgangs: node tests/tour.spec.mjs  (startet den Dev-Server selbst auf Port 4299)
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
+import { signedIn } from './login-helper.mjs';
 import assert from 'node:assert/strict';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
@@ -18,6 +19,7 @@ const inView = async (p) => {
 };
 async function open(viewport) {
   const ctx = await browser.newContext({ viewport, hasTouch: viewport.width < 800 });
+  await signedIn(ctx, 'test@example.com', { tour: true });
   const p = await ctx.newPage();
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('console', (m) => m.type() === 'error' && !/supabase|jsdelivr|net::ERR|Failed to load resource/.test(m.text()) && errors.push(m.text()));

@@ -3,6 +3,7 @@
 // Starts the dev server itself, builds .goodnotes fixtures, drives the app and checks
 // the exported files with the app's own GoodNotes reader.
 import { spawn } from 'node:child_process';
+import { signedIn } from './login-helper.mjs';
 import { mkdtemp, writeFile, readFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -41,6 +42,7 @@ const errors = [];
 let failed = false;
 try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 }, acceptDownloads: true });
+  await signedIn(ctx);
   await ctx.addInitScript(() => {
     // force plain downloads instead of the share sheet
     Object.defineProperty(navigator, 'share', { value: undefined });

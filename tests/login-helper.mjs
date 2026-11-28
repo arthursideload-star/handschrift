@@ -1,0 +1,22 @@
+// Shared test helper: puts a browser context "behind" the mandatory login gate.
+// Replaces the Supabase CDN module with tests/fake-supabase.js and seeds a stored
+// session, so the app unlocks right away (like a returning, signed-in user).
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const CDN = /cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js/;
+const fakeSrc = readFileSync(fileURLToPath(new URL('./fake-supabase.js', import.meta.url)), 'utf8');
+
+// opts.tour: true = keep the first-visit tour (otherwise it is marked as seen).
+export async function signedIn(context, email = 'test@example.com', opts = {}) {
+  await context.addInitScript(({ email, tour }) => {
+    if (!tour) localStorage.setItem('handschrift.tourDone', '1');
+    window.__FAKE = window.__FAKE || {};
+    const user = { id: `u-${email}`, email, identities: [{ provider: 'email' }] };
+    if (!localStorage.getItem('handschrift.auth')) localStorage.setItem('handschrift.auth', JSON.stringify({ access_token: 'fake', user }));
+    localStorage.setItem('handschrift.lastUser', JSON.stringify({ id: user.id, email }));
+  }, { email, tour: !!opts.tour });
+  await context.route(CDN, (route) =>
+    route.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: fakeSrc }),
+  );
+}
