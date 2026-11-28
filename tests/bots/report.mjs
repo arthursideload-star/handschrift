@@ -1,0 +1,121 @@
+// Erzeugt tests/bots/report.md (Deutsch) aus den Ergebnissen der Bots.
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { BOTS_DIR, DEVICES, BOT_LABEL } from './lib/config.mjs';
+
+const cell = (s, n = 320) =>
+  String(s ?? '')
+    .replace(/\s+/g, ' ')
+    .replace(/\|/g, '\\|')
+    .slice(0, n)
+    .trim();
+const SEV_ORDER = { P0: 0, P1: 1, P2: 2 };
+const SEV_TITLE = {
+  P0: 'P0 – Absturz / Datenverlust',
+  P1: 'P1 – Funktion kaputt',
+  P2: 'P2 – Optik / Bedienung',
+};
+
+export function writeReport({ runs, meta }) {
+  const steps = runs.flatMap((r) => r.steps);
+  const issues = new Map();
+  for (const r of runs) {
+    for (const i of r.issues) {
+      const ex = issues.get(i.key);
+      if (ex) {
+        ex.devices.add(r.deviceKey);
+        ex.bots.add(r.bot);
+        if (SEV_ORDER[i.sev] < SEV_ORDER[ex.sev]) ex.sev = i.sev;
+        if (!ex.shot && i.shot) ex.shot = i.shot;
+      } else issues.set(i.key, { ...i, devices: new Set([r.deviceKey]), bots: new Set([r.bot]) });
+    }
+  }
+  const list = [...issues.values()].sort((a, b) => SEV_ORDER[a.sev] - SEV_ORDER[b.sev] || a.title.localeCompare(b.title));
+  const ok = steps.filter((s) => s.status === '✅').length;
+  const bad = steps.filter((s) => s.status === '❌').length;
+  const warn = steps.filter((s) => s.status === '⚠️').length;
+  const L = [];
+  L.push('# QA-Bericht – Handschrift-Bots');
+  L.push('');
+  L.push(`Stand: ${meta.date} · Ziel: \`${meta.base}\` · Modus: ${meta.quick ? 'schnell (reduziert)' : 'vollständig'} · Dauer: ${Math.round(meta.durationMs / 1000)} s`);
+  L.push('');
+  L.push(`**Ergebnis:** ${steps.length} Schritte – ✅ ${ok} · ❌ ${bad} · ⚠️ ${warn} (Hinweis, kein Fehler). **${list.length} Befunde** (${['P0', 'P1', 'P2'].map((s) => `${s}: ${list.filter((i) => i.sev === s).length}`).join(' · ')}).`);
+  L.push('');
+  L.push('## Übersicht Bot × Gerät');
+  L.push('');
+  const devKeys = Object.keys(DEVICES);
+  L.push(`| Bot | ${devKeys.map((d) => DEVICES[d].label).join(' | ')} |`);
+  L.push(`|---|${devKeys.map(() => '---').join('|')}|`);
+  const botKeys = [...new Set(runs.map((r) => r.bot))];
+  for (const b of botKeys) {
+    const cells = devKeys.map((d) => {
+      const r = runs.find((x) => x.bot === b && x.deviceKey === d);
+      if (!r) return '–';
+      const s = r.steps;
+      const f = s.filter((x) => x.status === '❌').length;
+      const w = s.filter((x) => x.status === '⚠️').length;
+      return `${f ? '❌' : '✅'} ${s.length - f - w}/${s.length}${f ? ` (${f} Fehler)` : ''}${w ? ` ⚠️${w}` : ''}`;
+    });
+    L.push(`| ${BOT_LABEL[b] || b} | ${cells.join(' | ')} |`);
+  }
+  L.push('');
+  L.push('## Priorisierte Bug-Liste');
+  L.push('');
+  L.push('P0 = Absturz/Datenverlust · P1 = Funktion kaputt · P2 = Optik/Bedienung. Gleiche Befunde auf mehreren Geräten sind zusammengefasst.');
+  L.push('');
+  if (!list.length) L.push('_Keine Befunde._\n');
+  for (const sev of ['P0', 'P1', 'P2']) {
+    const items = list.filter((i) => i.sev === sev);
+    if (!items.length) continue;
+    L.push(`### ${SEV_TITLE[sev]}`);
+    L.push('');
+    items.forEach((i, n) => {
+      L.push(`**${sev}-${n + 1} · ${i.title}**${i.auto ? ' _(automatisch, noch nicht eingeordnet)_' : ''}`);
+      L.push('');
+      L.push(`- Bot(s): ${[...i.bots].map((b) => BOT_LABEL[b] || b).join(', ')} · Geräte: ${[...i.devices].map((d) => DEVICES[d].label).join(', ')}`);
+      if (i.repro && i.repro.length) {
+        L.push('- Reproduktion:');
+        i.repro.forEach((r, k) => L.push(`  ${k + 1}. ${r}`));
+      }
+      if (i.where) L.push(`- Vermutete Ursache: ${i.where}`);
+      if (i.evidence) L.push(`- Beobachtung: ${cell(i.evidence, 700)}`);
+      if (i.shot) L.push(`- Screenshot: \`${i.shot}\``);
+      L.push('');
+    });
+  }
+  L.push('## Alle Schritte');
+  L.push('');
+  L.push('| Bot | Gerät | Schritt | Ergebnis | Fehler | Screenshot |');
+  L.push('|---|---|---|---|---|---|');
+  for (const s of steps) {
+    L.push(`| ${BOT_LABEL[s.bot] || s.bot} | ${DEVICES[s.device].label} | ${cell(s.step, 120)} | ${s.status} | ${cell(s.error, 300)} | ${s.shot ? `\`${s.shot}\`` : ''} |`);
+  }
+  L.push('');
+  const notes = runs.flatMap((r) => r.notes.map((n) => `- ${BOT_LABEL[r.bot] || r.bot} · ${DEVICES[r.deviceKey].label}: ${n}`));
+  if (notes.length) {
+    L.push('## Notizen der Bots');
+    L.push('');
+    L.push(...[...new Set(notes)].slice(0, 80));
+    L.push('');
+  }
+  const ext = new Map();
+  for (const r of runs) for (const [h, urls] of r.externals) { if (!ext.has(h)) ext.set(h, new Set()); urls.forEach((u) => ext.get(h).add(u)); }
+  L.push('## Externe Hosts (im Sandkasten blockiert, nicht als Fehler gewertet)');
+  L.push('');
+  if (!ext.size) L.push('_Keine._');
+  for (const [h, urls] of ext) L.push(`- \`${h}\`: ${[...urls].slice(0, 4).map((u) => `\`${u}\``).join(', ')}`);
+  L.push('');
+  L.push('## Erneut ausführen');
+  L.push('');
+  L.push('```sh');
+  L.push('node tests/bots/run.mjs                      # alle Bots, alle Geräte (startet den Dev-Server selbst)');
+  L.push('node tests/bots/run.mjs --quick              # reduzierter Durchlauf (wenige Minuten)');
+  L.push('node tests/bots/run.mjs --bots=chaos,login --devices=desktop');
+  L.push('node tests/bots/run.mjs --base=http://localhost:4200   # gegen einen schon laufenden Server');
+  L.push('```');
+  L.push('');
+  L.push('Screenshots landen in `tests/bots/screenshots/`, Downloads in `tests/bots/downloads/` (beides in `.gitignore`).');
+  L.push('');
+  writeFileSync(join(BOTS_DIR, 'report.md'), L.join('\n'));
+  return { issues: list, ok, bad, warn };
+}
