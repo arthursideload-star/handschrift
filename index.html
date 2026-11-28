@@ -13,8 +13,9 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/auth.css">
 </head>
-<body>
+<body class="auth-locked">
   <header class="topbar">
     <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 23c4-1 6-7 9-11s6-6 8-4-2 6-5 8-6 4-3 5 6-3 9-3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Handschrift<span id="app-version" class="app-version"></span></div>
     <nav class="tabs" aria-label="Bereiche">
@@ -342,7 +343,7 @@
             <label class="btn small">Schrift laden<input type="file" id="font-import" accept=".json,application/json" hidden></label>
             <button type="button" id="font-reset" class="btn small danger">Alles löschen</button>
           </div>
-          <p class="muted small">Ohne Anmeldung bleiben deine Buchstaben nur auf diesem Gerät – Safari löscht sie, wenn du die App 7 Tage nicht öffnest. Melde dich oben an, dann sind sie auf jedem iPad gespeichert.</p>
+          <p class="muted small">Deine Buchstaben werden automatisch in deinem Konto gespeichert – melde dich auf einem anderen iPad einfach mit derselben E-Mail an.</p>
         </aside>
       </div>
     </section>

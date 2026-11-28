@@ -1,4 +1,5 @@
-// Optional login + cloud sync (Supabase). The app works fully without it:
+// Login + cloud sync (Supabase). Login is required (see js/auth-gate.js, which
+// shows the full-screen gate and uses the auth functions exported here).
 // IndexedDB (store.js) stays the source the app reads from; this module only
 // mirrors 'font', 'settings' and 'gnTemplate' to the user's own cloud row.
 import * as store from './store.js';
@@ -9,6 +10,7 @@ import { toast } from './util.js';
 const SUPABASE_URL = 'https://bzoqgzvnoxiygxulncjp.supabase.co';
 const SUPABASE_KEY = 'sb_publishable__nme3P2nKV-ap1K1LQ-Ciw_7oDqcDYp';
 const SUPABASE_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1/+esm';
+export const AUTH_STORAGE_KEY = 'handschrift.auth';
 
 const TABLE = 'fonts';
 const META_KEY = 'cloudMeta';
@@ -23,6 +25,10 @@ let pushAgain = false;
 let pushTimer = 0;
 let retryTimer = 0;
 let syncing = null;
+let connecting = null;
+let attempts = 0;
+let syncHeld = false; // true while a new password is set after a reset link
+let listener = () => {};
 let el = {};
 
 // ------------------------------------------------------------------ meta (persisted sync bookkeeping)
@@ -40,59 +46,142 @@ async function markDirty(localKey) {
 }
 
 // ------------------------------------------------------------------ public API
-export function initCloud() {
+// `onEvent(type, payload)` tells the login gate what happens:
+//   'ready'        – Supabase client loaded
+//   'unavailable'  – Supabase JS could not be loaded (offline / CDN down), retries later
+//   'auth'         – { event, user } after every auth change (user null = signed out)
+export function initCloud(onEvent) {
+  if (onEvent) listener = onEvent;
   buildUi();
   // Every local change to font/settings/template marks it for upload.
   store.onChange((key) => {
     if (!(key in KEYS)) return;
     markDirty(key).then(() => user && schedulePush());
   });
-  if (SUPABASE_URL.startsWith('__')) {
-    setStatus('local');
-    return;
-  }
   connect();
-  window.addEventListener('online', () => user && schedulePush(0));
+  window.addEventListener('online', () => (sb ? user && schedulePush(0) : connect()));
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && user) refreshFromCloud();
   });
 }
 
-async function connect() {
-  try {
-    const { createClient } = await import(SUPABASE_JS);
-    sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'handschrift.auth' },
+export const getUser = () => user;
+// Pause syncing (e.g. while the "Neues Passwort" screen is open), resume with holdSync(false) + syncNow().
+export const holdSync = (on) => (syncHeld = !!on);
+export const isConnected = () => !!sb;
+
+// Try loading Supabase again right now (button "Nochmal versuchen").
+export function connect() {
+  if (sb) return Promise.resolve(true);
+  if (connecting) return connecting;
+  clearTimeout(retryTimer);
+  connecting = (async () => {
+    try {
+      // Browsers remember a failed module import: retries need a fresh URL.
+      const { createClient } = await import(attempts++ ? `${SUPABASE_JS}?retry=${attempts}` : SUPABASE_JS);
+      sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: AUTH_STORAGE_KEY },
+      });
+    } catch (err) {
+      console.warn('Cloud nicht erreichbar', err);
+      setStatus('offline');
+      retryTimer = setTimeout(connect, 30000);
+      listener('unavailable', err);
+      return false;
+    } finally {
+      connecting = null;
+    }
+    listener('ready');
+    sb.auth.onAuthStateChange((event, session) => {
+      // Supabase recommends not awaiting other calls inside this callback.
+      setTimeout(() => onAuth(event, session), 0);
     });
-  } catch (err) {
-    console.warn('Cloud nicht erreichbar', err);
-    setStatus((await getMeta()).userId ? 'offline' : 'local');
-    retryTimer = setTimeout(connect, 30000);
-    return;
-  }
-  sb.auth.onAuthStateChange((event, session) => {
-    // Supabase recommends not awaiting other calls inside this callback.
-    setTimeout(() => onAuth(event, session), 0);
-  });
+    return true;
+  })();
+  return connecting;
 }
 
 async function onAuth(event, session) {
-  if (event === 'PASSWORD_RECOVERY') {
-    user = session?.user || null;
-    openDialog('newpw');
-    return;
-  }
   const next = session?.user || null;
   if (event === 'SIGNED_OUT' || !next) {
     user = null;
     setStatus('local');
     renderAccount();
+    listener('auth', { event, user: null });
     return;
   }
   const changedUser = !user || user.id !== next.id;
   user = next;
   renderAccount();
-  if (changedUser) await syncNow();
+  listener('auth', { event, user });
+  // While a new password is being set the gate stays up; sync afterwards.
+  if (changedUser && event !== 'PASSWORD_RECOVERY' && !syncHeld) await syncNow();
+}
+
+// ------------------------------------------------------------------ auth (used by auth-gate.js)
+// All functions throw an Error with a German message (see authError) on failure.
+function client() {
+  if (!sb) throw new Error('Keine Verbindung zum Server. Bist du online?');
+  return sb;
+}
+
+function check({ data, error }) {
+  if (error) {
+    const e = new Error(authError(error));
+    e.code = error.code || '';
+    e.raw = String(error.message || '');
+    throw e;
+  }
+  return data;
+}
+
+export async function signIn(email, password) {
+  return check(await client().auth.signInWithPassword({ email, password }));
+}
+
+// Returns { session } when the server confirms right away (auto-confirm), otherwise
+// { session: null } and a confirmation mail (link + code) is on its way.
+// { exists: true } when the address already has an account (Supabase hides that
+// behind a fake user without identities).
+export async function signUp(email, password) {
+  const data = check(await client().auth.signUp({ email, password, options: { emailRedirectTo: appUrl() } }));
+  if (!data.session && data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) return { session: null, exists: true };
+  return { session: data.session || null, exists: false };
+}
+
+// 6-digit code from the confirmation mail (template must contain {{ .Token }}).
+export async function verifySignupCode(email, token) {
+  return check(await client().auth.verifyOtp({ email, token, type: 'signup' }));
+}
+
+export async function resendSignup(email) {
+  return check(await client().auth.resend({ type: 'signup', email, options: { emailRedirectTo: appUrl() } }));
+}
+
+export async function sendPasswordReset(email) {
+  return check(await client().auth.resetPasswordForEmail(email, { redirectTo: appUrl() }));
+}
+
+export async function updatePassword(password) {
+  return check(await client().auth.updateUser({ password }));
+}
+
+// Signs out on this device. Local letters stay; works offline too.
+export async function signOut() {
+  clearTimeout(pushTimer);
+  if (sb) {
+    const { error } = await sb.auth.signOut({ scope: 'local' }).catch((err) => ({ error: err }));
+    if (error) console.warn('Abmelden beim Server fehlgeschlagen', error);
+  }
+  // Without network (or without the Supabase library) the session would survive: drop it here.
+  localStorage.removeItem(AUTH_STORAGE_KEY);
+  const meta = await getMeta();
+  await saveMeta({ ...meta, userId: null, lastSyncedAt: null });
+  const wasUser = user;
+  user = null;
+  setStatus('local');
+  renderAccount();
+  if (wasUser || !sb) listener('auth', { event: 'SIGNED_OUT', user: null });
 }
 
 // ------------------------------------------------------------------ local data helpers
@@ -167,7 +256,8 @@ async function fetchRow() {
   return data;
 }
 
-function syncNow() {
+export function syncNow() {
+  if (syncHeld || !user) return Promise.resolve();
   if (!syncing) syncing = doSync().finally(() => (syncing = null));
   return syncing;
 }
@@ -341,7 +431,7 @@ const STATUS_TEXT = {
 function setStatus(s) {
   status = s;
   if (!el.status) return;
-  el.status.textContent = user ? STATUS_TEXT[s] : '';
+  el.status.textContent = user || s === 'offline' ? STATUS_TEXT[s] : '';
   el.status.dataset.state = s;
   if (el.dlgStatus) el.dlgStatus.textContent = STATUS_TEXT[s];
 }
@@ -353,18 +443,19 @@ function buildUi() {
     <span id="sync-status" class="sync-status" aria-live="polite"></span>
     <button type="button" id="account-btn" class="btn small account-btn">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h10.5a4.5 4.5 0 0 0 .6-8.96A6 6 0 0 0 6.4 10.1 4 4 0 0 0 7 18Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
-      <span id="account-label">Anmelden</span>
+      <span id="account-label">Konto</span>
     </button>`;
   el.status = slot.querySelector('#sync-status');
   el.btn = slot.querySelector('#account-btn');
   el.label = slot.querySelector('#account-label');
-  el.btn.onclick = () => openDialog(user ? 'account' : 'login');
+  el.btn.onclick = () => openDialog('account');
 
   const dlg = document.createElement('dialog');
   dlg.id = 'account-dialog';
   dlg.className = 'cloud-dialog';
   document.body.append(dlg);
   el.dlg = dlg;
+  renderAccount();
 
   const msg = sessionStorage.getItem('handschrift.cloudToast');
   if (msg) {
@@ -375,23 +466,26 @@ function buildUi() {
 
 function renderAccount() {
   if (!el.label) return;
-  el.label.textContent = user ? 'Konto' : 'Anmelden';
-  el.btn.title = user ? `Angemeldet als ${user.email}` : 'Anmelden, um deine Schrift auf allen Geräten zu haben';
+  el.label.textContent = 'Konto';
+  const email = accountEmail();
+  el.btn.title = email ? `Angemeldet als ${email}` : 'Dein Konto';
   setStatus(status);
+}
+
+// Email for the account dialog – also when offline (no Supabase), from the gate's marker.
+function accountEmail() {
+  if (user) return user.email || '';
+  try {
+    return JSON.parse(localStorage.getItem('handschrift.lastUser') || 'null')?.email || '';
+  } catch (_) {
+    return '';
+  }
 }
 
 function openDialog(view) {
   const dlg = el.dlg;
   if (!dlg) return;
-  if (SUPABASE_URL.startsWith('__')) {
-    toast('Cloud-Speicher ist noch nicht eingerichtet.');
-    return;
-  }
-  if (!sb) {
-    toast('Keine Verbindung zum Cloud-Speicher. Bist du online?', 'error');
-    connect();
-    return;
-  }
+  if (!sb) connect();
   dlg.innerHTML = views[view]();
   el.dlgStatus = dlg.querySelector('[data-status]');
   bind[view]?.(dlg);
@@ -402,129 +496,33 @@ function openDialog(view) {
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 const views = {
-  login: () => `
-    <form method="dialog" class="cloud-form" data-form="login">
-      <h2>Anmelden</h2>
-      <p class="muted small">Mit einem Konto ist deine Schrift auf jedem iPad da – du musst die Buchstaben nie wieder zeichnen. Ohne Konto bleibt alles nur auf diesem Gerät.</p>
-      <label class="cloud-field">E-Mail
-        <input type="email" name="email" autocomplete="username" required inputmode="email" autocapitalize="off" spellcheck="false">
-      </label>
-      <label class="cloud-field">Passwort
-        <input type="password" name="password" autocomplete="current-password" required minlength="6">
-      </label>
-      <p class="cloud-msg" data-msg></p>
-      <div class="cloud-actions">
-        <button type="submit" class="btn primary" value="signin">Anmelden</button>
-        <button type="submit" class="btn" value="signup">Neues Konto erstellen</button>
-      </div>
-      <div class="cloud-actions between">
-        <button type="button" class="link" data-act="forgot">Passwort vergessen?</button>
-        <button type="button" class="link" data-act="close">Schließen</button>
-      </div>
-    </form>`,
   account: () => `
     <div class="cloud-form">
       <h2>Dein Konto</h2>
-      <p>Angemeldet als <b>${esc(user?.email || '')}</b></p>
+      <p>Angemeldet als <b>${esc(accountEmail())}</b></p>
       <p class="muted small" data-status></p>
       <p class="muted small">Deine Buchstaben, Einstellungen und die GoodNotes-Vorlage werden automatisch gespeichert. Auf einem anderen iPad einfach mit derselben E-Mail anmelden.</p>
       <div class="cloud-actions">
-        <button type="button" class="btn" data-act="sync">Jetzt abgleichen</button>
+        <button type="button" class="btn" data-act="sync"${sb && user ? '' : ' disabled'}>Jetzt abgleichen</button>
         <button type="button" class="btn danger" data-act="signout">Abmelden</button>
       </div>
-      <p class="muted small">Beim Abmelden bleibt deine Schrift auf diesem Gerät. Auf fremden/Schul-iPads nach dem Benutzen abmelden.</p>
+      <p class="muted small">Beim Abmelden bleibt deine Schrift auf diesem Gerät, die App ist dann aber gesperrt, bis du dich wieder anmeldest. Auf fremden/Schul-iPads nach dem Benutzen abmelden.</p>
       <div class="cloud-actions between"><span></span><button type="button" class="link" data-act="close">Schließen</button></div>
     </div>`,
-  newpw: () => `
-    <form method="dialog" class="cloud-form" data-form="newpw">
-      <h2>Neues Passwort</h2>
-      <label class="cloud-field">Neues Passwort
-        <input type="password" name="password" autocomplete="new-password" required minlength="6">
-      </label>
-      <p class="cloud-msg" data-msg></p>
-      <div class="cloud-actions"><button type="submit" class="btn primary">Speichern</button></div>
-    </form>`,
 };
 
 const bind = {
-  login(dlg) {
-    const form = dlg.querySelector('form');
-    const msg = dlg.querySelector('[data-msg]');
-    const say = (t, kind = '') => {
-      msg.textContent = t;
-      msg.dataset.kind = kind;
-    };
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const action = e.submitter?.value || 'signin';
-      const email = form.email.value.trim();
-      const password = form.password.value;
-      const buttons = form.querySelectorAll('button');
-      buttons.forEach((b) => (b.disabled = true));
-      say(action === 'signup' ? 'Konto wird erstellt …' : 'Anmelden …');
-      try {
-        if (action === 'signup') {
-          const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: appUrl() } });
-          if (error || !data.session) {
-            // Accounts are auto-confirmed server-side (trigger), so signing in right away
-            // works even if the confirmation mail could not be sent.
-            const { error: signInErr } = await sb.auth.signInWithPassword({ email, password });
-            if (signInErr) {
-              if (error) throw error;
-              say('Fast geschafft! Wir haben dir eine E-Mail geschickt. Klick auf den Link darin und melde dich danach hier an.', 'ok');
-              return;
-            }
-            dlg.close();
-            toast('Konto erstellt ✓', 'ok');
-            return;
-          }
-        } else {
-          const { error } = await sb.auth.signInWithPassword({ email, password });
-          if (error) throw error;
-        }
-        dlg.close();
-        toast('Angemeldet ✓', 'ok');
-      } catch (err) {
-        say(authError(err), 'error');
-        if (/email not confirmed/i.test(String(err && err.message))) offerResend(msg, email);
-      } finally {
-        buttons.forEach((b) => (b.disabled = false));
-      }
-    });
-    dlg.querySelector('[data-act="forgot"]').onclick = async () => {
-      const email = form.email.value.trim();
-      if (!email) return say('Gib zuerst oben deine E-Mail ein.', 'error');
-      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: appUrl() });
-      say(error ? authError(error) : 'Wir haben dir einen Link zum Zurücksetzen geschickt.', error ? 'error' : 'ok');
-    };
-    dlg.querySelector('[data-act="close"]').onclick = () => dlg.close();
-  },
   account(dlg) {
     dlg.querySelector('[data-act="sync"]').onclick = () => syncNow();
-    dlg.querySelector('[data-act="signout"]').onclick = async () => {
-      await sb.auth.signOut();
-      const meta = await getMeta();
-      await saveMeta({ ...meta, userId: null, lastSyncedAt: null });
+    const out = dlg.querySelector('[data-act="signout"]');
+    out.onclick = async () => {
+      out.disabled = true;
+      out.textContent = 'Abmelden …';
+      await signOut();
       dlg.close();
       toast('Abgemeldet. Deine Schrift bleibt auf diesem Gerät.');
     };
     dlg.querySelector('[data-act="close"]').onclick = () => dlg.close();
-  },
-  newpw(dlg) {
-    const form = dlg.querySelector('form');
-    const msg = dlg.querySelector('[data-msg]');
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const { error } = await sb.auth.updateUser({ password: form.password.value });
-      if (error) {
-        msg.textContent = authError(error);
-        msg.dataset.kind = 'error';
-        return;
-      }
-      dlg.close();
-      toast('Passwort geändert ✓', 'ok');
-      syncNow();
-    });
   },
 };
 
@@ -532,32 +530,39 @@ function appUrl() {
   return location.origin + location.pathname;
 }
 
-// "Email not confirmed": let people request the confirmation mail again.
-function offerResend(msg, email) {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = 'btn small';
-  b.textContent = 'Bestätigungs-Mail nochmal senden';
-  b.onclick = async () => {
-    b.disabled = true;
-    const { error } = await sb.auth.resend({ type: 'signup', email, options: { emailRedirectTo: appUrl() } });
-    msg.textContent = error ? authError(error) : 'Neue Mail ist unterwegs – schau auch im Spam-Ordner nach.';
-    msg.dataset.kind = error ? 'error' : 'ok';
-  };
-  msg.append(' ', b);
+// German message for every Supabase auth error (by error code where available, else by text).
+export function authError(err) {
+  const m = String((err && err.message) || err || '');
+  const code = String((err && err.code) || '');
+  const is = (codes, re) => codes.split(' ').includes(code) || re.test(m);
+  const wait = m.match(/after (\d+) seconds?/i);
+  if (wait) return `Bitte warte noch ${wait[1]} Sekunden und probier es dann nochmal.`;
+  if (is('invalid_credentials', /invalid login credentials/i)) return 'E-Mail oder Passwort stimmt nicht.';
+  if (is('email_not_confirmed', /email not confirmed/i)) return 'Deine E-Mail ist noch nicht bestätigt.';
+  if (is('user_already_exists email_exists', /already registered|already been registered|already exists/i))
+    return 'Für diese E-Mail gibt es schon ein Konto – melde dich an.';
+  if (is('weak_password', /password should be at least|weak password|password should contain/i))
+    return 'Das Passwort ist zu schwach – nimm mindestens 8 Zeichen, am besten mit Zahlen.';
+  if (is('same_password', /should be different from the old/i)) return 'Das neue Passwort muss anders sein als das alte.';
+  if (is('otp_expired', /token has expired|otp.*(expired|invalid)|invalid.*token/i)) return 'Der Code stimmt nicht oder ist abgelaufen. Lass dir eine neue Mail schicken.';
+  if (is('email_address_invalid validation_failed', /invalid format|unable to validate email|invalid email/i)) return 'Diese E-Mail-Adresse sieht nicht richtig aus.';
+  if (is('email_address_not_authorized', /not authorized/i)) return 'An diese E-Mail-Adresse kann gerade keine Mail geschickt werden.';
+  if (is('over_email_send_rate_limit', /email rate limit/i)) return 'Gerade wurden zu viele E-Mails verschickt – probier es in einer Stunde nochmal.';
+  if (/error sending .*email|sending email/i.test(m)) return 'Die E-Mail konnte gerade nicht verschickt werden – probier es gleich nochmal.';
+  if (is('signup_disabled email_provider_disabled', /signups? not allowed|signups? (are )?disabled/i)) return 'Neue Konten können gerade nicht erstellt werden.';
+  if (is('user_not_found', /user not found/i)) return 'Für diese E-Mail gibt es kein Konto.';
+  if (is('session_not_found session_expired refresh_token_not_found', /session missing|session not found|session.*expired/i))
+    return 'Deine Anmeldung ist abgelaufen – bitte melde dich neu an.';
+  if (is('user_banned', /banned/i)) return 'Dieses Konto ist gesperrt.';
+  if (is('over_request_rate_limit', /rate limit|too many/i)) return 'Zu viele Versuche – warte kurz und probier es nochmal.';
+  if (/fetch|network|load failed|offline|timed? ?out/i.test(m)) return 'Keine Internetverbindung – probier es gleich nochmal.';
+  if (/password/i.test(m) && /required|missing|empty/i.test(m)) return 'Bitte gib ein Passwort ein.';
+  if (/email/i.test(m) && /required|missing|empty/i.test(m)) return 'Bitte gib deine E-Mail ein.';
+  return `Das hat nicht geklappt (${m || 'unbekannter Fehler'}).`;
 }
 
-function authError(err) {
-  const m = String((err && err.message) || err);
-  if (/not authorized|email_address_not_authorized/i.test(m)) return 'An diese E-Mail-Adresse kann gerade keine Mail geschickt werden (E-Mail-Versand noch nicht eingerichtet).';
-  if (/email rate limit/i.test(m)) return 'Gerade wurden zu viele E-Mails verschickt – bitte in einer Stunde nochmal probieren.';
-  if (/invalid login credentials/i.test(m)) return 'E-Mail oder Passwort stimmt nicht.';
-  if (/email not confirmed/i.test(m)) return 'Bitte bestätige zuerst deine E-Mail (Link in der Mail).';
-  if (/already registered|already been registered/i.test(m)) return 'Für diese E-Mail gibt es schon ein Konto – melde dich an.';
-  if (/password should be at least|weak password/i.test(m)) return 'Das Passwort ist zu kurz (mindestens 6 Zeichen).';
-  if (/rate limit|too many/i.test(m)) return 'Zu viele Versuche – warte kurz und probier es nochmal.';
-  if (/fetch|network|load failed/i.test(m)) return 'Keine Internetverbindung.';
-  return m;
+export function isMailSendError(err) {
+  return /error sending .*email|sending email|not authorized/i.test(String((err && (err.raw || err.message)) || ''));
 }
 
 // Ask once what to do when this device and the cloud both have letters.

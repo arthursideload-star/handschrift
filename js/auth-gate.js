@@ -1,0 +1,712 @@
+// Login gate: the app is only usable when signed in.
+//
+// main.js calls startAuthGate(init). Until someone is signed in, a full-screen
+// welcome screen (Anmelden / Konto erstellen) is shown, header + main are hidden
+// and `inert`, and the app is NOT initialised (no tabs, no editor).
+//
+// Hook for other modules (e.g. the first-visit tutorial):
+//   document.addEventListener('handschrift:authed', (e) => …)
+// fires every time the app is unlocked, after init has run.
+//   e.detail = { user: { id, email } | null, offline: boolean, initial: boolean }
+//   initial = true only for the first unlock of this page load.
+// If your module may load late, check document.body.dataset.auth === 'unlocked' first.
+//
+// Offline: someone who was signed in before gets in with their local data (banner
+// at the top). Never signed in + offline: the gate explains that internet is needed once.
+
+import * as cloud from './cloud.js';
+import * as store from './store.js';
+import { toast } from './util.js';
+
+const LAST_USER_KEY = 'handschrift.lastUser'; // { id, email } of the last signed-in user (offline entry)
+const CODE_LENGTH = 6; // must match "Email OTP Length" in the Supabase dashboard
+const PW_MIN = 8;
+const RESEND_COOLDOWN = 60; // s
+const START_TIMEOUT = 6000; // ms until a returning user gets in offline when Supabase does not load
+const SYNC_WAIT = 12000; // ms to wait for the first sync after a fresh login
+
+const st = {
+  view: 'loading',
+  tab: 'signup',
+  email: '',
+  password: '', // only in memory, for "Schon bestätigt? Weiter"
+  unlocked: false,
+  offline: false, // unlocked without a confirmed session (offline)
+  initDone: false,
+  interactive: false, // the user just signed in through the gate → wait for sync
+  recovery: false, // reset-password link: show "Neues Passwort"
+  fromLink: '', // 'signup' when the page was opened from the confirmation link
+  linkError: '',
+  resendAt: 0,
+  localGlyphs: 0,
+};
+
+let root = null;
+let initApp = null;
+let tick = 0;
+
+const $ = (sel) => root.querySelector(sel);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+// ------------------------------------------------------------------ start
+export function startAuthGate(init) {
+  initApp = init;
+  readUrl();
+  mount();
+  lock();
+  render('loading');
+  countLocalGlyphs();
+  if (st.recovery) cloud.holdSync(true);
+  cloud.initCloud(onCloudEvent);
+  setTimeout(() => {
+    if (!st.unlocked && st.view === 'loading') onSlowStart();
+  }, START_TIMEOUT);
+  window.addEventListener('online', updateNetNote);
+  window.addEventListener('offline', updateNetNote);
+}
+
+function readUrl() {
+  const params = new URLSearchParams(location.hash.slice(1));
+  const query = new URLSearchParams(location.search);
+  if (params.get('access_token')) {
+    if (params.get('type') === 'recovery') st.recovery = true;
+    if (params.get('type') === 'signup') st.fromLink = 'signup';
+  }
+  const errCode = params.get('error_code') || query.get('error_code');
+  const errDesc = params.get('error_description') || query.get('error_description');
+  if (errCode || errDesc) {
+    st.linkError = /expired|otp/i.test(`${errCode} ${errDesc}`)
+      ? 'Der Link aus der Mail ist abgelaufen oder wurde schon benutzt. Melde dich an oder lass dir eine neue Mail schicken.'
+      : 'Der Link aus der Mail hat nicht funktioniert. Melde dich an oder probier es nochmal.';
+    st.tab = 'login';
+    history.replaceState(null, '', location.pathname); // don't let anything re-read the error
+  }
+}
+
+async function countLocalGlyphs() {
+  try {
+    const font = await store.get('font');
+    const n = (f) => (f && f.glyphs ? Object.keys(f.glyphs).length : 0);
+    st.localGlyphs = n(font) + n(font && font.cursive);
+    if (st.view === 'auth') renderLocalNote();
+  } catch (_) {
+    /* no IndexedDB – nothing to take along */
+  }
+}
+
+// ------------------------------------------------------------------ last user (offline entry)
+function lastUser() {
+  try {
+    return JSON.parse(localStorage.getItem(LAST_USER_KEY) || 'null');
+  } catch (_) {
+    return null;
+  }
+}
+const saveLastUser = (u) => localStorage.setItem(LAST_USER_KEY, JSON.stringify({ id: u.id, email: u.email || '' }));
+const clearLastUser = () => localStorage.removeItem(LAST_USER_KEY);
+
+// ------------------------------------------------------------------ cloud events
+function onCloudEvent(type, payload) {
+  if (type === 'unavailable') {
+    if (st.unlocked) return;
+    if (lastUser()) unlock({ offline: true });
+    else render('offline');
+    return;
+  }
+  if (type === 'ready') {
+    if (!st.unlocked && st.view === 'offline') render('loading');
+    return;
+  }
+  if (type === 'auth') handleAuth(payload.event, payload.user);
+}
+
+function onSlowStart() {
+  if (lastUser()) unlock({ offline: true });
+  else render('offline');
+}
+
+async function handleAuth(event, user) {
+  if (event === 'PASSWORD_RECOVERY' || (user && st.recovery)) {
+    st.recovery = true;
+    cloud.holdSync(true);
+    st.email = user?.email || st.email;
+    lock();
+    render('newpw');
+    return;
+  }
+
+  if (user) {
+    saveLastUser(user);
+    st.offline = false;
+    hideBanner();
+    if (st.unlocked) return;
+    if (st.fromLink === 'signup') {
+      st.fromLink = '';
+      st.interactive = true;
+      toast('E-Mail bestätigt ✓', 'ok');
+    }
+    if (st.interactive) {
+      render('syncing');
+      await Promise.race([cloud.syncNow().catch(() => {}), sleep(SYNC_WAIT)]);
+    }
+    unlock({ offline: false });
+    return;
+  }
+
+  // No session.
+  const had = lastUser();
+  const stored = !!localStorage.getItem(cloud.AUTH_STORAGE_KEY);
+  if (event !== 'SIGNED_OUT' && stored && had) {
+    // Supabase kept the session but could not refresh it (no network): stay in, offline.
+    if (!st.unlocked) unlock({ offline: true });
+    else showBanner();
+    return;
+  }
+  if (event === 'SIGNED_OUT' || !stored) clearLastUser();
+  const wasUnlocked = st.unlocked;
+  lock();
+  if (wasUnlocked || ['loading', 'offline', 'syncing', 'newpw'].includes(st.view)) {
+    if (had || wasUnlocked) st.tab = 'login';
+    st.email = had?.email || st.email;
+    render('auth');
+  }
+}
+
+// ------------------------------------------------------------------ lock / unlock
+function appParts() {
+  return [document.querySelector('body > header'), document.querySelector('body > main')].filter(Boolean);
+}
+
+function lock() {
+  st.unlocked = false;
+  document.body.classList.add('auth-locked');
+  document.body.dataset.auth = 'locked';
+  appParts().forEach((n) => (n.inert = true));
+  hideBanner();
+  if (root) root.hidden = false;
+}
+
+async function unlock({ offline }) {
+  if (st.unlocked) return;
+  st.unlocked = true;
+  st.offline = offline;
+  st.interactive = false;
+  st.password = '';
+  clearInterval(tick);
+  root.hidden = true;
+  document.body.classList.remove('auth-locked');
+  document.body.dataset.auth = 'unlocked';
+  appParts().forEach((n) => (n.inert = false));
+  if (offline) showBanner();
+  const initial = !st.initDone;
+  if (initial) {
+    st.initDone = true;
+    try {
+      await initApp?.();
+    } catch (err) {
+      console.error(err);
+    }
+  }
+  const u = cloud.getUser() || lastUser();
+  document.dispatchEvent(
+    new CustomEvent('handschrift:authed', { detail: { user: u ? { id: u.id, email: u.email || '' } : null, offline, initial } }),
+  );
+}
+
+function showBanner() {
+  let b = document.getElementById('offline-banner');
+  if (!b) {
+    b = document.createElement('div');
+    b.id = 'offline-banner';
+    b.className = 'offline-banner';
+    b.setAttribute('role', 'status');
+    b.textContent = 'Offline – du arbeitest mit den Daten auf diesem Gerät. Alles wird gespeichert, sobald du wieder online bist.';
+    const header = document.querySelector('body > header');
+    if (header) header.after(b);
+    else document.body.prepend(b);
+  }
+  b.hidden = false;
+}
+
+function hideBanner() {
+  const b = document.getElementById('offline-banner');
+  if (b) b.hidden = true;
+}
+
+// ------------------------------------------------------------------ UI
+function mount() {
+  root = document.createElement('div');
+  root.id = 'auth-gate';
+  root.className = 'gate';
+  root.innerHTML = `
+    <div class="gate-card" role="dialog" aria-modal="true" aria-labelledby="gate-title">
+      <section class="gate-intro" aria-hidden="false">
+        <div class="gate-brand">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 23c4-1 6-7 9-11s6-6 8-4-2 6-5 8-6 4-3 5 6-3 9-3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Handschrift
+        </div>
+        <p class="gate-claim">Dein Text – in deiner eigenen Handschrift.</p>
+        <svg class="gate-sample" viewBox="0 0 300 110" aria-hidden="true">
+          <g stroke="#cfd8e6" stroke-width="1"><line x1="0" y1="34" x2="300" y2="34"/><line x1="0" y1="64" x2="300" y2="64"/><line x1="0" y1="94" x2="300" y2="94"/></g>
+          <path class="gate-ink" style="--i:0" pathLength="1" d="M14.0 32 c1.6 -11.9 10.1 -17.0 5.8 0 s3.2 5.9 5.8 0 c1.4 -6.3 8.9 -9.0 5.1 0 s2.8 3.1 5.1 0 c1.3 -11.9 8.1 -17.0 4.7 0 s2.6 5.9 4.7 0 c1.5 -7.0 9.4 -10.0 5.4 0 s3.0 3.5 5.4 0 c1.2 -5.6 7.9 -8.0 4.6 0 s2.5 2.8 4.6 0"/>
+          <path class="gate-ink" style="--i:1" pathLength="1" d="M78.3 32 c1.2 -5.6 7.9 -8.0 4.5 0 s2.5 2.8 4.5 0 c1.5 -7.0 9.3 -10.0 5.4 0 s2.9 3.5 5.4 0 c1.6 -7.0 10.3 -10.0 6.0 0 s3.3 3.5 6.0 0"/>
+          <path class="gate-ink" style="--i:2" pathLength="1" d="M123.2 32 c1.2 -6.3 7.6 -9.0 4.4 0 s2.4 3.1 4.4 0 c1.2 -6.3 7.8 -9.0 4.5 0 s2.5 3.1 4.5 0 c1.6 -5.6 10.1 -8.0 5.9 0 s3.2 2.8 5.9 0 c1.6 -10.5 9.8 -15.0 5.7 0 s3.1 5.2 5.7 0 c1.4 -6.3 8.9 -9.0 5.1 0 s2.8 3.1 5.1 0 c1.4 -5.6 9.1 -8.0 5.3 0 s2.9 2.8 5.3 0"/>
+          <path class="gate-ink" style="--i:3" pathLength="1" d="M197.9 32 c1.2 -6.3 7.6 -9.0 4.4 0 s2.4 3.1 4.4 0 c1.4 -5.6 8.9 -8.0 5.2 0 s2.8 2.8 5.2 0 c1.4 -6.3 8.8 -9.0 5.1 0 s2.8 3.1 5.1 0 c1.5 -10.5 9.6 -15.0 5.6 0 s3.0 5.2 5.6 0 c1.5 -5.6 9.8 -8.0 5.7 0 s3.1 2.8 5.7 0"/>
+          <path class="gate-ink" style="--i:4" pathLength="1" d="M262.6 32 c1.2 -6.3 7.8 -9.0 4.5 0 s2.5 3.1 4.5 0 c1.4 -5.6 8.7 -8.0 5.1 0 s2.8 2.8 5.1 0"/>
+          <path class="gate-ink" style="--i:5" pathLength="1" d="M14.0 62 c1.2 -5.6 7.8 -8.0 4.5 0 s2.5 2.8 4.5 0 c1.6 -5.6 10.0 -8.0 5.8 0 s3.2 2.8 5.8 0 c1.3 -5.6 8.2 -8.0 4.8 0 s2.6 2.8 4.8 0 c1.4 -7.0 8.9 -10.0 5.2 0 s2.8 3.5 5.2 0 c1.4 -6.3 8.8 -9.0 5.1 0 s2.8 3.1 5.1 0"/>
+          <path class="gate-ink" style="--i:6" pathLength="1" d="M77.7 62 c1.4 -5.6 8.6 -8.0 5.0 0 s2.7 2.8 5.0 0 c1.3 -7.0 8.5 -10.0 4.9 0 s2.7 3.5 4.9 0 c1.5 -6.3 9.8 -9.0 5.7 0 s3.1 3.1 5.7 0 c1.3 -6.3 8.0 -9.0 4.6 0 s2.5 3.1 4.6 0"/>
+          <path class="gate-ink" style="--i:7" pathLength="1" d="M131.0 62 c1.2 -11.9 7.8 -17.0 4.5 0 s2.5 5.9 4.5 0 c1.3 -6.3 8.1 -9.0 4.7 0 s2.6 3.1 4.7 0"/>
+          <path class="gate-ink" style="--i:8" pathLength="1" d="M162.4 62 c1.4 -7.0 9.1 -10.0 5.2 0 s2.9 3.5 5.2 0 c1.4 -7.0 8.8 -10.0 5.1 0 s2.8 3.5 5.1 0 c1.3 -7.0 7.9 -10.0 4.6 0 s2.5 3.5 4.6 0 c1.6 -5.6 10.4 -8.0 6.0 0 s3.3 2.8 6.0 0 c1.3 -5.6 8.4 -8.0 4.8 0 s2.6 2.8 4.8 0"/>
+          <path class="gate-ink" style="--i:9" pathLength="1" d="M227.0 62 c1.3 -7.0 8.2 -10.0 4.7 0 s2.6 3.5 4.7 0 c1.6 -6.3 10.4 -9.0 6.0 0 s3.3 3.1 6.0 0"/>
+          <path class="gate-ink" style="--i:10" pathLength="1" d="M14.0 92 c1.6 -6.3 10.4 -9.0 6.0 0 s3.3 3.1 6.0 0 c1.4 -5.6 8.9 -8.0 5.1 0 s2.8 2.8 5.1 0"/>
+          <path class="gate-ink" style="--i:11" pathLength="1" d="M49.3 92 c1.3 -5.6 8.5 -8.0 4.9 0 s2.7 2.8 4.9 0 c1.4 -6.3 8.7 -9.0 5.0 0 s2.7 3.1 5.0 0 c1.2 -6.3 7.9 -9.0 4.5 0 s2.5 3.1 4.5 0 c1.2 -10.5 7.6 -15.0 4.4 0 s2.4 5.2 4.4 0 c1.4 -11.9 8.7 -17.0 5.0 0 s2.7 5.9 5.0 0 c1.3 -11.9 8.0 -17.0 4.6 0 s2.5 5.9 4.6 0"/>
+          <path class="gate-ink" style="--i:12" pathLength="1" d="M119.5 92 c1.3 -7.0 8.0 -10.0 4.6 0 s2.5 3.5 4.6 0 c1.3 -7.0 8.1 -10.0 4.7 0 s2.6 3.5 4.7 0 c1.3 -6.3 8.5 -9.0 4.9 0 s2.7 3.1 4.9 0 c1.6 -6.3 9.9 -9.0 5.7 0 s3.1 3.1 5.7 0 c1.5 -7.0 9.7 -10.0 5.6 0 s3.1 3.5 5.6 0 c1.5 -6.3 9.7 -9.0 5.6 0 s3.1 3.1 5.6 0"/>
+        </svg>
+        <ol class="gate-points">
+          <li>Einmal deine Buchstaben zeichnen</li>
+          <li>Text eintippen oder aus ChatGPT einfügen</li>
+          <li>Als Bild, PDF oder radierbar in GoodNotes</li>
+        </ol>
+        <p class="gate-why">Mit deinem Konto ist deine Schrift auf jedem iPad da – du zeichnest sie nur einmal.</p>
+      </section>
+      <section class="gate-main" aria-live="polite"></section>
+    </div>`;
+  document.body.append(root);
+}
+
+const EYE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path class="eye-off" d="M4 4l16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+const SPINNER = `<span class="gate-spinner" aria-hidden="true"></span>`;
+
+function pwField({ id, label, autocomplete, hint = '', toggle = true }) {
+  return `
+    <div class="gate-field">
+      <label for="${id}">${label}</label>
+      <div class="pw-wrap">
+        <input id="${id}" name="${id}" type="password" data-pw autocomplete="${autocomplete}" required${hint ? ` aria-describedby="${id}-hint"` : ''}>
+        ${toggle ? `<button type="button" class="pw-toggle" data-act="toggle-pw" aria-label="Passwort anzeigen" aria-pressed="false">${EYE}</button>` : ''}
+      </div>
+      ${hint ? `<small id="${id}-hint" class="gate-hint">${hint}</small>` : ''}
+    </div>`;
+}
+
+function emailField(value = '') {
+  return `
+    <div class="gate-field">
+      <label for="gate-email">E-Mail</label>
+      <input id="gate-email" name="email" type="email" autocomplete="username" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" required value="${esc(value)}">
+    </div>`;
+}
+
+const views = {
+  loading: () => `<div class="gate-center">${SPINNER}<p class="muted" id="gate-title">Einen Moment …</p></div>`,
+
+  syncing: () => `<div class="gate-center">${SPINNER}<h2 id="gate-title">Angemeldet ✓</h2><p class="muted">Deine Schrift wird geladen …</p></div>`,
+
+  offline: () => {
+    const online = navigator.onLine;
+    return `
+      <div class="gate-center">
+        <div class="gate-icon" aria-hidden="true">📡</div>
+        <h2 id="gate-title">${online ? 'Keine Verbindung zum Server' : 'Du bist offline'}</h2>
+        <p>Du brauchst einmal Internet zum Anmelden. Danach funktioniert die App auch ohne Verbindung.</p>
+        <p class="gate-msg" data-msg role="alert"></p>
+        <button type="button" class="btn primary gate-submit" data-act="retry">Nochmal versuchen</button>
+      </div>`;
+  },
+
+  auth: () => {
+    const login = st.tab === 'login';
+    return `
+      <div class="gate-tabs" role="tablist" aria-label="Anmelden oder Konto erstellen">
+        <button type="button" role="tab" id="gate-tab-login" data-act="tab" data-tab="login" aria-selected="${login}" aria-controls="gate-panel" tabindex="${login ? 0 : -1}">Anmelden</button>
+        <button type="button" role="tab" id="gate-tab-signup" data-act="tab" data-tab="signup" aria-selected="${!login}" aria-controls="gate-panel" tabindex="${login ? -1 : 0}">Konto erstellen</button>
+      </div>
+      <form class="gate-form" id="gate-panel" role="tabpanel" aria-labelledby="gate-tab-${st.tab}" data-form="${st.tab}" novalidate>
+        <h2 id="gate-title">${login ? 'Willkommen zurück!' : 'Leg dein Konto an'}</h2>
+        <p class="muted small">${login ? 'Melde dich mit deiner E-Mail und deinem Passwort an.' : 'Kostenlos. Du bekommst eine Mail, um deine Adresse zu bestätigen.'}</p>
+        ${st.linkError ? `<p class="gate-notice" data-kind="warn">${esc(st.linkError)}</p>` : ''}
+        ${emailField(st.email)}
+        ${
+          login
+            ? pwField({ id: 'gate-pw', label: 'Passwort', autocomplete: 'current-password' })
+            : pwField({ id: 'gate-pw', label: 'Passwort', autocomplete: 'new-password', hint: `Mindestens ${PW_MIN} Zeichen.` }) +
+              pwField({ id: 'gate-pw2', label: 'Passwort wiederholen', autocomplete: 'new-password', toggle: false })
+        }
+        <p class="gate-msg" data-msg role="alert"></p>
+        <button type="submit" class="btn primary gate-submit">${login ? 'Anmelden' : 'Konto erstellen'}</button>
+        ${login ? `<button type="button" class="link gate-forgot" data-act="forgot">Passwort vergessen?</button>` : ''}
+      </form>
+      <p class="gate-net" data-net hidden>Du bist offline. Du brauchst einmal Internet zum Anmelden.</p>
+      <p class="gate-local" data-local hidden></p>`;
+  },
+
+  check: () => `
+    <div class="gate-icon" aria-hidden="true">✉️</div>
+    <h2 id="gate-title">Check deine E-Mails</h2>
+    <p>Wir haben eine Mail an <b class="gate-addr">${esc(st.email)}</b> geschickt. Gib den ${CODE_LENGTH}-stelligen Code daraus ein – oder tipp auf den Link in der Mail.</p>
+    <form class="gate-form" data-form="code" novalidate>
+      <div class="gate-field">
+        <label for="gate-code">Code aus der Mail</label>
+        <input id="gate-code" name="code" class="gate-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="${CODE_LENGTH + 2}" placeholder="${'0'.repeat(CODE_LENGTH)}" required>
+      </div>
+      <p class="gate-msg" data-msg role="alert"></p>
+      <button type="submit" class="btn primary gate-submit">Bestätigen</button>
+    </form>
+    ${st.password ? `<button type="button" class="btn gate-continue" data-act="continue">Schon bestätigt? Weiter</button>` : ''}
+    <div class="gate-links">
+      <button type="button" class="link" data-act="resend">Mail erneut senden</button>
+      <button type="button" class="link" data-act="other">Andere E-Mail verwenden</button>
+    </div>
+    <p class="muted small">Keine Mail da? Schau auch im Spam-Ordner nach.</p>`,
+
+  forgot: () => `
+    <form class="gate-form" data-form="forgot" novalidate>
+      <h2 id="gate-title">Passwort vergessen?</h2>
+      <p class="muted small">Gib deine E-Mail ein. Wir schicken dir einen Link, mit dem du ein neues Passwort festlegst.</p>
+      ${emailField(st.email)}
+      <p class="gate-msg" data-msg role="alert"></p>
+      <button type="submit" class="btn primary gate-submit">Link schicken</button>
+    </form>
+    <div class="gate-links"><button type="button" class="link" data-act="back">Zurück zur Anmeldung</button></div>`,
+
+  newpw: () => `
+    <form class="gate-form" data-form="newpw" novalidate>
+      <h2 id="gate-title">Neues Passwort</h2>
+      <p class="muted small">${st.email ? `Für <b>${esc(st.email)}</b>. ` : ''}Mindestens ${PW_MIN} Zeichen.</p>
+      <input type="email" name="username" autocomplete="username" value="${esc(st.email)}" hidden>
+      ${pwField({ id: 'gate-pw', label: 'Neues Passwort', autocomplete: 'new-password' })}
+      ${pwField({ id: 'gate-pw2', label: 'Passwort wiederholen', autocomplete: 'new-password', toggle: false })}
+      <p class="gate-msg" data-msg role="alert"></p>
+      <button type="submit" class="btn primary gate-submit">Speichern</button>
+    </form>`,
+};
+
+function render(view, { msg = '', kind = 'error', notice = '', focus = false } = {}) {
+  st.view = view;
+  clearInterval(tick);
+  const main = root.querySelector('.gate-main');
+  main.innerHTML = views[view]();
+  main.dataset.view = view;
+  root.dataset.view = view;
+  if (notice) $('.gate-main h2')?.insertAdjacentHTML('afterend', `<p class="gate-notice" data-kind="warn">${esc(notice)}</p>`);
+  if (msg) say(msg, kind);
+  if (view === 'auth') {
+    renderLocalNote();
+    updateNetNote();
+  }
+  if (view === 'check') startResendTicker();
+  if (focus) {
+    const inputs = [...main.querySelectorAll('input:not([hidden])')];
+    const target = inputs.find((i) => !i.value) || inputs[0] || main.querySelector('h2');
+    if (target) {
+      if (target.tagName === 'H2') target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+    }
+  }
+}
+
+function say(text, kind = 'error') {
+  const m = root.querySelector('[data-msg]');
+  if (!m) return;
+  m.textContent = text;
+  m.dataset.kind = kind;
+}
+
+function renderLocalNote() {
+  const p = root.querySelector('[data-local]');
+  if (!p) return;
+  p.hidden = st.localGlyphs === 0;
+  p.textContent = `Deine bereits gezeichneten Buchstaben (${st.localGlyphs} Zeichen auf diesem Gerät) werden in dein Konto übernommen.`;
+}
+
+function updateNetNote() {
+  const p = root && root.querySelector('[data-net]');
+  if (p) p.hidden = navigator.onLine;
+}
+
+function startResendTicker() {
+  const b = root.querySelector('[data-act="resend"]');
+  const upd = () => {
+    const left = Math.ceil((st.resendAt - Date.now()) / 1000);
+    if (!b.isConnected) return clearInterval(tick);
+    b.disabled = left > 0;
+    b.textContent = left > 0 ? `Mail erneut senden (${left} s)` : 'Mail erneut senden';
+    if (left <= 0) clearInterval(tick);
+  };
+  upd();
+  tick = setInterval(upd, 1000);
+}
+
+// Disable the form while a request runs; returns a function that restores it.
+function busy(form, label) {
+  const btns = [...root.querySelectorAll('button')];
+  const was = btns.map((b) => b.disabled);
+  const submit = form && form.querySelector('[type="submit"]');
+  const text = submit && submit.innerHTML;
+  btns.forEach((b) => (b.disabled = true));
+  if (submit) {
+    submit.innerHTML = `${SPINNER}${esc(label)}`;
+    submit.setAttribute('aria-busy', 'true');
+  }
+  if (form) form.setAttribute('aria-busy', 'true');
+  return () => {
+    if (!form || !form.isConnected) return;
+    btns.forEach((b, i) => (b.disabled = was[i]));
+    if (submit) {
+      submit.innerHTML = text;
+      submit.removeAttribute('aria-busy');
+    }
+    form.removeAttribute('aria-busy');
+    if (st.view === 'check') startResendTicker();
+  };
+}
+
+const validEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+
+function invalid(input, text) {
+  say(text, 'error');
+  if (input) {
+    input.setAttribute('aria-invalid', 'true');
+    input.focus();
+  }
+  return true;
+}
+
+// ------------------------------------------------------------------ actions
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('#auth-gate [data-act]');
+  if (!b || b.disabled) return;
+  actions[b.dataset.act]?.(b);
+});
+
+document.addEventListener('submit', (e) => {
+  const form = e.target.closest && e.target.closest('#auth-gate form[data-form]');
+  if (!form) return;
+  e.preventDefault();
+  if (form.getAttribute('aria-busy') === 'true') return;
+  submits[form.dataset.form]?.(form);
+});
+
+document.addEventListener('input', (e) => {
+  const t = e.target;
+  if (!t.closest || !t.closest('#auth-gate')) return;
+  t.removeAttribute('aria-invalid');
+  if (t.id === 'gate-code') {
+    const digits = t.value.replace(/\D/g, '');
+    if (digits !== t.value) t.value = digits;
+    if (digits.length === CODE_LENGTH && e.inputType !== 'deleteContentBackward') t.form.requestSubmit();
+  }
+});
+
+// Arrow keys between the two tabs (ARIA tabs pattern).
+document.addEventListener('keydown', (e) => {
+  const t = e.target;
+  if (!t.matches || !t.matches('#auth-gate [role="tab"]') || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+  e.preventDefault();
+  switchTab(t.dataset.tab === 'login' ? 'signup' : 'login', true);
+});
+
+function switchTab(tab, focusTab = false) {
+  const email = root.querySelector('#gate-email')?.value.trim();
+  if (email != null) st.email = email;
+  st.tab = tab;
+  st.linkError = '';
+  render('auth');
+  if (focusTab) root.querySelector(`#gate-tab-${tab}`).focus();
+  else root.querySelector('#gate-email').focus({ preventScroll: true });
+}
+
+const actions = {
+  tab: (b) => switchTab(b.dataset.tab),
+
+  'toggle-pw': (b) => {
+    const show = b.getAttribute('aria-pressed') !== 'true';
+    b.closest('form').querySelectorAll('input[data-pw]').forEach((i) => (i.type = show ? 'text' : 'password'));
+    b.setAttribute('aria-pressed', String(show));
+    b.setAttribute('aria-label', show ? 'Passwort verbergen' : 'Passwort anzeigen');
+  },
+
+  forgot: () => {
+    st.email = root.querySelector('#gate-email')?.value.trim() || st.email;
+    render('forgot', { focus: true });
+  },
+
+  back: () => {
+    st.email = root.querySelector('#gate-email')?.value.trim() || st.email;
+    st.tab = 'login';
+    render('auth', { focus: true });
+  },
+
+  other: () => {
+    st.email = '';
+    st.password = '';
+    st.tab = 'signup';
+    render('auth', { focus: true });
+  },
+
+  retry: async (b) => {
+    b.disabled = true;
+    render('loading');
+    const ok = await cloud.connect();
+    if (!ok && !st.unlocked) render('offline', { msg: 'Immer noch keine Verbindung. Prüf dein WLAN und probier es nochmal.' });
+  },
+
+  resend: async (b) => {
+    if (Date.now() < st.resendAt) return;
+    const done = busy(null);
+    b.textContent = 'Wird gesendet …';
+    try {
+      await cloud.resendSignup(st.email);
+      st.resendAt = Date.now() + RESEND_COOLDOWN * 1000;
+      say('Neue Mail ist unterwegs – schau auch im Spam-Ordner nach.', 'ok');
+    } catch (err) {
+      const wait = String(err.raw || '').match(/after (\d+) seconds?/i);
+      if (wait) st.resendAt = Date.now() + Number(wait[1]) * 1000;
+      say(err.message, 'error');
+    } finally {
+      done();
+      startResendTicker();
+    }
+  },
+
+  continue: async () => {
+    const done = busy(null);
+    st.interactive = true;
+    try {
+      await cloud.signIn(st.email, st.password);
+      if (!st.unlocked) render('syncing');
+    } catch (err) {
+      st.interactive = false;
+      done();
+      say(
+        err.code === 'email_not_confirmed' || /not confirmed/i.test(err.raw)
+          ? 'Noch nicht bestätigt – tipp zuerst auf den Link in der Mail oder gib den Code ein.'
+          : err.message,
+        'error',
+      );
+    }
+  },
+};
+
+const submits = {
+  async login(form) {
+    const email = form.email.value.trim();
+    const pw = form['gate-pw'].value;
+    if (!validEmail(email)) return invalid(form.email, 'Gib eine gültige E-Mail-Adresse ein.');
+    if (!pw) return invalid(form['gate-pw'], 'Gib dein Passwort ein.');
+    st.email = email;
+    const done = busy(form, 'Anmelden …');
+    say('');
+    st.interactive = true;
+    try {
+      await cloud.signIn(email, pw);
+      if (!st.unlocked) render('syncing');
+    } catch (err) {
+      st.interactive = false;
+      if (err.code === 'email_not_confirmed' || /not confirmed/i.test(err.raw || '')) {
+        st.password = pw;
+        render('check', { notice: 'Dein Konto ist noch nicht bestätigt. Gib den Code aus der Mail ein oder lass dir eine neue schicken.', focus: true });
+        return;
+      }
+      done();
+      say(err.message, 'error');
+    }
+  },
+
+  async signup(form) {
+    const email = form.email.value.trim();
+    const pw = form['gate-pw'].value;
+    const pw2 = form['gate-pw2'].value;
+    if (!validEmail(email)) return invalid(form.email, 'Gib eine gültige E-Mail-Adresse ein.');
+    if (pw.length < PW_MIN) return invalid(form['gate-pw'], `Das Passwort braucht mindestens ${PW_MIN} Zeichen.`);
+    if (pw !== pw2) return invalid(form['gate-pw2'], 'Die beiden Passwörter sind nicht gleich.');
+    st.email = email;
+    const done = busy(form, 'Konto wird erstellt …');
+    say('');
+    st.interactive = true;
+    try {
+      const r = await cloud.signUp(email, pw);
+      if (r.exists) {
+        st.interactive = false;
+        st.tab = 'login';
+        render('auth', { msg: 'Für diese E-Mail gibt es schon ein Konto – melde dich an.', kind: 'error' });
+        root.querySelector('#gate-pw').focus();
+        return;
+      }
+      if (r.session) {
+        // Server confirmed right away (auto-confirm): straight into the app.
+        if (!st.unlocked) render('syncing');
+        return;
+      }
+      st.interactive = false;
+      st.password = pw;
+      st.resendAt = Date.now() + RESEND_COOLDOWN * 1000;
+      render('check', { focus: true });
+    } catch (err) {
+      st.interactive = false;
+      if (cloud.isMailSendError(err)) {
+        st.password = pw;
+        st.resendAt = 0;
+        render('check', { notice: 'Die Bestätigungs-Mail konnte gerade nicht verschickt werden. Tipp gleich auf „Mail erneut senden“.' });
+        return;
+      }
+      done();
+      say(err.message, 'error');
+    }
+  },
+
+  async code(form) {
+    const token = form.code.value.replace(/\D/g, '');
+    if (token.length < CODE_LENGTH) return invalid(form.code, `Der Code hat ${CODE_LENGTH} Ziffern.`);
+    const done = busy(form, 'Wird geprüft …');
+    say('');
+    st.interactive = true;
+    try {
+      await cloud.verifySignupCode(st.email, token);
+      if (!st.unlocked) render('syncing');
+    } catch (err) {
+      st.interactive = false;
+      done();
+      say(err.message, 'error');
+      form.code.select();
+    }
+  },
+
+  async forgot(form) {
+    const email = form.email.value.trim();
+    if (!validEmail(email)) return invalid(form.email, 'Gib eine gültige E-Mail-Adresse ein.');
+    st.email = email;
+    const done = busy(form, 'Wird gesendet …');
+    try {
+      await cloud.sendPasswordReset(email);
+      done();
+      say('Mail ist unterwegs! Öffne den Link darin – am besten auf diesem Gerät.', 'ok');
+    } catch (err) {
+      done();
+      say(err.message, 'error');
+    }
+  },
+
+  async newpw(form) {
+    const pw = form['gate-pw'].value;
+    if (pw.length < PW_MIN) return invalid(form['gate-pw'], `Das Passwort braucht mindestens ${PW_MIN} Zeichen.`);
+    if (pw !== form['gate-pw2'].value) return invalid(form['gate-pw2'], 'Die beiden Passwörter sind nicht gleich.');
+    const done = busy(form, 'Wird gespeichert …');
+    try {
+      await cloud.updatePassword(pw);
+    } catch (err) {
+      done();
+      say(err.message, 'error');
+      return;
+    }
+    toast('Passwort geändert ✓', 'ok');
+    st.recovery = false;
+    cloud.holdSync(false);
+    const user = cloud.getUser();
+    if (user) saveLastUser(user);
+    render('syncing');
+    await Promise.race([cloud.syncNow().catch(() => {}), sleep(SYNC_WAIT)]);
+    unlock({ offline: false });
+  },
+};

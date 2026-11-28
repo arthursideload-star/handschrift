@@ -1,17 +1,19 @@
 // Offline support: the app opens even without internet (e.g. bad school Wi-Fi).
 // Strategy: network first (always the newest version when online), cache only as
 // fallback when offline. Keep VERSION in sync with APP_VERSION in js/main.js.
-const VERSION = 'v12';
+const VERSION = 'v13';
 const CACHE = `handschrift-${VERSION}`;
 const SHELL = [
   './',
   './index.html',
   './css/app.css',
+  './css/auth.css',
   './manifest.webmanifest',
   './icon.svg',
   './icon-180.png',
   './icon-512.png',
   './js/main.js',
+  './js/auth-gate.js',
   './js/charset.js',
   './js/diagrams.js',
   './js/cloud.js',
