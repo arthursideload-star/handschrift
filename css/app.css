@@ -167,6 +167,17 @@ summary::-webkit-details-marker { display: none; }
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; font-weight: 600; word-break: break-all; }
 .warn { background: #fff7e6; border: 1px solid #f0d9a8; color: #6b4a00; padding: 8px 10px; border-radius: 8px; font-size: 13px; }
+.gn-list { list-style: none; padding: 0; margin: 14px 0; display: grid; gap: 10px; }
+.gn-list:empty::before { content: "Noch keine Vorlage geladen."; color: var(--muted); font-size: 14px; }
+.gn-item { border: 1px solid #e4dfd3; border-radius: 12px; padding: 10px 12px; background: #fff; display: grid; gap: 6px; }
+.gn-item.is-default { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.gn-item-head { display: grid; grid-template-columns: minmax(0, 1fr) 130px; gap: 8px; }
+.gn-name { min-height: 40px; padding: 0 10px; border: 1px solid #d6d1c4; border-radius: 10px; font-weight: 600; min-width: 0; }
+.gn-item-meta { font-size: 13px; }
+.gn-item-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.gn-item .warn { margin: 0; }
+.gn-export { display: inline-flex; gap: 8px; }
+.gn-pick { width: auto; max-width: 170px; min-height: 40px; font-size: 14px; }
 code { background: #efece4; padding: 2px 5px; border-radius: 5px; font-size: 12px; word-break: break-all; }
 
 /* ------------------------------------------------------------ toast */
