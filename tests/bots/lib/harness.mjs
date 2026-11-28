@@ -172,6 +172,7 @@ export class BotRun {
    */
   async step(name, fn, opts = {}) {
     const m = this.mark();
+    const issuesBefore = this.issues.length;
     const t = Date.now();
     let err = null;
     let result;
@@ -192,7 +193,7 @@ export class BotRun {
     const row = { bot: this.bot, device: this.deviceKey, step: name, status, error: msgs.join(' ‖ '), shot, ms: Date.now() - t };
     this.steps.push(row);
     if (!ok && opts.issue) this.issue({ ...opts.issue, evidence: opts.issue.evidence || row.error, shot });
-    else if (!ok && !opts.warn) {
+    else if (!ok && !opts.warn && this.issues.length === issuesBefore) {
       this.issue({ key: `auto:${this.bot}:${slug(name)}`, sev: 'P1', title: `Schritt fehlgeschlagen: ${name}`, auto: true, evidence: row.error, shot, repro: [`Bot „${this.bot}“, Schritt „${name}“`] });
     }
     return result;
