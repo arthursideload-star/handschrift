@@ -1,11 +1,10 @@
 // Offline support: the app opens even without internet (e.g. bad school Wi-Fi).
 // Strategy: network first (always the newest version when online), cache only as
 // fallback when offline. Keep VERSION in sync with APP_VERSION in js/main.js.
-const VERSION = 'v12';
+const VERSION = 'v13';
 const CACHE = `handschrift-${VERSION}`;
 const SHELL = [
-  './',
-  './index.html',
+  './', // = index.html (Cloudflare leitet /index.html auf / um, daher nicht separat cachen)
   './css/app.css',
   './manifest.webmanifest',
   './icon.svg',
@@ -61,7 +60,7 @@ self.addEventListener('fetch', (e) => {
       } catch (_) {
         const cached = await cache.match(req, { ignoreSearch: true });
         if (cached) return cached;
-        if (req.mode === 'navigate') return (await cache.match('./index.html')) || Response.error();
+        if (req.mode === 'navigate') return (await cache.match('./')) || Response.error();
         return Response.error();
       }
     }),

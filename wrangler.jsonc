@@ -1,0 +1,12 @@
+// Cloudflare Workers – nur statische Dateien, kein Server-Code, kein Build-Schritt.
+// Deploy: Cloudflare-Dashboard → Workers & Pages → Erstellen → "Repository importieren"
+// (Build-Befehl leer lassen, Deploy-Befehl: npx wrangler deploy).
+// Was NICHT hochgeladen wird, steht in .assetsignore.
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "handschrift",
+  "compatibility_date": "2026-11-28",
+  "assets": {
+    "directory": "."
+  }
+}
