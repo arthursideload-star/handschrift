@@ -7,9 +7,13 @@ import { renderPage, drawStrokes } from './render.js';
 import { bbox } from './geom.js';
 import { buildPdf, pageContent, PT_PER_MM } from './pdf.js';
 import { analyzeTemplate, buildGoodnotes, diagnosticFiles } from './goodnotes.js';
+import { describeGeo } from './gn-paper.js';
+import {
+  TEMPLATE_KINDS, TEMPLATE_LIMIT_BYTES, normalizeStored, toStored, totalBytes, detectKind, suggestName, pickTemplate, fixDefault,
+} from './templates.js';
 import { createEditor } from './editor.js';
 import { startAuthGate } from './auth-gate.js';
-import { debounce, randomSeed, deliverFiles, toast } from './util.js';
+import { debounce, randomSeed, deliverFiles, toast, uuidUpper } from './util.js';
 
 const DEFAULTS = {
   paper: 'liniert',
@@ -31,6 +35,7 @@ const DEFAULTS = {
   script: 'print', // 'print' = Druckschrift, 'cursive' = Schreibschrift
   stripMd: true,
   keepGnBackground: false,
+  gnPick: { write: 'auto', timeline: 'auto', mindmap: 'auto', table: 'auto' }, // GoodNotes template per tab
   // Zeitstrahl / Mindmap
   timelineDir: 'auto',
   timelineOrient: 'quer',
@@ -118,8 +123,7 @@ const hasCursive = () => !!(state.font.cursive && Object.keys(state.font.cursive
 const state = {
   font: { version: 1, glyphs: {} },
   settings: { ...DEFAULTS },
-  gnTemplate: null, // analysed template
-  gnTemplateName: '',
+  templates: [], // GoodNotes templates: { id, name, kind, isDefault, buffer, tpl (analysis) | null, error }
   result: null,
 };
 
@@ -128,7 +132,7 @@ const $ = (id) => document.getElementById(id);
 // ------------------------------------------------------------------ init
 async function init() {
   try {
-    const [font, settings, tpl] = await Promise.all([store.get('font'), store.get('settings'), store.get('gnTemplate')]);
+    const [font, settings, storedTemplates] = await Promise.all([store.get('font'), store.get('settings'), store.get('gnTemplate')]);
     if (font && font.glyphs) state.font = font;
     if (settings) state.settings = { ...DEFAULTS, ...settings };
     state.settings.paper = LEGACY_PAPERS[state.settings.paper] || state.settings.paper;
@@ -141,14 +145,8 @@ async function init() {
     if (!PAPERS[state.settings.paper]) state.settings.paper = DEFAULTS.paper;
     for (const k of DIAGRAM_KINDS) if (!PAPERS[state.settings[`${k}Paper`]]) state.settings[`${k}Paper`] = DEFAULTS[`${k}Paper`];
     if (!PAGE_SIZES[state.settings.pageFormat] && state.settings.pageFormat !== 'vorlage') state.settings.pageFormat = DEFAULTS.pageFormat;
-    if (tpl && tpl.buffer) {
-      try {
-        state.gnTemplate = await analyzeTemplate(tpl.buffer);
-        state.gnTemplateName = tpl.name;
-      } catch (err) {
-        console.warn('Vorlage konnte nicht gelesen werden', err);
-      }
-    }
+    state.settings.gnPick = { ...DEFAULTS.gnPick, ...(state.settings.gnPick || {}) };
+    await loadTemplates(storedTemplates);
   } catch (err) {
     console.warn('Speicher nicht verfügbar', err);
   }
@@ -207,8 +205,8 @@ async function init() {
   $('export-pdf').onclick = () => exportPdf(compute, 'Handschrift').catch(fail);
   $('export-cut').onclick = () => exportCutout(compute, 'Handschrift').catch(fail);
   $('export-gn').onclick = () => exportGoodnotes(writeForTemplate, 'Handschrift').catch(fail);
-  $('gn-template').addEventListener('change', (e) => loadTemplate(e.target.files[0]).catch(fail));
-  $('gn-template-remove').onclick = removeTemplate;
+  $('gn-template').addEventListener('change', (e) => addTemplates([...e.target.files]).catch(fail));
+  initTemplateList();
   $('gn-diag').onclick = () => exportDiagnostics().catch(fail);
   $('font-export').onclick = exportFont;
   $('font-import').addEventListener('change', (e) => importFont(e.target.files[0]).catch(fail));
@@ -217,7 +215,7 @@ async function init() {
   const onResize = debounce(render, 150);
   new ResizeObserver(onResize).observe($('pages'));
   DIAGRAM_KINDS.forEach((k) => new ResizeObserver(onResize).observe(section(k).querySelector('.pages')));
-  renderTemplateInfo();
+  renderTemplateList();
   render();
   store.requestPersistence();
 }
@@ -338,7 +336,13 @@ function buildSettingsUi() {
   $('set-strip').checked = s.stripMd;
   $('set-strip').onchange = (e) => update({ stripMd: e.target.checked });
   $('set-keep-bg').checked = s.keepGnBackground;
-  $('set-keep-bg').onchange = (e) => update({ keepGnBackground: e.target.checked });
+  $('set-keep-bg').onchange = (e) => {
+    update({ keepGnBackground: e.target.checked });
+    renderTemplateList();
+  };
+  document.querySelectorAll('[data-gn-pick]').forEach((sel) => {
+    sel.onchange = () => update({ gnPick: { ...state.settings.gnPick, [sel.dataset.gnPick]: sel.value } });
+  });
   syncSettingsUi();
 }
 
@@ -350,8 +354,9 @@ function syncSettingsUi() {
   document.querySelectorAll('#set-pen button').forEach((b) => b.classList.toggle('on', b.dataset.v === s.penType));
   document.querySelectorAll('#set-width-presets button').forEach((b) => b.classList.toggle('on', Math.abs(Number(b.dataset.v) - s.penWidth) < 0.001));
   const fmt = $('set-format');
-  fmt.querySelector('option[value="vorlage"]').disabled = !state.gnTemplate;
-  if (!state.gnTemplate && s.pageFormat === 'vorlage') s.pageFormat = DEFAULTS.pageFormat;
+  const hasTpl = usableTemplates().length > 0;
+  fmt.querySelector('option[value="vorlage"]').disabled = !hasTpl;
+  if (!hasTpl && s.pageFormat === 'vorlage') s.pageFormat = DEFAULTS.pageFormat;
   fmt.value = s.pageFormat;
   document.querySelectorAll('#set-orient button').forEach((b) => {
     b.classList.toggle('on', b.dataset.v === s.orientation);
@@ -368,6 +373,7 @@ function syncSettingsUi() {
   }
   $('table-header').checked = !!s.tableHeader;
   document.querySelectorAll('#timeline-dir button').forEach((b) => b.classList.toggle('on', b.dataset.v === s.timelineDir));
+  syncTemplatePicks();
 }
 
 const saveSettings = debounce(() => store.set('settings', state.settings).catch(() => {}), 300);
@@ -381,16 +387,20 @@ function update(patch, fast = false) {
 }
 
 // ------------------------------------------------------------------ layout + preview
-function pageSize() {
-  if (state.settings.pageFormat === 'vorlage' && state.gnTemplate) return state.gnTemplate.pageMm;
+function pageSize(item) {
+  if (state.settings.pageFormat === 'vorlage' && item) return item.tpl.pageMm;
   const sz = PAGE_SIZES[state.settings.pageFormat] || PAGE_SIZES.a4;
   return state.settings.orientation === 'quer' ? { w: sz.h, h: sz.w } : { w: sz.w, h: sz.h };
 }
 
 function compute() {
   const s = state.settings;
-  const page = pageSize();
-  const geo = paperGeometry(s.paper, page, s.lineSpacing || 0, s.margin);
+  const item = templateFor('write');
+  const page = pageSize(item);
+  const onTpl = !!item && s.pageFormat === 'vorlage';
+  const paper = paperFor('write', item, onTpl);
+  showPaperSource(paper, item);
+  const geo = paperGeometry(paper, page, s.lineSpacing || 0, s.margin);
   const text = normalizeText($('text').value, { stripMd: s.stripMd });
   const capHeight = geo.spacing * 0.62 * (s.size / 100);
   const res = layoutText(text, state.font, {
@@ -406,9 +416,10 @@ function compute() {
   });
   res.cursive = s.script === 'cursive';
   res.page = page;
-  res.paper = paperOps(s.paper, s.paperColor, page, s.lineSpacing || 0, s.margin);
+  res.paper = paperOps(paper, s.paperColor, page, s.lineSpacing || 0, s.margin);
   res.pen = { type: s.penType, color: s.inkColor, width: clampPenWidth(s.penWidth) };
   res.text = text;
+  res.template = onTpl ? item : null;
   return res;
 }
 
@@ -544,14 +555,15 @@ function writeForTemplate() {
 }
 
 async function exportGoodnotes(computeFn, name) {
-  if (!state.gnTemplate) {
+  if (!usableTemplates().length) {
     showTab('gn');
     toast('Für den radierbaren Export brauchst du einmal eine GoodNotes-Vorlage.');
     return;
   }
   const res = computeFn();
   ensureContent(res);
-  const tpl = state.gnTemplate;
+  if (!res.template) throw new Error('Keine passende GoodNotes-Vorlage gefunden.');
+  const tpl = res.template.tpl;
   const files = [];
   for (let i = 0; i < res.pages.length; i++) {
     let bg = null;
@@ -570,18 +582,20 @@ async function exportGoodnotes(computeFn, name) {
     files.push(new File([blob], `${name}-${stamp()}-${i + 1}.goodnotes`, { type: 'application/octet-stream' }));
   }
   await deliverFiles(files);
+  const which = usableTemplates().length > 1 ? ` mit Vorlage „${res.template.name}“` : '';
   toast(
     files.length > 1
-      ? `${files.length} GoodNotes-Dateien erstellt (eine pro Seite). In GoodNotes über „Importieren“ öffnen.`
-      : 'GoodNotes-Datei erstellt. In GoodNotes über „Importieren“ öffnen.',
+      ? `${files.length} GoodNotes-Dateien erstellt${which} (eine pro Seite). In GoodNotes über „Importieren“ öffnen.`
+      : `GoodNotes-Datei erstellt${which}. In GoodNotes über „Importieren“ öffnen.`,
     'ok',
     6000,
   );
 }
 
 async function exportDiagnostics() {
-  const tpl = state.gnTemplate;
-  if (!tpl) return toast('Erst eine Vorlage laden.');
+  const item = templateFor('write');
+  if (!item) return toast('Erst eine Vorlage laden.');
+  const tpl = item.tpl;
   const res = compute();
   let strokes = res.pages[0] && res.pages[0].strokes.length ? res.pages[0].strokes : null;
   if (!strokes) strokes = [[20, 30, 0.5, 60, 40, 0.5, 100, 30, 0.5], [20, 50, 0.5, 100, 50, 0.5]];
@@ -674,16 +688,18 @@ function initDiagramTab(kind) {
   sec.querySelector('[data-export="gn"]').onclick = () => exportGoodnotes(() => computeDiagram(kind, true), name).catch(fail);
 }
 
-function diagramPage(kind, forTemplate) {
+function diagramPage(kind, item, forTemplate) {
   const s = state.settings;
-  if (state.gnTemplate && (forTemplate || s.pageFormat === 'vorlage')) return state.gnTemplate.pageMm;
+  if (item && (forTemplate || s.pageFormat === 'vorlage')) return item.tpl.pageMm;
   const sz = PAGE_SIZES[s.pageFormat] || PAGE_SIZES.a4;
   return s[`${kind}Orient`] === 'quer' ? { w: sz.h, h: sz.w } : { w: sz.w, h: sz.h };
 }
 
 function computeDiagram(kind, forTemplate = false) {
   const s = state.settings;
-  const page = diagramPage(kind, forTemplate);
+  const item = templateFor(kind);
+  const page = diagramPage(kind, item, forTemplate);
+  const onTpl = !!item && (forTemplate || s.pageFormat === 'vorlage');
   const raw = $(`${kind}-text`).value;
   const o = {
     page,
@@ -713,8 +729,9 @@ function computeDiagram(kind, forTemplate = false) {
   if (!res.pages.length) res.pages = [{ strokes: [] }];
   res.cursive = o.cursive;
   res.page = page;
-  res.paper = paperOps(s[`${kind}Paper`], s.paperColor, page, 0, s.margin);
+  res.paper = paperOps(paperFor(kind, item, onTpl), s.paperColor, page, 0, s.margin);
   res.pen = { type: s.penType, color: s.inkColor, width: clampPenWidth(s.penWidth) };
+  res.template = onTpl ? item : null;
   return res;
 }
 
@@ -728,50 +745,204 @@ function renderDiagram(kind) {
   showMissing(sec.querySelector('.missing'), res);
 }
 
-// ------------------------------------------------------------------ GoodNotes template
-async function loadTemplate(file) {
-  if (!file) return;
-  const buffer = await file.arrayBuffer();
-  const tpl = await analyzeTemplate(buffer);
-  state.gnTemplate = tpl;
-  state.gnTemplateName = file.name;
-  await store.set('gnTemplate', { name: file.name, buffer });
-  $('gn-template').value = '';
-  update({ pageFormat: 'vorlage' });
-  renderTemplateInfo();
-  toast('Vorlage gespeichert. Ab jetzt kannst du radierbar exportieren.', 'ok');
+// ------------------------------------------------------------------ GoodNotes templates
+// Several templates (one per paper). Stored under 'gnTemplate' as { version: 2, items }
+// (see templates.js); the old single template { name, buffer } is migrated on load.
+const TABS = ['write', ...DIAGRAM_KINDS];
+const paperKeyOf = (tab) => (tab === 'write' ? state.settings.paper : state.settings[`${tab}Paper`]);
+const usableTemplates = () => state.templates.filter((t) => t.tpl);
+
+/** Template for an export from this tab: own choice, else matching paper kind, else Standard. */
+function templateFor(tab) {
+  return pickTemplate(usableTemplates(), PAPERS[paperKeyOf(tab)], (state.settings.gnPick || {})[tab]);
 }
 
-async function removeTemplate() {
-  state.gnTemplate = null;
-  state.gnTemplateName = '';
-  await store.del('gnTemplate');
-  update({ pageFormat: 'a4' });
-  renderTemplateInfo();
+// With "Papier der Vorlage behalten" the text sits on the template's own ruling
+// (detected from its paper PDF) – as long as we write on the template's page.
+function paperFor(tab, item, onTemplatePage) {
+  const geo = item && item.tpl.paperGeo;
+  if (state.settings.keepGnBackground && geo && onTemplatePage) return geo;
+  return paperKeyOf(tab);
 }
 
-function renderTemplateInfo() {
-  const el = $('gn-status');
-  const t = state.gnTemplate;
-  $('gn-template-remove').hidden = !t;
-  $('export-gn').classList.toggle('needs-setup', !t);
-  if (!t) {
-    el.innerHTML = '<p class="muted">Noch keine Vorlage geladen.</p>';
-    return;
+function showPaperSource(paper, item) {
+  const el = $('paper-from-tpl');
+  if (!el) return;
+  el.hidden = typeof paper !== 'object';
+  if (!el.hidden) el.textContent = `Papier kommt aus deiner GoodNotes-Vorlage „${item.name}“ (${describeGeo(paper)}), weil „Papier der Vorlage behalten“ an ist.`;
+}
+
+async function analyzeItem(item) {
+  try {
+    item.tpl = await analyzeTemplate(item.buffer);
+    item.error = '';
+  } catch (err) {
+    console.warn('Vorlage konnte nicht gelesen werden', err);
+    item.tpl = null;
+    item.error = err && err.message ? err.message : String(err);
   }
-  const warn = [];
-  if (t.pageCount > 1) warn.push(`Die Vorlage hat ${t.pageCount} Seiten – exportiert wird immer nur Seite 1, die anderen bleiben unverändert drin. Besser: Vorlage mit genau 1 Seite.`);
-  if (!t.sample) warn.push('In der Vorlage ist kein Kugelschreiber-Strich. Das geht meistens trotzdem – wenn GoodNotes die Datei nicht öffnet, mal mit dem Kugelschreiber einen kleinen Strich in die Vorlage und exportiere sie neu.');
-  if (t.otherFormats.length) warn.push('Die Vorlage enthält Füller-/Pinsel-Striche. Die werden beim Export entfernt.');
+  return item;
+}
+
+async function loadTemplates(stored) {
+  const { items, migrated } = normalizeStored(stored);
+  await Promise.all(items.map(analyzeItem));
+  let changed = migrated;
+  for (const it of items) {
+    if (it.kind == null) {
+      it.kind = it.tpl ? detectKind(it.name, it.tpl) : '';
+      changed = true;
+    }
+    if (migrated) it.name = suggestName(it.name, it.kind);
+  }
+  state.templates = items;
+  // Write the list back quietly: the old single template becomes version 2.
+  if (changed) await store.set('gnTemplate', toStored(items), { quiet: true }).catch(() => {});
+}
+
+async function saveTemplates() {
+  fixDefault(state.templates);
+  const value = toStored(state.templates);
+  try {
+    if (value) await store.set('gnTemplate', value);
+    else await store.del('gnTemplate');
+  } catch (err) {
+    fail(new Error('Die Vorlagen konnten auf diesem Gerät nicht gespeichert werden.'));
+  }
+}
+
+async function addTemplates(files) {
+  const added = [];
+  for (const file of files) {
+    try {
+      const buffer = await file.arrayBuffer();
+      if (totalBytes(state.templates) + buffer.byteLength > TEMPLATE_LIMIT_BYTES) {
+        toast(`„${file.name}“ passt nicht mehr: Alle Vorlagen zusammen dürfen höchstens 5,5 MB groß sein (Grenze für die Cloud). Lösch eine Vorlage, die du nicht brauchst.`, 'error', 8000);
+        continue;
+      }
+      const tpl = await analyzeTemplate(buffer);
+      const kind = detectKind(file.name, tpl);
+      const item = {
+        id: uuidUpper(),
+        name: suggestName(file.name, kind, state.templates.map((t) => t.name)),
+        kind,
+        isDefault: !state.templates.length,
+        buffer,
+        tpl,
+        error: '',
+      };
+      state.templates.push(item);
+      added.push(item);
+    } catch (err) {
+      toast(`„${file.name}“: ${err && err.message ? err.message : err}`, 'error', 7000);
+    }
+  }
+  $('gn-template').value = '';
+  if (!added.length) return;
+  await saveTemplates();
+  renderTemplateList();
+  if (state.settings.pageFormat !== 'vorlage') update({ pageFormat: 'vorlage' });
+  else update({});
+  toast(added.length === 1 ? `Vorlage „${added[0].name}“ gespeichert.` : `${added.length} Vorlagen gespeichert.`, 'ok');
+}
+
+function initTemplateList() {
+  const list = $('gn-list');
+  const itemOf = (el) => state.templates.find((t) => t.id === el.closest('[data-id]')?.dataset.id);
+  list.addEventListener('change', (e) => {
+    const item = itemOf(e.target);
+    if (!item) return;
+    if (e.target.classList.contains('gn-name')) {
+      const name = e.target.value.trim().slice(0, 40);
+      if (!name) {
+        e.target.value = item.name;
+        return;
+      }
+      item.name = name;
+    } else if (e.target.classList.contains('gn-kind')) {
+      item.kind = e.target.value;
+    } else return;
+    saveTemplates();
+    renderTemplateList();
+    update({});
+  });
+  list.addEventListener('click', async (e) => {
+    const btn = e.target.closest('button');
+    const item = btn && itemOf(btn);
+    if (!item) return;
+    if (btn.classList.contains('gn-default')) {
+      state.templates.forEach((t) => (t.isDefault = t === item));
+    } else if (btn.classList.contains('gn-del')) {
+      if (!confirm(`Vorlage „${item.name}“ löschen?`)) return;
+      state.templates = state.templates.filter((t) => t !== item);
+      const pick = { ...state.settings.gnPick };
+      for (const k of TABS) if (pick[k] === item.id) pick[k] = 'auto';
+      state.settings.gnPick = pick;
+    } else return;
+    await saveTemplates();
+    renderTemplateList();
+    update(state.templates.length ? {} : { pageFormat: 'a4' });
+  });
+}
+
+function renderTemplateList() {
+  const list = $('gn-list');
+  const has = usableTemplates().length > 0;
+  document.querySelectorAll('#export-gn, [data-export="gn"]').forEach((b) => b.classList.toggle('needs-setup', !has));
   const mm = (v) => Math.round(v);
-  el.innerHTML = `
-    <dl class="kv">
-      <dt>Datei</dt><dd>${escapeHtml(state.gnTemplateName)}</dd>
-      <dt>Seitengröße</dt><dd>${mm(t.pageMm.w)} × ${mm(t.pageMm.h)} mm</dd>
-      <dt>Format-Version</dt><dd>${t.version}</dd>
-      <dt>Muster-Strich</dt><dd>${t.sample ? 'gefunden ✓' : 'keiner'}</dd>
-    </dl>
-    ${warn.map((w) => `<p class="warn">${w}</p>`).join('')}`;
+  const keepBg = state.settings.keepGnBackground;
+  const kindOptions = (sel) =>
+    Object.entries(TEMPLATE_KINDS)
+      .map(([k, v]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${v}</option>`)
+      .join('');
+  list.innerHTML = state.templates
+    .map((t) => {
+      const tpl = t.tpl;
+      const meta = [];
+      const warn = [];
+      if (!tpl) warn.push(`Die Datei kann nicht gelesen werden: ${escapeHtml(t.error || 'unbekannter Fehler')}`);
+      else {
+        meta.push(`${mm(tpl.pageMm.w)} × ${mm(tpl.pageMm.h)} mm`);
+        meta.push(tpl.paperGeo ? `Papier: ${describeGeo(tpl.paperGeo)}` : 'Papier nicht erkannt');
+        meta.push(tpl.sample ? 'Muster-Strich ✓' : 'kein Muster-Strich');
+        if (tpl.pageCount > 1) warn.push(`Hat ${tpl.pageCount} Seiten – benutzt wird nur Seite 1. Besser: Vorlage mit genau 1 Seite.`);
+        if (!tpl.sample) warn.push('Kein Kugelschreiber-Strich drin. Geht meistens trotzdem – öffnet GoodNotes die Datei nicht, mach einen kleinen Strich und exportiere neu.');
+        if (tpl.otherFormats.length) warn.push('Füller-/Pinsel-Striche der Vorlage werden beim Export entfernt.');
+        if (!tpl.pdfAtt) warn.push('Kein Papier-PDF gefunden – das Papier der Vorlage bleibt immer drin.');
+        else if (keepBg && !tpl.paperGeo) warn.push('Linien der Vorlage nicht erkannt – die Schrift liegt evtl. nicht genau auf den Linien.');
+      }
+      return `
+      <li class="gn-item${t.isDefault ? ' is-default' : ''}" data-id="${escapeHtml(t.id)}">
+        <div class="gn-item-head">
+          <input type="text" class="gn-name" value="${escapeHtml(t.name)}" maxlength="40" aria-label="Name der Vorlage" enterkeyhint="done">
+          <select class="gn-kind" aria-label="Papierart">${kindOptions(t.kind || '')}</select>
+        </div>
+        <div class="gn-item-meta muted" title="Format-Version ${tpl ? tpl.version : '–'}">${meta.join(' · ')}</div>
+        <div class="gn-item-actions">
+          <button type="button" class="btn small gn-default"${t.isDefault ? ' disabled' : ''}>${t.isDefault ? '★ Standard' : 'Als Standard'}</button>
+          <button type="button" class="btn small ghost danger gn-del">Löschen</button>
+        </div>
+        ${warn.map((w) => `<p class="warn">${w}</p>`).join('')}
+      </li>`;
+    })
+    .join('');
+}
+
+// The select next to each "GoodNotes radierbar" button (only with 2+ templates).
+function syncTemplatePicks() {
+  const items = usableTemplates();
+  document.querySelectorAll('[data-gn-pick]').forEach((sel) => {
+    const tab = sel.dataset.gnPick;
+    sel.hidden = items.length < 2;
+    if (sel.hidden) return;
+    const auto = pickTemplate(items, PAPERS[paperKeyOf(tab)], 'auto');
+    const choice = state.settings.gnPick[tab];
+    const value = items.some((t) => t.id === choice) ? choice : 'auto';
+    sel.innerHTML =
+      `<option value="auto">Auto: ${escapeHtml(auto.name)}</option>` +
+      items.map((t) => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}${t.isDefault ? ' ★' : ''}</option>`).join('');
+    sel.value = value;
+  });
 }
 
 // ------------------------------------------------------------------ font backup

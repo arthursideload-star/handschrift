@@ -22,11 +22,13 @@ const SHELL = [
   './js/editor.js',
   './js/geom.js',
   './js/goodnotes.js',
+  './js/gn-paper.js',
   './js/layout.js',
   './js/paper.js',
   './js/pdf.js',
   './js/render.js',
   './js/store.js',
+  './js/templates.js',
   './js/util.js',
   './js/zip.js',
 ];

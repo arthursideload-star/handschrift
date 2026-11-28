@@ -12,7 +12,9 @@ Getippten Text in die **eigene Handschrift** umwandeln – als Bild, PDF oder al
    - **Tabelle** – eine Zeile pro Reihe, Zellen mit `|` getrennt (Markdown-Tabellen aus ChatGPT gehen direkt), Kopfzeile doppelt unterstrichen, lange Tabellen gehen mit wiederholter Kopfzeile auf der nächsten Seite weiter.
    - **Nur Schrift** – durchsichtiges, zugeschnittenes Bild ohne Papier zum Einfügen in eine vorhandene Seite.
    - Alles mit den eigenen Buchstaben, Linien und Pfeile von Hand gezeichnet – als Bild, PDF oder radierbar in GoodNotes.
-3. **GoodNotes** – einmal eine leere Notiz aus GoodNotes (mit einem Kugelschreiber-Strich) als `.goodnotes` exportieren und hier laden. Danach erzeugt „GoodNotes radierbar" echte Stiftstriche.
+3. **GoodNotes** – pro Papier einmal eine leere Notiz aus GoodNotes (mit einem Kugelschreiber-Strich) als `.goodnotes` exportieren und hier laden, z. B. „Liniert“, „Kariert“, „Gepunktet“, „Leer“ (mehrere Dateien auf einmal gehen). Die Liste zeigt Name (änderbar), erkanntes Papier und Seitengröße; eine Vorlage ist **Standard**. Beim Export nimmt die App automatisch die Vorlage, die zur gewählten Papiervorlage passt (sonst die Standard-Vorlage); neben „GoodNotes radierbar“ lässt sich auch selbst eine wählen (wird gemerkt).
+   - **Papier der Vorlage behalten** aus: das gewählte Papier der App (liniert, kariert, gepunktet, leer, Cornell) wird als Hintergrund-PDF eingesetzt.
+   - an: das Papier der Vorlage bleibt; die App erkennt dessen Linien/Kästchen/Punkte im PDF und schreibt genau darauf.
 
 Link mit vorausgefülltem Text: `…/#text=Dein%20Text` (der Text bleibt hinter dem `#` und wird nicht an einen Server geschickt).
 
@@ -24,9 +26,14 @@ Link mit vorausgefülltem Text: `…/#text=Dein%20Text` (der Text bleibt hinter 
 - `js/auth-gate.js` – Login-Pflicht: Vollbild-Willkommensseite (Anmelden / Konto erstellen / „Check deine E-Mails“ mit Code / Passwort vergessen / Neues Passwort). Die App (`init()` in `main.js`) startet erst nach dem Anmelden. Wer schon einmal angemeldet war, kommt offline mit den lokalen Daten rein. Danach feuert `document` das Event `handschrift:authed` (`detail: { user, offline, initial }`); wer später lädt, prüft `document.body.dataset.auth === 'unlocked'`.
 - `js/cloud.js` – Supabase: Anmelde-Funktionen, deutsche Fehlermeldungen, Abgleich von Schrift, Einstellungen und GoodNotes-Vorlage (eine Zeile pro Konto, Row Level Security).
 - `js/pdf.js` – eigener Vektor-PDF-Writer.
+- `js/templates.js` – Liste der GoodNotes-Vorlagen: Speicherformat (`gnTemplate` = `{ version: 2, items }`, alte Einzel-Vorlage wird übernommen), Cloud-Format (Spalte `template` = `{ version: 2, items: [{ id, name, kind, isDefault, b64 }] }`, altes `{ name, b64 }` wird weiter gelesen, Grenze 8 MB), Auswahl der passenden Vorlage.
+- `js/gn-paper.js` – erkennt im Papier-PDF einer Vorlage Linien, Kästchen, Punkte, Cornell-Rand oder leeres Papier (kleiner PDF-Leser: Flate, Form-XObjects, Kachelmuster).
+- `js/paper.js` – Papiere und Grundlinien; auf Kästchen/Punkten liegt jede Zeile auf einer Kästchenlinie (kleine Kästchen: jede zweite), der Text beginnt an einer Kästchenspalte.
 - `js/goodnotes.js` – `.goodnotes`-Writer: ZIP + Protobuf-Records, Striche als TPL-Punktbilder in Apple-LZ4-Rahmen. Formatwissen aus eigenen Analysen und dem MIT-lizenzierten Projekt [parser-for-goodnotes](https://github.com/Kaih1825/parser-for-goodnotes).
 
 Lokal starten: `node scripts/dev-server.mjs 4200` → http://localhost:4200
+
+Tests: `node --test tests/unit.test.mjs` (Vorlagen-Liste, Migration, Cloud-Format, Papier-Erkennung, GoodNotes-Export je Papier) und `node tests/e2e.mjs [Screenshot-Ordner]` (Playwright, startet den Dev-Server selbst). Die `.goodnotes`-Testvorlagen baut `tests/fixtures.mjs` – echte GoodNotes-Dateien sind nicht nötig.
 
 Tests für den Login: `node tests/auth.spec.mjs` (Playwright, Supabase wird durch `tests/fake-supabase.js` ersetzt – kein Netz nötig; Screenshots in `tests/screenshots/`).
 

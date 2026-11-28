@@ -4,6 +4,7 @@
 // mirrors 'font', 'settings' and 'gnTemplate' to the user's own cloud row.
 import * as store from './store.js';
 import { toast } from './util.js';
+import { templatesToColumn, templatesFromColumn, templatesSignature } from './templates.js';
 
 // Public project settings. The publishable key is meant to be in the page –
 // Row Level Security in the database makes sure everybody only sees their own row.
@@ -192,32 +193,15 @@ async function readLocal() {
 
 const glyphCount = (font) => (font && font.glyphs ? Object.keys(font.glyphs).length : 0);
 
+// GoodNotes templates: a list { version: 2, items } (old single { name, b64 } is still read).
 async function toColumn(localKey, value) {
   if (localKey !== 'gnTemplate') return value ?? null;
-  if (!value || !value.buffer) return null;
-  return { name: value.name || 'Vorlage.goodnotes', b64: await bufferToBase64(value.buffer) };
+  return templatesToColumn(value);
 }
 
 function fromColumn(localKey, value) {
   if (localKey !== 'gnTemplate') return value ?? null;
-  if (!value || !value.b64) return null;
-  return { name: value.name, buffer: base64ToBuffer(value.b64) };
-}
-
-function bufferToBase64(buffer) {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result).split(',')[1] || '');
-    r.onerror = () => reject(r.error);
-    r.readAsDataURL(new Blob([buffer]));
-  });
-}
-
-function base64ToBuffer(b64) {
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out.buffer;
+  return templatesFromColumn(value);
 }
 
 function mergeFonts(a, b) {
@@ -337,7 +321,7 @@ async function adoptCloud(cloud, local, updatedAt, message) {
   for (const k of Object.keys(KEYS)) if (cloud[k] == null && local[k] != null) dirty[k] = ++meta.seq;
   await saveMeta({ ...meta, userId: user.id, lastSyncedAt: updatedAt, dirty });
   const same = Object.keys(KEYS).every((k) => k === 'gnTemplate' || JSON.stringify(data[k]) === JSON.stringify(local[k]));
-  const sameTpl = (data.gnTemplate?.buffer?.byteLength || 0) === (local.gnTemplate?.buffer?.byteLength || 0);
+  const sameTpl = templatesSignature(data.gnTemplate) === templatesSignature(local.gnTemplate);
   if (same && sameTpl) {
     if (Object.keys(dirty).length) return push();
     return setStatus('ok');

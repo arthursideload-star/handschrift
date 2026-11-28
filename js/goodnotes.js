@@ -14,6 +14,7 @@
 import { readZip, writeZip } from './zip.js';
 import { toQuads } from './geom.js';
 import { uuidUpper, rand32, hexToRgb } from './util.js';
+import { detectPaperFromPdf } from './gn-paper.js';
 
 const utf8 = new TextEncoder();
 const utf8d = new TextDecoder();
@@ -356,6 +357,17 @@ const isPdf = (d) => d && d[0] === 0x25 && d[1] === 0x50 && d[2] === 0x44 && d[3
  * GoodNotes units (f8); page records (type 54 = create, 3 = change paper) point
  * at a paper (f3.f1). The last assignment for our page wins.
  */
+// Readable texts of a paper record (GoodNotes paper names like "… - White"), no ids.
+function paperStrings(fields) {
+  const out = [];
+  for (const y of fields) {
+    if (y.wt !== 2 || !y.val.length || y.val.length > 200) continue;
+    const t = utf8d.decode(y.val);
+    if (/^[\x20-\x7e\u00c0-\u017f]+$/.test(t) && !UUID_RE.test(t)) out.push(t);
+  }
+  return out;
+}
+
 function findPagePaper(eventsBytes, pageUuid) {
   const papers = new Map();
   let chosen = null, chosenAny = null;
@@ -371,7 +383,7 @@ function findPagePaper(eventsBytes, pageUuid) {
         const id = fieldStr(inner, 2), att = fieldStr(inner, 4), size = field(inner, 8);
         const sz = size && size.wt === 2 ? decodeMsg(size.val) : null;
         const w = sz && field(sz, 1), h = sz && field(sz, 2);
-        if (id && att && w && h && w.wt === 5 && h.wt === 5) papers.set(id, { att, w: f32(w.val), h: f32(h.val) });
+        if (id && att && w && h && w.wt === 5 && h.wt === 5) papers.set(id, { att, w: f32(w.val), h: f32(h.val), names: paperStrings(inner) });
       } else if (x.num === 54 || x.num === 3) {
         const ref = field(inner, 3);
         const refMsg = ref && ref.wt === 2 ? decodeMsg(ref.val) : null;
@@ -471,6 +483,8 @@ export async function analyzeTemplate(buffer) {
   if (version == null) version = schema && field(schema, 1) ? Number(field(schema, 1).val) : 24;
 
   const pageMm = { w: ptSize.w / PT_PER_MM, h: ptSize.h / PT_PER_MM };
+  // Which ruling the template's own paper shows (for "Papier der Vorlage behalten").
+  const paperGeo = pdfAtt ? await detectPaperFromPdf(byName.get(pdfAtt.path).data, pageMm) : null;
   return {
     entries,
     pageCount: pages.length,
@@ -481,6 +495,8 @@ export async function analyzeTemplate(buffer) {
     ptSize,
     gnSize: { w: ptSize.w * GN_PER_PT, h: ptSize.h * GN_PER_PT },
     pageMm,
+    paperGeo,
+    paperNames: paper ? paper.names : [],
     deviceId,
     version,
     maxZ: maxZ || 3000000,

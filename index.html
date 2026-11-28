@@ -49,6 +49,7 @@
             <div class="field">
               <label for="set-paper">Papiervorlage</label>
               <select id="set-paper"></select>
+              <p id="paper-from-tpl" class="muted small hint" hidden></p>
             </div>
             <div class="field">
               <span class="label">Papierfarbe</span>
@@ -112,7 +113,10 @@
               <button type="button" id="export-png" class="btn">Bild</button>
               <button type="button" id="export-cut" class="btn" title="Durchsichtiges Bild nur mit der Schrift – zum Einfügen in eine GoodNotes-Seite">Nur Schrift</button>
               <button type="button" id="export-pdf" class="btn">PDF</button>
-              <button type="button" id="export-gn" class="btn primary" title="Als GoodNotes-Datei – jeder Strich radierbar">GoodNotes <small>radierbar</small></button>
+              <span class="gn-export">
+                <select class="gn-pick" data-gn-pick="write" aria-label="GoodNotes-Vorlage für den Export" title="Welche GoodNotes-Vorlage?" hidden></select>
+                <button type="button" id="export-gn" class="btn primary" title="Als GoodNotes-Datei – jeder Strich radierbar">GoodNotes <small>radierbar</small></button>
+              </span>
             </div>
           </div>
           <div id="missing" class="notice" hidden></div>
@@ -181,7 +185,10 @@
               <button type="button" class="btn" data-export="png">Bild</button>
               <button type="button" class="btn" data-export="cut" title="Durchsichtiges Bild nur mit der Schrift – zum Einfügen in eine GoodNotes-Seite">Nur Schrift</button>
               <button type="button" class="btn" data-export="pdf">PDF</button>
-              <button type="button" class="btn primary" data-export="gn" title="Als GoodNotes-Datei – jeder Strich radierbar">GoodNotes <small>radierbar</small></button>
+              <span class="gn-export">
+                <select class="gn-pick" data-gn-pick="timeline" aria-label="GoodNotes-Vorlage für den Export" title="Welche GoodNotes-Vorlage?" hidden></select>
+                <button type="button" class="btn primary" data-export="gn" title="Als GoodNotes-Datei – jeder Strich radierbar">GoodNotes <small>radierbar</small></button>
+              </span>
             </div>
           </div>
           <div class="notice missing" hidden></div>
@@ -239,7 +246,10 @@
               <button type="button" class="btn" data-export="png">Bild</button>
               <button type="button" class="btn" data-export="cut" title="Durchsichtiges Bild nur mit der Schrift – zum Einfügen in eine GoodNotes-Seite">Nur Schrift</button>
               <button type="button" class="btn" data-export="pdf">PDF</button>
-              <button type="button" class="btn primary" data-export="gn" title="Als GoodNotes-Datei – jeder Strich radierbar">GoodNotes <small>radierbar</small></button>
+              <span class="gn-export">
+                <select class="gn-pick" data-gn-pick="mindmap" aria-label="GoodNotes-Vorlage für den Export" title="Welche GoodNotes-Vorlage?" hidden></select>
+                <button type="button" class="btn primary" data-export="gn" title="Als GoodNotes-Datei – jeder Strich radierbar">GoodNotes <small>radierbar</small></button>
+              </span>
             </div>
           </div>
           <div class="notice missing" hidden></div>
@@ -302,7 +312,10 @@
               <button type="button" class="btn" data-export="png">Bild</button>
               <button type="button" class="btn" data-export="cut" title="Durchsichtiges Bild nur mit der Schrift – zum Einfügen in eine GoodNotes-Seite">Nur Schrift</button>
               <button type="button" class="btn" data-export="pdf">PDF</button>
-              <button type="button" class="btn primary" data-export="gn" title="Als GoodNotes-Datei – jeder Strich radierbar">GoodNotes <small>radierbar</small></button>
+              <span class="gn-export">
+                <select class="gn-pick" data-gn-pick="table" aria-label="GoodNotes-Vorlage für den Export" title="Welche GoodNotes-Vorlage?" hidden></select>
+                <button type="button" class="btn primary" data-export="gn" title="Als GoodNotes-Datei – jeder Strich radierbar">GoodNotes <small>radierbar</small></button>
+              </span>
             </div>
           </div>
           <div class="notice missing" hidden></div>
@@ -353,24 +366,25 @@
       <div class="gn-layout">
         <div class="panel">
           <h2>Radierbar in GoodNotes</h2>
-          <p>Damit die Schrift in GoodNotes aus echten Stiftstrichen besteht (radierbar, verschiebbar, Farbe änderbar), braucht die App <b>einmal</b> eine leere Notiz aus deinem GoodNotes als Vorlage:</p>
+          <p>Damit die Schrift in GoodNotes aus echten Stiftstrichen besteht (radierbar, verschiebbar, Farbe änderbar), braucht die App eine leere Notiz aus deinem GoodNotes als <b>Vorlage</b>. Am besten eine pro Papier: „Liniert“, „Kariert“, „Gepunktet“, „Leer“.</p>
           <ol class="steps">
-            <li>In GoodNotes ein <b>neues Notizbuch</b> mit <b>einer</b> Seite anlegen (Papier egal).</li>
-            <li>Mit dem <b>Kugelschreiber</b> irgendwo einen kleinen Strich machen.</li>
-            <li>Notizbuch → <b>Teilen/Exportieren</b> → Format <b>„GoodNotes“</b> → „In Dateien sichern“.</li>
-            <li>Hier die Datei laden:</li>
+            <li>In GoodNotes ein <b>neues Notizbuch</b> mit dem Papier anlegen, z. B. <b>Kariert</b>, und es auch so nennen.</li>
+            <li>Mit dem <b>Kugelschreiber</b> einen kleinen Strich machen.</li>
+            <li>Teilen → Exportieren → Format <b>„GoodNotes“</b> → „In Dateien sichern“.</li>
+            <li>Für jedes weitere Papier wiederholen und hier laden (mehrere Dateien auf einmal gehen):</li>
           </ol>
           <div class="row">
-            <label class="btn primary">Vorlage laden (.goodnotes)<input type="file" id="gn-template" accept=".goodnotes,application/octet-stream" hidden></label>
-            <button type="button" id="gn-template-remove" class="btn ghost" hidden>Vorlage entfernen</button>
+            <label class="btn primary">Vorlage hinzufügen<input type="file" id="gn-template" accept=".goodnotes,application/octet-stream" multiple hidden></label>
           </div>
-          <div id="gn-status"></div>
+          <ul id="gn-list" class="gn-list" aria-label="Deine GoodNotes-Vorlagen"></ul>
+          <p class="muted small">Beim Export nimmt die App automatisch die Vorlage, die zur Papiervorlage passt (Liniert → liniert, Kariert → kariert …), sonst deine <b>Standard</b>-Vorlage. Neben „GoodNotes radierbar“ kannst du auch selbst eine wählen.</p>
           <details class="gn-diag">
             <summary>GoodNotes öffnet die Datei nicht?</summary>
             <p>Erstellt 4 Test-Dateien (A–D). Öffne jede in GoodNotes und merk dir, welche gehen und welche nicht – damit lässt sich der Fehler genau finden.</p>
             <button type="button" id="gn-diag" class="btn">Test-Dateien erstellen</button>
           </details>
           <label class="check"><input type="checkbox" id="set-keep-bg"> Papier der Vorlage behalten (sonst wird die gewählte Lineatur als Hintergrund eingesetzt)</label>
+          <p class="muted small">Behältst du das Papier der Vorlage, schreibt die App auf deren Linien, Kästchen oder Punkte.</p>
         </div>
         <div class="panel">
           <h3>So importierst du</h3>
