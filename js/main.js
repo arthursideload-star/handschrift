@@ -54,7 +54,7 @@ const DEFAULTS = {
 };
 
 // Shown next to the logo so you can see which version is running (keep in sync with sw.js).
-const APP_VERSION = 12;
+const APP_VERSION = 13;
 
 const DIAGRAM_KINDS = ['timeline', 'mindmap', 'table'];
 const DIAGRAM_NAMES = { timeline: 'Zeitstrahl', mindmap: 'Mindmap', table: 'Tabelle' };
