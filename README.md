@@ -13,6 +13,8 @@ Getippten Text in die **eigene Handschrift** umwandeln – als Bild, PDF oder al
    - Alles mit den eigenen Buchstaben, Linien und Pfeile von Hand gezeichnet – als Bild, PDF oder radierbar in GoodNotes.
 3. **GoodNotes** – einmal eine leere Notiz aus GoodNotes (mit einem Kugelschreiber-Strich) als `.goodnotes` exportieren und hier laden. Danach erzeugt „GoodNotes radierbar" echte Stiftstriche.
 
+**Rundgang:** Beim ersten Besuch zeigt ein kurzer, überspringbarer Rundgang (`js/tour.js`, Schritte als Daten-Array `STEPS`) die wichtigsten Stellen. Er merkt sich das Ende in `localStorage` (`handschrift.tourDone`); über „Rundgang starten“ in der Fußzeile lässt er sich wiederholen. Start per `maybeStartTour()` (bei Login-Fenster erst nach dem Ereignis `handschrift:authed`).
+
 Link mit vorausgefülltem Text: `…/#text=Dein%20Text` (der Text bleibt hinter dem `#` und wird nicht an einen Server geschickt).
 
 ## Technik

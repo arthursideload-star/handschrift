@@ -9,6 +9,7 @@ import { buildPdf, pageContent, PT_PER_MM } from './pdf.js';
 import { analyzeTemplate, buildGoodnotes, diagnosticFiles } from './goodnotes.js';
 import { createEditor } from './editor.js';
 import { initCloud } from './cloud.js';
+import { maybeStartTour } from './tour.js';
 import { debounce, randomSeed, deliverFiles, toast } from './util.js';
 
 const DEFAULTS = {
@@ -49,7 +50,7 @@ const DEFAULTS = {
 };
 
 // Shown next to the logo so you can see which version is running (keep in sync with sw.js).
-const APP_VERSION = 12;
+const APP_VERSION = 13;
 
 const DIAGRAM_KINDS = ['timeline', 'mindmap', 'table'];
 const DIAGRAM_NAMES = { timeline: 'Zeitstrahl', mindmap: 'Mindmap', table: 'Tabelle' };
@@ -807,7 +808,7 @@ async function resetFont() {
   state.editor.refresh();
 }
 
-init();
+init().then(() => maybeStartTour());
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   // A new version took over (e.g. the old cache-first worker was replaced): reload once
