@@ -41,6 +41,12 @@ export function writeReport({ runs, meta }) {
   L.push('');
   L.push(`**Ergebnis:** ${steps.length} Schritte – ✅ ${ok} · ❌ ${bad} · ⚠️ ${warn} (Hinweis, kein Fehler). **${list.length} Befunde** (${['P0', 'P1', 'P2'].map((s) => `${s}: ${list.filter((i) => i.sev === s).length}`).join(' · ')}).`);
   L.push('');
+  L.push('## Integrierter Stand');
+  L.push('');
+  L.push('Dieser Lauf gilt dem integrierten Stand (`main`, Version 14): Pflicht-Login mit Vollbild-Gate (`js/auth-gate.js`), GoodNotes-Vorlagenliste (`#gn-list .gn-item`, Auswahl `[data-gn-pick]`), Rundgang (`js/tour.js`), Schrift-Prüfung (`js/fontcheck.js`) und Arbeitsspeicher-Fallback im Speicher (`js/store.js`). Alle Bots außer dem Login-Bot arbeiten über `signedIn()` (tests/login-helper.mjs) als angemeldeter Nutzer, der Rundgang gilt dort als gesehen; Neuling und Login-Bot prüfen Gate und Rundgang selbst.');
+  L.push('');
+  L.push('Gegenüber dem ersten Bericht (Version 12) von den Bots als **behoben bestätigt**: Link mit ungültig kodiertem `#text=` (Seite startet), kaputte „Schrift laden“-Dateien (werden mit Meldung abgelehnt, die alte Schrift bleibt unverändert – das wird jetzt als gewollt geprüft, nicht als Fehler gezählt), beschädigte Daten in IndexedDB (App startet), Handy-Layout „Meine Schrift“ (kein seitliches Scrollen mehr, „›“ erreichbar). Die offenen Punkte stehen in der Bug-Liste unten.');
+  L.push('');
   L.push('## Übersicht Bot × Gerät');
   L.push('');
   const devKeys = Object.keys(DEVICES);

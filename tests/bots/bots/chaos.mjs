@@ -518,32 +518,38 @@ export default async function (run) {
     await p2.goto(run.base, { waitUntil: 'load' });
     await sleep(5000);
     const loop = navs;
+    let loopMsg = '';
     if (loop > 3) {
       run.issue({
         key: 'idb-blocked-reload-loop',
         sev: 'P0',
         title: 'Endlose Neuladeschleife, wenn der Speicher blockiert ist (IndexedDB gesperrt) und im Konto schon Daten liegen',
         evidence: `${loop} Seitenladungen in 5 s (${run.device.label}); die App ist nicht bedienbar`,
-        repro: ['Browser mit gesperrtem Website-Speicher (z. B. Firefox ohne Cookies/Speicher, Safari mit blockiertem Speicher) → IndexedDB wirft SecurityError', 'Anmelden mit einem Konto, in dem schon eine Schrift liegt', 'Die Seite lädt in Dauerschleife neu'],
+        repro: ['Browser mit gesperrtem Website-Speicher (z. B. Firefox ohne Cookies/Speicher) → IndexedDB wirft SecurityError', 'Anmelden mit einem Konto, in dem schon eine Schrift liegt', 'Die Seite lädt in Dauerschleife neu'],
         where: 'js/cloud.js:226–233 writeLocalAndReload() lädt nach „Cloud übernehmen“ neu; js/store.js:21 hält die Sync-Buchführung (meta.userId/lastSyncedAt) nur im Arbeitsspeicher, der beim Neuladen verloren geht → jede Seite sieht wieder „erster Login ohne lokale Schrift“ → adoptCloud (cloud.js:312–329) → wieder Neuladen',
       });
-      await ctx.close();
-      run.page = old;
-      throw new Error(`Neuladeschleife: ${loop} Navigationen in 5 s`);
+      loopMsg = `Neuladeschleife: ${loop} Navigationen in 5 s`;
     }
+    await ctx.close();
     // Fall B: nichts in der Cloud – Zeichnen und Speichern muss im Arbeitsspeicher klappen
-    await p2.evaluate(() => localStorage.removeItem('fake.db'));
-    await p2.reload({ waitUntil: 'load' });
+    const ctxB = await run.browser.newContext({ viewport: run.device.viewport, deviceScaleFactor: run.device.deviceScaleFactor, hasTouch: run.device.hasTouch, isMobile: run.device.isMobile });
+    await signedIn(ctxB, 'bot@example.com');
+    await ctxB.addInitScript(blockIdb);
+    const pB = await ctxB.newPage();
+    run.attach(pB);
+    run.page = pB;
+    await pB.goto(run.base, { waitUntil: 'load' });
     await run.ready();
     const { drawAndSave } = await import('../lib/draw.mjs');
     await run.tab('font');
     const m = run.mark();
-    await drawAndSave(p2, 'a', 0, 'print');
+    await drawAndSave(pB, 'a', 0, 'print');
     await sleep(500);
-    const variants = await p2.locator('#variants .variant').count();
+    const variants = await pB.locator('#variants .variant').count();
     const errs = run.since(m, /Speicher nicht verfügbar/);
-    await ctx.close();
+    await ctxB.close();
     run.page = old;
+    if (loopMsg) throw new Error(loopMsg + (variants ? '; Zeichnen im Arbeitsspeicher geht (ohne Cloud-Daten)' : '; Zeichnen im Arbeitsspeicher geht NICHT'));
     if (!variants || errs.length) {
       run.issue({ key: 'idb-blocked-save', sev: 'P1', title: 'Ohne IndexedDB wirkt „Speichern ✓“ wie kaputt: keine Rückmeldung, Variante erscheint nicht', evidence: `Varianten sichtbar: ${variants}; Fehler: ${errs[0] || '–'}`, repro: ['Seite mit blockiertem Speicher öffnen', 'Meine Schrift → Zeichen zeichnen → „Speichern ✓“'], where: 'js/editor.js saveVariant, js/store.js' });
       throw new Error(`Variante nicht sichtbar (${variants}); ${errs[0] || ''}`);

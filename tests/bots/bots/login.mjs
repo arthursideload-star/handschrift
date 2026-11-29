@@ -26,7 +26,7 @@ export default async function (run) {
     await run.open({ gate: { users: USERS, ...cfg }, local: { 'handschrift.tourDone': '1', ...local }, goto: false });
     if (cdnFail) await run.context.route(CDN, (r) => r.abort('internetdisconnected'));
     await page().goto(new URL(url, run.base).href, { waitUntil: 'load' });
-    await gate().waitFor({ state: 'visible', timeout: 8000 });
+    if (wait !== null) await gate().waitFor({ state: 'visible', timeout: 8000 });
     if (wait) await page().waitForFunction((v) => document.getElementById('auth-gate').dataset.view === v, wait, { timeout: 12000 });
   }
   const tab = (name) => page().getByRole('tab', { name });
