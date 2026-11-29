@@ -4,7 +4,35 @@ import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { DEVICES, SHOT_DIR, DL_DIR, sleep } from './config.mjs';
-import { installFakeSupabase } from './fakesupabase.mjs';
+import { fileURLToPath } from 'node:url';
+
+const CDN = /cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js/;
+const FAKE_SB = readFileSync(fileURLToPath(new URL('../../fake-supabase.js', import.meta.url)), 'utf8');
+
+/**
+ * Fake-Supabase der App-Tests (tests/fake-supabase.js) OHNE gespeicherte Sitzung – das Login-Gate bleibt sichtbar.
+ * cfg → window.__FAKE: { signUp: 'confirm'|'session'|'exists'|'mailfail', users: {mail:{password,unconfirmed}}, code, refreshFails, initialDelay }
+ * local → localStorage-Werte, die einmal pro Tab-Sitzung gesetzt werden.
+ */
+export async function installGateFake(context, cfg = {}, local = {}) {
+  await context.addInitScript(
+    ({ cfg, local }) => {
+      window.__FAKE = cfg;
+      try {
+        if (!sessionStorage.getItem('__botSeeded')) {
+          sessionStorage.setItem('__botSeeded', '1');
+          for (const [k, v] of Object.entries(local)) localStorage.setItem(k, v);
+        }
+      } catch (_) {
+        /* about:blank */
+      }
+    },
+    { cfg, local },
+  );
+  await context.route(CDN, (route) =>
+    route.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: FAKE_SB }),
+  );
+}
 
 const require = createRequire(import.meta.url);
 export const { chromium } = require('playwright');
@@ -45,7 +73,7 @@ export class BotRun {
   }
 
   /** Neuen Browser-Kontext (frisches Profil) + Seite öffnen. */
-  async open({ url = '/', permissions = [], fakeSupabase = false, loggedIn = !fakeSupabase, ignoreHTTPSErrors = false, extra = {}, goto = true, initScripts = [] } = {}) {
+  async open({ url = '/', permissions = [], gate = null, local = {}, tour = false, email = 'bot@example.com', ignoreHTTPSErrors = false, extra = {}, goto = true, initScripts = [] } = {}) {
     const d = this.device;
     this.context = await this.browser.newContext({
       viewport: d.viewport,
@@ -63,9 +91,10 @@ export class BotRun {
     for (const s of initScripts) await this.context.addInitScript(s);
     // Die Bots sprechen nie mit dem echten Supabase-Backend (Konten/Zeilen) – egal ob das Netz offen ist.
     await this.context.route(/\.supabase\.co\//, (route) => route.abort('blockedbyclient'));
-    if (fakeSupabase) await installFakeSupabase(this.context);
-    // Pflicht-Login: alle anderen Bots arbeiten als angemeldeter Test-Nutzer (Rundgang gilt als gesehen).
-    else if (loggedIn) await signedIn(this.context, 'bot@example.com');
+    // Pflicht-Login: Bots arbeiten als angemeldeter Test-Nutzer (Rundgang gilt als gesehen, außer tour:true).
+    // gate:{…} lässt das Login-Gate stehen (frisches Profil ohne Sitzung) und konfiguriert das Fake-Supabase.
+    if (gate) await installGateFake(this.context, gate, local);
+    else await signedIn(this.context, email, { tour });
     this.page = await this.context.newPage();
     this.attach(this.page);
     if (goto) await this.page.goto(new URL(url, this.base).href, { waitUntil: 'load' });
@@ -246,6 +275,33 @@ export class BotRun {
     await this.tapLocator(p.locator(sel));
     await p.waitForFunction((n) => document.getElementById('tab-' + n)?.classList.contains('active'), name);
     await sleep(120);
+  }
+
+  /** GoodNotes-Vorlagen laden (Liste #gn-list .gn-item). files: Pfade oder {name,mimeType,buffer}. */
+  async loadTemplates(files) {
+    const p = this.page;
+    await this.tab('gn');
+    const before = await p.locator('#gn-list .gn-item').count();
+    const list = Array.isArray(files) ? files : [files];
+    await p.locator('#gn-template').setInputFiles(list);
+    await p.waitForFunction((n) => document.querySelectorAll('#gn-list .gn-item').length >= n, before + list.length, { timeout: 10000 });
+    return p.locator('#gn-list .gn-item').count();
+  }
+
+  templateCount() {
+    return this.page.locator('#gn-list .gn-item').count();
+  }
+
+  /** Alle Vorlagen aus der Liste löschen (Papierkorb je Eintrag). */
+  async removeTemplates() {
+    const p = this.page;
+    await this.tab('gn');
+    for (let i = 0; i < 40; i++) {
+      const n = await p.locator('#gn-list .gn-item').count();
+      if (!n) return;
+      await p.locator('#gn-list .gn-item .gn-del').first().click();
+      await p.waitForFunction((k) => document.querySelectorAll('#gn-list .gn-item').length === k - 1, n, { timeout: 5000 });
+    }
   }
 
   /** Alle <details> der aktuellen Ansicht aufklappen (Einstellungsgruppen). */
@@ -447,22 +503,22 @@ export class BotRun {
     return handled;
   }
 
-  /** Falls ein Login-Gate die App blockiert: gefälschtes supabase-js einspielen und anmelden. */
-  async mockLogin(email = 'schueler@example.com', password = 'geheim123') {
+  /** Falls ein Login-Gate die App blockiert: mit dem Fake-Supabase der App-Tests anmelden (Konto existiert dort). */
+  async mockLogin(email = 'bot@example.com', password = 'geheim1234') {
     if (!this._fakeInstalled) {
-      await installFakeSupabase(this.context);
+      await installGateFake(this.context, { users: { [email]: { password } } });
       this._fakeInstalled = true;
       await this.page.reload({ waitUntil: 'load' });
       await sleep(500);
     }
     const p = this.page;
-    const em = p.locator('input[type=email], input[name=email]').filter({ visible: true }).first();
+    await p.getByRole('tab', { name: 'Anmelden' }).click().catch(() => {});
+    const em = p.locator('#gate-email, input[type=email]').filter({ visible: true }).first();
     if (await em.count()) {
       await em.fill(email);
-      await p.locator('input[type=password]').filter({ visible: true }).first().fill(password);
-      const btn = p.locator('button[type=submit], button').filter({ hasText: /^\s*(anmelden|einloggen|login|sign in)/i }).filter({ visible: true }).first();
-      await btn.click({ timeout: 3000 }).catch(() => p.keyboard.press('Enter'));
-      await sleep(600);
+      await p.locator('#gate-pw, input[type=password]').filter({ visible: true }).first().fill(password);
+      await p.locator('#auth-gate button[type=submit]').click().catch(() => p.keyboard.press('Enter'));
+      await p.waitForFunction(() => document.body.dataset.auth === 'unlocked', null, { timeout: 8000 }).catch(() => {});
     }
   }
 

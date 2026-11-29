@@ -26,7 +26,7 @@ const SHARE_MOCK = `
 })();`;
 
 // Von der App absichtlich per console.error + Meldung gemeldete Fehler (abgefangen) – nur für console, nie für uncaught Seitenfehler
-const HANDLED = /Leg zuerst unter|Gib zuerst einen Text|Das ist keine|keine GoodNotes|Keine gültige ZIP|ZIP-Verzeichnis|keine Seite gefunden|JSON|nicht gelesen|Cannot convert|is not iterable|list\.forEach|Cannot read prop|ZIP-Kompression|varint|Unexpected|is not a function|undefined|null/;
+const HANDLED = /brauchbar|Leg zuerst unter|Gib zuerst einen Text|Das ist keine|keine GoodNotes|Keine gültige ZIP|ZIP-Verzeichnis|keine Seite gefunden|JSON|nicht gelesen|Cannot convert|is not iterable|list\.forEach|Cannot read prop|ZIP-Kompression|varint|Unexpected|is not a function|undefined|null/;
 
 async function mark(run) {
   return { n: run.downloads.length, m: run.mark() };
@@ -118,14 +118,13 @@ export default async function (run) {
     }));
     expect(res.xss === undefined, `XSS: window.__xss=${res.xss}`);
     expect(res.imgs === 0, `Eingeschleuste Elemente im Hinweis: ${res.html}`);
-    // Vorlagenname als Angriffsfläche
+    // Vorlagenname als Angriffsfläche (Name steht in der Vorlagenliste)
     const name = '<img src=x onerror=window.__xss=7>.goodnotes';
-    await run.tab('gn');
-    await page().locator('#gn-template').setInputFiles({ name, mimeType: 'application/octet-stream', buffer: goodnotesTemplate() });
-    await page().waitForFunction(() => /Seitengröße/.test(document.getElementById('gn-status')?.textContent || ''), null, { timeout: 8000 });
-    const x2 = await page().evaluate(() => ({ xss: window.__xss, imgs: document.querySelectorAll('#gn-status img').length }));
+    await run.loadTemplates({ name, mimeType: 'application/octet-stream', buffer: goodnotesTemplate() });
+    await sleep(300);
+    const x2 = await page().evaluate(() => ({ xss: window.__xss, imgs: document.querySelectorAll('#gn-list img, #tab-gn img').length }));
     expect(x2.xss === undefined && x2.imgs === 0, `XSS über Dateinamen der Vorlage: ${JSON.stringify(x2)}`);
-    await page().locator('#gn-template-remove').click();
+    await run.removeTemplates();
   });
 
   await run.step('20.000 Zeichen: Vorschau, Export PDF/PNG, UI-Freeze messen', async () => {
@@ -338,9 +337,13 @@ export default async function (run) {
   });
 
   // ---------------------------------------------------------------- kaputte Dateien
-  await run.step('Schrift laden: kaputte/seltsame JSON-Dateien (Ersetzen und Zusammenführen) – Schrift darf nicht beschädigt werden', async () => {
+  await run.step('Schrift laden: kaputte/seltsame JSON-Dateien → ablehnen (alte Schrift bleibt) oder nur brauchbare Buchstaben übernehmen', async () => {
+    // Ablehnung mit Meldung („Das ist keine Handschrift-Datei.“, „keine brauchbaren Buchstaben“) ist gewollt und kein Fehler,
+    // solange die vorhandene Schrift unverändert bleibt und die App danach normal weiterläuft.
     const bad = [];
     const seed = buildFont({ variants: 2, cursive: false, chars: [...'abcdefghij'] });
+    const ACCEPT = new Set(['cursive-null.json']); // enthält eine brauchbare Variante → darf übernommen werden
+    let rejected = 0;
     for (const [name, content] of Object.entries(BROKEN_FONT_JSON)) {
       for (const replace of [true, false]) {
         await run.seedFont(seed);
@@ -352,8 +355,8 @@ export default async function (run) {
         const toast = (await run.toastText()) || { text: '' };
         const font = await run.idbGet('font');
         const okShape = font && typeof font.glyphs === 'object' && font.glyphs !== null && !Array.isArray(font.glyphs);
-        const kept = okShape && Object.keys(font.glyphs).filter((c) => seed.glyphs[c]).length;
         const errs = run.since(m, null, HANDLED);
+        const unchanged = okShape && JSON.stringify(font.glyphs) === JSON.stringify(seed.glyphs);
         // Nach dem Import: Vorschau + Neuladen müssen noch gehen
         await run.tab('write');
         const preview = await page().locator('#pages canvas.page').count();
@@ -362,67 +365,76 @@ export default async function (run) {
         const after = await run.idbGet('font');
         const status = [];
         if (!okShape) status.push(`gespeicherte Schrift defekt (${JSON.stringify(font).slice(0, 60)})`);
-        else if (replace && kept < 10 && !/keine Handschrift|nicht|Fehler|ungültig/i.test(toast.text)) status.push(`Schrift ersetzt (${kept}/10 Zeichen übrig), Meldung: „${toast.text}“`);
+        else if (!ACCEPT.has(name)) {
+          if (!unchanged) status.push(`alte Schrift wurde verändert (Meldung: „${toast.text}“)`);
+          else if (!/keine Handschrift|keine brauchbaren|nicht/i.test(toast.text)) status.push(`Ablehnung ohne verständliche Meldung („${toast.text}“)`);
+          else rejected++;
+        }
         if (!preview) status.push('Vorschau leer nach Import');
         if (!booted) status.push('App startet nach Neuladen nicht mehr');
-        if (errs.length) status.push(errs[0].slice(0, 120));
+        const pageErr = errs.filter((e) => /^Seitenfehler/.test(e));
+        if (pageErr.length) status.push(pageErr[0].slice(0, 140));
         if (!after || typeof after.glyphs !== 'object' || after.glyphs === null) status.push('Schrift nach Neuladen weg/defekt');
         if (status.length) bad.push(`${name} [${replace ? 'ersetzen' : 'zusammenführen'}]: ${status.join(', ')}`);
       }
     }
     run.dialogPolicy = () => true;
+    run.note(`Schrift laden: ${rejected} von ${Object.keys(BROKEN_FONT_JSON).length * 2 - 2} Fehl-Importen mit Meldung abgelehnt, alte Schrift jeweils unverändert`);
     if (bad.length) {
       run.issue({
         key: 'font-import-corrupt',
         sev: 'P0',
         title: 'Eine kaputte „Schrift laden“-Datei kann die gespeicherte Schrift zerstören / die App lahmlegen (Datenverlust)',
         evidence: bad.slice(0, 6).join(' ‖ ') + (bad.length > 6 ? ` … (+${bad.length - 6})` : ''),
-        repro: ['Meine Schrift → „Schrift laden“', 'Datei wählen, deren Inhalt z. B. {"version":1,"glyphs":null} ist (oder glyphs:"abc", oder Varianten mit kaputten Strichen)', '„Vorhandene Buchstaben ersetzen?“ mit OK bestätigen → die Buchstaben sind weg; nach Neuladen startet die Schrift leer bzw. die Vorschau wirft Fehler'],
-        where: 'js/main.js:784–801 importFont(): prüft nur typeof data.glyphs !== \'object\' (null und Arrays gehen durch), prüft weder Varianten noch Strichformat, speichert das Ergebnis sofort mit store.set (main.js:797). Vorher alte Schrift sichern bzw. Struktur streng validieren (glyphs = Objekt, jede Variante {s:[[Zahlen…]]}).',
+        repro: ['Meine Schrift → „Schrift laden“', 'Datei wählen, deren Inhalt z. B. {"version":1,"glyphs":null} ist (oder glyphs:"abc", oder Varianten mit kaputten Strichen)', '„Vorhandene Buchstaben ersetzen?“ mit OK bestätigen → die Buchstaben sind weg oder die App startet nicht mehr'],
+        where: 'js/main.js importFont() / js/fontcheck.js cleanFont()',
       });
       throw new Error(`${bad.length} Problemfälle: ${bad.slice(0, 3).join(' ‖ ')}`);
     }
   }, { ignoreConsole: HANDLED });
 
-  await run.step('GoodNotes-Vorlage laden: kaputte Dateien → Fehlermeldung, kein Absturz, keine gespeicherte Vorlage', async () => {
+  await run.step('GoodNotes-Vorlagen laden: kaputte Dateien → Fehlermeldung, kein Eintrag in der Liste, gültige Vorlagen bleiben', async () => {
     await run.seedFont(buildFont({ variants: 1, cursive: false, chars: [...'abcdefghij'] }));
+    await run.removeTemplates();
     const bad = [];
     for (const [name, buf] of Object.entries(BROKEN_GOODNOTES)) {
       const m = run.mark();
       await run.tab('gn');
+      const n0 = await run.templateCount();
       await page().locator('#gn-template').setInputFiles({ name, mimeType: 'application/octet-stream', buffer: buf });
-      await sleep(500);
-      const status = await page().locator('#gn-status').textContent();
-      const tpl = await run.idbGet('gnTemplate');
+      await sleep(600);
+      const n1 = await run.templateCount();
       const t = await run.toastText();
       const errs = run.since(m, null, HANDLED);
       const problems = [];
-      if (tpl && LAX.has(name)) {
-        run.issue({ key: 'template-lax-validation', sev: 'P2', title: 'Vorlagen-Prüfung ist zu lasch: Eine „.goodnotes“-Datei ohne Seiten-Datei und mit Müll in index.events.pb wird als Vorlage akzeptiert und gespeichert', evidence: `${name} → Status „${status.trim().slice(0, 70)}“`, repro: ['GoodNotes-Reiter → Vorlage laden', 'ZIP wählen, dessen index.notes.pb auf eine nicht vorhandene Seite zeigt', 'Statt Fehlermeldung „Vorlage gespeichert“; erst GoodNotes lehnt später den Export ab'], where: 'js/goodnotes.js:analyzeTemplate (Zeile ~413: byName.get(page.path)?.data || new Uint8Array() – fehlende Seite wird still durch leere Daten ersetzt)' });
-        await page().locator('#gn-template-remove').click();
+      if (n1 > n0 && LAX.has(name)) {
+        run.issue({ key: 'template-lax-validation', sev: 'P2', title: 'Vorlagen-Prüfung ist zu lasch: Eine „.goodnotes“-Datei ohne Seiten-Datei und mit Müll in index.events.pb wird als Vorlage akzeptiert und gespeichert', evidence: `${name} → erscheint in der Vorlagenliste`, repro: ['GoodNotes-Reiter → Vorlage hinzufügen', 'ZIP wählen, dessen index.notes.pb auf eine nicht vorhandene Seite zeigt', 'Statt Fehlermeldung erscheint sie in der Liste; erst GoodNotes lehnt später den Export ab'], where: 'js/goodnotes.js analyzeTemplate (fehlende Seite wird still durch leere Daten ersetzt)' });
+        await page().locator('#gn-list .gn-item .gn-del').last().click();
+        await sleep(200);
         continue;
       }
-      if (tpl) problems.push('kaputte Vorlage wurde gespeichert');
+      if (n1 > n0) problems.push('kaputte Vorlage steht in der Liste');
       if (!t || !/./.test(t.text)) problems.push('keine Fehlermeldung');
-      if (!/Noch keine Vorlage/.test(status)) problems.push(`Status: ${status.trim().slice(0, 60)}`);
       if (errs.length) problems.push(errs[0].slice(0, 120));
       if (problems.length) bad.push(`${name}: ${problems.join(', ')}`);
     }
-    // gültige Vorlage bleibt bestehen, wenn danach eine kaputte geladen wird
-    await page().locator('#gn-template').setInputFiles({ name: 'ok.goodnotes', mimeType: 'application/octet-stream', buffer: goodnotesTemplate() });
-    await page().waitForFunction(() => /Seitengröße/.test(document.getElementById('gn-status').textContent), null, { timeout: 6000 });
-    await page().locator('#gn-template').setInputFiles({ name: 'kaputt.goodnotes', mimeType: 'application/octet-stream', buffer: BROKEN_GOODNOTES['zufallsbytes.goodnotes'] });
-    await sleep(500);
-    const still = await page().locator('#gn-status').textContent();
-    if (!/Seitengröße/.test(still)) bad.push('gültige Vorlage wurde durch kaputte Datei überschrieben');
-    // Export mit der gültigen Vorlage klappt weiterhin
+    // Mehrere Dateien auf einmal, eine davon kaputt: die guten kommen an, die kaputte nicht
+    const n0 = await run.templateCount();
+    await page().locator('#gn-template').setInputFiles([
+      { name: 'Gut-1.goodnotes', mimeType: 'application/octet-stream', buffer: goodnotesTemplate() },
+      { name: 'kaputt.goodnotes', mimeType: 'application/octet-stream', buffer: BROKEN_GOODNOTES['zufallsbytes.goodnotes'] },
+      { name: 'Gut-2.goodnotes', mimeType: 'application/octet-stream', buffer: goodnotesTemplate({ wPt: 419.53, hPt: 595.28 }) },
+    ]);
+    await sleep(1200);
+    const n1 = await run.templateCount();
+    if (n1 - n0 !== 2) bad.push(`3 Dateien (1 kaputt) ergaben ${n1 - n0} neue Einträge statt 2`);
+    // Export mit gültiger Vorlage klappt weiterhin
     await run.tab('write');
     await text().fill('Test');
     const dls = await run.collectDownloads(() => page().locator('#export-gn').click(), { min: 1, timeout: 20000 });
     if (!dls.length) bad.push('Export nach kaputter Datei nicht mehr möglich');
     dls.forEach((d) => run.deleteDownload(d));
-    await run.tab('gn');
-    await page().locator('#gn-template-remove').click();
+    await run.removeTemplates();
     if (bad.length) throw new Error(bad.join(' ‖ '));
   }, { ignoreConsole: HANDLED });
 
@@ -449,7 +461,8 @@ export default async function (run) {
       'font = Zahl': { font: 42 },
       'font ohne glyphs': { font: { version: 1 } },
       'Glyphen kaputt': { font: { version: 1, glyphs: { a: [{ s: 'x' }], b: 'y', c: [null] } } },
-      'Vorlage kaputt': { gnTemplate: { name: 'x.goodnotes', buffer: new Uint8Array([1, 2, 3]).buffer } },
+      'Vorlage kaputt (alt)': { gnTemplate: { name: 'x.goodnotes', buffer: new Uint8Array([1, 2, 3]).buffer } },
+      'Vorlagenliste kaputt': { gnTemplate: { version: 2, items: [{ id: 'x', name: 'x', kind: 'kariert', isDefault: true, buffer: new Uint8Array([1, 2, 3]).buffer }, null, 'text', 5, { id: 'y' }] } },
     };
     for (const [label, kv] of Object.entries(cases)) {
       await page().goto(run.base, { waitUntil: 'load' });
@@ -500,6 +513,8 @@ export default async function (run) {
     await p2.goto(run.base, { waitUntil: 'load' });
     await run.ready();
     const { drawAndSave } = await import('../lib/draw.mjs');
+    const diag = await p2.evaluate(() => ({ auth: document.body.dataset.auth, cls: document.body.className, view: document.getElementById('auth-gate')?.dataset.view, ver: document.getElementById('app-version').textContent, tab: document.querySelector('.tab.active')?.id, hidden: getComputedStyle(document.querySelector('header')).display }));
+    run.note(`Speicher blockiert – Zustand nach Start: ${JSON.stringify(diag)}`);
     await run.tab('font');
     await drawAndSave(p2, 'a', 0, 'print');
     await sleep(500);

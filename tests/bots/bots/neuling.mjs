@@ -147,8 +147,63 @@ function reportAudit(run, tab, a) {
   }
 }
 
+async function tourSteps(run) {
+  const p = run.page;
+  const card = p.locator('.tour-card');
+  await card.waitFor({ state: 'visible', timeout: 6000 });
+  let n = 0;
+  const problems = [];
+  for (let i = 0; i < 12; i++) {
+    n++;
+    const a = await run.audit({ scope: '.tour-card' });
+    if (a.offscreen.length || a.obscured.length) problems.push(`Schritt ${n}: ${JSON.stringify({ o: a.offscreen.slice(0, 1), b: a.obscured.slice(0, 1) })}`);
+    const box = await card.boundingBox();
+    const vp = run.device.viewport;
+    if (box && (box.x < -1 || box.y < -1 || box.x + box.width > vp.width + 1 || box.y + box.height > vp.height + 1)) problems.push(`Schritt ${n}: Karte (${Math.round(box.x)},${Math.round(box.y)} ${Math.round(box.width)}×${Math.round(box.height)}) ragt aus dem Bildschirm`);
+    const next = card.locator('.tour-next');
+    const last = /Los geht/i.test((await next.textContent()) || '');
+    await run.tapLocator(next, { timeout: 4000 });
+    await sleep(250);
+    if (last) break;
+  }
+  await card.waitFor({ state: 'hidden', timeout: 4000 });
+  return { n, problems };
+}
+
 export default async function run(run) {
   const { quick } = run;
+  // Gate: frisches Profil ohne Sitzung – Layout auf diesem Gerät (Funktionen prüft der Login-Bot)
+  await run.step('Login-Gate (nicht angemeldet): sichtbar, passt auf den Bildschirm', async () => {
+    await run.open({ gate: {}, local: { 'handschrift.tourDone': '1' } });
+    await run.page.locator('#auth-gate').waitFor({ state: 'visible', timeout: 8000 });
+    await run.page.waitForFunction(() => document.getElementById('auth-gate').dataset.view === 'auth', null, { timeout: 8000 });
+    const a = await run.audit({ scope: '#auth-gate' });
+    if (a.offscreen.length || a.obscured.length || a.hScroll) throw new Error(`Gate-Layout: ${JSON.stringify({ off: a.offscreen.slice(0, 2), obs: a.obscured.slice(0, 2), h: a.hScroll })}`);
+    await run.close();
+  }, { shot: true });
+
+  // Rundgang beim ersten Besuch nach dem Login
+  await run.step('Rundgang: startet beim ersten Besuch, alle Schritte passen auf den Bildschirm, wird gemerkt, „Rundgang starten“ + Überspringen', async () => {
+    await run.open({ tour: true });
+    await run.ready();
+    const r = await tourSteps(run);
+    run.note(`Rundgang: ${r.n} Schritte`);
+    if (r.problems.length) throw new Error(r.problems.slice(0, 3).join(' ‖ '));
+    expect((await run.page.evaluate(() => localStorage.getItem('handschrift.tourDone'))) === '1', 'Rundgang wird nicht als gesehen gemerkt');
+    await run.page.reload({ waitUntil: 'load' });
+    await run.ready();
+    await sleep(800);
+    expect((await run.page.locator('.tour-card').count()) === 0, 'Rundgang startet nach dem Neuladen erneut');
+    await run.tapLocator(run.page.locator('[data-tour-start]'));
+    await run.page.locator('.tour-card').waitFor({ state: 'visible', timeout: 4000 });
+    await run.tapLocator(run.page.locator('.tour-skip'));
+    await run.page.locator('.tour-card').waitFor({ state: 'hidden', timeout: 4000 });
+    // Rundgang darf die App danach nicht blockieren
+    await run.tab('write');
+    expect(await run.page.locator('#text').isEditable(), 'Text nicht bedienbar nach dem Rundgang');
+    await run.close();
+  }, { shot: true });
+
   // Die App meldet Eingabefehler (leerer Text, keine Schrift) per console.error + Meldung – das ist hier erwartet.
   run.ignoreErrors = /Leg zuerst unter|Gib zuerst einen Text/;
   await run.step('App starten (frisches Profil)', async () => {

@@ -25,11 +25,9 @@ export default async function (run) {
   await run.step('Schrift einspielen (Seeding) + GoodNotes-Vorlage laden', async () => {
     await run.seedFont(buildFont());
     await run.dismissOverlays();
-    const tpl = join(run.dlDir, 'vorlage.goodnotes');
+    const tpl = join(run.dlDir, 'Kariert.goodnotes');
     writeFileSync(tpl, goodnotesTemplate());
-    await run.tab('gn');
-    await page().locator('#gn-template').setInputFiles(tpl);
-    await page().waitForFunction(() => /Seitengröße/.test(document.getElementById('gn-status')?.textContent || ''), null, { timeout: 8000 });
+    await run.loadTemplates(tpl);
     // Beobachtung: Die Vorlage setzt das Papierformat auf „Vorlage“ → Hoch/Quer in den Diagramm-Reitern sind gesperrt
     await run.tab('timeline');
     const locked = await page().locator('#timeline-orient button').first().isDisabled();

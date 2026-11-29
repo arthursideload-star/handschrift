@@ -63,9 +63,14 @@ export default async function (run) {
   run.browser = ownBrowser;
   run.cleanup = () => { https.stop(); ownBrowser.close().catch(() => {}); };
   run.base = https.base;
+  // Fake-Supabase (signedIn) wird nur geliefert, solange wir „online“ sind; offline bricht der CDN-Zugriff ab wie im echten Leben.
+  let netDown = false;
+  const CDN = /cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js/;
+  const hookCdn = () => run.context.route(CDN, (r) => (netDown ? r.abort('internetdisconnected') : r.fallback()));
 
   await run.step('Erster Besuch (online): Service Worker wird registriert und füllt den Cache', async () => {
     await run.open();
+    await hookCdn();
     await run.ready();
     await run.dismissOverlays();
     const reg = await page().evaluate(async () => {
@@ -116,9 +121,11 @@ export default async function (run) {
   }, { warn: true });
 
   await run.step('Offline (context.setOffline): Neuladen → App öffnet aus dem Cache', async () => {
+    netDown = true;
     await run.context.setOffline(true);
     await page().reload({ waitUntil: 'load', timeout: 20000 });
     await run.ready();
+    await page().waitForSelector('#offline-banner:not([hidden])', { timeout: 8000 }).catch(() => { throw new Error('Kein „Offline“-Hinweisband, obwohl das Netz weg ist'); });
     const title = await page().title();
     expect(/Handschrift/.test(title), `Titel „${title}“`);
     expect(await page().locator('.tabs button').count() === 6, 'Reiter fehlen');
@@ -181,23 +188,27 @@ export default async function (run) {
     if (bad.length) throw new Error(bad.join(' ‖ '));
   }, { ignoreErrors: /jsdelivr|Cloud nicht erreichbar|net::ERR/ });
 
-  await run.step('Offline: „Anmelden“ zeigt freundliche Meldung', async () => {
+  await run.step('Offline: Konto-Dialog zeigt E-Mail, „Jetzt abgleichen“ ist gesperrt, Hinweisband sichtbar', async () => {
     await run.tapLocator(page().locator('#account-btn'));
-    const t = await run.waitToast(/Cloud|Verbindung|nicht eingerichtet/, 4000);
-    expect(t, 'keine Meldung');
-    expect((await page().locator('dialog[open]').count()) === 0, 'Dialog öffnet offline');
-  }, { ignoreErrors: /jsdelivr|Cloud nicht erreichbar|net::ERR/ });
+    const dlg = page().locator('dialog[open]');
+    await dlg.waitFor({ state: 'visible', timeout: 4000 });
+    expect(/bot@example\.com/.test(await dlg.textContent()), 'E-Mail fehlt im Konto-Dialog');
+    expect(await dlg.locator('[data-act="sync"]').isDisabled(), '„Jetzt abgleichen“ ist offline nicht gesperrt');
+    await dlg.locator('[data-act="close"]').click();
+    expect(/Offline/.test(await page().locator('#offline-banner').textContent()), 'Hinweisband ohne „Offline“');
+  }, { ignoreErrors: /jsdelivr|Cloud nicht erreichbar|net::ERR|dynamically imported/ });
 
   await run.step('Server komplett weg (Verbindung bricht ab, nicht nur „offline“): App startet aus dem Cache', async () => {
     await run.context.setOffline(false);
-    https.setDown(true);
+    https.setDown(true); // Server weg; CDN bleibt „down“ (netDown)
     await page().goto(new URL('/', run.base).href, { waitUntil: 'load', timeout: 20000 });
     await run.ready();
     expect((await page().locator('#text').inputValue()).length > 0, 'Text weg');
     https.setDown(false);
   }, { ignoreErrors: /jsdelivr|Cloud nicht erreichbar|net::ERR|Failed to load/ });
 
-  await run.step('Wieder online: normale Nutzung, kein hängengebliebener Zustand', async () => {
+  await run.step('Wieder online: normale Nutzung, Hinweisband verschwindet', async () => {
+    netDown = false;
     await run.context.setOffline(false);
     await page().reload({ waitUntil: 'load' });
     await run.ready();
@@ -205,5 +216,6 @@ export default async function (run) {
     await page().locator('#text').fill('Wieder online');
     await settleRender(page(), 400);
     expect((await page().locator('#pages canvas.page').count()) >= 1, 'keine Vorschau');
+    await page().waitForFunction(() => { const b = document.getElementById('offline-banner'); return !b || b.hidden; }, null, { timeout: 8000 }).catch(() => { throw new Error('Offline-Hinweisband bleibt nach Rückkehr des Netzes stehen'); });
   }, { ignoreErrors: /jsdelivr|Cloud nicht erreichbar|net::ERR/ });
 }

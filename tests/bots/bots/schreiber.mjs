@@ -115,13 +115,14 @@ export default async function (run) {
   }, { shot: true });
 
   // GoodNotes-Vorlage laden (synthetisch)
-  const tplPath = join(run.dlDir, 'vorlage.goodnotes');
+  const tplPath = join(run.dlDir, 'Liniert.goodnotes');
   writeFileSync(tplPath, goodnotesTemplate());
-  await run.step('GoodNotes-Vorlage laden', async () => {
-    await run.tab('gn');
-    await page().locator('#gn-template').setInputFiles(tplPath);
-    await page().waitForFunction(() => /Seitengröße/.test(document.getElementById('gn-status')?.textContent || ''), null, { timeout: 8000 });
-    await run.waitToast(/Vorlage gespeichert/);
+  await run.step('GoodNotes-Vorlage laden (Liste „Deine GoodNotes-Vorlagen“)', async () => {
+    const n = await run.loadTemplates(tplPath);
+    expect(n === 1, `${n} Einträge in der Vorlagenliste statt 1`);
+    const item = page().locator('#gn-list .gn-item').first();
+    expect(await item.locator('.gn-name').inputValue() !== '', 'Vorlage ohne Namen');
+    expect(await item.evaluate((e) => e.classList.contains('is-default')), 'einzige Vorlage ist nicht Standard');
   }, { shot: true });
 
   // ------------------------------------------------------------ 5. Export-Matrix
@@ -262,6 +263,48 @@ export default async function (run) {
       throw new Error(gnErrors.slice(0, 3).join(' ‖ '));
     }
   });
+
+  await run.step('Mehrere GoodNotes-Vorlagen: Liste, Art-Erkennung, automatische Wahl nach Papier, Auswahl neben „GoodNotes“', async () => {
+    const A5 = join(run.dlDir, 'Kariert.goodnotes');
+    const STD = join(run.dlDir, 'Gepunktet.goodnotes');
+    writeFileSync(A5, goodnotesTemplate({ wPt: 419.53, hPt: 595.28 }));
+    writeFileSync(STD, goodnotesTemplate({ wPt: 595.28, hPt: 793.7 }));
+    const n = await run.loadTemplates([A5, STD]);
+    expect(n === 3, `${n} Vorlagen statt 3`);
+    const kinds = await page().locator('#gn-list .gn-kind').evaluateAll((els) => els.map((e) => e.value));
+    expect(kinds.includes('kariert') && kinds.includes('gepunktet') && kinds.includes('liniert'), `Art nach Dateiname nicht erkannt: ${kinds.join(',')}`);
+    const defaults = await page().locator('#gn-list .gn-item.is-default').count();
+    expect(defaults === 1, `${defaults} Standard-Vorlagen statt genau 1`);
+    await run.tab('write');
+    await run.expandAll();
+    const pick = page().locator('[data-gn-pick="write"]');
+    expect(await pick.isVisible(), 'Vorlagen-Auswahl neben „GoodNotes“ fehlt bei mehreren Vorlagen');
+    const mm = async (opt) => {
+      if (opt) await pick.selectOption({ label: opt });
+      const dls = await run.collectDownloads(() => page().locator('#export-gn').click(), { min: 1, timeout: 30000 });
+      const r = await checkGoodnotes(readFileSync(dls[0].path), { minStrokes: 20 });
+      dls.forEach((d) => run.deleteDownload(d));
+      if (!r.ok) throw new Error(r.errors.join('; '));
+      return r.info.mediaBox && [Math.round((r.info.mediaBox.w * 25.4) / 72), Math.round((r.info.mediaBox.h * 25.4) / 72)];
+    };
+    const bad = [];
+    await page().locator('#set-paper').selectOption('kariert');
+    await pick.selectOption('auto').catch(() => {});
+    const auto = await mm();
+    if (!auto || Math.abs(auto[0] - 148) > 2) bad.push(`automatisch zu „Kariert“ → Seite ${auto && auto.join('×')} mm statt A5 148×210`);
+    const labels = await pick.locator('option').allTextContents();
+    const dots = labels.find((l) => /Gepunktet/i.test(l));
+    if (!dots) bad.push(`Auswahl ohne „Gepunktet“: ${labels.join(' | ')}`);
+    else {
+      const d = await mm(dots);
+      if (!d || Math.abs(d[1] - 280) > 2) bad.push(`manuell „Gepunktet“ → Seite ${d && d.join('×')} mm statt 210×280`);
+    }
+    await pick.selectOption('auto').catch(() => {});
+    await page().locator('#set-paper').selectOption('liniert');
+    const lin = await mm();
+    if (!lin || Math.abs(lin[0] - 210) > 2 || Math.abs(lin[1] - 297) > 2) bad.push(`automatisch zu „Liniert“ → Seite ${lin && lin.join('×')} mm statt A4`);
+    if (bad.length) throw new Error(bad.join(' ‖ '));
+  }, { shot: true });
 
   await run.step('Nach GoodNotes-Export: Papierformat bleibt „Vorlage“, Hoch/Quer gesperrt (Beobachtung)', async () => {
     await run.tab('write');
