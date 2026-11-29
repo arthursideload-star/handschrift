@@ -13,6 +13,7 @@ import {
 } from './templates.js';
 import { createEditor } from './editor.js';
 import { startAuthGate } from './auth-gate.js';
+import { cleanFont } from './fontcheck.js';
 import './tour.js'; // first-visit tour, starts on 'handschrift:authed'
 import { debounce, randomSeed, deliverFiles, toast, uuidUpper } from './util.js';
 
@@ -55,7 +56,7 @@ const DEFAULTS = {
 };
 
 // Shown next to the logo so you can see which version is running (keep in sync with sw.js).
-const APP_VERSION = 13;
+const APP_VERSION = 14;
 
 const DIAGRAM_KINDS = ['timeline', 'mindmap', 'table'];
 const DIAGRAM_NAMES = { timeline: 'Zeitstrahl', mindmap: 'Mindmap', table: 'Tabelle' };
@@ -134,7 +135,9 @@ const $ = (id) => document.getElementById(id);
 async function init() {
   try {
     const [font, settings, storedTemplates] = await Promise.all([store.get('font'), store.get('settings'), store.get('gnTemplate')]);
-    if (font && font.glyphs) state.font = font;
+    const checked = cleanFont(font);
+    if (checked.valid) state.font = checked.font;
+    if (checked.dropped) console.warn(`Schrift: ${checked.dropped} beschädigte Varianten übersprungen`);
     if (settings) state.settings = { ...DEFAULTS, ...settings };
     state.settings.paper = LEGACY_PAPERS[state.settings.paper] || state.settings.paper;
     // Settings saved before the GoodNotes thickness presets: the old default 0.45 mm looked too fat.
@@ -159,7 +162,11 @@ async function init() {
 
   const editor = createEditor({
     getFont: editorFont,
-    saveFont: () => store.set('font', state.font),
+    saveFont: () =>
+      store.set('font', state.font).catch((err) => {
+        console.warn('Speichern fehlgeschlagen', err);
+        toast('Konnte nicht auf dem Gerät speichern (privater Modus?). Die Variante gilt bis zum Neuladen.', 'error', 6000);
+      }),
     onChange: () => scheduleRender(),
   });
   state.editor = editor;
@@ -244,7 +251,21 @@ function showTab(name) {
 function readIncomingText() {
   let incoming = null;
   const h = location.hash;
-  if (h.startsWith('#text=')) incoming = decodeURIComponent(h.slice(6).replace(/\+/g, ' '));
+  if (h.startsWith('#text=')) {
+    const raw = h.slice(6).replace(/\+/g, ' ');
+    try {
+      incoming = decodeURIComponent(raw);
+    } catch (_) {
+      // e.g. "#text=50% Rabatt" – a literal % is not valid percent-encoding: decode what we can
+      incoming = raw.replace(/(%[0-9a-f]{2})+/gi, (m) => {
+        try {
+          return decodeURIComponent(m);
+        } catch (_) {
+          return m;
+        }
+      });
+    }
+  }
   const q = new URLSearchParams(location.search).get('text');
   if (q) incoming = q;
   if (incoming != null) {
@@ -427,8 +448,13 @@ function compute() {
 const scheduleRender = debounce(() => render(), 90);
 
 function render() {
-  if ($('tab-write').classList.contains('active')) return renderWrite();
-  for (const k of DIAGRAM_KINDS) if (section(k).classList.contains('active')) return renderDiagram(k);
+  try {
+    if ($('tab-write').classList.contains('active')) return renderWrite();
+    for (const k of DIAGRAM_KINDS) if (section(k).classList.contains('active')) return renderDiagram(k);
+  } catch (err) {
+    console.error('Vorschau fehlgeschlagen', err);
+    toast('Die Vorschau konnte nicht gezeichnet werden. Prüf deine Buchstaben unter „Meine Schrift“.', 'error', 6000);
+  }
 }
 
 function renderWrite() {
@@ -550,7 +576,7 @@ async function exportPdf(computeFn, name) {
 function writeForTemplate() {
   if (state.settings.pageFormat !== 'vorlage') {
     update({ pageFormat: 'vorlage' });
-    toast('Seitenformat an deine GoodNotes-Vorlage angepasst.');
+    toast('Seitenformat an deine GoodNotes-Vorlage angepasst – für Bild/PDF kannst du es links wieder umstellen.');
   }
   return compute();
 }
@@ -954,21 +980,28 @@ function exportFont() {
 
 async function importFont(file) {
   if (!file) return;
-  const data = JSON.parse(await file.text());
-  if (!data || typeof data.glyphs !== 'object') throw new Error('Das ist keine Handschrift-Datei.');
+  $('font-import').value = '';
+  let data;
+  try {
+    data = JSON.parse(await file.text());
+  } catch (_) {
+    throw new Error('Das ist keine Handschrift-Datei.');
+  }
+  const { font, kept, dropped, valid } = cleanFont(data);
+  if (!valid) throw new Error('Das ist keine Handschrift-Datei.');
+  if (!kept) throw new Error('In der Datei sind keine brauchbaren Buchstaben.');
   const replace = confirm('Vorhandene Buchstaben ersetzen? (Abbrechen = zusammenführen)');
+  // Keep the previous letters once, in case the file was not what the user expected.
+  await store.set('fontBackup', state.font, { quiet: true }).catch(() => {});
   if (replace) {
-    state.font = { version: 1, glyphs: data.glyphs };
-    if (data.cursive && data.cursive.glyphs) state.font.cursive = { glyphs: data.cursive.glyphs };
+    state.font = font;
   } else {
-    for (const [ch, list] of Object.entries(data.glyphs)) (state.font.glyphs[ch] ||= []).push(...list);
-    const cg = (data.cursive && data.cursive.glyphs) || {};
-    for (const [ch, list] of Object.entries(cg)) ((state.font.cursive ||= { glyphs: {} }).glyphs[ch] ||= []).push(...list);
+    for (const [ch, list] of Object.entries(font.glyphs)) (state.font.glyphs[ch] ||= []).push(...list);
+    for (const [ch, list] of Object.entries((font.cursive && font.cursive.glyphs) || {})) ((state.font.cursive ||= { glyphs: {} }).glyphs[ch] ||= []).push(...list);
   }
   await store.set('font', state.font);
-  $('font-import').value = '';
   state.editor.refresh();
-  toast('Schrift geladen.', 'ok');
+  toast(dropped ? `Schrift geladen – ${dropped} beschädigte Varianten übersprungen.` : 'Schrift geladen.', 'ok');
 }
 
 async function resetFont() {

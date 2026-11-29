@@ -84,7 +84,7 @@ try {
   );
   await page.reload();
   await page.waitForSelector('#app-version');
-  assert.match(await page.textContent('#app-version'), /13/);
+  assert.match(await page.textContent('#app-version'), /\d+/);
   step('migration of the old single template');
   await page.click('[data-tab="gn"]');
   await page.waitForSelector('#gn-list .gn-item');

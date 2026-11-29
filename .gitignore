@@ -7,3 +7,9 @@ tests/screenshots/
 
 # Screenshots aus tests/tour.spec.mjs
 tests/shots/
+
+# QA-Bots
+tests/bots/screenshots/
+tests/bots/downloads/
+tests/bots/.cache/
+tests/bots/results.json
