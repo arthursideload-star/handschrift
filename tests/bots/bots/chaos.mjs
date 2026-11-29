@@ -500,39 +500,53 @@ export default async function (run) {
     expect(await page().locator('#missing').isVisible(), 'Hinweis „noch keine Buchstaben“ fehlt nach Löschen');
   });
 
-  await run.step('Speicher blockiert (IndexedDB nicht verfügbar, z. B. privater Modus): Zeichnen + Speichern', async () => {
-    const ctx2 = page().context();
-    const p2 = await ctx2.newPage();
+  await run.step('Speicher blockiert (IndexedDB nicht verfügbar, z. B. privater Modus): kein Neuladen-Schleife, Zeichnen + Speichern geht im Arbeitsspeicher', async () => {
+    const cloudRow = { font: buildFont({ variants: 1, cursive: false, chars: [...'abc'] }), settings: null, template: null, updated_at: '2020-01-01T00:00:00Z' };
+    const blockIdb = () => Object.defineProperty(window, 'indexedDB', { get() { throw new DOMException('The operation is insecure.', 'SecurityError'); }, configurable: true });
+    const ctx = await run.browser.newContext({ viewport: run.device.viewport, deviceScaleFactor: run.device.deviceScaleFactor, hasTouch: run.device.hasTouch, isMobile: run.device.isMobile });
+    const { signedIn } = await import('../../login-helper.mjs');
+    await signedIn(ctx, 'bot@example.com');
+    await ctx.addInitScript(blockIdb);
+    const p2 = await ctx.newPage();
     run.attach(p2);
     const old = run.page;
     run.page = p2;
-    await p2.addInitScript(() => {
-      Object.defineProperty(window, 'indexedDB', { get() { throw new DOMException('The operation is insecure.', 'SecurityError'); }, configurable: true });
-    });
-    const m = run.mark();
+    let navs = 0;
+    p2.on('framenavigated', (f) => { if (f === p2.mainFrame()) navs++; });
+    // Fall A: Konto hat schon Daten in der Cloud (typisch: zweites Gerät mit gesperrtem Speicher)
+    await p2.addInitScript((row) => { try { if (!localStorage.getItem('fake.db')) localStorage.setItem('fake.db', JSON.stringify({ 'u-bot@example.com': row })); } catch (_) {} }, cloudRow);
     await p2.goto(run.base, { waitUntil: 'load' });
+    await sleep(5000);
+    const loop = navs;
+    if (loop > 3) {
+      run.issue({
+        key: 'idb-blocked-reload-loop',
+        sev: 'P0',
+        title: 'Endlose Neuladeschleife, wenn der Speicher blockiert ist (IndexedDB gesperrt) und im Konto schon Daten liegen',
+        evidence: `${loop} Seitenladungen in 5 s (${run.device.label}); die App ist nicht bedienbar`,
+        repro: ['Browser mit gesperrtem Website-Speicher (z. B. Firefox ohne Cookies/Speicher, Safari mit blockiertem Speicher) → IndexedDB wirft SecurityError', 'Anmelden mit einem Konto, in dem schon eine Schrift liegt', 'Die Seite lädt in Dauerschleife neu'],
+        where: 'js/cloud.js:226–233 writeLocalAndReload() lädt nach „Cloud übernehmen“ neu; js/store.js:21 hält die Sync-Buchführung (meta.userId/lastSyncedAt) nur im Arbeitsspeicher, der beim Neuladen verloren geht → jede Seite sieht wieder „erster Login ohne lokale Schrift“ → adoptCloud (cloud.js:312–329) → wieder Neuladen',
+      });
+      await ctx.close();
+      run.page = old;
+      throw new Error(`Neuladeschleife: ${loop} Navigationen in 5 s`);
+    }
+    // Fall B: nichts in der Cloud – Zeichnen und Speichern muss im Arbeitsspeicher klappen
+    await p2.evaluate(() => localStorage.removeItem('fake.db'));
+    await p2.reload({ waitUntil: 'load' });
     await run.ready();
     const { drawAndSave } = await import('../lib/draw.mjs');
-    const diag = await p2.evaluate(() => ({ auth: document.body.dataset.auth, cls: document.body.className, view: document.getElementById('auth-gate')?.dataset.view, ver: document.getElementById('app-version').textContent, tab: document.querySelector('.tab.active')?.id, hidden: getComputedStyle(document.querySelector('header')).display }));
-    run.note(`Speicher blockiert – Zustand nach Start: ${JSON.stringify(diag)}`);
     await run.tab('font');
+    const m = run.mark();
     await drawAndSave(p2, 'a', 0, 'print');
     await sleep(500);
     const variants = await p2.locator('#variants .variant').count();
-    const charDone = await p2.locator('#charset .char i').count();
     const errs = run.since(m, /Speicher nicht verfügbar/);
-    await p2.close();
+    await ctx.close();
     run.page = old;
     if (!variants || errs.length) {
-      run.issue({
-        key: 'idb-blocked-save',
-        sev: 'P1',
-        title: 'Ohne IndexedDB (Privatmodus/blockierter Speicher) wirkt „Speichern ✓“ wie kaputt: keine Rückmeldung, Variante erscheint nicht',
-        evidence: `Varianten sichtbar: ${variants}, Zeichen mit Zähler: ${charDone}; Fehler: ${errs[0] || '–'}`,
-        repro: ['Seite mit blockiertem Speicher öffnen (Safari „Privat“, Firefox mit deaktiviertem Speicher)', 'Meine Schrift → Zeichen zeichnen → „Speichern ✓“', 'Nichts passiert; in der Konsole steht ein nicht abgefangener Fehler'],
-        where: 'js/editor.js:saveVariant (await saveFont() wirft → renderVariants/renderCharset/onChange laufen nicht), js/store.js:db() (kein Fallback); main.js:163 saveFont: () => store.set(…) ohne catch',
-      });
+      run.issue({ key: 'idb-blocked-save', sev: 'P1', title: 'Ohne IndexedDB wirkt „Speichern ✓“ wie kaputt: keine Rückmeldung, Variante erscheint nicht', evidence: `Varianten sichtbar: ${variants}; Fehler: ${errs[0] || '–'}`, repro: ['Seite mit blockiertem Speicher öffnen', 'Meine Schrift → Zeichen zeichnen → „Speichern ✓“'], where: 'js/editor.js saveVariant, js/store.js' });
       throw new Error(`Variante nicht sichtbar (${variants}); ${errs[0] || ''}`);
     }
-  });
+  }, { ignoreErrors: /Speicher nicht verfügbar/, ignoreConsole: /Speicher nicht verfügbar/ });
 }
