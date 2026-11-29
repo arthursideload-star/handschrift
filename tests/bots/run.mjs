@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Bot-Suite für Handschrift:  node tests/bots/run.mjs [--bots=a,b] [--devices=desktop,ipad,phone] [--quick] [--base=URL] [--headed] [--jobs=N]
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, BotRun } from './lib/harness.mjs';
 import { ensureServer } from './lib/server.mjs';
@@ -62,8 +62,18 @@ await Promise.all(workers);
 await browser.close();
 server.stop();
 
+// Teil-Läufe (--bots/--devices) ersetzen nur ihre Einträge in results.json; der Bericht zeigt immer den Gesamtstand.
+const resultsPath = join(BOTS_DIR, 'results.json');
+const fresh = runs.map((r) => ({ bot: r.bot, deviceKey: r.deviceKey, steps: r.steps, issues: r.issues, notes: r.notes, externals: [...r.externals].map(([h, u]) => [h, [...u]]) }));
+let stored = [];
+if (existsSync(resultsPath)) {
+  try { stored = JSON.parse(readFileSync(resultsPath, 'utf8')).runs || []; } catch { /* altes Format */ }
+}
+const merged = [...stored.filter((o) => !fresh.some((n) => n.bot === o.bot && n.deviceKey === o.deviceKey)), ...fresh].map((o) => ({ ...o, externals: new Map((o.externals || []).map(([h, u]) => [h, new Set(u)])) }));
+runs.length = 0;
+runs.push(...merged);
 runs.sort((a, b) => BOT_NAMES.indexOf(a.bot) - BOT_NAMES.indexOf(b.bot) || Object.keys(DEVICES).indexOf(a.deviceKey) - Object.keys(DEVICES).indexOf(b.deviceKey));
 const out = writeReport({ runs, meta: { date: new Date().toISOString().slice(0, 16).replace('T', ' '), base: BASE, quick, durationMs: Date.now() - t0 } });
-writeFileSync(join(BOTS_DIR, 'results.json'), JSON.stringify({ steps: runs.flatMap((r) => r.steps), issues: out.issues.map((i) => ({ ...i, devices: [...i.devices], bots: [...i.bots] })) }, null, 1));
+writeFileSync(resultsPath, JSON.stringify({ runs: runs.map((r) => ({ bot: r.bot, deviceKey: r.deviceKey, steps: r.steps, issues: r.issues, notes: r.notes, externals: [...r.externals].map(([h, u]) => [h, [...u]]) })) }, null, 1));
 console.log(`\nBericht: tests/bots/report.md – ✅ ${out.ok} ❌ ${out.bad} ⚠️ ${out.warn}, Befunde: ${out.issues.length}`);
 process.exit(out.bad ? 1 : 0);

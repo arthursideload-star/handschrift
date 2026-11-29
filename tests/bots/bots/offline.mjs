@@ -100,6 +100,21 @@ export default async function (run) {
     expect(ctrl, 'Seite wird nach dem Neuladen nicht vom Service Worker kontrolliert');
   });
 
+  await run.step('Export-Dauer: Bild, PDF und „Nur Schrift“ (Leistung)', async () => {
+    await settleRender(page(), 600);
+    const times = {};
+    for (const [k, sel] of [['Bild', '#export-png'], ['PDF', '#export-pdf'], ['Nur Schrift', '#export-cut']]) {
+      const t = Date.now();
+      const dls = await run.collectDownloads(() => page().locator(sel).click(), { min: 1, timeout: 60000, quiet: 100 });
+      times[k] = Date.now() - t;
+      dls.forEach((d) => run.deleteDownload(d));
+    }
+    run.note(`Export-Dauer (ms, inkl. 100 ms Wartezeit): ${JSON.stringify(times)}`);
+    if (times['Nur Schrift'] > 4000 && times['Nur Schrift'] > times['Bild'] * 2.5) {
+      run.issue({ key: 'perf-cutout', sev: 'P2', title: `„Nur Schrift“-Export ist auffallend langsam (${(times['Nur Schrift'] / 1000).toFixed(1)} s statt ${(times['Bild'] / 1000).toFixed(1)} s für das ganze Bild)`, evidence: JSON.stringify(times) + ` (${run.device.label}, Headless-Chromium ohne GPU)`, repro: ['Schrift anlegen, Text im Reiter Schreiben', '„Nur Schrift“ klicken – die Oberfläche steht mehrere Sekunden still'], where: 'js/main.js:504–524 exportCutout() (zeichnet mit 10 px/mm in eine auf die Schrift zugeschnittene Leinwand; deutlich langsamer als exportPng mit 8 px/mm auf der ganzen Seite)' });
+    }
+  }, { warn: true });
+
   await run.step('Offline (context.setOffline): Neuladen → App öffnet aus dem Cache', async () => {
     await run.context.setOffline(true);
     await page().reload({ waitUntil: 'load', timeout: 20000 });
@@ -117,7 +132,7 @@ export default async function (run) {
       main: await fetch('/js/main.js').then((r) => r.ok, () => false),
     }));
     expect(probe.nope === 'fehler' && probe.main === true, `Offline-Gegenprobe: ${JSON.stringify(probe)}`);
-  }, { shot: true, ignoreErrors: /jsdelivr|Cloud nicht erreichbar|net::ERR/ });
+  }, { shot: true, ignoreErrors: /jsdelivr|Cloud nicht erreichbar|net::ERR|__gibt-es-nicht/ });
 
   await run.step('Offline: Reiter, Vorschau, Schrift aus IndexedDB, Bild/PDF-Export', async () => {
     await settleRender(page(), 600);

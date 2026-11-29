@@ -83,6 +83,16 @@ export function writeReport({ runs, meta }) {
       L.push('');
     });
   }
+  L.push('## Methode und Abdeckung');
+  L.push('');
+  L.push('- **Geräte:** Desktop 1366×900, iPad 1024×768 (Touch), Phone 390×844 (Touch, mobil) – jeder Bot läuft je Gerät in einem frischen Browser-Kontext (Chromium, headless, ohne GPU).');
+  L.push('- **Schreiber:** zeichnet über echte Maus-/Pointer-Ereignisse alle Zeichen der App 3× (Druckschrift 102 Zeichen, Schreibschrift 60 Buchstaben), lädt neu und prüft IndexedDB, exportiert dann Bild + PDF für jede Papiervorlage (11) × Papierfarbe (4) × Hoch/Quer (2) mit reihum wechselnder Stiftdicke (0,1 / 0,3 / 2 mm; auf iPad/Phone jede zweite Kombination), dazu alle 13 Stiftdicken × Kugelschreiber/Füller für Bild, „Nur Schrift“ für 0,1/0,3/2 mm und GoodNotes-Exporte. Dateien werden unabhängig geprüft: PNG (Signatur, Maße, Papierfarbe, Tinte), PDF (Header, xref, %%EOF, Seitenzahl, Format, zusätzlich `pdfinfo`), `.goodnotes` (ZIP, CRC32, Pflichtdateien, Striche über den App-Parser).');
+  L.push('- **GoodNotes-Vorlage:** Es liegt keine echte GoodNotes-Datei vor; die Bots erzeugen eine synthetische Vorlage (1 Seite, PDF-Hintergrund, kein Musterstrich). Der Pfad „Vorlage mit Musterstrich“ ist damit nicht abgedeckt.');
+  L.push('- **Diagramm-Bot, Chaos-Bot, Offline-Bot:** Die Schrift wird direkt in IndexedDB eingespielt (synthetische Strichschrift) – das Zeichnen selbst testet der Schreiber.');
+  L.push('- **Login-Bot:** supabase-js wird per `page.route` durch ein gefälschtes Modul ersetzt; Anfragen an `*.supabase.co` werden in allen Bots blockiert (kein Kontakt mit dem echten Backend).');
+  L.push('- **Offline-Bot:** läuft über einen HTTPS-Spiegel mit selbstsigniertem Zertifikat, weil `js/main.js` den Service Worker nur auf `https:` registriert (auf `http://localhost` gibt es keinen Offline-Modus).');
+  L.push('- **Nicht abgedeckt:** echter Apple Pencil/Druckstärke, Teilen-Menü auf echtem iPad (nur gemockt), Safari/WebKit, echtes Supabase, Schriftvorlagen-Import aus einer echten ausgefüllten GoodNotes-Datei.');
+  L.push('');
   L.push('## Alle Schritte');
   L.push('');
   L.push('| Bot | Gerät | Schritt | Ergebnis | Fehler | Screenshot |');

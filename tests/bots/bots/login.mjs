@@ -35,7 +35,7 @@ export default async function (run) {
     expect(await dlg().locator('input[name=email]').isVisible(), 'E-Mail-Feld fehlt');
     expect(await dlg().locator('input[name=password]').isVisible(), 'Passwort-Feld fehlt');
     const a = await run.audit({ scope: 'dialog[open]' });
-    if (a.offscreen.length || a.obscured.length || a.hScroll) throw new Error(`Dialog-Layout (${run.device.label}): ${JSON.stringify({ off: a.offscreen, obs: a.obscured })}`);
+    if (a.offscreen.length || a.obscured.length) throw new Error(`Dialog-Layout (${run.device.label}): ${JSON.stringify({ off: a.offscreen, obs: a.obscured })}`);
   }, { shot: true });
 
   await run.step('Validierung: leere Felder werden nicht abgeschickt (Pflichtfeld-Meldung)', async () => {

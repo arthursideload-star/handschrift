@@ -247,6 +247,8 @@ export default async function (run) {
     expect(r.alive && !r.errs.length, `Fehler: ${r.errs[0] || 'App tot'}`);
     expect(r.val && r.val.length >= 59000, `Text gekürzt auf ${r.val && r.val.length}`);
   });
+  // Den 60.000-Zeichen-Text nicht in den folgenden Schritten mitschleppen (sonst blockiert jedes Rendern die Oberfläche)
+  await page().evaluate(() => localStorage.setItem('handschrift.text', 'Kurz'));
   await page().goto(run.base, { waitUntil: 'load' });
   await run.ready();
 

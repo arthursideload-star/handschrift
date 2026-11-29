@@ -172,7 +172,7 @@ export class BotRun {
    */
   async step(name, fn, opts = {}) {
     const m = this.mark();
-    const issuesBefore = this.issues.length;
+    const issuesBefore = this.issueTouches || 0;
     const t = Date.now();
     let err = null;
     let result;
@@ -193,7 +193,7 @@ export class BotRun {
     const row = { bot: this.bot, device: this.deviceKey, step: name, status, error: msgs.join(' ‖ '), shot, ms: Date.now() - t };
     this.steps.push(row);
     if (!ok && opts.issue) this.issue({ ...opts.issue, evidence: opts.issue.evidence || row.error, shot });
-    else if (!ok && !opts.warn && this.issues.length === issuesBefore) {
+    else if (!ok && !opts.warn && (this.issueTouches || 0) === issuesBefore) {
       this.issue({ key: `auto:${this.bot}:${slug(name)}`, sev: 'P1', title: `Schritt fehlgeschlagen: ${name}`, auto: true, evidence: row.error, shot, repro: [`Bot „${this.bot}“, Schritt „${name}“`] });
     }
     return result;
@@ -201,6 +201,7 @@ export class BotRun {
 
   /** Befund eintragen (dedupliziert nach key, merkt sich Geräte). */
   issue(i) {
+    this.issueTouches = (this.issueTouches || 0) + 1;
     const ex = this.issues.find((x) => x.key === i.key);
     if (ex) {
       ex.count = (ex.count || 1) + 1;
@@ -255,7 +256,7 @@ export class BotRun {
   }
 
   /** Antippen; wenn das Element außerhalb des Bildschirms liegt, wird ein P1-Befund erzeugt. */
-  async tapChecked(loc, label) {
+  async tapChecked(loc, label, id = label) {
     try {
       await this.tapLocator(loc, { timeout: 3500 });
     } catch (e) {
@@ -265,7 +266,7 @@ export class BotRun {
       }).catch(() => null);
       if (pos && (pos.right > pos.vw + 2 || pos.left < -2)) {
         this.issue({
-          key: `unreachable:${this.deviceKey}:${label}`,
+          key: `unreachable:${this.deviceKey}:${id}`,
           sev: 'P1',
           title: `Schaltfläche „${label}“ liegt außerhalb des Bildschirms und lässt sich nicht antippen (${this.device.label})`,
           evidence: `Rand rechts ${pos.right}px bei Viewport-Breite ${pos.vw}px – Seite ist breiter als der Bildschirm`,

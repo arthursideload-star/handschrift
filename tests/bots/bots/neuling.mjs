@@ -101,6 +101,8 @@ async function exerciseTab(run, tab) {
   return { problems, done, total: ctls.length };
 }
 
+const FONT_WHERE = 'css/app.css:188 (.font-layout { grid-template-columns: 1fr } – ohne minmax(0,1fr) wächst die Spalte mit dem breitesten Inhalt) und css/app.css:141 (.editor-actions-Zeile ohne Umbruch)';
+
 function reportAudit(run, tab, a) {
   const where = `Reiter „${tab}“ · ${run.device.label}`;
   if (a.hScroll) {
@@ -110,7 +112,7 @@ function reportAudit(run, tab, a) {
       title: `Seite scrollt waagerecht (${where})`,
       evidence: `scrollWidth ${a.docScrollW}px > Viewport ${a.vw}px. Überlaufende Elemente: ${a.offscreen.slice(0, 4).map((o) => `${o.el} (${o.left}…${o.right})`).join('; ') || '–'}`,
       repro: [`Fenster auf ${run.device.viewport.width}×${run.device.viewport.height} stellen`, `Reiter „${tab}“ öffnen`, 'Seite lässt sich seitwärts verschieben'],
-      where: 'css/app.css (Topbar/Tabs/Layout)',
+      where: /Schrift/.test(tab) ? FONT_WHERE : 'css/app.css (Topbar/Tabs/Layout)',
     });
   }
   for (const o of a.offscreen.slice(0, 8)) {
@@ -120,7 +122,7 @@ function reportAudit(run, tab, a) {
       title: `Element ragt über den Bildschirmrand: ${o.el} (${run.device.label})`,
       evidence: `Reiter „${tab}“: links ${o.left}px, rechts ${o.right}px bei Breite ${a.vw}px`,
       repro: [`Viewport ${run.device.viewport.width}×${run.device.viewport.height}`, `Reiter „${tab}“ öffnen`],
-      where: 'css/app.css',
+      where: /Schrift/.test(tab) ? FONT_WHERE : 'css/app.css',
     });
   }
   for (const o of a.obscured) {
@@ -202,8 +204,8 @@ export default async function run(run) {
     for (const i of [0, 1, Math.floor(n / 2), n - 1]) {
       await run.tapLocator(chars.nth(i), { timeout: 3500 });
     }
-    await run.tapChecked(run.page.locator('#prev-char'), '‹ (vorheriges Zeichen)');
-    await run.tapChecked(run.page.locator('#next-char'), '› (nächstes Zeichen)');
+    await run.tapChecked(run.page.locator('#prev-char'), '‹ (vorheriges Zeichen)', 'prev-char');
+    await run.tapChecked(run.page.locator('#next-char'), '› (nächstes Zeichen)', 'next-char');
     await run.page.locator('#pad-undo').click();
     await run.page.locator('#pad-clear').click();
     await run.page.locator('#pad-save').click(); // leer speichern → freundliche Meldung
