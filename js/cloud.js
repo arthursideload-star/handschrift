@@ -229,6 +229,12 @@ async function writeLocalAndReload(data, message) {
     if (data[key] == null) await store.del(key, { quiet: true });
     else await store.set(key, data[key], { quiet: true });
   }
+  if (store.isMemoryOnly()) {
+    // No IndexedDB: a reload would throw the data away again (and sync again → reload loop).
+    document.dispatchEvent(new CustomEvent('handschrift:data-replaced'));
+    toast(message, 'ok', 5000);
+    return;
+  }
   sessionStorage.setItem('handschrift.cloudToast', message);
   location.reload();
 }

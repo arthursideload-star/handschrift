@@ -451,13 +451,14 @@ function busy(form, label) {
   }
   if (form) form.setAttribute('aria-busy', 'true');
   return () => {
-    if (!form || !form.isConnected) return;
+    // the view was re-rendered meanwhile – its new buttons are already enabled
+    if (form ? !form.isConnected : !btns.some((b) => b.isConnected)) return;
     btns.forEach((b, i) => (b.disabled = was[i]));
     if (submit) {
       submit.innerHTML = text;
       submit.removeAttribute('aria-busy');
     }
-    form.removeAttribute('aria-busy');
+    if (form) form.removeAttribute('aria-busy');
     if (st.view === 'check') startResendTicker();
   };
 }

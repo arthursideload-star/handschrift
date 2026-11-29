@@ -132,25 +132,30 @@ const state = {
 const $ = (id) => document.getElementById(id);
 
 // ------------------------------------------------------------------ init
+// Read font, settings and templates from the local store into `state`.
+async function loadStored() {
+  const [font, settings, storedTemplates] = await Promise.all([store.get('font'), store.get('settings'), store.get('gnTemplate')]);
+  const checked = cleanFont(font);
+  if (checked.valid) state.font = checked.font;
+  if (checked.dropped) console.warn(`Schrift: ${checked.dropped} beschädigte Varianten übersprungen`);
+  if (settings) state.settings = { ...DEFAULTS, ...settings };
+  state.settings.paper = LEGACY_PAPERS[state.settings.paper] || state.settings.paper;
+  // Settings saved before the GoodNotes thickness presets: the old default 0.45 mm looked too fat.
+  if (!settings || settings.penWidthV !== 2) {
+    if (!settings || settings.penWidth === 0.45) state.settings.penWidth = DEFAULTS.penWidth;
+    state.settings.penWidthV = 2;
+  }
+  state.settings.penWidth = clampPenWidth(state.settings.penWidth);
+  if (!PAPERS[state.settings.paper]) state.settings.paper = DEFAULTS.paper;
+  for (const k of DIAGRAM_KINDS) if (!PAPERS[state.settings[`${k}Paper`]]) state.settings[`${k}Paper`] = DEFAULTS[`${k}Paper`];
+  if (!PAGE_SIZES[state.settings.pageFormat] && state.settings.pageFormat !== 'vorlage') state.settings.pageFormat = DEFAULTS.pageFormat;
+  state.settings.gnPick = { ...DEFAULTS.gnPick, ...(state.settings.gnPick || {}) };
+  await loadTemplates(storedTemplates);
+}
+
 async function init() {
   try {
-    const [font, settings, storedTemplates] = await Promise.all([store.get('font'), store.get('settings'), store.get('gnTemplate')]);
-    const checked = cleanFont(font);
-    if (checked.valid) state.font = checked.font;
-    if (checked.dropped) console.warn(`Schrift: ${checked.dropped} beschädigte Varianten übersprungen`);
-    if (settings) state.settings = { ...DEFAULTS, ...settings };
-    state.settings.paper = LEGACY_PAPERS[state.settings.paper] || state.settings.paper;
-    // Settings saved before the GoodNotes thickness presets: the old default 0.45 mm looked too fat.
-    if (!settings || settings.penWidthV !== 2) {
-      if (!settings || settings.penWidth === 0.45) state.settings.penWidth = DEFAULTS.penWidth;
-      state.settings.penWidthV = 2;
-    }
-    state.settings.penWidth = clampPenWidth(state.settings.penWidth);
-    if (!PAPERS[state.settings.paper]) state.settings.paper = DEFAULTS.paper;
-    for (const k of DIAGRAM_KINDS) if (!PAPERS[state.settings[`${k}Paper`]]) state.settings[`${k}Paper`] = DEFAULTS[`${k}Paper`];
-    if (!PAGE_SIZES[state.settings.pageFormat] && state.settings.pageFormat !== 'vorlage') state.settings.pageFormat = DEFAULTS.pageFormat;
-    state.settings.gnPick = { ...DEFAULTS.gnPick, ...(state.settings.gnPick || {}) };
-    await loadTemplates(storedTemplates);
+    await loadStored();
   } catch (err) {
     console.warn('Speicher nicht verfügbar', err);
   }
@@ -1010,6 +1015,21 @@ async function resetFont() {
   await store.set('font', state.font);
   state.editor.refresh();
 }
+
+// Cloud data replaced the local copy while the store only lives in memory (IndexedDB
+// blocked): a page reload would lose it, so re-read it in place (see js/cloud.js).
+document.addEventListener('handschrift:data-replaced', async () => {
+  if (!state.editor) return;
+  try {
+    await loadStored();
+  } catch (err) {
+    console.warn(err);
+  }
+  syncSettingsUi();
+  renderTemplateList();
+  state.editor.refresh();
+  render();
+});
 
 // Login first: init() only runs once someone is signed in (js/auth-gate.js, which also
 // starts the cloud sync). Afterwards the event 'handschrift:authed' fires on document.
