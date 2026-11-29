@@ -13,3 +13,7 @@ tests/bots/screenshots/
 tests/bots/downloads/
 tests/bots/.cache/
 tests/bots/results.json
+
+# Gebauter Cloudflare Worker (scripts/build-worker.mjs)
+dist/
+.wrangler/

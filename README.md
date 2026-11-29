@@ -48,3 +48,14 @@ Solange in der Datenbank der Trigger `private.auto_confirm_user` aktiv ist (sieh
 3. **Authentication → URL Configuration**: Site URL = Adresse der App, die App-Adresse auch unter Redirect URLs.
 4. **Providers → Email**: „Confirm email“ an, Mindestlänge Passwort 8.
 5. Dann den Trigger löschen (Befehle stehen in `supabase/schema.sql`).
+
+## Veröffentlichen (live: https://deinehandschrift.com)
+
+Die App läuft **nur** auf deinehandschrift.com (Cloudflare Worker `handschrift`, Domains deinehandschrift.com + www). GitHub Pages wird nicht mehr benutzt.
+
+```sh
+node scripts/build-worker.mjs   # packt alle Seiten-Dateien in dist/worker.js
+npx wrangler deploy             # lädt den Worker hoch (wrangler.jsonc)
+```
+
+Vorher `APP_VERSION` in `js/main.js` und `VERSION` in `sw.js` gemeinsam erhöhen.
