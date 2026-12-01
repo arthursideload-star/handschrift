@@ -254,8 +254,10 @@ export function createEditor({ getFont, saveFont, onChange }) {
       const wrap = document.createElement('div');
       wrap.className = 'variant';
       const c = document.createElement('canvas');
-      c.width = 132;
-      c.height = 132;
+      // 88 CSS px (see .variant canvas) × screen density, so it is sharp on the iPad
+      const px = Math.round(88 * Math.min(3, Math.max(1, window.devicePixelRatio || 1)));
+      c.width = px;
+      c.height = px;
       thumb(c, variant.s);
       const del = document.createElement('button');
       del.className = 'variant-del';
@@ -277,17 +279,18 @@ export function createEditor({ getFont, saveFont, onChange }) {
   function thumb(canvas, glyphStrokes) {
     const c = canvas.getContext('2d');
     const s = canvas.width / (VIEW.x1 - VIEW.x0);
+    const k = canvas.width / 132; // line widths were tuned for 132 px
     c.fillStyle = '#fff';
     c.fillRect(0, 0, canvas.width, canvas.height);
     c.strokeStyle = '#c5d0dc';
-    c.lineWidth = 1;
+    c.lineWidth = Math.max(1, k);
     const by = (0 - VIEW.y0) * s;
     c.beginPath();
     c.moveTo(0, by);
     c.lineTo(canvas.width, by);
     c.stroke();
     c.strokeStyle = '#1b2a4a';
-    c.lineWidth = 2.2;
+    c.lineWidth = 2.2 * k;
     c.lineCap = 'round';
     c.lineJoin = 'round';
     for (const st of glyphStrokes) {

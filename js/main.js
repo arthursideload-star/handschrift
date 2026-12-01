@@ -529,13 +529,30 @@ function ensureContent(res) {
 // ------------------------------------------------------------------ exports
 const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
 
+// Image exports: about 300 dpi (12 px/mm), so the writing stays sharp when it is
+// zoomed in GoodNotes. iPad Safari refuses canvases above ~16.7 million pixels, so
+// big pages get a little less. Each canvas is freed right after use (iOS has a
+// small total canvas memory).
+const MAX_CANVAS_PX = 12e6;
+const exportScale = (wMm, hMm, want = 12) => Math.max(2, Math.min(want, Math.sqrt(MAX_CANVAS_PX / Math.max(1, wMm * hMm))));
+const freeCanvas = (c) => {
+  c.width = 0;
+  c.height = 0;
+};
+const canvasBlob = async (c, type, quality) => {
+  const blob = await new Promise((r) => c.toBlob(r, type, quality));
+  freeCanvas(c);
+  if (!blob) throw new Error('Das Bild ist zu groß für dieses Gerät. Nimm ein kleineres Papierformat oder PDF.');
+  return blob;
+};
+
 async function exportPng(computeFn, name) {
   const res = computeFn();
   ensureContent(res);
   const files = [];
   for (let i = 0; i < res.pages.length; i++) {
-    const c = renderPage(document.createElement('canvas'), res.pages[i], res.paper, res.pen, res.page, 8);
-    const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+    const c = renderPage(document.createElement('canvas'), res.pages[i], res.paper, res.pen, res.page, exportScale(res.page.w, res.page.h));
+    const blob = await canvasBlob(c, 'image/png');
     files.push(new File([blob], `${name}-${stamp()}-${i + 1}.png`, { type: 'image/png' }));
   }
   await deliverFiles(files);
@@ -547,19 +564,19 @@ async function exportCutout(computeFn, name) {
   const res = computeFn();
   ensureContent(res);
   const files = [];
-  const px = 10; // px per mm
   for (let i = 0; i < res.pages.length; i++) {
     const strokes = res.pages[i].strokes;
     const bb = bbox(strokes);
     if (!bb) continue;
     const pad = 1.5 + res.pen.width;
+    const px = exportScale(bb.w + 2 * pad, bb.h + 2 * pad, 16); // px per mm (~400 dpi)
     const c = document.createElement('canvas');
     c.width = Math.ceil((bb.w + 2 * pad) * px);
     c.height = Math.ceil((bb.h + 2 * pad) * px);
     const ctx = c.getContext('2d');
     ctx.translate((pad - bb.x0) * px, (pad - bb.y0) * px);
     drawStrokes(ctx, strokes, res.pen, px);
-    const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+    const blob = await canvasBlob(c, 'image/png');
     files.push(new File([blob], `${name}-Schrift-${stamp()}-${i + 1}.png`, { type: 'image/png' }));
   }
   await deliverFiles(files);
@@ -608,8 +625,8 @@ async function exportGoodnotes(computeFn, name) {
         },
       ]);
     }
-    const thumbCanvas = renderPage(document.createElement('canvas'), res.pages[i], res.paper, res.pen, res.page, 1.6);
-    const thumb = new Uint8Array(await (await new Promise((r) => thumbCanvas.toBlob(r, 'image/jpeg', 0.8))).arrayBuffer());
+    const thumbCanvas = renderPage(document.createElement('canvas'), res.pages[i], res.paper, res.pen, res.page, 3);
+    const thumb = new Uint8Array(await (await canvasBlob(thumbCanvas, 'image/jpeg', 0.85)).arrayBuffer());
     const blob = buildGoodnotes(tpl, res.pages[i].strokes, res.pen, bg, thumb);
     files.push(new File([blob], `${name}-${stamp()}-${i + 1}.goodnotes`, { type: 'application/octet-stream' }));
   }
@@ -634,8 +651,8 @@ async function exportDiagnostics() {
   const bg = await buildPdf([
     { wPt: tpl.ptSize.w, hPt: tpl.ptSize.h, content: pageContent({ pageMm: res.page, paper: res.paper, strokes: [], pen: res.pen, includeInk: false }) },
   ]);
-  const thumbCanvas = renderPage(document.createElement('canvas'), { strokes }, res.paper, res.pen, res.page, 1.6);
-  const thumb = new Uint8Array(await (await new Promise((r) => thumbCanvas.toBlob(r, 'image/jpeg', 0.8))).arrayBuffer());
+  const thumbCanvas = renderPage(document.createElement('canvas'), { strokes }, res.paper, res.pen, res.page, 3);
+  const thumb = new Uint8Array(await (await canvasBlob(thumbCanvas, 'image/jpeg', 0.85)).arrayBuffer());
   const files = diagnosticFiles(tpl, strokes, res.pen, bg, thumb).map(
     ([name, blob]) => new File([blob], `Test-${name}.goodnotes`, { type: 'application/octet-stream' }),
   );
