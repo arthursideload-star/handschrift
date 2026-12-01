@@ -51,7 +51,7 @@ Solange in der Datenbank der Trigger `private.auto_confirm_user` aktiv ist (sieh
 
 ## Live-Dashboard
 
-`dashboard/index.html` (live unter https://deinehandschrift.com/dashboard/): Logo in der Mitte, darum drehende Kacheln mit Kennzahlen (registrierte Nutzer, neu/aktiv, Schriften, Vorlagen), Analysen und Links. Die Zahlen kommen alle 10 Sekunden aus der Supabase-Funktion `public.dashboard_stats()` (`supabase/dashboard.sql`, nur Summen, öffentlich aufrufbar). Rückgängig: `drop function public.dashboard_stats();`. Versions- und QA-Werte stehen oben im Skript (`APP_VERSION`, `QA`) und werden von Hand nachgezogen.
+`dashboard/index.html` (live unter https://deinehandschrift.com/dashboard/): in der App-Farbwelt, Logo in der Mitte, darum drehen sich runde Bubbles (Registrierte, neu/aktiv, Schriften, Vorlagen, Version, Links). Ein Tipp öffnet das Detailfenster. Alle Zahlen sind echt: die Konto-Zahlen kommen alle 10 Sekunden aus der Supabase-Funktion `public.dashboard_stats()` (`supabase/dashboard.sql`, nur Summen, öffentlich aufrufbar), die Version wird live aus `/sw.js` gelesen. Rückgängig: `drop function public.dashboard_stats();`.
 
 ## Veröffentlichen (live: https://deinehandschrift.com)
 

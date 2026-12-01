@@ -4,275 +4,252 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#0a0d16">
+<meta name="theme-color" content="#f4f2ec">
 <title>Handschrift Zentrale</title>
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&display=swap" rel="stylesheet">
 <style>
-  /* Layout: Logo in der Mitte, drei Ringe mit Kacheln drehen sich darum; Detailfeld und Analysen darunter. */
+  /* Gleiche Farben wie die App (css/app.css). Layout: Logo mittig, drei Kreisbahnen mit runden Bubbles, Details als Fenster. */
   :root{
-    --bg:#0a0d16; --panel:#121828; --panel-2:#182037; --line:rgba(160,175,215,.16); --line-2:rgba(160,175,215,.3);
-    --ink:#f2f4fb; --ink-2:#c3cae0; --muted:#8791ad;
-    --accent:#6d86ff; --accent-2:#2b4acb; --paper:#f1e7c8;
-    --ok:#46c08d; --warn:#e0a64b; --crit:#e5604d;
-    --display:"Caveat","Bradley Hand","Segoe Script",cursive;
-    --mono:ui-monospace,"SF Mono","Cascadia Mono",Consolas,monospace;
+    --bg:#f4f2ec; --panel:#fffefb; --ink:#1d2433; --muted:#6b7280; --line:#e4e0d6; --line-2:#cfc9ba;
+    --accent:#2b4acb; --ok:#1d7a46; --warn:#9a5b00;
+    --shadow:0 1px 2px rgba(30,30,20,.06),0 6px 24px rgba(30,30,20,.08);
     --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
-    --S:min(94vw,calc(100vh - 150px),760px);
+    --S:min(calc(100vw - 48px),calc(100svh - 150px),780px);
+    color-scheme:light;
   }
   *{box-sizing:border-box;margin:0;padding:0}
-  html{background:var(--bg);overflow-x:hidden}
-  body{background:radial-gradient(90% 60% at 50% 0%,rgba(43,74,203,.22),transparent 70%),var(--bg);color:var(--ink);
-    font:14px/1.5 var(--sans);-webkit-font-smoothing:antialiased;min-height:100vh;
-    padding:max(10px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));color-scheme:dark}
-  a{color:inherit}
+  html{background:var(--bg)}
+  body{font:15px/1.45 var(--sans);color:var(--ink);-webkit-text-size-adjust:100%;min-height:100svh;
+    background:
+      radial-gradient(1100px 560px at 12% -8%,rgba(43,74,203,.10),transparent 60%),
+      radial-gradient(900px 500px at 112% 108%,rgba(29,122,70,.08),transparent 60%),
+      repeating-linear-gradient(to bottom,transparent 0 31px,rgba(43,74,203,.06) 31px 32px),
+      var(--bg);
+    padding:0 12px max(14px,env(safe-area-inset-bottom));overflow-x:hidden}
   button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
-  :focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:10px}
-  .num{font-variant-numeric:tabular-nums;font-family:var(--mono)}
+  a{color:inherit}
+  :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+  .num{font-variant-numeric:tabular-nums}
 
-  header{max-width:1100px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:8px 0 4px;flex-wrap:wrap}
-  header h1{font:700 30px/1 var(--display);letter-spacing:.01em}
-  header h1 small{font:500 12px var(--sans);color:var(--muted);display:block;margin-top:3px;letter-spacing:.02em}
+  header{max-width:1200px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:calc(12px + env(safe-area-inset-top)) 4px 0}
+  .brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:17px;letter-spacing:-.01em}
+  .brand svg{width:26px;height:26px;color:var(--accent)}
   .grow{flex:1}
-  .live{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:100px;border:1px solid var(--line);background:var(--panel);font-size:12px;color:var(--ink-2);white-space:nowrap}
-  .live i{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 rgba(70,192,141,.6);animation:pulse 2s infinite}
-  .live.err i{background:var(--warn);animation:none}
-  .live.err{color:var(--warn)}
-  @keyframes pulse{70%{box-shadow:0 0 0 9px rgba(70,192,141,0)}100%{box-shadow:0 0 0 0 rgba(70,192,141,0)}}
+  .live{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:var(--panel);border:1px solid var(--line);
+    box-shadow:var(--shadow);font-size:13px;font-weight:600;white-space:nowrap}
+  .live i{width:8px;height:8px;border-radius:50%;background:var(--ok);animation:pulse 2.2s infinite}
+  .live.err{color:var(--warn)} .live.err i{background:var(--warn);animation:none}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(29,122,70,.5)}70%,100%{box-shadow:0 0 0 8px rgba(29,122,70,0)}}
 
-  .stage{display:grid;place-items:center;margin:6px auto 0;width:100%;overflow:hidden}
+  .stage{display:grid;place-items:center;width:100%;min-height:calc(100svh - 64px);overflow:hidden;padding:18px 0 40px}
   .orbit{position:relative;width:var(--S);height:var(--S)}
-  .ring{position:absolute;inset:0;margin:auto;border:1px dashed var(--line);border-radius:50%;
-    width:calc(var(--S)*var(--rr)*2);height:calc(var(--S)*var(--rr)*2);animation:spin var(--dur) linear infinite;animation-direction:var(--dir,normal)}
-  .orbit:hover .ring,.orbit:hover .nc,.orbit:focus-within .ring,.orbit:focus-within .nc{animation-play-state:paused}
+
+  .ring{position:absolute;inset:0;margin:auto;border:1.5px dashed var(--line-2);border-radius:50%;
+    width:calc(var(--S)*var(--rr)*2);height:calc(var(--S)*var(--rr)*2);animation:spin var(--dur) linear infinite}
+  .ring.rev,.ring.rev .nc{animation-direction:reverse}
+  .orbit:hover .ring,.orbit:hover .nc,body.open .ring,body.open .nc{animation-play-state:paused}
   @keyframes spin{to{transform:rotate(360deg)}}
-  @keyframes counter{from{transform:translate(-50%,-50%) rotate(calc(var(--a)*-1))}to{transform:translate(-50%,-50%) rotate(calc(var(--a)*-1 - 360deg))}}
-  .node{position:absolute;left:50%;top:50%;width:0;height:0;
-    transform:rotate(var(--a)) translateY(calc(var(--S)*var(--rr)*-1))}
-  .nc{position:absolute;left:0;top:0;transform:translate(-50%,-50%) rotate(calc(var(--a)*-1));
-    width:calc(var(--S)*.152);min-width:68px;max-width:122px;animation:counter var(--dur) linear infinite;animation-direction:var(--dir,normal)}
-  .nc>button,.nc>a{display:block;width:100%;text-align:center;padding:8px 6px 7px;border-radius:14px;background:linear-gradient(180deg,var(--panel-2),var(--panel));
-    border:1px solid var(--line);text-decoration:none;transition:border-color .2s,transform .2s,box-shadow .2s}
-  .nc>button:hover,.nc>a:hover,.nc>button.sel{border-color:var(--accent);box-shadow:0 8px 28px -10px var(--accent);transform:scale(1.06)}
-  .nc b{display:block;font:700 clamp(15px,calc(var(--S)*.036),24px)/1.1 var(--mono);letter-spacing:-.02em}
-  .nc span{display:block;font-size:clamp(9px,calc(var(--S)*.019),11.5px);color:var(--muted);line-height:1.2;margin-top:3px}
-  .nc.link b{font:700 clamp(18px,calc(var(--S)*.04),26px)/1 var(--sans)}
-  .nc.hot>button{border-color:rgba(109,134,255,.55)}
-  .nc.flash>button{animation:flash 1.4s}
-  @keyframes flash{0%,60%{border-color:var(--ok);box-shadow:0 0 24px -4px var(--ok)}}
+  @keyframes upright{from{transform:translate(-50%,-50%) rotate(calc(var(--a)*-1))}to{transform:translate(-50%,-50%) rotate(calc(var(--a)*-1 - 360deg))}}
 
-  .core{position:absolute;inset:0;margin:auto;width:calc(var(--S)*.2);height:calc(var(--S)*.2);min-width:84px;min-height:84px;display:grid;place-items:center;border-radius:50%;
-    background:radial-gradient(circle,rgba(109,134,255,.35),rgba(43,74,203,.08) 65%,transparent 72%);animation:glow 4s ease-in-out infinite}
-  .core a{display:block;width:62%;aspect-ratio:1;border-radius:22%;overflow:hidden;box-shadow:0 14px 40px -10px var(--accent-2),0 0 0 1px rgba(255,255,255,.1)}
-  .core svg{width:100%;height:100%;display:block}
-  @keyframes glow{50%{transform:scale(1.07)}}
+  .node{position:absolute;left:50%;top:50%;width:0;height:0;transform:rotate(var(--a)) translateY(calc(var(--S)*var(--rr)*-1))}
+  .nc{position:absolute;left:0;top:0;width:calc(var(--S)*var(--d));height:calc(var(--S)*var(--d));min-width:var(--min,44px);min-height:var(--min,44px);
+    transform:translate(-50%,-50%) rotate(calc(var(--a)*-1));animation:upright var(--dur) linear infinite}
+  .bub{position:relative;display:grid;place-items:center;align-content:center;width:100%;height:100%;border-radius:50%;text-decoration:none;
+    background:var(--panel);border:1.5px solid var(--line);box-shadow:var(--shadow);transition:transform .2s,border-color .2s,box-shadow .2s}
+  .bub:hover,.bub[aria-expanded="true"]{transform:scale(1.08);border-color:var(--accent);box-shadow:0 8px 26px rgba(43,74,203,.25)}
+  .bub b{font-weight:700;letter-spacing:-.02em;line-height:1;font-size:clamp(14px,calc(var(--S)*var(--d)*.34),34px)}
+  .bub svg{width:44%;height:44%;color:var(--accent)}
+  .lbl{position:absolute;top:calc(100% + 5px);left:50%;transform:translateX(-50%);white-space:nowrap;
+    font-size:clamp(10px,calc(var(--S)*.016),12.5px);font-weight:600;color:var(--muted);pointer-events:none;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 6px var(--bg)}
+  .nc.big .bub{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 10px 32px rgba(43,74,203,.35)}
+  .nc.big .bub b{font-size:clamp(24px,calc(var(--S)*var(--d)*.4),60px)}
+  .nc.big .lbl{color:var(--ink)}
+  .nc.flash .bub{animation:flash 1.6s}
+  @keyframes flash{0%{box-shadow:0 0 0 0 rgba(29,122,70,.55)}60%{box-shadow:0 0 0 16px rgba(29,122,70,0)}}
 
-  .panel{max-width:1100px;margin:14px auto 0;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px;min-width:0}
-  .card h2{font:700 11px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
-  #detail .big{font:700 44px/1 var(--mono);letter-spacing:-.03em;color:var(--ink)}
-  #detail .ttl{font:700 26px/1.1 var(--display);margin-bottom:6px}
-  #detail p{color:var(--ink-2);margin-top:8px;font-size:13.5px}
-  #detail .go{display:inline-block;margin-top:12px;padding:8px 14px;border-radius:10px;background:var(--accent-2);color:#fff;text-decoration:none;font-weight:600;font-size:13px}
-  .ana{display:grid;gap:10px}
-  .ana .row{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:baseline}
-  .ana .row span{color:var(--ink-2);font-size:13px} .ana .row b{font:700 15px var(--mono)}
-  .ana .bar{grid-column:1/-1;height:6px;border-radius:4px;background:var(--panel-2);overflow:hidden}
-  .ana .bar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,var(--accent-2),var(--accent));transition:width .8s}
-  .chart{grid-column:1/-1}
-  .chart svg{width:100%;height:120px;display:block}
-  .axis{fill:var(--muted);font:10px var(--mono)}
-  footer{max-width:1100px;margin:14px auto 0;color:var(--muted);font-size:11.5px;display:flex;gap:6px 16px;flex-wrap:wrap;justify-content:space-between}
+  .core{position:absolute;inset:0;margin:auto;width:calc(var(--S)*.16);height:calc(var(--S)*.16);min-width:56px;min-height:56px;
+    display:grid;place-items:center;text-decoration:none}
+  .core::before{content:"";position:absolute;inset:-22%;border-radius:50%;background:radial-gradient(circle,rgba(43,74,203,.18),transparent 68%)}
+  .core svg{position:relative;width:100%;height:100%;border-radius:23%;box-shadow:0 14px 34px rgba(43,74,203,.35),0 0 0 1px rgba(30,30,20,.06)}
 
-  @media (max-width:760px){
-    :root{--S:min(calc(100vw - 32px),calc(100vh - 130px),560px)}
-    .nc{min-width:58px;width:calc(var(--S)*.158)}
-    .nc>button,.nc>a{padding:6px 3px 5px;border-radius:11px}
-    .nc b{font-size:14px} .nc.link b{font-size:17px} .nc span{font-size:8.5px}
-    .core{min-width:64px;min-height:64px}
-    .panel{grid-template-columns:1fr}
-    header h1{font-size:26px}
-  }
-  @media (prefers-reduced-motion:reduce){ .ring,.nc,.core,.live i{animation:none!important} }
+  /* Detailfenster */
+  .scrim{position:fixed;inset:0;background:rgba(29,36,51,.28);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
+  body.open .scrim{opacity:1;pointer-events:auto}
+  .sheet{position:fixed;z-index:21;left:50%;bottom:max(14px,env(safe-area-inset-bottom));width:min(480px,calc(100vw - 24px));
+    background:var(--panel);border:1px solid var(--line);border-radius:22px;box-shadow:0 24px 70px rgba(30,30,20,.25);padding:22px 22px 20px;
+    transform:translate(-50%,24px);opacity:0;pointer-events:none;transition:transform .22s,opacity .22s;max-height:calc(100svh - 40px);overflow:auto}
+  body.open .sheet{transform:translate(-50%,0);opacity:1;pointer-events:auto}
+  .sheet h2{font-size:20px;letter-spacing:-.01em;padding-right:36px}
+  .sheet .big{font-size:56px;font-weight:700;letter-spacing:-.03em;line-height:1.05;margin-top:6px}
+  .sheet p{color:var(--muted);margin-top:8px;font-size:14.5px}
+  .sheet .bar{height:8px;border-radius:5px;background:#ece8dd;overflow:hidden;margin-top:12px}
+  .sheet .bar i{display:block;height:100%;background:var(--accent);border-radius:5px}
+  .sheet .go{display:inline-block;margin-top:14px;padding:10px 16px;border-radius:10px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600}
+  .x{position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:50%;background:#ece8dd;font-size:20px;line-height:1}
+  .chart svg{width:100%;height:110px;display:block;margin-top:12px}
+  .axis{fill:var(--muted);font-size:10px}
+
+  @media (max-width:640px){ :root{--S:min(calc(100vw - 44px),calc(100svh - 130px),560px)} .brand{font-size:16px} }
+  @media (prefers-reduced-motion:reduce){ .ring,.nc,.live i{animation:none!important} .sheet,.scrim{transition:none} }
 </style>
 </head>
 <body>
 <header>
-  <h1>Handschrift Zentrale<small>Live aus dem Konto-System von deinehandschrift.com</small></h1>
+  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 23c4-1 6-7 9-11s6-6 8-4-2 6-5 8-6 4-3 5 6-3 9-3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Handschrift</div>
   <div class="grow"></div>
-  <div class="live" id="live" role="status"><i></i><span id="liveTxt">verbinde …</span></div>
+  <div class="live" id="live" role="status"><i></i><span id="liveTxt">verbinde</span></div>
 </header>
 
-<main>
-  <div class="stage">
-    <div class="orbit" id="orbit" aria-label="Kennzahlen und Verknüpfungen">
-      <div class="core"><a href="/" title="Zur App" aria-label="Zur App">
-        <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#2b4acb"/><path d="M12 45c8-2 12-14 18-22s12-12 16-8-4 12-10 16-12 8-6 10 12-6 18-6" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </a></div>
-    </div>
+<main class="stage">
+  <div class="orbit" id="orbit">
+    <a class="core" href="/" title="Zur App" aria-label="Zur App">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#2b4acb"/><path d="M12 45c8-2 12-14 18-22s12-12 16-8-4 12-10 16-12 8-6 10 12-6 18-6" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </a>
   </div>
-
-  <section class="panel">
-    <div class="card" id="detail" aria-live="polite"></div>
-    <div class="card"><h2>Analyse</h2><div class="ana" id="ana"></div></div>
-    <div class="card chart"><h2>Neue Konten pro Tag, letzte 14 Tage</h2><div id="chart"></div></div>
-  </section>
 </main>
 
-<footer>
-  <span>Nur Summen, keine Namen oder E-Mails. Aktualisiert sich alle 10 Sekunden.</span>
-  <span id="stand"></span>
-</footer>
+<div class="scrim" id="scrim"></div>
+<section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden></section>
 
 <script>
 const SB_URL = 'https://bzoqgzvnoxiygxulncjp.supabase.co';
-const SB_KEY = 'sb_publishable__nme3P2nKV-ap1K1LQ-Ciw_7oDqcDYp'; // öffentlicher Schlüssel (steht auch in js/cloud.js)
+const SB_KEY = 'sb_publishable__nme3P2nKV-ap1K1LQ-Ciw_7oDqcDYp'; // öffentlicher Schlüssel, steht auch in js/cloud.js
 const POLL_MS = 10000;
-const APP_VERSION = 'v15';
-const QA = { ok: 294, total: 303, p0: 1, stand: '29.11.2026' }; // tests/bots/report.md
 const LINKS = {
   app: 'https://deinehandschrift.com',
   github: 'https://github.com/arthursideload-star/handschrift',
   supa: 'https://supabase.com/dashboard/project/bzoqgzvnoxiygxulncjp',
   cf: 'https://dash.cloudflare.com',
 };
-
-// Ringe: Radius als Anteil der Fläche, Dauer, Richtung
+const ICON = {
+  app: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>',
+  github: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 5l-4 14"/></svg>',
+  supa: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg>',
+  cf: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4 4 0 0 1-.6-7.96A6 6 0 0 1 18 9.5 4.3 4.3 0 0 1 17.5 18z"/></svg>',
+};
+// d = Durchmesser als Anteil der Fläche, ring = Bahn. Alle Zahlen kommen live aus Supabase bzw. aus /sw.js.
 const RINGS = [
-  { rr: .185, dur: 55, dir: 'normal' },
-  { rr: .31,  dur: 85, dir: 'reverse' },
-  { rr: .425, dur: 120, dir: 'normal' },
+  { rr: .215, dur: 90 },
+  { rr: .36, dur: 130, rev: true },
+  { rr: .445, dur: 170 },
 ];
 const NODES = [
-  { ring:0, id:'total',  kind:'stat', label:'registriert', hot:true },
-  { ring:0, id:'new_24h', kind:'stat', label:'neu (24 h)' },
-  { ring:0, id:'active_24h', kind:'stat', label:'aktiv (24 h)' },
-  { ring:1, id:'fonts', kind:'stat', label:'Schriften gespeichert' },
-  { ring:1, id:'with_template', kind:'stat', label:'mit GoodNotes-Vorlage' },
-  { ring:1, id:'new_7d', kind:'stat', label:'neu (7 Tage)' },
-  { ring:1, id:'active_7d', kind:'stat', label:'aktiv (7 Tage)' },
-  { ring:2, id:'ver', kind:'static', label:'Version', value:APP_VERSION },
-  { ring:2, id:'qa', kind:'static', label:'QA-Bots grün', value:QA.ok+'/'+QA.total },
-  { ring:2, id:'l_app', kind:'link', label:'Live-App', icon:'↗', href:LINKS.app },
-  { ring:2, id:'l_gh', kind:'link', label:'GitHub', icon:'⌥', href:LINKS.github },
-  { ring:2, id:'l_sb', kind:'link', label:'Supabase', icon:'▤', href:LINKS.supa },
-  { ring:2, id:'l_cf', kind:'link', label:'Cloudflare', icon:'☁', href:LINKS.cf },
+  { ring:0, id:'total', label:'Registriert', d:.16, big:true },
+  { ring:0, id:'new_24h', label:'neu 24 h', d:.1 },
+  { ring:0, id:'active_24h', label:'aktiv 24 h', d:.1 },
+  { ring:1, id:'new_7d', label:'neu 7 Tage', d:.1 },
+  { ring:1, id:'active_7d', label:'aktiv 7 Tage', d:.1 },
+  { ring:1, id:'fonts', label:'Schriften', d:.1 },
+  { ring:1, id:'with_template', label:'Vorlagen', d:.1 },
+  { ring:2, id:'version', label:'Version', d:.085 },
+  { ring:2, id:'app', label:'App', d:.08, href:LINKS.app, icon:'app' },
+  { ring:2, id:'github', label:'GitHub', d:.08, href:LINKS.github, icon:'github' },
+  { ring:2, id:'supa', label:'Supabase', d:.08, href:LINKS.supa, icon:'supa' },
+  { ring:2, id:'cf', label:'Cloudflare', d:.08, href:LINKS.cf, icon:'cf' },
 ];
-const TEXT = {
-  total:['Registrierte Nutzer','Alle Konten, die sich auf deinehandschrift.com angemeldet haben. Bestätigte Konten: {confirmed}. Erstes Konto am {first}.'],
-  new_24h:['Neu in 24 Stunden','Konten, die in den letzten 24 Stunden erstellt wurden.'],
-  active_24h:['Aktiv in 24 Stunden','Konten mit einer Anmeldung in den letzten 24 Stunden. Wer eingeloggt bleibt, wird hier nur bei einer neuen Anmeldung gezählt.'],
-  fonts:['Gespeicherte Schriften','Konten, die ihre gezeichnete Handschrift in die Cloud gesichert haben: {pct_fonts} aller Konten.'],
-  with_template:['Mit GoodNotes-Vorlage','Konten mit mindestens einer hochgeladenen GoodNotes-Vorlage: {pct_tpl} aller Konten.'],
-  new_7d:['Neu in 7 Tagen','Neue Konten der letzten sieben Tage. Die sieben Tage davor waren es {prev7}.'],
-  active_7d:['Aktiv in 7 Tagen','Konten mit Anmeldung in der letzten Woche: {pct_act} aller Konten.'],
-  ver:['Version','Stand der App und des Offline-Caches. Neue Versionen stehen im Git-Verlauf auf GitHub.'],
-  qa:['QA-Bots','Letzter vollständiger Lauf vom '+QA.stand+': '+QA.ok+' von '+QA.total+' Schritten bestanden, offener P0-Fund: '+QA.p0+'. Der Bericht liegt im Repo unter tests/bots/report.md.'],
-  l_app:['Live-App','Öffnet deinehandschrift.com.'],
-  l_gh:['GitHub','Quellcode, Verlauf und QA-Bericht.'],
-  l_sb:['Supabase','Datenbank und Konten (Anmeldung erforderlich).'],
-  l_cf:['Cloudflare','Hosting und Domain (Anmeldung erforderlich).'],
-};
-
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let stats = null, prev = null, selected = 'total';
-const shown = {}; // aktuell angezeigte Zahlen (für Hochzählen)
+let stats = null, prev = null, version = null, openId = null, lastFocus = null;
 
 // ---- Orbit aufbauen
 (function build(){
-  const orbit = $('#orbit');
   RINGS.forEach((r, ri) => {
     const ring = document.createElement('div');
-    ring.className = 'ring' + (r.dir === 'reverse' ? ' rev' : '');
-    ring.style.cssText = `--rr:${r.rr};--dur:${r.dur}s;--dir:normal`;
+    ring.className = 'ring' + (r.rev ? ' rev' : '');
+    ring.style.cssText = `--rr:${r.rr};--dur:${r.dur}s`;
     const items = NODES.filter(n => n.ring === ri);
     items.forEach((n, i) => {
-      const a = Math.round((360 / items.length) * i + ri * 24);
+      const a = Math.round(360 / items.length * i + (ri === 1 ? 45 : ri === 2 ? 20 : 0));
       const node = document.createElement('div');
       node.className = 'node';
-      node.style.cssText = `--a:${a}deg;--rr:${r.rr};--dur:${r.dur}s`;
+      node.style.cssText = `--a:${a}deg;--rr:${r.rr}`;
       const nc = document.createElement('div');
-      nc.className = 'nc' + (n.kind === 'link' ? ' link' : '') + (n.hot ? ' hot' : '');
+      nc.className = 'nc' + (n.big ? ' big' : '');
       nc.id = 'n_' + n.id;
-      nc.style.cssText = `--a:${a}deg;--dur:${r.dur}s`;
-      if (r.dir === 'reverse') { ring.style.animationDirection = 'reverse'; nc.style.animationDirection = 'reverse'; }
-      if (n.kind === 'link') {
-        nc.innerHTML = `<a href="${esc(n.href)}" target="_blank" rel="noopener" aria-label="${esc(n.label)}"><b>${n.icon}</b><span>${esc(n.label)}</span></a>`;
-        const a2 = nc.firstChild; a2.addEventListener('mouseenter', () => select(n.id)); a2.addEventListener('focus', () => select(n.id));
-      } else {
-        nc.innerHTML = `<button type="button" data-id="${n.id}"><b class="num" data-v>${n.kind === 'static' ? esc(n.value) : '–'}</b><span>${esc(n.label)}</span></button>`;
-        nc.firstChild.addEventListener('click', () => select(n.id));
-      }
+      nc.style.cssText = `--a:${a}deg;--dur:${r.dur}s;--d:${n.d};--min:${n.big ? 58 : n.href ? 36 : 40}px`;
+      const inner = n.href ? ICON[n.icon] : '<b class="num" data-v>–</b>';
+      nc.innerHTML = `<${n.href ? 'a' : 'button type="button"'} class="bub" ${n.href ? `href="${esc(n.href)}" target="_blank" rel="noopener"` : 'aria-haspopup="dialog" aria-expanded="false"'} data-id="${n.id}" aria-label="${esc(n.label)}">${inner}</${n.href ? 'a' : 'button'}><span class="lbl">${esc(n.label)}</span>`;
+      nc.firstChild.addEventListener('click', (e) => { if (!n.href) openSheet(n.id, e.currentTarget); });
       node.appendChild(nc); ring.appendChild(node);
     });
-    orbit.appendChild(ring);
+    $('#orbit').appendChild(ring);
   });
 })();
 
-// ---- Daten
-function pct(a, b){ return b ? Math.round(a / b * 100) + ' %' : '0 %'; }
-function derived(s){
-  const days = s.per_day || [];
-  const last7 = days.slice(-7).reduce((x, d) => x + d.n, 0);
-  const prev7 = days.slice(-14, -7).reduce((x, d) => x + d.n, 0);
-  return {
-    confirmed: s.confirmed, first: s.first_signup ? new Date(s.first_signup).toLocaleDateString('de-DE') : '–',
-    pct_fonts: pct(s.fonts, s.total), pct_tpl: pct(s.with_template, s.total), pct_act: pct(s.active_7d, s.total), prev7, last7,
-  };
-}
+// ---- Hilfen
+const pct = (a, b) => b ? Math.round(a / b * 100) + ' %' : '0 %';
+const dateDE = (iso) => new Date(iso).toLocaleDateString('de-DE', { day:'numeric', month:'long', year:'numeric' });
 function countTo(el, to){
-  const from = Number(el.dataset.cur ?? 0); el.dataset.cur = to;
+  const from = Number(el.dataset.cur ?? to); el.dataset.cur = to;
   if (from === to || matchMedia('(prefers-reduced-motion:reduce)').matches) { el.textContent = to; return; }
   const t0 = performance.now(), dur = 900;
   (function step(t){ const k = Math.min(1, (t - t0) / dur); el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); })(t0);
 }
-function render(){
-  if (!stats) return;
-  NODES.filter(n => n.kind === 'stat').forEach(n => {
-    const el = document.querySelector(`#n_${n.id} [data-v]`); if (!el) return;
-    if (prev && prev[n.id] !== stats[n.id]) { const nc = $('#n_' + n.id); nc.classList.remove('flash'); void nc.offsetWidth; nc.classList.add('flash'); }
-    countTo(el, stats[n.id]);
-  });
-  renderDetail(); renderAna(); renderChart();
-  const d = new Date(); $('#stand').textContent = 'Stand ' + d.toLocaleTimeString('de-DE');
-}
-function renderDetail(){
-  const t = TEXT[selected]; if (!t) return; const n = NODES.find(x => x.id === selected);
-  const dv = stats ? derived(stats) : {};
-  const body = t[1].replace(/\{(\w+)\}/g, (_, k) => esc(dv[k] ?? '–'));
-  const val = n.kind === 'stat' ? (stats ? stats[n.id] : '–') : n.kind === 'static' ? n.value : '';
-  $('#detail').innerHTML = `<h2>Auswahl</h2><div class="ttl">${esc(t[0])}</div>${val !== '' ? `<div class="big num">${esc(val)}</div>` : ''}<p>${body}</p>` +
-    (n.kind === 'link' ? `<a class="go" href="${esc(n.href)}" target="_blank" rel="noopener">Öffnen</a>` : '');
-  document.querySelectorAll('.nc button').forEach(b => b.classList.toggle('sel', b.dataset.id === selected));
-}
-function select(id){ selected = id; renderDetail(); }
-function renderAna(){
-  const s = stats, dv = derived(s);
-  const rows = [
-    ['Schrift gespeichert', s.fonts, s.total], ['GoodNotes-Vorlage', s.with_template, s.total],
-    ['Aktiv in 7 Tagen', s.active_7d, s.total], ['Aktiv in 24 Stunden', s.active_24h, s.total],
-  ];
-  const trend = dv.prev7 ? Math.round((dv.last7 - dv.prev7) / dv.prev7 * 100) : null;
-  $('#ana').innerHTML = rows.map(([l, v, t]) => `<div class="row"><span>${l}</span><b class="num">${v} · ${pct(v, t)}</b><div class="bar"><i style="width:${t ? v / t * 100 : 0}%"></i></div></div>`).join('') +
-    `<div class="row"><span>Neue Konten, 7 Tage gegen die 7 davor</span><b class="num">${dv.last7} gegen ${dv.prev7}${trend === null ? '' : ' (' + (trend >= 0 ? '+' : '') + trend + ' %)'}</b></div>`;
-}
-function renderChart(){
-  const days = stats.per_day || []; if (!days.length) return;
-  const W = 640, H = 120, pl = 6, pr = 6, pt = 14, pb = 20, max = Math.max(3, ...days.map(d => d.n));
-  const bw = (W - pl - pr) / days.length;
-  const bars = days.map((d, i) => {
-    const h = (H - pt - pb) * d.n / max, x = pl + i * bw + bw * .18, y = H - pb - h;
-    return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${(bw * .64).toFixed(1)}" height="${Math.max(h, 1.5).toFixed(1)}" rx="3" fill="${i === days.length - 1 ? 'var(--accent)' : 'var(--accent-2)'}"/>` +
-      (d.n ? `<text class="axis" x="${(x + bw * .32).toFixed(1)}" y="${(y - 3).toFixed(1)}" text-anchor="middle">${d.n}</text>` : '');
-  }).join('');
-  const lab = (i) => { const dt = new Date(days[i].d + 'T00:00:00'); return dt.getDate() + '.' + (dt.getMonth() + 1) + '.'; };
-  $('#chart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Neue Konten pro Tag">
-    <line x1="${pl}" x2="${W - pr}" y1="${H - pb}" y2="${H - pb}" stroke="var(--line)"/>${bars}
-    <text class="axis" x="${pl}" y="${H - 5}">${lab(0)}</text><text class="axis" x="${W - pr}" y="${H - 5}" text-anchor="end">${lab(days.length - 1)}</text></svg>`;
+function chart(days){
+  const W = 440, H = 110, pt = 14, pb = 20, max = Math.max(3, ...days.map(d => d.n)), bw = W / days.length;
+  const lab = (i) => { const d = new Date(days[i].d + 'T00:00:00'); return d.getDate() + '.' + (d.getMonth() + 1) + '.'; };
+  const bars = days.map((d, i) => { const h = (H - pt - pb) * d.n / max, x = i * bw + bw * .17, y = H - pb - h;
+    return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${(bw * .66).toFixed(1)}" height="${Math.max(h, 2).toFixed(1)}" rx="3" fill="${d.n ? 'var(--accent)' : 'var(--line-2)'}"/>` +
+      (d.n ? `<text class="axis" x="${(x + bw * .33).toFixed(1)}" y="${(y - 3).toFixed(1)}" text-anchor="middle">${d.n}</text>` : ''); }).join('');
+  return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Neue Konten pro Tag, letzte 14 Tage">${bars}
+    <text class="axis" x="0" y="${H - 4}">${lab(0)}</text><text class="axis" x="${W}" y="${H - 4}" text-anchor="end">${lab(days.length - 1)}</text></svg></div>`;
 }
 
+// ---- Inhalt der Detailfenster (alles aus echten Zahlen berechnet)
+function content(id){
+  const s = stats; if (!s) return null;
+  const days = s.per_day || [], last7 = days.slice(-7).reduce((x, d) => x + d.n, 0), prev7 = days.slice(-14, -7).reduce((x, d) => x + d.n, 0);
+  const share = (v, text) => ({ big: v, text: `${text} Das sind ${pct(v, s.total)} aller ${s.total} Konten.`, bar: s.total ? v / s.total : 0 });
+  switch (id) {
+    case 'total': return { title:'Registrierte Nutzer', big:s.total, text:`${s.confirmed} Konten sind bestätigt. Das erste Konto entstand am ${dateDE(s.first_signup)}.`, extra: chart(days) };
+    case 'new_24h': return { title:'Neu in 24 Stunden', big:s.new_24h, text:'Konten, die in den letzten 24 Stunden erstellt wurden.', extra: chart(days) };
+    case 'new_7d': return { title:'Neu in 7 Tagen', big:s.new_7d, text:`In den 7 Tagen davor waren es ${prev7} neue Konten.`, extra: chart(days) };
+    case 'active_24h': return { title:'Aktiv in 24 Stunden', ...share(s.active_24h, 'Konten mit einer Anmeldung in den letzten 24 Stunden. Wer angemeldet bleibt, zählt erst bei der nächsten Anmeldung.') };
+    case 'active_7d': return { title:'Aktiv in 7 Tagen', ...share(s.active_7d, 'Konten mit einer Anmeldung in der letzten Woche.') };
+    case 'fonts': return { title:'Gespeicherte Schriften', ...share(s.fonts, 'Konten, die ihre gezeichnete Handschrift im Konto gesichert haben.') };
+    case 'with_template': return { title:'GoodNotes-Vorlagen', ...share(s.with_template, 'Konten mit mindestens einer hochgeladenen GoodNotes-Vorlage.') };
+    case 'version': return { title:'App-Version', big: version || '–', text: version ? 'Die Version, die gerade auf deinehandschrift.com ausgeliefert wird. Sie wird live aus der App gelesen.' : 'Die Version konnte nicht gelesen werden.' };
+  }
+}
+function renderSheet(){
+  const c = content(openId), sh = $('#sheet'); if (!c) return;
+  sh.innerHTML = `<button class="x" type="button" aria-label="Schließen" id="close">×</button><h2 id="sheetTitle">${esc(c.title)}</h2>` +
+    `<div class="big num">${esc(c.big)}</div>${c.bar !== undefined ? `<div class="bar"><i style="width:${(c.bar * 100).toFixed(1)}%"></i></div>` : ''}` +
+    `<p>${esc(c.text)}</p>${c.extra || ''}`;
+  $('#close').addEventListener('click', closeSheet);
+}
+function openSheet(id, btn){
+  if (!stats && id !== 'version') return;
+  openId = id; lastFocus = btn; renderSheet();
+  $('#sheet').hidden = false; document.body.classList.add('open');
+  document.querySelectorAll('.bub[aria-expanded]').forEach(b => b.setAttribute('aria-expanded', String(b === btn)));
+  requestAnimationFrame(() => $('#close').focus());
+}
+function closeSheet(){
+  openId = null; document.body.classList.remove('open');
+  document.querySelectorAll('.bub[aria-expanded]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+  setTimeout(() => { if (!openId) $('#sheet').hidden = true; }, 250);
+  if (lastFocus) lastFocus.focus({ preventScroll: true });
+}
+$('#scrim').addEventListener('click', closeSheet);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && openId) closeSheet(); });
+
+// ---- Anzeige aktualisieren
+function render(){
+  NODES.forEach(n => {
+    if (n.href) return;
+    const el = document.querySelector(`#n_${n.id} [data-v]`); if (!el) return;
+    if (n.id === 'version') { el.textContent = version || '–'; return; }
+    if (stats) {
+      if (prev && prev[n.id] !== stats[n.id]) { const nc = $('#n_' + n.id); nc.classList.remove('flash'); void nc.offsetWidth; nc.classList.add('flash'); }
+      countTo(el, stats[n.id]);
+    }
+  });
+  if (openId) renderSheet();
+}
+async function loadVersion(){
+  try { const t = await (await fetch('/sw.js', { cache:'no-store' })).text(); const m = t.match(/const VERSION = '([^']+)'/); if (m) version = m[1]; } catch (_) {}
+}
 async function load(){
   const live = $('#live');
   try {
@@ -280,17 +257,16 @@ async function load(){
     const res = await fetch(SB_URL + '/rest/v1/rpc/dashboard_stats', { method:'POST', headers:{ apikey: SB_KEY, 'content-type':'application/json' }, body:'{}', signal: ctl.signal, cache:'no-store' });
     clearTimeout(to);
     if (!res.ok) throw new Error('HTTP ' + res.status);
-    const s = await res.json();
-    prev = stats; stats = s;
+    prev = stats; stats = await res.json();
     live.classList.remove('err');
-    $('#liveTxt').textContent = s.total + ' registriert · live';
+    $('#liveTxt').textContent = 'Live · ' + new Date().toLocaleTimeString('de-DE');
     render();
   } catch (e) {
     live.classList.add('err');
-    $('#liveTxt').textContent = stats ? 'keine Verbindung, letzter Stand ' + stats.total : 'keine Verbindung';
+    $('#liveTxt').textContent = stats ? 'Keine Verbindung, Stand ' + new Date().toLocaleTimeString('de-DE') : 'Keine Verbindung';
   }
 }
-select('total');
+loadVersion().then(render);
 load();
 setInterval(() => { if (!document.hidden) load(); }, POLL_MS);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
