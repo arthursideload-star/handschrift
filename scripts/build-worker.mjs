@@ -13,7 +13,7 @@ const walk = (dir, base = '') => {
   }
 };
 const ROOT = new URL('..', import.meta.url).pathname;
-const SITE = ['index.html', 'css', 'js', 'icon.svg', 'icon-180.png', 'icon-512.png', 'manifest.webmanifest', 'sw.js'];
+const SITE = ['index.html', 'dashboard', 'css', 'js', 'icon.svg', 'icon-180.png', 'icon-512.png', 'manifest.webmanifest', 'sw.js'];
 for (const item of SITE) {
   const p = join(ROOT, item);
   if (statSync(p).isDirectory()) walk(p, '/' + item);
@@ -31,6 +31,7 @@ export default {
     const url = new URL(req.url);
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
     let path = decodeURIComponent(url.pathname);
+    if (path === '/dashboard') return Response.redirect(url.origin + '/dashboard/', 301);
     if (path.endsWith('/')) path += 'index.html';
     let f = FILES[path];
     if (!f && !/\\.[a-z0-9]+$/i.test(path)) f = FILES['/index.html'];
