@@ -56,8 +56,8 @@ begin
   end if;
   insert into private.dashboard_secret (id, hash) values (1, extensions.crypt(pw, extensions.gen_salt('bf', 10)))
   on conflict (id) do update set hash = excluded.hash, updated_at = now();
-  delete from private.dashboard_sessions;
-  delete from private.dashboard_fails;
+  delete from private.dashboard_sessions where true; -- Supabase verlangt bei jedem delete eine Bedingung
+  delete from private.dashboard_fails where true;
 end;
 $$;
 revoke all on function private.set_dashboard_password(text) from public, anon, authenticated;
@@ -94,7 +94,7 @@ begin
     return jsonb_build_object('ok', false, 'error', 'wrong', 'left', max_fails - fails - 1);
   end if;
 
-  delete from private.dashboard_fails;
+  delete from private.dashboard_fails where true;
   delete from private.dashboard_sessions where expires_at < now();
   tok := encode(extensions.gen_random_bytes(32), 'hex');
   insert into private.dashboard_sessions (token_hash, expires_at) values (sha256(convert_to(tok, 'UTF8')), expires);
