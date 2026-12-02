@@ -1,0 +1,142 @@
+// Foto → Text: Texterkennung (Tesseract.js) direkt im Browser. Es wird nichts hochgeladen,
+// nur die Programmteile und das deutsche Sprachpaket kommen einmalig vom CDN.
+// Die Bibliotheken werden erst beim ersten Foto geladen (kein Gewicht für den Start der App).
+
+const TESS_VERSION = '5.1.1';
+const CORE_VERSION = '5.1.0';
+const CDN = 'https://cdn.jsdelivr.net/npm';
+export const OCR_URLS = {
+  lib: `${CDN}/tesseract.js@${TESS_VERSION}/dist/tesseract.min.js`,
+  worker: `${CDN}/tesseract.js@${TESS_VERSION}/dist/worker.min.js`,
+  core: `${CDN}/tesseract.js-core@${CORE_VERSION}`,
+  lang: `${CDN}/@tesseract.js-data/deu@1.0.0/4.0.0_best_int`,
+};
+
+let libPromise = null;
+let workerPromise = null;
+let progressCb = null;
+
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    if (document.querySelector(`script[data-ocr="${src}"]`) && window.Tesseract) return resolve();
+    const s = document.createElement('script');
+    s.src = src;
+    s.async = true;
+    s.dataset.ocr = src;
+    s.onload = resolve;
+    s.onerror = () => reject(new Error('Die Texterkennung konnte nicht geladen werden. Prüf deine Internetverbindung.'));
+    document.head.appendChild(s);
+  });
+}
+
+async function getWorker() {
+  if (!workerPromise) {
+    workerPromise = (async () => {
+      if (!window.Tesseract) {
+        libPromise ||= loadScript(OCR_URLS.lib);
+        await libPromise;
+      }
+      return window.Tesseract.createWorker('deu', 1, {
+        workerPath: OCR_URLS.worker,
+        corePath: OCR_URLS.core,
+        langPath: OCR_URLS.lang,
+        logger: (m) => progressCb && progressCb(m),
+      });
+    })().catch((err) => {
+      workerPromise = null;
+      libPromise = null;
+      throw err;
+    });
+  }
+  return workerPromise;
+}
+
+/** Foto → Graustufen-Canvas: begrenzt die Größe, streckt den Kontrast, dreht Tafelbilder um. */
+export async function prepareImage(file, { maxSide = 2600, minSide = 1500 } = {}) {
+  let bmp;
+  try {
+    bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  } catch (_) {
+    bmp = await createImageBitmap(file);
+  }
+  const k = Math.min(maxSide / Math.max(bmp.width, bmp.height), Math.max(1, minSide / Math.max(bmp.width, bmp.height)));
+  const w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(bmp, 0, 0, w, h);
+  if (bmp.close) bmp.close();
+  const color = document.createElement('canvas'); // Farbbild für Arbeitsblatt-Fotos (Hintergrund)
+  color.width = w;
+  color.height = h;
+  color.getContext('2d').drawImage(c, 0, 0);
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+  const hist = new Uint32Array(256);
+  for (let i = 0; i < d.length; i += 4) {
+    const g = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000 | 0;
+    d[i] = g;
+    hist[g]++;
+  }
+  const total = w * h;
+  const pct = (p) => {
+    let a = 0;
+    for (let i = 0; i < 256; i++) if ((a += hist[i]) >= total * p) return i;
+    return 255;
+  };
+  let mean = 0;
+  for (let i = 0; i < 256; i++) mean += i * hist[i];
+  mean /= total;
+  const invert = mean < 105; // dunkle Tafel mit heller Schrift
+  // Kontrast strecken. Helles Blatt: Papier = überwiegende Helligkeit, Schrift = dunkelste Pixel (wenige Prozent!).
+  // Tafel: Grund = überwiegende Helligkeit (dunkel), Kreide = hellste Pixel.
+  let lo = invert ? pct(0.35) : pct(0.004);
+  let hi = invert ? pct(0.996) : pct(0.6);
+  if (hi - lo < 40) (lo = 0), (hi = 255); // kaum Kontrast gemessen: Bild unverändert lassen
+  for (let i = 0; i < d.length; i += 4) {
+    let g = ((d[i] - lo) / (hi - lo)) * 255;
+    g = g < 0 ? 0 : g > 255 ? 255 : g;
+    if (invert) g = 255 - g;
+    d[i] = d[i + 1] = d[i + 2] = g;
+    d[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  return { canvas: c, color, inverted: invert, width: w, height: h };
+}
+
+/** Räumt typische Erkennungsreste auf (Leerzeilen, Zeilenenden, lose Striche). */
+export function cleanOcrText(text) {
+  return String(text || '')
+    .replace(/\r/g, '')
+    .split('\n')
+    .map((l) => l.replace(/[ \t]+$/g, '').replace(/^[|¦]\s+/, ''))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/** Erkennt Text auf einem (vorbereiteten) Canvas. */
+export async function recognizeCanvas(canvas, onProgress) {
+  progressCb = onProgress || null;
+  onProgress && onProgress({ status: 'Texterkennung wird geladen', progress: 0 });
+  const worker = await getWorker();
+  const { data } = await worker.recognize(canvas);
+  progressCb = null;
+  const lines = (data.lines || [])
+    .map((l) => ({ text: (l.text || '').replace(/\s+$/g, ''), x0: l.bbox.x0, y0: l.bbox.y0, x1: l.bbox.x1, y1: l.bbox.y1, conf: l.confidence }))
+    .filter((l) => l.text.trim());
+  return { text: cleanOcrText(data.text), lines };
+}
+
+/**
+ * @param {File|Blob} file
+ * @param {(p:{status:string, progress:number})=>void} [onProgress]
+ * @returns {Promise<{ text:string, lines:{text:string, x0:number,y0:number,x1:number,y1:number}[], width:number, height:number, inverted:boolean, canvas:HTMLCanvasElement, color:HTMLCanvasElement }>}
+ */
+export async function recognizeImage(file, onProgress) {
+  onProgress && onProgress({ status: 'Bild wird vorbereitet', progress: 0 });
+  const prep = await prepareImage(file);
+  const r = await recognizeCanvas(prep.canvas, onProgress);
+  return { ...r, width: prep.width, height: prep.height, inverted: prep.inverted, canvas: prep.canvas, color: prep.color };
+}

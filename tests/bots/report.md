@@ -1,12 +1,12 @@
 # QA-Bericht – Handschrift-Bots
 
-Stand: 2026-11-29 08:23 · Ziel: `http://localhost:4200` · Modus: vollständig · Dauer: 169 s
+Stand: 2026-12-02 00:06 · Ziel: `http://localhost:4200` · Modus: schnell (reduziert) · Dauer: 149 s
 
-**Ergebnis:** 303 Schritte – ✅ 294 · ❌ 6 · ⚠️ 3 (Hinweis, kein Fehler). **5 Befunde** (P0: 1 · P1: 1 · P2: 3).
+**Ergebnis:** 294 Schritte – ✅ 291 · ❌ 0 · ⚠️ 3 (Hinweis, kein Fehler). **3 Befunde** (P0: 0 · P1: 0 · P2: 3).
 
 ## Integrierter Stand
 
-Dieser Lauf gilt dem integrierten Stand (`main`, Version 14): Pflicht-Login mit Vollbild-Gate (`js/auth-gate.js`), GoodNotes-Vorlagenliste (`#gn-list .gn-item`, Auswahl `[data-gn-pick]`), Rundgang (`js/tour.js`), Schrift-Prüfung (`js/fontcheck.js`) und Arbeitsspeicher-Fallback im Speicher (`js/store.js`). Alle Bots außer dem Login-Bot arbeiten über `signedIn()` (tests/login-helper.mjs) als angemeldeter Nutzer, der Rundgang gilt dort als gesehen; Neuling und Login-Bot prüfen Gate und Rundgang selbst.
+Dieser Lauf gilt dem integrierten Stand (`main`, Version 16): Pflicht-Login mit Vollbild-Gate (`js/auth-gate.js`), GoodNotes-Vorlagenliste (`#gn-list .gn-item`, Auswahl `[data-gn-pick]`), Rundgang (`js/tour.js`), Schrift-Prüfung (`js/fontcheck.js`) und Arbeitsspeicher-Fallback im Speicher (`js/store.js`), seit Version 16 außerdem Arbeitsblatt-Reiter (`js/worksheet-ui.js`), Foto → Text (`js/ocr.js`) und Server-Download (`POST /_download`). Alle Bots außer dem Login-Bot arbeiten über `signedIn()` (tests/login-helper.mjs) als angemeldeter Nutzer, der Rundgang gilt dort als gesehen; Neuling und Login-Bot prüfen Gate und Rundgang selbst.
 
 Gegenüber dem ersten Bericht (Version 12) von den Bots als **behoben bestätigt**: Link mit ungültig kodiertem `#text=` (Seite startet), kaputte „Schrift laden“-Dateien (werden mit Meldung abgelehnt, die alte Schrift bleibt unverändert – das wird jetzt als gewollt geprüft, nicht als Fehler gezählt), beschädigte Daten in IndexedDB (App startet), Handy-Layout „Meine Schrift“ (kein seitliches Scrollen mehr, „›“ erreichbar). Die offenen Punkte stehen in der Bug-Liste unten.
 
@@ -14,40 +14,16 @@ Gegenüber dem ersten Bericht (Version 12) von den Bots als **behoben bestätigt
 
 | Bot | Desktop 1366×900 | iPad 1024×768 | Phone 390×844 |
 |---|---|---|---|
-| Neuling | ✅ 20/20 | ✅ 20/20 | ✅ 20/20 |
+| Neuling | ✅ 17/17 | ✅ 17/17 | ✅ 17/17 |
 | Schreiber | ✅ 12/13 ⚠️1 | ✅ 12/13 ⚠️1 | ✅ 12/13 ⚠️1 |
 | Diagramm-Bot | ✅ 16/16 | ✅ 16/16 | ✅ 16/16 |
-| Chaos-Bot | ❌ 21/22 (1 Fehler) | ❌ 21/22 (1 Fehler) | ❌ 21/22 (1 Fehler) |
+| Chaos-Bot | ✅ 22/22 | ✅ 22/22 | ✅ 22/22 |
 | Offline-Bot | ✅ 11/11 | ✅ 11/11 | ✅ 11/11 |
-| Login-Bot | ❌ 18/19 (1 Fehler) | ❌ 18/19 (1 Fehler) | ❌ 18/19 (1 Fehler) |
+| Login-Bot | ✅ 19/19 | ✅ 19/19 | ✅ 19/19 |
 
 ## Priorisierte Bug-Liste
 
 P0 = Absturz/Datenverlust · P1 = Funktion kaputt · P2 = Optik/Bedienung. Gleiche Befunde auf mehreren Geräten sind zusammengefasst.
-
-### P0 – Absturz / Datenverlust
-
-**P0-1 · Endlose Neuladeschleife, wenn der Speicher blockiert ist (IndexedDB gesperrt) und im Konto schon Daten liegen**
-
-- Bot(s): Chaos-Bot · Geräte: Desktop 1366×900, iPad 1024×768, Phone 390×844
-- Reproduktion:
-  1. Browser mit gesperrtem Website-Speicher (z. B. Firefox ohne Cookies/Speicher) → IndexedDB wirft SecurityError
-  2. Anmelden mit einem Konto, in dem schon eine Schrift liegt
-  3. Die Seite lädt in Dauerschleife neu
-- Vermutete Ursache: js/cloud.js:226–233 writeLocalAndReload() lädt nach „Cloud übernehmen“ neu; js/store.js:21 hält die Sync-Buchführung (meta.userId/lastSyncedAt) nur im Arbeitsspeicher, der beim Neuladen verloren geht → jede Seite sieht wieder „erster Login ohne lokale Schrift“ → adoptCloud (cloud.js:312–329) → wieder Neuladen
-- Beobachtung: 59 Seitenladungen in 5 s (Desktop 1366×900); die App ist nicht bedienbar
-
-### P1 – Funktion kaputt
-
-**P1-1 · Login-Gate: Nach „Mail erneut senden“ bleiben alle Knöpfe gesperrt („Bestätigen“, „Schon bestätigt? Weiter“, „Andere E-Mail verwenden“)**
-
-- Bot(s): Login-Bot · Geräte: Desktop 1366×900, iPad 1024×768, Phone 390×844
-- Reproduktion:
-  1. Konto erstellen → „Check deine E-Mails“
-  2. 60 s warten, „Mail erneut senden“ klicken
-  3. Alle anderen Knöpfe auf der Seite sind dauerhaft grau; nur Neuladen oder ein 6-stelliger Code (Auto-Absenden) hilft
-- Vermutete Ursache: js/auth-gate.js:454 – busy(null) liefert eine Wiederherstellungsfunktion, die bei form === null sofort zurückkehrt (`if (!form || !form.isConnected) return;`), die Knöpfe werden also nie wieder aktiviert; betrifft actions.resend (Zeile 557) und actions.continue (Zeile 574)
-- Beobachtung: gesperrt: Bestätigen, Schon bestätigt? Weiter, Andere E-Mail verwenden
 
 ### P2 – Optik / Bedienung
 
@@ -104,14 +80,11 @@ P0 = Absturz/Datenverlust · P1 = Funktion kaputt · P2 = Optik/Bedienung. Gleic
 | Neuling | Desktop 1366×900 | Reiter „Meine Schrift“: alle Bedienelemente durchklicken | ✅ |  |  |
 | Neuling | Desktop 1366×900 | Reiter „Schreiben“: öffnen + Layout prüfen | ✅ |  | `screenshots/desktop/neuling-reiter-schreiben-oeffnen-layout-pruefen.png` |
 | Neuling | Desktop 1366×900 | Reiter „Schreiben“: alle Bedienelemente durchklicken | ✅ |  |  |
+| Neuling | Desktop 1366×900 | Reiter „Arbeitsblatt“: öffnen + Layout prüfen | ✅ |  | `screenshots/desktop/neuling-reiter-arbeitsblatt-oeffnen-layout-pruefen.png` |
 | Neuling | Desktop 1366×900 | Reiter „Zeitstrahl“: öffnen + Layout prüfen | ✅ |  | `screenshots/desktop/neuling-reiter-zeitstrahl-oeffnen-layout-pruefen.png` |
-| Neuling | Desktop 1366×900 | Reiter „Zeitstrahl“: alle Bedienelemente durchklicken | ✅ |  |  |
 | Neuling | Desktop 1366×900 | Reiter „Mindmap“: öffnen + Layout prüfen | ✅ |  | `screenshots/desktop/neuling-reiter-mindmap-oeffnen-layout-pruefen.png` |
-| Neuling | Desktop 1366×900 | Reiter „Mindmap“: alle Bedienelemente durchklicken | ✅ |  |  |
 | Neuling | Desktop 1366×900 | Reiter „Tabelle“: öffnen + Layout prüfen | ✅ |  | `screenshots/desktop/neuling-reiter-tabelle-oeffnen-layout-pruefen.png` |
-| Neuling | Desktop 1366×900 | Reiter „Tabelle“: alle Bedienelemente durchklicken | ✅ |  |  |
 | Neuling | Desktop 1366×900 | Reiter „GoodNotes“: öffnen + Layout prüfen | ✅ |  | `screenshots/desktop/neuling-reiter-goodnotes-oeffnen-layout-pruefen.png` |
-| Neuling | Desktop 1366×900 | Reiter „GoodNotes“: alle Bedienelemente durchklicken | ✅ |  |  |
 | Neuling | Desktop 1366×900 | Zeichenkacheln „Meine Schrift“ antippen (Stichprobe) | ✅ |  |  |
 | Neuling | Desktop 1366×900 | Export ohne Schrift: verständliche Meldung statt Absturz | ✅ |  |  |
 | Neuling | Desktop 1366×900 | Einstellungen bleiben nach Neuladen erhalten | ✅ |  |  |
@@ -124,14 +97,11 @@ P0 = Absturz/Datenverlust · P1 = Funktion kaputt · P2 = Optik/Bedienung. Gleic
 | Neuling | iPad 1024×768 | Reiter „Meine Schrift“: alle Bedienelemente durchklicken | ✅ |  |  |
 | Neuling | iPad 1024×768 | Reiter „Schreiben“: öffnen + Layout prüfen | ✅ |  | `screenshots/ipad/neuling-reiter-schreiben-oeffnen-layout-pruefen.png` |
 | Neuling | iPad 1024×768 | Reiter „Schreiben“: alle Bedienelemente durchklicken | ✅ |  |  |
+| Neuling | iPad 1024×768 | Reiter „Arbeitsblatt“: öffnen + Layout prüfen | ✅ |  | `screenshots/ipad/neuling-reiter-arbeitsblatt-oeffnen-layout-pruefen.png` |
 | Neuling | iPad 1024×768 | Reiter „Zeitstrahl“: öffnen + Layout prüfen | ✅ |  | `screenshots/ipad/neuling-reiter-zeitstrahl-oeffnen-layout-pruefen.png` |
-| Neuling | iPad 1024×768 | Reiter „Zeitstrahl“: alle Bedienelemente durchklicken | ✅ |  |  |
 | Neuling | iPad 1024×768 | Reiter „Mindmap“: öffnen + Layout prüfen | ✅ |  | `screenshots/ipad/neuling-reiter-mindmap-oeffnen-layout-pruefen.png` |
-| Neuling | iPad 1024×768 | Reiter „Mindmap“: alle Bedienelemente durchklicken | ✅ |  |  |
 | Neuling | iPad 1024×768 | Reiter „Tabelle“: öffnen + Layout prüfen | ✅ |  | `screenshots/ipad/neuling-reiter-tabelle-oeffnen-layout-pruefen.png` |
-| Neuling | iPad 1024×768 | Reiter „Tabelle“: alle Bedienelemente durchklicken | ✅ |  |  |
 | Neuling | iPad 1024×768 | Reiter „GoodNotes“: öffnen + Layout prüfen | ✅ |  | `screenshots/ipad/neuling-reiter-goodnotes-oeffnen-layout-pruefen.png` |
-| Neuling | iPad 1024×768 | Reiter „GoodNotes“: alle Bedienelemente durchklicken | ✅ |  |  |
 | Neuling | iPad 1024×768 | Zeichenkacheln „Meine Schrift“ antippen (Stichprobe) | ✅ |  |  |
 | Neuling | iPad 1024×768 | Export ohne Schrift: verständliche Meldung statt Absturz | ✅ |  |  |
 | Neuling | iPad 1024×768 | Einstellungen bleiben nach Neuladen erhalten | ✅ |  |  |
@@ -144,51 +114,48 @@ P0 = Absturz/Datenverlust · P1 = Funktion kaputt · P2 = Optik/Bedienung. Gleic
 | Neuling | Phone 390×844 | Reiter „Meine Schrift“: alle Bedienelemente durchklicken | ✅ |  |  |
 | Neuling | Phone 390×844 | Reiter „Schreiben“: öffnen + Layout prüfen | ✅ |  | `screenshots/phone/neuling-reiter-schreiben-oeffnen-layout-pruefen.png` |
 | Neuling | Phone 390×844 | Reiter „Schreiben“: alle Bedienelemente durchklicken | ✅ |  |  |
+| Neuling | Phone 390×844 | Reiter „Arbeitsblatt“: öffnen + Layout prüfen | ✅ |  | `screenshots/phone/neuling-reiter-arbeitsblatt-oeffnen-layout-pruefen.png` |
 | Neuling | Phone 390×844 | Reiter „Zeitstrahl“: öffnen + Layout prüfen | ✅ |  | `screenshots/phone/neuling-reiter-zeitstrahl-oeffnen-layout-pruefen.png` |
-| Neuling | Phone 390×844 | Reiter „Zeitstrahl“: alle Bedienelemente durchklicken | ✅ |  |  |
 | Neuling | Phone 390×844 | Reiter „Mindmap“: öffnen + Layout prüfen | ✅ |  | `screenshots/phone/neuling-reiter-mindmap-oeffnen-layout-pruefen.png` |
-| Neuling | Phone 390×844 | Reiter „Mindmap“: alle Bedienelemente durchklicken | ✅ |  |  |
 | Neuling | Phone 390×844 | Reiter „Tabelle“: öffnen + Layout prüfen | ✅ |  | `screenshots/phone/neuling-reiter-tabelle-oeffnen-layout-pruefen.png` |
-| Neuling | Phone 390×844 | Reiter „Tabelle“: alle Bedienelemente durchklicken | ✅ |  |  |
 | Neuling | Phone 390×844 | Reiter „GoodNotes“: öffnen + Layout prüfen | ✅ |  | `screenshots/phone/neuling-reiter-goodnotes-oeffnen-layout-pruefen.png` |
-| Neuling | Phone 390×844 | Reiter „GoodNotes“: alle Bedienelemente durchklicken | ✅ |  |  |
 | Neuling | Phone 390×844 | Zeichenkacheln „Meine Schrift“ antippen (Stichprobe) | ✅ |  |  |
 | Neuling | Phone 390×844 | Export ohne Schrift: verständliche Meldung statt Absturz | ✅ |  |  |
 | Neuling | Phone 390×844 | Einstellungen bleiben nach Neuladen erhalten | ✅ |  |  |
 | Neuling | Phone 390×844 | Externe Hosts (im Sandkasten blockiert) auflisten | ✅ |  |  |
-| Schreiber | Desktop 1366×900 | Druckschrift: alle Zeichen 3× zeichnen | ✅ |  | `screenshots/desktop/schreiber-druckschrift-alle-zeichen-3-zeichnen.png` |
+| Schreiber | Desktop 1366×900 | Druckschrift: alle Zeichen 3× zeichnen (schnell: 14 Zeichen) | ✅ |  | `screenshots/desktop/schreiber-druckschrift-alle-zeichen-3-zeichnen-schnell-14-zeichen.png` |
 | Schreiber | Desktop 1366×900 | Druckschrift: Variantenvorschau + Zeichenübersicht stimmen | ✅ |  |  |
-| Schreiber | Desktop 1366×900 | Schreibschrift: Buchstaben 3× zeichnen | ✅ |  | `screenshots/desktop/schreiber-schreibschrift-buchstaben-3-zeichnen.png` |
+| Schreiber | Desktop 1366×900 | Schreibschrift: Buchstaben 3× zeichnen (schnell: 10) | ✅ |  | `screenshots/desktop/schreiber-schreibschrift-buchstaben-3-zeichnen-schnell-10.png` |
 | Schreiber | Desktop 1366×900 | Neuladen: Schrift bleibt erhalten (IndexedDB) | ✅ |  |  |
 | Schreiber | Desktop 1366×900 | Schreiben: deutschen Absatz tippen, Vorschau erscheint | ✅ |  | `screenshots/desktop/schreiber-schreiben-deutschen-absatz-tippen-vorschau-erscheint.png` |
 | Schreiber | Desktop 1366×900 | GoodNotes-Vorlage laden (Liste „Deine GoodNotes-Vorlagen“) | ✅ |  | `screenshots/desktop/schreiber-goodnotes-vorlage-laden-liste-deine-goodnotes-vorlagen.png` |
-| Schreiber | Desktop 1366×900 | Export-Matrix: 88 Kombinationen × Bild/PDF | ✅ |  |  |
+| Schreiber | Desktop 1366×900 | Export-Matrix: 8 Kombinationen × Bild/PDF | ✅ |  |  |
 | Schreiber | Desktop 1366×900 | Stiftdicken 0,1–2 mm: Bild + „Nur Schrift“ | ✅ |  |  |
 | Schreiber | Desktop 1366×900 | GoodNotes-Export: Datei gültig (ZIP, Seiten, Striche) | ✅ |  |  |
 | Schreiber | Desktop 1366×900 | Mehrere GoodNotes-Vorlagen: Liste, Art-Erkennung, automatische Wahl nach Papier, Auswahl neben „GoodNotes“ | ✅ |  | `screenshots/desktop/schreiber-mehrere-goodnotes-vorlagen-liste-art-erkennung-automatische-.png` |
 | Schreiber | Desktop 1366×900 | Nach GoodNotes-Export: Papierformat bleibt „Vorlage“, Hoch/Quer gesperrt (Beobachtung) | ⚠️ | Format wird still auf „Vorlage“ gestellt und bleibt so | `screenshots/desktop/schreiber-nach-goodnotes-export-papierformat-bleibt-vorlage-hoch-quer-.png` |
 | Schreiber | Desktop 1366×900 | Schreibschrift: Vorschau + Bild + PDF | ✅ |  | `screenshots/desktop/schreiber-schreibschrift-vorschau-bild-pdf.png` |
 | Schreiber | Desktop 1366×900 | Mehrseitiger Text: Seitenzahl in Vorschau = Seiten in PDF | ✅ |  |  |
-| Schreiber | iPad 1024×768 | Druckschrift: alle Zeichen 3× zeichnen | ✅ |  | `screenshots/ipad/schreiber-druckschrift-alle-zeichen-3-zeichnen.png` |
+| Schreiber | iPad 1024×768 | Druckschrift: alle Zeichen 3× zeichnen (schnell: 14 Zeichen) | ✅ |  | `screenshots/ipad/schreiber-druckschrift-alle-zeichen-3-zeichnen-schnell-14-zeichen.png` |
 | Schreiber | iPad 1024×768 | Druckschrift: Variantenvorschau + Zeichenübersicht stimmen | ✅ |  |  |
-| Schreiber | iPad 1024×768 | Schreibschrift: Buchstaben 3× zeichnen | ✅ |  | `screenshots/ipad/schreiber-schreibschrift-buchstaben-3-zeichnen.png` |
+| Schreiber | iPad 1024×768 | Schreibschrift: Buchstaben 3× zeichnen (schnell: 10) | ✅ |  | `screenshots/ipad/schreiber-schreibschrift-buchstaben-3-zeichnen-schnell-10.png` |
 | Schreiber | iPad 1024×768 | Neuladen: Schrift bleibt erhalten (IndexedDB) | ✅ |  |  |
 | Schreiber | iPad 1024×768 | Schreiben: deutschen Absatz tippen, Vorschau erscheint | ✅ |  | `screenshots/ipad/schreiber-schreiben-deutschen-absatz-tippen-vorschau-erscheint.png` |
 | Schreiber | iPad 1024×768 | GoodNotes-Vorlage laden (Liste „Deine GoodNotes-Vorlagen“) | ✅ |  | `screenshots/ipad/schreiber-goodnotes-vorlage-laden-liste-deine-goodnotes-vorlagen.png` |
-| Schreiber | iPad 1024×768 | Export-Matrix: 44 Kombinationen × Bild/PDF | ✅ |  |  |
+| Schreiber | iPad 1024×768 | Export-Matrix: 8 Kombinationen × Bild/PDF | ✅ |  |  |
 | Schreiber | iPad 1024×768 | Stiftdicken 0,1–2 mm: Bild + „Nur Schrift“ | ✅ |  |  |
 | Schreiber | iPad 1024×768 | GoodNotes-Export: Datei gültig (ZIP, Seiten, Striche) | ✅ |  |  |
 | Schreiber | iPad 1024×768 | Mehrere GoodNotes-Vorlagen: Liste, Art-Erkennung, automatische Wahl nach Papier, Auswahl neben „GoodNotes“ | ✅ |  | `screenshots/ipad/schreiber-mehrere-goodnotes-vorlagen-liste-art-erkennung-automatische-.png` |
 | Schreiber | iPad 1024×768 | Nach GoodNotes-Export: Papierformat bleibt „Vorlage“, Hoch/Quer gesperrt (Beobachtung) | ⚠️ | Format wird still auf „Vorlage“ gestellt und bleibt so | `screenshots/ipad/schreiber-nach-goodnotes-export-papierformat-bleibt-vorlage-hoch-quer-.png` |
 | Schreiber | iPad 1024×768 | Schreibschrift: Vorschau + Bild + PDF | ✅ |  | `screenshots/ipad/schreiber-schreibschrift-vorschau-bild-pdf.png` |
 | Schreiber | iPad 1024×768 | Mehrseitiger Text: Seitenzahl in Vorschau = Seiten in PDF | ✅ |  |  |
-| Schreiber | Phone 390×844 | Druckschrift: alle Zeichen 3× zeichnen | ✅ |  | `screenshots/phone/schreiber-druckschrift-alle-zeichen-3-zeichnen.png` |
+| Schreiber | Phone 390×844 | Druckschrift: alle Zeichen 3× zeichnen (schnell: 14 Zeichen) | ✅ |  | `screenshots/phone/schreiber-druckschrift-alle-zeichen-3-zeichnen-schnell-14-zeichen.png` |
 | Schreiber | Phone 390×844 | Druckschrift: Variantenvorschau + Zeichenübersicht stimmen | ✅ |  |  |
-| Schreiber | Phone 390×844 | Schreibschrift: Buchstaben 3× zeichnen | ✅ |  | `screenshots/phone/schreiber-schreibschrift-buchstaben-3-zeichnen.png` |
+| Schreiber | Phone 390×844 | Schreibschrift: Buchstaben 3× zeichnen (schnell: 10) | ✅ |  | `screenshots/phone/schreiber-schreibschrift-buchstaben-3-zeichnen-schnell-10.png` |
 | Schreiber | Phone 390×844 | Neuladen: Schrift bleibt erhalten (IndexedDB) | ✅ |  |  |
 | Schreiber | Phone 390×844 | Schreiben: deutschen Absatz tippen, Vorschau erscheint | ✅ |  | `screenshots/phone/schreiber-schreiben-deutschen-absatz-tippen-vorschau-erscheint.png` |
 | Schreiber | Phone 390×844 | GoodNotes-Vorlage laden (Liste „Deine GoodNotes-Vorlagen“) | ✅ |  | `screenshots/phone/schreiber-goodnotes-vorlage-laden-liste-deine-goodnotes-vorlagen.png` |
-| Schreiber | Phone 390×844 | Export-Matrix: 44 Kombinationen × Bild/PDF | ✅ |  |  |
+| Schreiber | Phone 390×844 | Export-Matrix: 8 Kombinationen × Bild/PDF | ✅ |  |  |
 | Schreiber | Phone 390×844 | Stiftdicken 0,1–2 mm: Bild + „Nur Schrift“ | ✅ |  |  |
 | Schreiber | Phone 390×844 | GoodNotes-Export: Datei gültig (ZIP, Seiten, Striche) | ✅ |  |  |
 | Schreiber | Phone 390×844 | Mehrere GoodNotes-Vorlagen: Liste, Art-Erkennung, automatische Wahl nach Papier, Auswahl neben „GoodNotes“ | ✅ |  | `screenshots/phone/schreiber-mehrere-goodnotes-vorlagen-liste-art-erkennung-automatische-.png` |
@@ -264,7 +231,7 @@ P0 = Absturz/Datenverlust · P1 = Funktion kaputt · P2 = Optik/Bedienung. Gleic
 | Chaos-Bot | Desktop 1366×900 | Schreibblatt laden: kaputte .goodnotes-Dateien → lesbare Meldung | ✅ |  |  |
 | Chaos-Bot | Desktop 1366×900 | Beschädigter Speicher (IndexedDB): Schrift/Einstellungen/Vorlage kaputt → App startet trotzdem | ✅ |  |  |
 | Chaos-Bot | Desktop 1366×900 | „Alles löschen“: Abbrechen behält die Schrift, Bestätigen leert sauber | ✅ |  |  |
-| Chaos-Bot | Desktop 1366×900 | Speicher blockiert (IndexedDB nicht verfügbar, z. B. privater Modus): kein Neuladen-Schleife, Zeichnen + Speichern geht | ❌ | Neuladeschleife: 59 Navigationen in 5 s; Zeichnen im Arbeitsspeicher geht (ohne Cloud-Daten) | `screenshots/desktop/chaos-speicher-blockiert-indexeddb-nicht-verfuegbar-z-b-privater-m.png` |
+| Chaos-Bot | Desktop 1366×900 | Speicher blockiert (IndexedDB nicht verfügbar, z. B. privater Modus): kein Neuladen-Schleife, Zeichnen + Speichern geht | ✅ |  |  |
 | Chaos-Bot | iPad 1024×768 | Schrift einspielen (Seeding) | ✅ |  |  |
 | Chaos-Bot | iPad 1024×768 | Leerer Text: Vorschau ok, Export mit Meldung | ✅ |  |  |
 | Chaos-Bot | iPad 1024×768 | Nur Leerzeichen / Zeilenumbrüche / Tabs | ✅ |  |  |
@@ -286,7 +253,7 @@ P0 = Absturz/Datenverlust · P1 = Funktion kaputt · P2 = Optik/Bedienung. Gleic
 | Chaos-Bot | iPad 1024×768 | Schreibblatt laden: kaputte .goodnotes-Dateien → lesbare Meldung | ✅ |  |  |
 | Chaos-Bot | iPad 1024×768 | Beschädigter Speicher (IndexedDB): Schrift/Einstellungen/Vorlage kaputt → App startet trotzdem | ✅ |  |  |
 | Chaos-Bot | iPad 1024×768 | „Alles löschen“: Abbrechen behält die Schrift, Bestätigen leert sauber | ✅ |  |  |
-| Chaos-Bot | iPad 1024×768 | Speicher blockiert (IndexedDB nicht verfügbar, z. B. privater Modus): kein Neuladen-Schleife, Zeichnen + Speichern geht | ❌ | Neuladeschleife: 64 Navigationen in 5 s; Zeichnen im Arbeitsspeicher geht (ohne Cloud-Daten) | `screenshots/ipad/chaos-speicher-blockiert-indexeddb-nicht-verfuegbar-z-b-privater-m.png` |
+| Chaos-Bot | iPad 1024×768 | Speicher blockiert (IndexedDB nicht verfügbar, z. B. privater Modus): kein Neuladen-Schleife, Zeichnen + Speichern geht | ✅ |  |  |
 | Chaos-Bot | Phone 390×844 | Schrift einspielen (Seeding) | ✅ |  |  |
 | Chaos-Bot | Phone 390×844 | Leerer Text: Vorschau ok, Export mit Meldung | ✅ |  |  |
 | Chaos-Bot | Phone 390×844 | Nur Leerzeichen / Zeilenumbrüche / Tabs | ✅ |  |  |
@@ -308,7 +275,7 @@ P0 = Absturz/Datenverlust · P1 = Funktion kaputt · P2 = Optik/Bedienung. Gleic
 | Chaos-Bot | Phone 390×844 | Schreibblatt laden: kaputte .goodnotes-Dateien → lesbare Meldung | ✅ |  |  |
 | Chaos-Bot | Phone 390×844 | Beschädigter Speicher (IndexedDB): Schrift/Einstellungen/Vorlage kaputt → App startet trotzdem | ✅ |  |  |
 | Chaos-Bot | Phone 390×844 | „Alles löschen“: Abbrechen behält die Schrift, Bestätigen leert sauber | ✅ |  |  |
-| Chaos-Bot | Phone 390×844 | Speicher blockiert (IndexedDB nicht verfügbar, z. B. privater Modus): kein Neuladen-Schleife, Zeichnen + Speichern geht | ❌ | Neuladeschleife: 68 Navigationen in 5 s; Zeichnen im Arbeitsspeicher geht (ohne Cloud-Daten) | `screenshots/phone/chaos-speicher-blockiert-indexeddb-nicht-verfuegbar-z-b-privater-m.png` |
+| Chaos-Bot | Phone 390×844 | Speicher blockiert (IndexedDB nicht verfügbar, z. B. privater Modus): kein Neuladen-Schleife, Zeichnen + Speichern geht | ✅ |  |  |
 | Offline-Bot | Desktop 1366×900 | Service-Worker-Liste (SHELL) deckt alle JS-Module, CSS, Icons ab; Versionen passen | ✅ |  |  |
 | Offline-Bot | Desktop 1366×900 | Erster Besuch (online): Service Worker wird registriert und füllt den Cache | ✅ |  |  |
 | Offline-Bot | Desktop 1366×900 | Schrift + Text vorbereiten, einmal neu laden (online, vom Service Worker kontrolliert) | ✅ |  |  |
@@ -350,7 +317,7 @@ P0 = Absturz/Datenverlust · P1 = Funktion kaputt · P2 = Optik/Bedienung. Gleic
 | Login-Bot | Desktop 1366×900 | Sitzung bleibt: Neuladen → direkt in der App, kein Login mehr | ✅ |  |  |
 | Login-Bot | Desktop 1366×900 | Abmelden: Gate kommt zurück (Reiter „Anmelden“, E-Mail vorbelegt), App gesperrt, Schrift bleibt auf dem Gerät | ✅ |  | `screenshots/desktop/login-abmelden-gate-kommt-zurueck-reiter-anmelden-e-mail-vorbelegt.png` |
 | Login-Bot | Desktop 1366×900 | Konto erstellen (Mail-Bestätigung): „Check deine E-Mails“, falscher/richtiger Code, Mail erneut senden | ✅ |  | `screenshots/desktop/login-konto-erstellen-mail-bestaetigung-check-deine-e-mails-falsch.png` |
-| Login-Bot | Desktop 1366×900 | Konto erstellen: Mail-Versand fehlgeschlagen → Hinweis + erneut senden; „Andere E-Mail verwenden“ | ❌ | Knöpfe nach „Mail erneut senden“ gesperrt: Bestätigen, Schon bestätigt? Weiter, Andere E-Mail verwenden | `screenshots/desktop/login-konto-erstellen-mail-versand-fehlgeschlagen-hinweis-erneut-s.png` |
+| Login-Bot | Desktop 1366×900 | Konto erstellen: Mail-Versand fehlgeschlagen → Hinweis + erneut senden; „Andere E-Mail verwenden“ | ✅ |  |  |
 | Login-Bot | Desktop 1366×900 | Konto erstellen: automatisch bestätigt → direkt in der App; Konto existiert schon → Hinweis + Anmelden | ✅ |  |  |
 | Login-Bot | Desktop 1366×900 | Unbestätigtes Konto meldet sich an → Code-Ansicht mit Hinweis; „Schon bestätigt? Weiter“ | ✅ |  |  |
 | Login-Bot | Desktop 1366×900 | Passwort vergessen: Prüfung, Mail unterwegs, zurück zur Anmeldung | ✅ |  |  |
@@ -369,7 +336,7 @@ P0 = Absturz/Datenverlust · P1 = Funktion kaputt · P2 = Optik/Bedienung. Gleic
 | Login-Bot | iPad 1024×768 | Sitzung bleibt: Neuladen → direkt in der App, kein Login mehr | ✅ |  |  |
 | Login-Bot | iPad 1024×768 | Abmelden: Gate kommt zurück (Reiter „Anmelden“, E-Mail vorbelegt), App gesperrt, Schrift bleibt auf dem Gerät | ✅ |  | `screenshots/ipad/login-abmelden-gate-kommt-zurueck-reiter-anmelden-e-mail-vorbelegt.png` |
 | Login-Bot | iPad 1024×768 | Konto erstellen (Mail-Bestätigung): „Check deine E-Mails“, falscher/richtiger Code, Mail erneut senden | ✅ |  | `screenshots/ipad/login-konto-erstellen-mail-bestaetigung-check-deine-e-mails-falsch.png` |
-| Login-Bot | iPad 1024×768 | Konto erstellen: Mail-Versand fehlgeschlagen → Hinweis + erneut senden; „Andere E-Mail verwenden“ | ❌ | Knöpfe nach „Mail erneut senden“ gesperrt: Bestätigen, Schon bestätigt? Weiter, Andere E-Mail verwenden | `screenshots/ipad/login-konto-erstellen-mail-versand-fehlgeschlagen-hinweis-erneut-s.png` |
+| Login-Bot | iPad 1024×768 | Konto erstellen: Mail-Versand fehlgeschlagen → Hinweis + erneut senden; „Andere E-Mail verwenden“ | ✅ |  |  |
 | Login-Bot | iPad 1024×768 | Konto erstellen: automatisch bestätigt → direkt in der App; Konto existiert schon → Hinweis + Anmelden | ✅ |  |  |
 | Login-Bot | iPad 1024×768 | Unbestätigtes Konto meldet sich an → Code-Ansicht mit Hinweis; „Schon bestätigt? Weiter“ | ✅ |  |  |
 | Login-Bot | iPad 1024×768 | Passwort vergessen: Prüfung, Mail unterwegs, zurück zur Anmeldung | ✅ |  |  |
@@ -388,7 +355,7 @@ P0 = Absturz/Datenverlust · P1 = Funktion kaputt · P2 = Optik/Bedienung. Gleic
 | Login-Bot | Phone 390×844 | Sitzung bleibt: Neuladen → direkt in der App, kein Login mehr | ✅ |  |  |
 | Login-Bot | Phone 390×844 | Abmelden: Gate kommt zurück (Reiter „Anmelden“, E-Mail vorbelegt), App gesperrt, Schrift bleibt auf dem Gerät | ✅ |  | `screenshots/phone/login-abmelden-gate-kommt-zurueck-reiter-anmelden-e-mail-vorbelegt.png` |
 | Login-Bot | Phone 390×844 | Konto erstellen (Mail-Bestätigung): „Check deine E-Mails“, falscher/richtiger Code, Mail erneut senden | ✅ |  | `screenshots/phone/login-konto-erstellen-mail-bestaetigung-check-deine-e-mails-falsch.png` |
-| Login-Bot | Phone 390×844 | Konto erstellen: Mail-Versand fehlgeschlagen → Hinweis + erneut senden; „Andere E-Mail verwenden“ | ❌ | Knöpfe nach „Mail erneut senden“ gesperrt: Bestätigen, Schon bestätigt? Weiter, Andere E-Mail verwenden | `screenshots/phone/login-konto-erstellen-mail-versand-fehlgeschlagen-hinweis-erneut-s.png` |
+| Login-Bot | Phone 390×844 | Konto erstellen: Mail-Versand fehlgeschlagen → Hinweis + erneut senden; „Andere E-Mail verwenden“ | ✅ |  |  |
 | Login-Bot | Phone 390×844 | Konto erstellen: automatisch bestätigt → direkt in der App; Konto existiert schon → Hinweis + Anmelden | ✅ |  |  |
 | Login-Bot | Phone 390×844 | Unbestätigtes Konto meldet sich an → Code-Ansicht mit Hinweis; „Schon bestätigt? Weiter“ | ✅ |  |  |
 | Login-Bot | Phone 390×844 | Passwort vergessen: Prüfung, Mail unterwegs, zurück zur Anmeldung | ✅ |  |  |
@@ -408,28 +375,28 @@ P0 = Absturz/Datenverlust · P1 = Funktion kaputt · P2 = Optik/Bedienung. Gleic
 - Neuling · iPad 1024×768: Externe Hosts: keine
 - Neuling · Phone 390×844: Rundgang: 7 Schritte
 - Neuling · Phone 390×844: Externe Hosts: keine
-- Schreiber · Desktop 1366×900: Druckschrift: 102 Zeichen / 306 Varianten in 101 s gezeichnet
-- Schreiber · Desktop 1366×900: Schreibschrift: 60 Zeichen / 180 Varianten
-- Schreiber · Desktop 1366×900: Nach Neuladen: 102 von 102 Zeichen gezeichnet
-- Schreiber · Desktop 1366×900: Fehlende Zeichen-Hinweis: keiner
+- Schreiber · Desktop 1366×900: Druckschrift: 14 Zeichen / 42 Varianten in 17 s gezeichnet
+- Schreiber · Desktop 1366×900: Schreibschrift: 10 Zeichen / 30 Varianten
+- Schreiber · Desktop 1366×900: Nach Neuladen: 14 von 102 Zeichen gezeichnet
+- Schreiber · Desktop 1366×900: Fehlende Zeichen-Hinweis: Diese Zeichen fehlen noch in deiner Schrift: o r s t u v w z A D F G I J K L M N R S T W Z ä ö ü Ü ß 0 1 2 3 4 5 6 7 9 .
 - Schreiber · Desktop 1366×900: Matrix: 11 Papiere × 4 Farben × 2 Formate × 3 Stiftdicken
-- Schreiber · Desktop 1366×900: Export-Matrix: 176 Dateien geprüft (PNG/PDF), 0 Auffälligkeiten
+- Schreiber · Desktop 1366×900: Export-Matrix: 16 Dateien geprüft (PNG/PDF), 0 Auffälligkeiten
 - Schreiber · Desktop 1366×900: Schreibschrift-Vorschau: screenshots/desktop/schreiber-schreibschrift-vorschau.png
 - Schreiber · Desktop 1366×900: Mehrseitig: 5 Seiten, PDF 5
-- Schreiber · iPad 1024×768: Druckschrift: 102 Zeichen / 306 Varianten in 102 s gezeichnet
-- Schreiber · iPad 1024×768: Schreibschrift: 60 Zeichen / 180 Varianten
-- Schreiber · iPad 1024×768: Nach Neuladen: 102 von 102 Zeichen gezeichnet
-- Schreiber · iPad 1024×768: Fehlende Zeichen-Hinweis: keiner
+- Schreiber · iPad 1024×768: Druckschrift: 14 Zeichen / 42 Varianten in 17 s gezeichnet
+- Schreiber · iPad 1024×768: Schreibschrift: 10 Zeichen / 30 Varianten
+- Schreiber · iPad 1024×768: Nach Neuladen: 14 von 102 Zeichen gezeichnet
+- Schreiber · iPad 1024×768: Fehlende Zeichen-Hinweis: Diese Zeichen fehlen noch in deiner Schrift: o r s t u v w z A D F G I J K L M N R S T W Z ä ö ü Ü ß 0 1 2 3 4 5 6 7 9 .
 - Schreiber · iPad 1024×768: Matrix: 11 Papiere × 4 Farben × 2 Formate × 3 Stiftdicken
-- Schreiber · iPad 1024×768: Export-Matrix: 88 Dateien geprüft (PNG/PDF), 0 Auffälligkeiten
+- Schreiber · iPad 1024×768: Export-Matrix: 16 Dateien geprüft (PNG/PDF), 0 Auffälligkeiten
 - Schreiber · iPad 1024×768: Schreibschrift-Vorschau: screenshots/ipad/schreiber-schreibschrift-vorschau.png
 - Schreiber · iPad 1024×768: Mehrseitig: 5 Seiten, PDF 5
-- Schreiber · Phone 390×844: Druckschrift: 102 Zeichen / 306 Varianten in 102 s gezeichnet
-- Schreiber · Phone 390×844: Schreibschrift: 60 Zeichen / 180 Varianten
-- Schreiber · Phone 390×844: Nach Neuladen: 102 von 102 Zeichen gezeichnet
-- Schreiber · Phone 390×844: Fehlende Zeichen-Hinweis: keiner
+- Schreiber · Phone 390×844: Druckschrift: 14 Zeichen / 42 Varianten in 17 s gezeichnet
+- Schreiber · Phone 390×844: Schreibschrift: 10 Zeichen / 30 Varianten
+- Schreiber · Phone 390×844: Nach Neuladen: 14 von 102 Zeichen gezeichnet
+- Schreiber · Phone 390×844: Fehlende Zeichen-Hinweis: Diese Zeichen fehlen noch in deiner Schrift: o r s t u v w z A D F G I J K L M N R S T W Z ä ö ü Ü ß 0 1 2 3 4 5 6 7 9 .
 - Schreiber · Phone 390×844: Matrix: 11 Papiere × 4 Farben × 2 Formate × 3 Stiftdicken
-- Schreiber · Phone 390×844: Export-Matrix: 88 Dateien geprüft (PNG/PDF), 0 Auffälligkeiten
+- Schreiber · Phone 390×844: Export-Matrix: 16 Dateien geprüft (PNG/PDF), 0 Auffälligkeiten
 - Schreiber · Phone 390×844: Schreibschrift-Vorschau: screenshots/phone/schreiber-schreibschrift-vorschau.png
 - Schreiber · Phone 390×844: Mehrseitig: 5 Seiten, PDF 5
 - Diagramm-Bot · Desktop 1366×900: Zeitstrahl Seiten: auto/hoch: 1, auto/quer: 1, waagerecht/hoch: 1, waagerecht/quer: 1, senkrecht/hoch: 1, senkrecht/quer: 1

@@ -3,6 +3,7 @@
 // (The site lives ONLY on deinehandschrift.com – GitHub Pages is not used any more.)
 import { readdirSync, readFileSync, statSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join, extname } from 'node:path';
+const DOWNLOAD = readFileSync(new URL('./download-handler.mjs', import.meta.url), 'utf8').replace('export async function', 'async function');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const files = {};
 const walk = (dir, base = '') => {
@@ -20,6 +21,7 @@ for (const item of SITE) {
   else files['/' + item] = { t: TYPES[extname(item)] || 'application/octet-stream', b: readFileSync(p).toString('base64') };
 }
 const src = `const FILES = ${JSON.stringify(files)};
+${DOWNLOAD}
 const cache = new Map();
 function body(f) {
   let u = cache.get(f);
@@ -29,6 +31,7 @@ function body(f) {
 export default {
   async fetch(req) {
     const url = new URL(req.url);
+    if (url.pathname === '/_download') return handleDownload(req);
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
     let path = decodeURIComponent(url.pathname);
     if (path === '/dashboard') return Response.redirect(url.origin + '/dashboard/', 301);

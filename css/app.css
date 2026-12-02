@@ -273,3 +273,14 @@ code { background: #efece4; padding: 2px 5px; border-radius: 5px; font-size: 12p
 @media (prefers-reduced-motion: reduce) { .tour-spot { transition: none; } }
 .site-footer { text-align: center; padding: 0 20px 28px; font-size: 13px; color: var(--muted); }
 .site-footer a { color: var(--accent); }
+
+/* ------------------------------------------------------------ Arbeitsblatt */
+.ws-drop { display: grid; gap: 4px; place-items: center; text-align: center; padding: 46px 20px; border: 2px dashed var(--line); border-radius: var(--radius); background: var(--panel); color: var(--muted); cursor: pointer; max-width: 860px; }
+.ws-drop strong { color: var(--ink); font-size: 17px; }
+.ws-drop:hover, .ws-drop.over, .ws-drop:focus-visible { border-color: var(--accent); background: #f3f5ff; }
+.ws-drop[hidden] { display: none; }
+#ws-move[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+#ws-pages.moving .ws-page { cursor: grab; touch-action: none; outline: 2px solid var(--accent); outline-offset: 2px; }
+#ws-pages.moving .ws-page:active { cursor: grabbing; }
+.btn.nowrap { white-space: nowrap; }
+.hint code { white-space: nowrap; }

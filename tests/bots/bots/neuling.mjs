@@ -7,6 +7,7 @@ export const title = 'Neuling';
 const TABS = [
   ['font', 'Meine Schrift'],
   ['write', 'Schreiben'],
+  ['worksheet', 'Arbeitsblatt'],
   ['timeline', 'Zeitstrahl'],
   ['mindmap', 'Mindmap'],
   ['table', 'Tabelle'],

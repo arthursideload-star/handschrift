@@ -128,7 +128,7 @@ export default async function (run) {
     await page().waitForSelector('#offline-banner:not([hidden])', { timeout: 8000 }).catch(() => { throw new Error('Kein „Offline“-Hinweisband, obwohl das Netz weg ist'); });
     const title = await page().title();
     expect(/Handschrift/.test(title), `Titel „${title}“`);
-    expect(await page().locator('.tabs button').count() === 6, 'Reiter fehlen');
+    expect(await page().locator('.tabs button').count() === 7, 'Reiter fehlen');
     const ok = await page().evaluate(() => getComputedStyle(document.querySelector('.topbar')).position === 'sticky');
     expect(ok, 'CSS nicht geladen (Topbar nicht sticky)');
     const txt = await page().locator('#text').inputValue();

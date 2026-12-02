@@ -85,19 +85,144 @@ function shareOnTap(files) {
   });
 }
 
+// Normal blob download (works in desktop browsers, but some in-app browsers and Safari
+// versions drop the file name or extension of blob downloads).
+function blobDownload(f) {
+  const url = URL.createObjectURL(f);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = f.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 120000); // iOS Safari reads the blob lazily
+}
+
+let noServerRoute = false; // host answered, but has no POST /_download (plain static server)
+async function hasServerDownload() {
+  if (noServerRoute || navigator.onLine === false) return false;
+  try {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 2500);
+    const r = await fetch('/_download?ping=1', { cache: 'no-store', signal: ctl.signal });
+    clearTimeout(t);
+    if (r.status === 204) return true;
+    noServerRoute = true; // 404 etc.: this host does not offer the route
+    return false;
+  } catch (_) {
+    return false; // offline or slow: use the normal blob download this time
+  }
+}
+
+async function toBase64(file) {
+  const u8 = new Uint8Array(await file.arrayBuffer());
+  let bin = '';
+  for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+// Real HTTP download: the server answers with "Content-Disposition: attachment; filename=…",
+// so the browser saves exactly "name.goodnotes" – independent of blob quirks.
+// The file travels as a real multipart file field (no base64 inflation); old browsers that
+// cannot fill a file input from script use a base64 text field instead.
+async function serverDownload(f) {
+  let frame = document.getElementById('dl-frame');
+  if (!frame) {
+    frame = document.createElement('iframe');
+    frame.id = 'dl-frame';
+    frame.name = 'dl-frame';
+    frame.hidden = true;
+    frame.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(frame);
+  }
+  const form = document.createElement('form');
+  form.method = 'POST';
+  form.action = '/_download';
+  form.target = 'dl-frame';
+  form.enctype = 'multipart/form-data';
+  form.hidden = true;
+  const name = document.createElement('input');
+  name.type = 'hidden';
+  name.name = 'name';
+  name.value = f.name;
+  form.appendChild(name);
+  let attached = false;
+  try {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.name = 'file';
+    const dt = new DataTransfer();
+    dt.items.add(f);
+    input.files = dt.files;
+    attached = input.files.length === 1 && input.files[0].size === f.size;
+    if (attached) form.appendChild(input);
+  } catch (_) {
+    attached = false;
+  }
+  if (!attached) {
+    const ta = document.createElement('textarea');
+    ta.name = 'data';
+    ta.value = await toBase64(f);
+    form.appendChild(ta);
+  }
+  document.body.appendChild(form);
+  form.submit();
+  setTimeout(() => form.remove(), 8000);
+}
+
 async function downloadFiles(files) {
+  const viaServer = await hasServerDownload();
   for (const f of files) {
-    const url = URL.createObjectURL(f);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = f.name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 120000); // iOS Safari reads the blob lazily
+    if (viaServer) {
+      try {
+        await serverDownload(f);
+      } catch (_) {
+        blobDownload(f);
+      }
+    } else {
+      blobDownload(f);
+    }
     await new Promise((r) => setTimeout(r, 350));
   }
+  showResultBar(files);
   return 'downloaded';
+}
+
+// After a download (no share sheet): a bar that stays, so the file can be fetched or shared again.
+function showResultBar(files) {
+  document.getElementById('result-bar')?.remove();
+  const bar = document.createElement('div');
+  bar.id = 'result-bar';
+  bar.setAttribute('role', 'status');
+  bar.style.cssText =
+    'position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:9998;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px);padding:12px 16px;border-radius:14px;background:#1d2433;color:#fff;font:500 14px system-ui;box-shadow:0 8px 30px rgba(0,0,0,.3);pointer-events:none';
+  const label = document.createElement('span');
+  label.textContent = files.length > 1 ? `${files.length} Dateien erstellt.` : `${files[0].name} erstellt.`;
+  bar.appendChild(label);
+  const mk = (text, fn) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = text;
+    b.style.cssText = 'padding:8px 12px;border:0;border-radius:9px;background:#fff;color:#1d2433;font:600 14px system-ui;cursor:pointer;pointer-events:auto';
+    b.onclick = fn;
+    bar.appendChild(b);
+  };
+  mk('Nochmal laden', () => downloadFiles(files));
+  if (navigator.canShare && navigator.share && navigator.canShare({ files })) {
+    mk('Teilen', async () => {
+      try {
+        await navigator.share({ files });
+      } catch (_) {}
+    });
+  }
+  mk('Schließen', () => bar.remove());
+  document.body.appendChild(bar);
+  const away = (e) => e.target.closest && e.target.closest('[data-tab]') && bar.remove(); // Reiterwechsel räumt auf
+  document.addEventListener('click', away, true);
+  setTimeout(() => {
+    bar.isConnected && bar.remove();
+    document.removeEventListener('click', away, true);
+  }, 25000);
 }
 
 export function toast(msg, kind = 'info', ms = 3800) {

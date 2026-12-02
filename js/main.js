@@ -14,6 +14,8 @@ import {
 import { createEditor } from './editor.js';
 import { startAuthGate } from './auth-gate.js';
 import { cleanFont } from './fontcheck.js';
+import { recognizeImage } from './ocr.js';
+import { initWorksheet, renderWorksheet } from './worksheet-ui.js';
 import './tour.js'; // first-visit tour, starts on 'handschrift:authed'
 import { debounce, randomSeed, deliverFiles, toast, uuidUpper } from './util.js';
 
@@ -53,10 +55,11 @@ const DEFAULTS = {
   tableSize: 100,
   tableColor: true,
   tableHeader: true,
+  wsSize: 100, // Arbeitsblatt: Schriftgröße in %
 };
 
 // Shown next to the logo so you can see which version is running (keep in sync with sw.js).
-const APP_VERSION = 15;
+const APP_VERSION = 16;
 
 const DIAGRAM_KINDS = ['timeline', 'mindmap', 'table'];
 const DIAGRAM_NAMES = { timeline: 'Zeitstrahl', mindmap: 'Mindmap', table: 'Tabelle' };
@@ -205,6 +208,12 @@ async function init() {
       toast('Einfügen nicht erlaubt – halte ins Textfeld gedrückt und wähle „Einsetzen“.');
     }
   };
+  $('photo-btn').onclick = () => $('photo-file').click();
+  $('photo-file').addEventListener('change', (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (f) photoToText(f).catch(fail);
+  });
   $('clear-text').onclick = () => {
     $('text').value = '';
     $('text').dispatchEvent(new Event('input'));
@@ -220,6 +229,10 @@ async function init() {
   $('export-gn').onclick = () => exportGoodnotes(writeForTemplate, 'Handschrift').catch(fail);
   $('gn-template').addEventListener('change', (e) => addTemplates([...e.target.files]).catch(fail));
   initTemplateList();
+  initWorksheet({
+    state, update, render, scheduleRender, saveSettings, clampPenWidth, fail, showMissing, showTab, $,
+    usableTemplates, pickTemplate, PAPERS,
+  });
   $('gn-diag').onclick = () => exportDiagnostics().catch(fail);
   $('font-export').onclick = exportFont;
   $('font-import').addEventListener('change', (e) => importFont(e.target.files[0]).catch(fail));
@@ -231,6 +244,29 @@ async function init() {
   renderTemplateList();
   render();
   store.requestPersistence();
+}
+
+// Foto von Tafel/Heft → erkannter Text im Textfeld (zum Prüfen), danach läuft alles wie gewohnt.
+async function photoToText(file) {
+  const btn = $('photo-btn');
+  const label = btn.textContent;
+  btn.disabled = true;
+  try {
+    const r = await recognizeImage(file, ({ status, progress }) => {
+      btn.textContent = progress ? `Erkenne … ${Math.round(progress * 100)} %` : `${status} …`;
+    });
+    if (!r.text) throw new Error('Auf dem Foto konnte kein Text erkannt werden. Versuch es mit mehr Licht oder näher dran.');
+    const ta = $('text');
+    const cur = ta.value.trim();
+    const isSample = cur === 'Hallo! Das hier ist meine eigene Handschrift.';
+    ta.value = !cur || isSample ? r.text : `${ta.value.replace(/\s+$/, '')}\n\n${r.text}`;
+    ta.dispatchEvent(new Event('input'));
+    ta.focus();
+    toast(`Text erkannt${r.inverted ? ' (Tafelbild)' : ''}. Lies ihn kurz durch und korrigiere Fehler direkt im Textfeld.`, 'ok', 7000);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
+  }
 }
 
 function setFontMode(m) {
@@ -250,7 +286,7 @@ function showTab(name) {
   document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.id === `tab-${name}`));
   if (name === 'font') state.editor.show();
-  if (name === 'write' || DIAGRAM_KINDS.includes(name)) render();
+  if (name === 'write' || name === 'worksheet' || DIAGRAM_KINDS.includes(name)) render();
 }
 
 function readIncomingText() {
@@ -455,6 +491,7 @@ const scheduleRender = debounce(() => render(), 90);
 function render() {
   try {
     if ($('tab-write').classList.contains('active')) return renderWrite();
+    if ($('tab-worksheet').classList.contains('active')) return renderWorksheet();
     for (const k of DIAGRAM_KINDS) if (section(k).classList.contains('active')) return renderDiagram(k);
   } catch (err) {
     console.error('Vorschau fehlgeschlagen', err);

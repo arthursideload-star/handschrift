@@ -20,6 +20,7 @@
     <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 23c4-1 6-7 9-11s6-6 8-4-2 6-5 8-6 4-3 5 6-3 9-3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Handschrift<span id="app-version" class="app-version"></span></div>
     <nav class="tabs" aria-label="Bereiche">
       <button type="button" data-tab="write">Schreiben</button>
+      <button type="button" data-tab="worksheet">Arbeitsblatt</button>
       <button type="button" data-tab="timeline">Zeitstrahl</button>
       <button type="button" data-tab="mindmap">Mindmap</button>
       <button type="button" data-tab="table">Tabelle</button>
@@ -37,8 +38,10 @@
           <div class="field">
             <label for="text">Dein Text</label>
             <textarea id="text" rows="7" placeholder="Text hier eintippen oder aus ChatGPT einfügen …">Hallo! Das hier ist meine eigene Handschrift.</textarea>
-            <div class="row">
+            <div class="row wrap">
               <button type="button" id="paste" class="btn small">Einfügen</button>
+              <button type="button" id="photo-btn" class="btn small nowrap" title="Foto von Tafel, Heft oder Buch: der Text wird erkannt und hier eingesetzt">📷 Foto → Text</button>
+              <input type="file" id="photo-file" accept="image/*" hidden>
               <button type="button" id="clear-text" class="btn small ghost">Leeren</button>
               <label class="check small"><input type="checkbox" id="set-strip"> ChatGPT-Formatierung entfernen</label>
             </div>
@@ -121,6 +124,65 @@
           </div>
           <div id="missing" class="notice" hidden></div>
           <div id="pages" class="pages"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================== ARBEITSBLATT -->
+    <section id="tab-worksheet" class="tab">
+      <div class="write-layout">
+        <aside class="panel controls">
+          <div class="field">
+            <span class="label">1 · Arbeitsblatt</span>
+            <div class="row wrap">
+              <button type="button" id="ws-load" class="btn small primary">Arbeitsblatt laden</button>
+              <input type="file" id="ws-file" accept="application/pdf,.pdf,image/*" hidden>
+            </div>
+            <p id="ws-info" class="muted small hint">PDF oder Foto vom Arbeitsblatt. Bei einem Foto: gerade von oben, gutes Licht.</p>
+          </div>
+          <div class="field">
+            <label for="ws-text">2 · Lösung (zum Beispiel aus ChatGPT)</label>
+            <textarea id="ws-text" rows="10" placeholder="1. Antwort zu Aufgabe 1&#10;2. Antwort zu Aufgabe 2&#10;3a) Antwort zu Teilaufgabe a"></textarea>
+            <p class="muted small hint">Vor jeder Antwort steht die Aufgabennummer: <code>1.</code>, <code>Aufgabe 2:</code> oder <code>3a)</code>. Die App setzt die Antwort unter die passende Aufgabe auf dem Blatt.</p>
+            <div class="row wrap">
+              <button type="button" id="ws-paste" class="btn small">Einfügen</button>
+              <button type="button" id="ws-clear" class="btn small ghost">Leeren</button>
+            </div>
+          </div>
+          <details open>
+            <summary>Aussehen</summary>
+            <div class="field">
+              <span class="label">Schriftart</span>
+              <div class="segmented" data-script>
+                <button type="button" data-v="print">Druckschrift</button>
+                <button type="button" data-v="cursive">Schreibschrift</button>
+              </div>
+            </div>
+            <div class="field range"><label for="ws-size">Schriftgröße <output></output></label><input type="range" id="ws-size" min="50" max="140" step="5"></div>
+            <label class="check small"><input type="checkbox" id="ws-debug"> Erkannte Aufgaben und Platz anzeigen</label>
+            <button type="button" id="ws-reroll" class="btn small ghost wide">🎲 Neu würfeln</button>
+          </details>
+          <p class="muted small">Stift, Farbe, Strichstärke und Unordentlichkeit stellst du unter „Schreiben“ ein. Für den GoodNotes-Export brauchst du eine Vorlage (Reiter „GoodNotes“).</p>
+        </aside>
+
+        <div class="preview-col">
+          <div class="preview-bar">
+            <span id="ws-page-info" class="muted"></span>
+            <div class="export">
+              <button type="button" id="ws-move" class="btn" aria-pressed="false" title="Antworten mit dem Finger oder der Maus verschieben">✋ Verschieben</button>
+              <button type="button" id="ws-reset-pos" class="btn ghost" title="Verschobene Antworten zurücksetzen">Zurücksetzen</button>
+              <button type="button" id="ws-export-png" class="btn">Bild</button>
+              <button type="button" id="ws-export-pdf" class="btn">PDF</button>
+              <button type="button" id="ws-export-gn" class="btn primary" title="Als GoodNotes-Datei – das Blatt ist der Hintergrund, jeder Strich radierbar">GoodNotes <small>radierbar</small></button>
+            </div>
+          </div>
+          <div id="ws-notice" class="notice" hidden></div>
+          <div id="ws-missing" class="notice" hidden></div>
+          <div id="ws-drop" class="ws-drop" role="button" tabindex="0" aria-label="Arbeitsblatt laden">
+            <strong>Arbeitsblatt hier ablegen</strong>
+            <span>oder tippen, um ein PDF oder Foto zu wählen</span>
+          </div>
+          <div id="ws-pages" class="pages"></div>
         </div>
       </div>
     </section>

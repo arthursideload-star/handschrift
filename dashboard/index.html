@@ -75,7 +75,7 @@
   /* Detailfenster */
   .scrim{position:fixed;inset:0;background:rgba(29,36,51,.28);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
   body.open .scrim{opacity:1;pointer-events:auto}
-  .sheet{position:fixed;z-index:21;left:50%;bottom:max(14px,env(safe-area-inset-bottom));width:min(480px,calc(100vw - 24px));
+  .sheet{position:fixed;z-index:21;left:50%;bottom:max(14px,env(safe-area-inset-bottom));width:min(520px,calc(100vw - 24px));
     background:var(--panel);border:1px solid var(--line);border-radius:22px;box-shadow:0 24px 70px rgba(30,30,20,.25);padding:22px 22px 20px;
     transform:translate(-50%,24px);opacity:0;pointer-events:none;transition:transform .22s,opacity .22s;max-height:calc(100svh - 40px);overflow:auto}
   body.open .sheet{transform:translate(-50%,0);opacity:1;pointer-events:auto}
@@ -87,6 +87,15 @@
   .sheet .go{display:inline-block;margin-top:14px;padding:10px 16px;border-radius:10px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600}
   .x{position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:50%;background:#ece8dd;font-size:20px;line-height:1}
   .chart svg{width:100%;height:110px;display:block;margin-top:12px}
+  .sheet h3{font-size:13px;font-weight:700;color:var(--muted);margin:18px 0 6px}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+  .stat{border:1px solid var(--line);border-radius:12px;padding:9px 12px;display:grid;grid-template-columns:1fr auto;gap:0 8px;align-items:baseline;background:#fbfaf6}
+  .stat span{grid-column:1/-1;font-size:12px;color:var(--muted)}
+  .stat b{font-size:22px;letter-spacing:-.02em} .stat em{font-style:normal;font-size:12px;color:var(--muted)}
+  .sheet .small{font-size:12.5px}
+  .signups{display:grid;gap:0;max-height:210px;overflow:auto;border:1px solid var(--line);border-radius:12px}
+  .day{display:grid;grid-template-columns:auto 1fr auto;gap:12px;padding:9px 12px;font-size:13.5px;align-items:baseline}
+  .day+.day{border-top:1px solid var(--line)} .day b{white-space:nowrap} .day span{color:var(--muted)} .day em{font-style:normal;font-weight:700}
   .axis{fill:var(--muted);font-size:10px}
 
   @media (max-width:640px){ :root{--S:min(calc(100vw - 44px),calc(100svh - 130px),560px)} .brand{font-size:16px} }
@@ -127,25 +136,17 @@ const ICON = {
   supa: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg>',
   cf: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4 4 0 0 1-.6-7.96A6 6 0 0 1 18 9.5 4.3 4.3 0 0 1 17.5 18z"/></svg>',
 };
-// d = Durchmesser als Anteil der Fläche, ring = Bahn. Alle Zahlen kommen live aus Supabase bzw. aus /sw.js.
+// d = Durchmesser als Anteil der Fläche. Innen die Nutzer, außen die Werkzeuge. Alle Zahlen sind live.
 const RINGS = [
-  { rr: .215, dur: 90 },
-  { rr: .36, dur: 130, rev: true },
-  { rr: .445, dur: 170 },
+  { rr: .235, dur: 110 },
+  { rr: .385, dur: 150, rev: true },
 ];
 const NODES = [
-  { ring:0, id:'total', label:'Registriert', d:.16, big:true },
-  { ring:0, id:'new_24h', label:'neu 24 h', d:.1 },
-  { ring:0, id:'active_24h', label:'aktiv 24 h', d:.1 },
-  { ring:1, id:'new_7d', label:'neu 7 Tage', d:.1 },
-  { ring:1, id:'active_7d', label:'aktiv 7 Tage', d:.1 },
-  { ring:1, id:'fonts', label:'Schriften', d:.1 },
-  { ring:1, id:'with_template', label:'Vorlagen', d:.1 },
-  { ring:2, id:'version', label:'Version', d:.085 },
-  { ring:2, id:'app', label:'App', d:.08, href:LINKS.app, icon:'app' },
-  { ring:2, id:'github', label:'GitHub', d:.08, href:LINKS.github, icon:'github' },
-  { ring:2, id:'supa', label:'Supabase', d:.08, href:LINKS.supa, icon:'supa' },
-  { ring:2, id:'cf', label:'Cloudflare', d:.08, href:LINKS.cf, icon:'cf' },
+  { ring:0, id:'total', label:'Nutzer', d:.2, big:true },
+  { ring:1, id:'version', label:'Version', d:.125 },
+  { ring:1, id:'github', label:'GitHub', d:.125, href:LINKS.github, icon:'github' },
+  { ring:1, id:'supa', label:'Supabase', d:.125, href:LINKS.supa, icon:'supa' },
+  { ring:1, id:'cf', label:'Cloudflare', d:.125, href:LINKS.cf, icon:'cf' },
 ];
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -159,17 +160,21 @@ let stats = null, prev = null, version = null, openId = null, lastFocus = null;
     ring.style.cssText = `--rr:${r.rr};--dur:${r.dur}s`;
     const items = NODES.filter(n => n.ring === ri);
     items.forEach((n, i) => {
-      const a = Math.round(360 / items.length * i + (ri === 1 ? 45 : ri === 2 ? 20 : 0));
+      const a = Math.round(360 / items.length * i + (ri === 1 ? 36 : 0));
       const node = document.createElement('div');
       node.className = 'node';
       node.style.cssText = `--a:${a}deg;--rr:${r.rr}`;
       const nc = document.createElement('div');
       nc.className = 'nc' + (n.big ? ' big' : '');
       nc.id = 'n_' + n.id;
-      nc.style.cssText = `--a:${a}deg;--dur:${r.dur}s;--d:${n.d};--min:${n.big ? 58 : n.href ? 36 : 40}px`;
+      nc.style.cssText = `--a:${a}deg;--dur:${r.dur}s;--d:${n.d};--min:${n.big ? 72 : 52}px`;
       const inner = n.href ? ICON[n.icon] : '<b class="num" data-v>–</b>';
       nc.innerHTML = `<${n.href ? 'a' : 'button type="button"'} class="bub" ${n.href ? `href="${esc(n.href)}" target="_blank" rel="noopener"` : 'aria-haspopup="dialog" aria-expanded="false"'} data-id="${n.id}" aria-label="${esc(n.label)}">${inner}</${n.href ? 'a' : 'button'}><span class="lbl">${esc(n.label)}</span>`;
       nc.firstChild.addEventListener('click', (e) => { if (!n.href) openSheet(n.id, e.currentTarget); });
+      if (!n.href) { // Maus: schon beim Draufgehen aufmachen (Touch: Tippen)
+        let t; nc.firstChild.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') t = setTimeout(() => !openId && openSheet(n.id, e.target.closest('.bub')), 350); });
+        nc.firstChild.addEventListener('pointerleave', () => clearTimeout(t));
+      }
       node.appendChild(nc); ring.appendChild(node);
     });
     $('#orbit').appendChild(ring);
@@ -195,26 +200,40 @@ function chart(days){
     <text class="axis" x="0" y="${H - 4}">${lab(0)}</text><text class="axis" x="${W}" y="${H - 4}" text-anchor="end">${lab(days.length - 1)}</text></svg></div>`;
 }
 
-// ---- Inhalt der Detailfenster (alles aus echten Zahlen berechnet)
-function content(id){
-  const s = stats; if (!s) return null;
-  const days = s.per_day || [], last7 = days.slice(-7).reduce((x, d) => x + d.n, 0), prev7 = days.slice(-14, -7).reduce((x, d) => x + d.n, 0);
-  const share = (v, text) => ({ big: v, text: `${text} Das sind ${pct(v, s.total)} aller ${s.total} Konten.`, bar: s.total ? v / s.total : 0 });
-  switch (id) {
-    case 'total': return { title:'Registrierte Nutzer', big:s.total, text:`${s.confirmed} Konten sind bestätigt. Das erste Konto entstand am ${dateDE(s.first_signup)}.`, extra: chart(days) };
-    case 'new_24h': return { title:'Neu in 24 Stunden', big:s.new_24h, text:'Konten, die in den letzten 24 Stunden erstellt wurden.', extra: chart(days) };
-    case 'new_7d': return { title:'Neu in 7 Tagen', big:s.new_7d, text:`In den 7 Tagen davor waren es ${prev7} neue Konten.`, extra: chart(days) };
-    case 'active_24h': return { title:'Aktiv in 24 Stunden', ...share(s.active_24h, 'Konten mit einer Anmeldung in den letzten 24 Stunden. Wer angemeldet bleibt, zählt erst bei der nächsten Anmeldung.') };
-    case 'active_7d': return { title:'Aktiv in 7 Tagen', ...share(s.active_7d, 'Konten mit einer Anmeldung in der letzten Woche.') };
-    case 'fonts': return { title:'Gespeicherte Schriften', ...share(s.fonts, 'Konten, die ihre gezeichnete Handschrift im Konto gesichert haben.') };
-    case 'with_template': return { title:'GoodNotes-Vorlagen', ...share(s.with_template, 'Konten mit mindestens einer hochgeladenen GoodNotes-Vorlage.') };
-    case 'version': return { title:'App-Version', big: version || '–', text: version ? 'Die Version, die gerade auf deinehandschrift.com ausgeliefert wird. Sie wird live aus der App gelesen.' : 'Die Version konnte nicht gelesen werden.' };
+// ---- Anmelde-Zeiten, nach Tagen gruppiert (nur Zeitpunkte, keine Namen oder E-Mails)
+function signupList(list){
+  if (!list || !list.length) return '';
+  const now = new Date(), key = (d) => d.getFullYear() * 400 + d.getMonth() * 32 + d.getDate();
+  const dayName = (d) => {
+    const diff = key(now) - key(d), sameYear = now.getFullYear() === d.getFullYear();
+    if (diff === 0) return 'Heute'; if (key(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)) === key(d)) return 'Gestern';
+    return d.toLocaleDateString('de-DE', { weekday:'short', day:'numeric', month:'long', ...(sameYear ? {} : { year:'numeric' }) });
+  };
+  const groups = [];
+  for (const iso of list) {
+    const d = new Date(iso), k = key(d);
+    if (!groups.length || groups[groups.length - 1].k !== k) groups.push({ k, name: dayName(d), times: [] });
+    groups[groups.length - 1].times.push(d.toLocaleTimeString('de-DE', { hour:'2-digit', minute:'2-digit' }));
   }
+  return '<h3>Angemeldet</h3><div class="signups">' + groups.map(g =>
+    `<div class="day"><b>${esc(g.name)}</b><span>${g.times.map(esc).join(', ')} Uhr</span><em class="num">${g.times.length}</em></div>`).join('') + '</div>';
+}
+function content(id){
+  const s = stats;
+  if (id === 'version') return { title:'App-Version', big: version || '–', text: version ? 'Die Version, die gerade auf deinehandschrift.com läuft. Sie wird live aus der App gelesen.' : 'Die Version konnte nicht gelesen werden.' };
+  if (!s) return null;
+  if (id !== 'total') return null;
+  const days = s.per_day || [], prev7 = days.slice(-14, -7).reduce((x, d) => x + d.n, 0);
+  const row = (l, v, t) => `<div class="stat"><span>${esc(l)}</span><b class="num">${v}</b>${t ? `<em>${pct(v, t)}</em>` : ''}</div>`;
+  return { title:'Nutzer auf deinehandschrift.com', big:s.total,
+    text:`${s.confirmed} Konten sind bestätigt. Das erste Konto entstand am ${dateDE(s.first_signup)}.`,
+    extra: `<div class="stats">${row('Neu in 24 Stunden', s.new_24h)}${row('Neu in 7 Tagen', s.new_7d)}${row('Aktiv in 24 Stunden', s.active_24h, s.total)}${row('Aktiv in 7 Tagen', s.active_7d, s.total)}${row('Schrift gespeichert', s.fonts, s.total)}${row('Mit GoodNotes-Vorlage', s.with_template, s.total)}</div>` +
+      `<p class="small">In den 7 Tagen davor: ${prev7} neue Konten.</p>` + chart(days) + signupList(s.signups) };
 }
 function renderSheet(){
   const c = content(openId), sh = $('#sheet'); if (!c) return;
   sh.innerHTML = `<button class="x" type="button" aria-label="Schließen" id="close">×</button><h2 id="sheetTitle">${esc(c.title)}</h2>` +
-    `<div class="big num">${esc(c.big)}</div>${c.bar !== undefined ? `<div class="bar"><i style="width:${(c.bar * 100).toFixed(1)}%"></i></div>` : ''}` +
+    `<div class="big num">${esc(c.big)}</div>` +
     `<p>${esc(c.text)}</p>${c.extra || ''}`;
   $('#close').addEventListener('click', closeSheet);
 }

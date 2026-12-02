@@ -121,7 +121,8 @@ async function deflate(bytes) {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-/** pages: [{ wPt, hPt, content }] → Uint8Array PDF */
+/** pages: [{ wPt, hPt, content, images?: [{ jpeg: Uint8Array, w, h }] }] → Uint8Array PDF
+ *  Bilder heißen im Inhalt /Im0, /Im1 … (JPEG, DeviceRGB). */
 export async function buildPdf(pages) {
   const chunks = [];
   let length = 0;
@@ -143,6 +144,8 @@ export async function buildPdf(pages) {
   push(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a, 0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));
   const kids = pages.map((_, i) => `${3 + i * 2} 0 R`).join(' ');
   const fontId = 3 + pages.length * 2;
+  let nextId = fontId + 1;
+  const imgIds = pages.map((p) => (p.images || []).map(() => nextId++));
   obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
   obj(2, `<< /Type /Pages /Kids [${kids}] /Count ${pages.length} >>`);
   for (let i = 0; i < pages.length; i++) {
@@ -150,7 +153,9 @@ export async function buildPdf(pages) {
     const pid = 3 + i * 2;
     obj(
       pid,
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(p.wPt)} ${n(p.hPt)}] /Contents ${pid + 1} 0 R /Resources << /Font << /F1 ${fontId} 0 R >> >> >>`,
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(p.wPt)} ${n(p.hPt)}] /Contents ${pid + 1} 0 R /Resources << /Font << /F1 ${fontId} 0 R >>${
+        imgIds[i].length ? ` /XObject << ${imgIds[i].map((id, k) => `/Im${k} ${id} 0 R`).join(' ')} >>` : ''
+      } >> >>`,
     );
     const raw = winAnsi(p.content);
     const z = await deflate(raw);
@@ -158,7 +163,16 @@ export async function buildPdf(pages) {
     obj(pid + 1, [`<< /Length ${data.length}${z ? ' /Filter /FlateDecode' : ''} >>\nstream\n`, data, '\nendstream']);
   }
   obj(fontId, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
-  const count = fontId + 1;
+  pages.forEach((p, i) =>
+    (p.images || []).forEach((im, k) =>
+      obj(imgIds[i][k], [
+        `<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.jpeg.length} >>\nstream\n`,
+        im.jpeg,
+        '\nendstream',
+      ]),
+    ),
+  );
+  const count = nextId;
   const xref = length;
   let x = `xref\n0 ${count}\n0000000000 65535 f \n`;
   for (let id = 1; id < count; id++) x += `${String(offsets[id]).padStart(10, '0')} 00000 n \n`;

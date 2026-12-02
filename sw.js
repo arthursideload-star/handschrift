@@ -1,7 +1,7 @@
 // Offline support: the app opens even without internet (e.g. bad school Wi-Fi).
 // Strategy: network first (always the newest version when online), cache only as
 // fallback when offline. Keep VERSION in sync with APP_VERSION in js/main.js.
-const VERSION = 'v15';
+const VERSION = 'v16';
 const CACHE = `handschrift-${VERSION}`;
 const SHELL = [
   './',
@@ -25,6 +25,10 @@ const SHELL = [
   './js/goodnotes.js',
   './js/gn-paper.js',
   './js/layout.js',
+  './js/ocr.js',
+  './js/pdfimport.js',
+  './js/worksheet.js',
+  './js/worksheet-ui.js',
   './js/paper.js',
   './js/pdf.js',
   './js/render.js',
@@ -57,7 +61,9 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
-  if (req.method !== 'GET' || url.origin !== self.location.origin) return; // never touch other hosts (e.g. login API)
+  // never touch other hosts (e.g. login API) – and never blob:/data: URLs: their "origin" equals the page's,
+  // but answering them here can strip the file name/type of downloads (e.g. .goodnotes) in some browsers
+  if (req.method !== 'GET' || (url.protocol !== 'https:' && url.protocol !== 'http:') || url.origin !== self.location.origin) return;
   e.respondWith(
     caches.open(CACHE).then(async (cache) => {
       try {
