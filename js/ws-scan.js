@@ -29,25 +29,63 @@ export function normalizeBackground(gray, w, h, block = 32) {
       bg[by * bw + bx] = Math.max(v, 40);
     }
   }
-  // Blöcke voller Druck dürfen den Hintergrund nicht verdunkeln: hellster Nachbar (nah) …
-  const maxOf = (r) => {
-    const out = new Float32Array(bg.length);
-    for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) {
-      let m = 0;
-      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-        const yy = by + dy, xx = bx + dx;
-        if (yy >= 0 && yy < bh && xx >= 0 && xx < bw) m = Math.max(m, bg[yy * bw + xx]);
-      }
-      out[by * bw + bx] = m;
-    }
-    return out;
+  // Papier finden: Start bei hellen Blöcken, dann in Nachbarblöcke „wachsen“, solange die Helligkeit nur
+  // allmählich abnimmt (Schatten, Lichtverlauf haben weiche Kanten). Bilder und Flächen beginnen mit einer
+  // harten Kante – dort wächst das Papier nicht hinein, sie bleiben dunkel und werden nicht weggebleicht.
+  const n = bg.length;
+  const sorted = Array.from(bg).sort((a, b) => a - b);
+  const top = sorted[Math.floor(n * 0.95)];
+  const P = new Float32Array(n);
+  for (let i = 0; i < n; i++) if (bg[i] >= 0.88 * top) P[i] = bg[i];
+  const nb4 = (i) => {
+    const bx = i % bw, by = (i / bw) | 0, r = [];
+    if (bx > 0) r.push(i - 1);
+    if (bx < bw - 1) r.push(i + 1);
+    if (by > 0) r.push(i - bw);
+    if (by < bh - 1) r.push(i + bw);
+    return r;
   };
-  const near = maxOf(1);
-  // … und weit: ist die Gegend deutlich dunkler als das Papier ringsum, ist sie ein Bild/eine Fläche und
-  // kein Schatten – dann zählt das helle Papier ringsum (sonst würde das Bild „weggebleicht“)
-  const far = maxOf(Math.max(2, Math.round(Math.max(bw, bh) / 8)));
-  const sm = new Float32Array(bg.length);
-  for (let i = 0; i < sm.length; i++) sm[i] = near[i] >= 0.72 * far[i] ? near[i] : far[i];
+  for (let changed = true, it = 0; changed && it < bw + bh + 4; it++) {
+    changed = false;
+    for (let i = 0; i < n; i++) {
+      if (P[i]) continue;
+      for (const j of nb4(i)) {
+        if (P[j] && bg[i] >= 0.93 * P[j] && bg[i] <= 1.08 * P[j]) {
+          P[i] = bg[i];
+          changed = true;
+          break;
+        }
+      }
+    }
+  }
+  // Blöcke ohne Papier (Bilder, dichter Druck, Tisch): Papierhelligkeit aus der Umgebung übernehmen
+  if (!P.some((v) => v)) P.set(bg);
+  for (let left = true, it = 0; left && it < bw + bh + 4; it++) {
+    left = false;
+    const Q = P.slice();
+    for (let i = 0; i < n; i++) {
+      if (P[i]) continue;
+      let s = 0, k = 0;
+      const bx = i % bw, by = (i / bw) | 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const yy = by + dy, xx = bx + dx;
+        if (yy >= 0 && yy < bh && xx >= 0 && xx < bw && P[yy * bw + xx]) (s += P[yy * bw + xx]), k++;
+      }
+      if (k) Q[i] = s / k;
+      else left = true;
+    }
+    P.set(Q);
+  }
+  const sm = new Float32Array(n);
+  for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) {
+    let s = 0, k = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const yy = by + dy, xx = bx + dx;
+      if (yy >= 0 && yy < bh && xx >= 0 && xx < bw) (s += P[yy * bw + xx]), k++;
+    }
+    // leicht glätten, aber nie dunkler als der Block selbst (sonst würde Papier am Rand grau)
+    sm[by * bw + bx] = Math.max(P[by * bw + bx], s / k);
+  }
   const out = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) {
     const fy = clamp((y + 0.5) / block - 0.5, 0, bh - 1), y0 = Math.floor(fy), y1 = Math.min(bh - 1, y0 + 1), ty = fy - y0;
