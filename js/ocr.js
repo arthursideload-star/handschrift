@@ -124,7 +124,12 @@ export async function recognizeCanvas(canvas, onProgress) {
   const { data } = await worker.recognize(canvas);
   progressCb = null;
   const lines = (data.lines || [])
-    .map((l) => ({ text: (l.text || '').replace(/\s+$/g, ''), x0: l.bbox.x0, y0: l.bbox.y0, x1: l.bbox.x1, y1: l.bbox.y1, conf: l.confidence }))
+    .map((l) => ({
+      text: (l.text || '').replace(/\s+$/g, ''),
+      x0: l.bbox.x0, y0: l.bbox.y0, x1: l.bbox.x1, y1: l.bbox.y1,
+      conf: l.confidence,
+      words: (l.words || []).filter((w) => w.text && w.text.trim()).map((w) => ({ text: w.text, x0: w.bbox.x0, y0: w.bbox.y0, x1: w.bbox.x1, y1: w.bbox.y1, conf: w.confidence })),
+    }))
     .filter((l) => l.text.trim());
   return { text: cleanOcrText(data.text), lines };
 }

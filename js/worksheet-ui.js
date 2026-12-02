@@ -1,13 +1,12 @@
 // Arbeitsblatt-Reiter: Blatt (PDF/Foto) laden, ChatGPT-Lösung einfügen, Antworten werden mit der
 // eigenen Handschrift unter die passenden Aufgaben gesetzt. Vorschau mit Verschieben, Export als
 // Bild, PDF und radierbare GoodNotes-Datei (das Blatt ist dann der Hintergrund).
-import { detectAnchors, computeRegions, parseAnswers, matchAnswers, layoutAnswer, fallbackRegion, PT_MM } from './worksheet.js';
+import { analyzeSheet, fillSheet, PT_MM } from './worksheet.js';
 import { loadWorksheet } from './pdfimport.js';
 import { drawStrokes } from './render.js';
 import { buildPdf, pageContent } from './pdf.js';
 import { buildGoodnotes } from './goodnotes.js';
 import { deliverFiles, toast } from './util.js';
-import { normalizeText } from './charset.js';
 
 const TEXT_KEY = 'handschrift.ws.text';
 const $ = (id) => document.getElementById(id);
@@ -101,8 +100,9 @@ async function openFile(file) {
     });
     ws.sheet = sheet;
     ws.offsets.clear();
-    ws.anchors = detectAnchors(sheet.pages);
-    ws.regions = sheet.pages.map((pg, i) => computeRegions(pg, ws.anchors.filter((a) => a.page === i)));
+    ws.analysis = analyzeSheet(sheet);
+    ws.anchors = ws.analysis.anchors;
+    ws.regions = ws.analysis.regions;
     const ids = ws.anchors.map((a) => a.id);
     info.innerHTML = `<b>${esc(sheet.name)}</b> · ${sheet.pages.length} Seite${sheet.pages.length === 1 ? '' : 'n'}` +
       (sheet.kind === 'photo' ? ' (Foto)' : '') +
@@ -128,63 +128,13 @@ export function layoutAll() {
   const s = state.settings;
   ws.layouts = new Map();
   ws.notes = [];
-  const missing = new Set();
-  if (!ws.sheet) return { missing };
-  const raw = $('ws-text').value;
-  if (!raw.trim()) return { missing };
+  if (!ws.sheet) return { missing: new Set() };
   const base = { font: state.font, size: (s.wsSize || 100) / 100 * (s.size / 100), messiness: s.messiness / 100, slant: s.slant, letterSpacing: s.letterSpacing / 100, wordSpacing: s.wordSpacing / 100, seed: s.seed, cursive: s.script === 'cursive', stripMd: s.stripMd };
-  const ids = ws.anchors.map((a) => a.id);
-  const put = (id, text) => {
-    // Region finden (Seite + Region)
-    let pageIdx = -1, region = null;
-    ws.regions.forEach((rs, pi) => {
-      const r = rs.find((x) => x.id === id);
-      if (r && !region) (region = r), (pageIdx = pi);
-    });
-    if (!region) return;
-    const pg = ws.sheet.pages[pageIdx];
-    const lay = layoutAnswer(region, text, { ...base, pageHmm: pg.hPt / PT_MM, pageWmm: pg.wPt / PT_MM });
-    if (!lay) return;
-    lay.page = pageIdx;
-    ws.layouts.set(id, lay);
-    lay.missing.forEach((c) => missing.add(c));
-  };
-  if (!ids.length) {
-    const pg = ws.sheet.pages[0];
-    const region = fallbackRegion(pg);
-    ws.regions[0] = [region];
-    ws.anchors = [];
-    const lay = layoutAnswer(region, normalizeText(raw, { stripMd: s.stripMd }), { ...base, pageHmm: pg.hPt / PT_MM, pageWmm: pg.wPt / PT_MM });
-    if (lay) {
-      lay.page = 0;
-      ws.layouts.set('0', lay);
-      lay.missing.forEach((c) => missing.add(c));
-    }
-    return { missing };
-  }
-  const answers = parseAnswers(raw, { known: new Set(ids) });
-  let intro = answers.find((a) => a.id === '0');
-  const real = answers.filter((a) => a.id !== '0');
-  if (!real.length && intro) {
-    // keine Nummern im Text: alles unter die erste Aufgabe
-    ws.notes.push('Im Text stehen keine Aufgabennummern. Alles steht unter der ersten Aufgabe – schreib vor jede Antwort „1.“, „2.“ …, dann wird sie richtig zugeordnet.');
-    real.push({ id: ids[0], text: intro.text });
-    intro = null;
-  }
-  const { placed, unmatched, lastId } = matchAnswers(real, ids);
-  for (const u of unmatched) {
-    const target = lastId || ids[ids.length - 1];
-    placed.set(target, placed.has(target) ? `${placed.get(target)}\n${u.text}` : u.text);
-    ws.notes.push(`Zu „${u.id}“ gibt es keine passende Aufgabe auf dem Blatt. Der Text steht unter Aufgabe ${target}.`);
-  }
-  if (intro) ws.notes.push('Der Einleitungstext vor der ersten Aufgabennummer (zum Beispiel „Hier ist die Lösung“) wird nicht geschrieben.');
-  for (const [id, text] of placed) put(id, text);
-  // Hauptaufgaben mit Teilaufgaben (3 → 3a, 3b) brauchen keine eigene Antwort
-  const empty = ids.filter((id) => !ws.layouts.has(id) && !ids.some((o) => o !== id && o.startsWith(id) && /[a-z]$/.test(o) && ws.layouts.has(o)));
-  if (empty.length && ws.layouts.size) ws.notes.push(`Noch keine Antwort für: ${empty.join(', ')}.`);
-  const over = [...ws.layouts.values()].filter((l) => l.overflow).map((l) => l.id);
-  if (over.length) ws.notes.push(`Für Aufgabe ${over.join(', ')} ist auf dem Blatt wenig Platz. Die Schrift wurde verkleinert, schieb den Text bei Bedarf (✋ Verschieben).`);
-  return { missing };
+  const res = fillSheet(ws.sheet, ws.analysis, $('ws-text').value, base);
+  ws.layouts = res.layouts;
+  ws.notes = res.notes;
+  ws.regions = res.regions;
+  return { missing: res.missing };
 }
 
 // ------------------------------------------------------------------ Zeichnen

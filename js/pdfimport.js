@@ -1,6 +1,7 @@
 // Arbeitsblatt laden: PDF (Text mit Position + Seitenbild über pdf.js) oder Foto/Bild (Texterkennung).
 // pdf.js wird erst bei Bedarf vom CDN geladen.
-import { groupLines, findRulesInGray, PT_MM } from './worksheet.js';
+import { groupLines, dropOcrNoise, PT_MM } from './worksheet.js';
+import { normalizeBackground, binarize, estimateSkew, scanPage, paperBlocks } from './ws-scan.js';
 import { prepareImage, recognizeCanvas } from './ocr.js';
 
 const PDFJS = '3.11.174';
@@ -36,17 +37,86 @@ async function getPdfjs() {
   return libPromise;
 }
 
-function rulesOf(canvas, hPt) {
-  const W = 900, k = W / canvas.width, H = Math.max(1, Math.round(canvas.height * k));
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
-  const ctx = c.getContext('2d', { willReadFrequently: true });
-  ctx.drawImage(canvas, 0, 0, W, H);
-  const d = ctx.getImageData(0, 0, W, H).data;
+// Graustufen eines Canvas (höchstens maxW Bildpunkte breit)
+function grayOf(canvas, maxW = 1600) {
+  const k = Math.min(1, maxW / canvas.width);
+  const W = Math.max(1, Math.round(canvas.width * k)), H = Math.max(1, Math.round(canvas.height * k));
+  let src = canvas;
+  if (k < 1) {
+    src = document.createElement('canvas');
+    src.width = W;
+    src.height = H;
+    const c2 = src.getContext('2d');
+    c2.imageSmoothingQuality = 'high';
+    c2.drawImage(canvas, 0, 0, W, H);
+  }
+  const d = src.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data;
   const g = new Uint8Array(W * H);
   for (let i = 0; i < g.length; i++) g[i] = (d[i * 4] * 299 + d[i * 4 + 1] * 587 + d[i * 4 + 2] * 114) / 1000;
-  return findRulesInGray(g, W, H).map((y) => (y / H) * hPt);
+  return { g, W, H };
+}
+
+/** Linien, Kästen und belegte Flächen der Seite (pt), siehe ws-scan.js */
+function scanOf(canvas, wPt, photo = false) {
+  const { g, W, H } = grayOf(canvas);
+  // Ausgleich von Licht und Schatten nur bei Fotos/Scans – ein PDF ist schon gleichmäßig weiß
+  let norm = photo ? normalizeBackground(g, W, H) : g;
+  // Fotos rauschen: leicht glätten (hellgraue Flächen bleiben sonst ein Pünktchenmuster), „belegt“ erst ab etwas deutlicherem Grau
+  if (photo) norm = boxBlur3(norm, W, H);
+  return scanPage(norm, W, H, wPt / W, photo ? { occThreshold: 238, lineContrast: 20 } : {});
+}
+
+function boxBlur3(g, W, H) {
+  const out = new Uint8Array(g.length);
+  for (let y = 0; y < H; y++) {
+    const y0 = Math.max(0, y - 1), y1 = Math.min(H - 1, y + 1);
+    for (let x = 0; x < W; x++) {
+      const x0 = Math.max(0, x - 1), x1 = Math.min(W - 1, x + 1);
+      let s = 0, n = 0;
+      for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) (s += g[yy * W + xx]), n++;
+      out[y * W + x] = s / n;
+    }
+  }
+  return out;
+}
+
+/** Texterkennung → Textstücke je Wort (genaue x-Positionen), Koordinaten × k */
+function ocrItems(lines, k) {
+  const items = [];
+  for (const l of lines) {
+    const ws = l.words && l.words.length ? l.words : [{ text: l.text, x0: l.x0, y0: l.y0, x1: l.x1, y1: l.y1, conf: l.conf }];
+    for (const w of ws) {
+      const t = (w.text || '').trim();
+      // Erkennungsmüll aus Bildern und Rahmen: „|“, „}“, „—“, unsichere Buchstabenfetzen („ED“, „N|“)
+      if (/^[|}{)(\][\\/_~—–\-=:;'"`´^°*,.]+$/.test(t)) continue;
+      if (w.conf != null && w.conf < 45 && !/[A-Za-zÄÖÜäöüß]{3}/.test(t) && !/^\(?\d{1,2}[.)]?$/.test(t) && !/^[a-z]\)$/.test(t)) continue;
+      items.push({ str: w.text, x0: w.x0 * k, x1: w.x1 * k, y0: w.y0 * k, y1: w.y1 * k, conf: w.conf });
+    }
+  }
+  return items;
+}
+
+/** Schiefes Foto/Scan gerade drehen. → { canvas, angle } (angle = gemessene Schräglage in Grad) */
+function straighten(canvas, extra = []) {
+  const { g, W, H } = grayOf(canvas, 900);
+  const angle = estimateSkew(binarize(normalizeBackground(g, W, H), W, H, 200), W, H, { paper: paperBlocks(g, W, H) });
+  if (!angle) return { canvas, extra, angle: 0 };
+  const rot = (c) => {
+    const out = document.createElement('canvas');
+    out.width = c.width;
+    out.height = c.height;
+    const ctx = out.getContext('2d');
+    // Ecken mit der Randfarbe füllen
+    const px = c.getContext('2d', { willReadFrequently: true }).getImageData(2, 2, 1, 1).data;
+    ctx.fillStyle = `rgb(${px[0]},${px[1]},${px[2]})`;
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.translate(c.width / 2, c.height / 2);
+    ctx.rotate((-angle * Math.PI) / 180);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(c, -c.width / 2, -c.height / 2);
+    return out;
+  };
+  return { canvas: rot(canvas), extra: extra.map(rot), angle };
 }
 
 /** → { name, kind, pages: [{ wPt, hPt, canvas, lines, rules }] } */
@@ -87,15 +157,19 @@ async function loadPdf(file, onProgress) {
     }
     let lines = groupLines(items);
     let usedOcr = false;
+    let bg = canvas, skew = 0;
     if (lines.reduce((a, l) => a + l.text.length, 0) < 15) {
-      // gescanntes PDF ohne Text: Texterkennung auf dem Seitenbild
+      // gescanntes PDF ohne Text: gerade drehen, dann Texterkennung auf dem Seitenbild
       onProgress({ status: `Seite ${i}: Texterkennung`, progress: (i - 1) / n });
-      const r = await recognizeCanvas(canvas, (p) => onProgress({ status: p.status, progress: ((i - 1) + (p.progress || 0)) / n }));
-      const k = wPt / canvas.width;
-      lines = groupLines(r.lines.map((l) => ({ str: l.text, x0: l.x0 * k, x1: l.x1 * k, y0: l.y0 * k, y1: l.y1 * k })));
+      const st = straighten(canvas);
+      (bg = st.canvas), (skew = st.angle);
+      const r = await recognizeCanvas(bg, (p) => onProgress({ status: p.status, progress: ((i - 1) + (p.progress || 0)) / n }));
+      lines = groupLines(ocrItems(r.lines, wPt / bg.width));
       usedOcr = true;
     }
-    pages.push({ wPt, hPt, canvas, lines, rules: rulesOf(canvas, hPt), ocr: usedOcr });
+    const scan = scanOf(bg, wPt, usedOcr);
+    if (usedOcr) lines = dropOcrNoise(lines, scan);
+    pages.push({ wPt, hPt, canvas: bg, lines, scan, rules: scan.hsegs.map((s) => s.y), ocr: usedOcr, deskew: skew });
   }
   onProgress({ status: 'Fertig', progress: 1 });
   return { name: file.name, kind: 'pdf', pages, truncated: doc.numPages > n };
@@ -104,12 +178,21 @@ async function loadPdf(file, onProgress) {
 async function loadPhoto(file, onProgress) {
   onProgress({ status: 'Foto wird vorbereitet', progress: 0 });
   const prep = await prepareImage(file, { maxSide: 2400, minSide: 1600 });
-  const r = await recognizeCanvas(prep.canvas, onProgress);
+  // schräg fotografiert? Erst gerade drehen – dann liegen Zeilen und Linien waagerecht
+  const st = straighten(prep.color, [prep.canvas]);
+  const color = st.canvas, ocrCanvas = st.extra[0];
+  const r = await recognizeCanvas(ocrCanvas, onProgress);
   const wPt = 595; // das Foto wird als Seite in A4-Breite behandelt
   const k = wPt / prep.width;
   const hPt = prep.height * k;
-  const lines = groupLines(r.lines.map((l) => ({ str: l.text, x0: l.x0 * k, x1: l.x1 * k, y0: l.y0 * k, y1: l.y1 * k })));
-  return { name: file.name || 'Foto', kind: 'photo', pages: [{ wPt, hPt, canvas: prep.color, lines, rules: rulesOf(prep.color, hPt), ocr: true }] };
+  const scan = scanOf(color, wPt, true);
+  const lines = dropOcrNoise(groupLines(ocrItems(r.lines, k)), scan);
+  const mmW = wPt / PT_MM;
+  return {
+    name: file.name || 'Foto',
+    kind: 'photo',
+    pages: [{ wPt, hPt, canvas: color, lines, scan, rules: scan.hsegs.map((s) => s.y), ocr: true, deskew: st.angle, map: st.angle ? { angle: st.angle, cx: mmW / 2, cy: hPt / PT_MM / 2 } : null }],
+  };
 }
 
 export { PT_MM };
