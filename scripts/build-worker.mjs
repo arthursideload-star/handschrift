@@ -40,6 +40,7 @@ export default {
     if (!f && !/\\.[a-z0-9]+$/i.test(path)) f = FILES['/index.html'];
     if (!f) return new Response('Nicht gefunden', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
     const headers = { 'content-type': f.t, 'cache-control': 'public, max-age=0, must-revalidate', 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin' };
+    if (path.startsWith('/dashboard/')) Object.assign(headers, { 'x-robots-tag': 'noindex, nofollow', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' });
     return new Response(req.method === 'HEAD' ? null : body(f), { headers });
   },
 };

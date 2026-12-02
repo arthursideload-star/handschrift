@@ -57,7 +57,11 @@ Solange in der Datenbank der Trigger `private.auto_confirm_user` aktiv ist (sieh
 
 ## Live-Dashboard
 
-`dashboard/index.html` (live unter https://deinehandschrift.com/dashboard/): in der App-Farbwelt, Logo in der Mitte, darum drehen sich runde Bubbles (Registrierte, neu/aktiv, Schriften, Vorlagen, Version, Links). Ein Tipp öffnet das Detailfenster. Alle Zahlen sind echt: die Konto-Zahlen kommen alle 10 Sekunden aus der Supabase-Funktion `public.dashboard_stats()` (`supabase/dashboard.sql`, nur Summen, öffentlich aufrufbar), die Version wird live aus `/sw.js` gelesen. Rückgängig: `drop function public.dashboard_stats();`.
+`dashboard/index.html` (live unter https://deinehandschrift.com/dashboard/) – die **Zentrale**, nur mit Zugangscode. In der App-Farbwelt auf Karopapier: Nutzer gesamt mit Verlauf (14 Tage, Linie + neue Konten pro Tag, Werte beim Drüberfahren), Live-Liste der Anmeldungen, Kennzahlen (neu/aktiv in 24 h und 7 Tagen), Weg vom Konto zur eigenen Schrift, Tageszeit der Anmeldungen, System (Version, gemessene Antwortzeit) und Schnellzugriff. Alle Zahlen sind echt und kommen alle 10 Sekunden aus Supabase; bei einer neuen Anmeldung erscheint ein Hinweis.
+
+**Login:** Der Code wird nur in der Datenbank geprüft (`supabase/dashboard.sql`): `public.dashboard_login(pw)` vergleicht mit einem bcrypt-Hash und gibt eine Sitzung (30 Tage) zurück, `public.dashboard_stats(token)` liefert die Zahlen nur mit gültiger Sitzung, `public.dashboard_logout(token)` meldet ab. Nach 10 falschen Codes in 15 Minuten pausiert der Login. Im Code und in diesem Repo steht kein Passwort.
+
+Einrichten: `supabase/dashboard.sql` im Supabase-SQL-Editor ausführen (entfernt auch die alte, öffentliche Funktion), dann dort einmal `select private.set_dashboard_password('…');` – derselbe Befehl ändert den Code später und meldet alle Sitzungen ab.
 
 ## Veröffentlichen (live: https://deinehandschrift.com)
 
