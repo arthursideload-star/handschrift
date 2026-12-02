@@ -104,9 +104,13 @@ async function openFile(file) {
     ws.anchors = ws.analysis.anchors;
     ws.regions = ws.analysis.regions;
     const ids = ws.anchors.map((a) => a.id);
+    const kinds = {};
+    for (const r of ws.regions.flat()) if (r.kind && KIND_LABEL[r.kind]) kinds[KIND_LABEL[r.kind]] = (kinds[KIND_LABEL[r.kind]] || 0) + 1;
+    const kindText = Object.entries(kinds).map(([k, n]) => `${n}× ${k}`).join(', ');
     info.innerHTML = `<b>${esc(sheet.name)}</b> · ${sheet.pages.length} Seite${sheet.pages.length === 1 ? '' : 'n'}` +
       (sheet.kind === 'photo' ? ' (Foto)' : '') +
-      (ids.length ? `<br>Erkannte Aufgaben: ${esc(ids.join(', '))}` : '<br>Keine Aufgabennummern gefunden – die Lösung kommt unter den Text des Blattes, du kannst sie verschieben.') +
+      (sheet.pages.some((p) => p.deskew) ? ' · gerade gerückt' : '') +
+      (ids.length ? `<br>Erkannte Aufgaben: ${esc(ids.join(', '))}${kindText ? ` · Antwortfelder: ${esc(kindText)}` : ''}` : '<br>Keine Aufgabennummern gefunden – die Lösung kommt unter den Text des Blattes, du kannst sie verschieben.') +
       (sheet.truncated ? '<br>Nur die ersten Seiten wurden geladen.' : '');
     $('ws-drop').hidden = true;
     ws.api.render();
@@ -164,25 +168,47 @@ function drawPage(canvas, pi, pxPerMm, { overlay = true, withBg = true } = {}) {
     }
     ctx.restore();
   }
-  if (overlay && $('ws-debug').checked) {
-    const k = pxPerMm / PT_MM;
-    for (const r of ws.regions[pi] || []) {
-      ctx.fillStyle = 'rgba(43,74,203,.10)';
-      ctx.strokeStyle = 'rgba(43,74,203,.7)';
-      ctx.lineWidth = 1.5;
-      ctx.fillRect(r.x * k, r.y0 * k, (r.right - r.x) * k, Math.max(2, (r.y1 - r.y0) * k));
-      ctx.strokeRect(r.x * k, r.y0 * k, (r.right - r.x) * k, Math.max(2, (r.y1 - r.y0) * k));
-      ctx.fillStyle = 'rgba(43,74,203,.95)';
-      ctx.font = `${Math.max(11, 3.2 * pxPerMm)}px system-ui`;
-      ctx.fillText(r.id === '0' ? 'Text' : `Aufgabe ${r.id}`, r.x * k + 4, r.y0 * k + 3.4 * pxPerMm);
-      for (const y of r.baselines || []) {
-        ctx.strokeStyle = 'rgba(29,122,70,.8)';
-        ctx.beginPath();
-        ctx.moveTo(r.x * k, y * k);
-        ctx.lineTo(r.right * k, y * k);
-        ctx.stroke();
-      }
-    }
+  if (overlay && $('ws-debug').checked) drawFields(ctx, pi, pxPerMm);
+}
+
+// „Erkannte Aufgaben und Platz anzeigen“: Feld je Aufgabe, Linien/Lücken grün, Kästchen und Zellen blau
+const KIND_LABEL = { lines: 'Linien', cloze: 'Lücken', checks: 'Ankreuzen', cells: 'Tabelle', box: 'Kasten', free: 'freier Platz', cell: 'Zelle' };
+function drawFields(ctx, pi, pxPerMm) {
+  const k = pxPerMm / PT_MM;
+  const line = (x0, x1, y) => {
+    ctx.beginPath();
+    ctx.moveTo(x0 * k, y * k);
+    ctx.lineTo(x1 * k, y * k);
+    ctx.stroke();
+  };
+  for (const r of ws.regions[pi] || []) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(43,74,203,.08)';
+    ctx.strokeStyle = 'rgba(43,74,203,.6)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 4]);
+    ctx.fillRect(r.x * k, r.y0 * k, (r.right - r.x) * k, Math.max(2, (r.y1 - r.y0) * k));
+    ctx.strokeRect(r.x * k, r.y0 * k, (r.right - r.x) * k, Math.max(2, (r.y1 - r.y0) * k));
+    ctx.setLineDash([]);
+    // Etikett oben rechts im Feld (verdeckt den Fragetext nicht)
+    const fs = Math.max(10, 2.6 * pxPerMm);
+    ctx.font = `${fs}px system-ui`;
+    const label = r.id === '0' ? 'Text' : `${r.id}${KIND_LABEL[r.kind] ? ` · ${KIND_LABEL[r.kind]}` : ''}`;
+    const tw = ctx.measureText(label).width;
+    const lx = r.right * k - tw - 8, ly = r.y0 * k + 3;
+    ctx.fillStyle = 'rgba(255,255,255,.85)';
+    ctx.fillRect(lx - 4, ly, tw + 8, fs + 6);
+    ctx.fillStyle = 'rgba(43,74,203,.95)';
+    ctx.fillText(label, lx, ly + fs + 1);
+    ctx.strokeStyle = 'rgba(29,122,70,.85)';
+    ctx.lineWidth = 2;
+    for (const s of r.slots || []) line(s.x0, s.x1, s.y);
+    if (!r.slots) for (const y of r.baselines || []) line(r.x, r.right, y);
+    for (const b of r.blanks || []) line(b.x0, b.x1, b.y);
+    ctx.strokeStyle = 'rgba(43,74,203,.85)';
+    for (const c of r.checks || []) ctx.strokeRect(c.x0 * k, c.y0 * k, (c.x1 - c.x0) * k, (c.y1 - c.y0) * k);
+    for (const row of r.cells || []) for (const c of row.cells) if (c.empty) ctx.strokeRect(c.x0 * k + 2, c.y0 * k + 2, (c.x1 - c.x0) * k - 4, (c.y1 - c.y0) * k - 4);
+    ctx.restore();
   }
 }
 

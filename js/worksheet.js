@@ -231,6 +231,7 @@ export function detectAnchors(pages) {
         const l = lines[li];
         if (pi * 1e5 + l.y0 >= stop) break;
         if (l.x0 < colX - 6 || l.x0 > (pages[pi].wPt || 595) * 0.5) continue;
+        if (boxLeftOf(pages[pi], l)) continue; // „☐ a) Mailand“ ist eine Antwortmöglichkeit, keine Teilaufgabe
         const m = l.text.match(RE_SUB);
         if (m && (m[1] || m[2]) === want) {
           out.push({ id: `${a.main}${want}`, main: a.main, sub: want, page: pi, line: li, textX: lineTextX(l, m[0].length) });
@@ -243,6 +244,16 @@ export function detectAnchors(pages) {
 }
 
 const idOf = (c) => (c.dot != null ? `${c.main}.${c.dot}` : `${c.main}${c.sub || ''}`);
+
+// Steht links direkt vor der Zeile ein Ankreuzkästchen?
+function boxLeftOf(page, l) {
+  if (BOX_GLYPHS.test(l.text.slice(0, 2))) return true;
+  const cells = page.scan ? page.scan.cells : [];
+  return cells.some((c) => {
+    const w = c.x1 - c.x0, h = c.y1 - c.y0;
+    return w >= 6 && w <= 22 && h >= 6 && h <= 22 && c.x1 <= l.x0 + 2 && c.x1 >= l.x0 - 30 && Math.min(c.y1, l.y1) - Math.max(c.y0, l.y0) > 0.4 * h;
+  });
+}
 
 // Foto-Erkennung liest Ziffern manchmal falsch („4.“ statt „1.“). Steht in der Anker-Spalte eine Zeile
 // wie „4. Wann begann …“ genau dort, wo laut Nummernfolge eine Aufgabe fehlt, wird sie mit der fehlenden
@@ -324,7 +335,8 @@ function writeSegments(page) {
       }
     }
   }
-  return out.sort((a, b) => a.y - b.y || a.x0 - b.x0);
+  // Lesereihenfolge: gleiche Zeile (±3 pt) von links nach rechts
+  return out.sort((a, b) => (Math.abs(a.y - b.y) < 3 ? a.x0 - b.x0 : a.y - b.y));
 }
 
 // Liegt die Linie in einer Textzeile? → Lücke (Text davor UND danach, oder Satzende) oder Linie mit Beschriftung („Antwort:“)
@@ -332,12 +344,15 @@ function classifySegment(seg, lines, contentW) {
   for (const l of lines) {
     if (seg.y < l.y0 - 1 || seg.y > l.y1 + 0.45 * l.h) continue;
     if (l.x1 < seg.x0 - 30 || l.x0 > seg.x1 + 30) continue;
-    const ch = charsOf(l).filter((c) => !/[\s_.…·]/.test(c.ch));
+    const all = charsOf(l);
+    const ch = all.filter((c) => !/[\s_.…·]/.test(c.ch));
     const left = ch.filter((c) => c.x < seg.x0 + 1);
     const right = ch.filter((c) => c.x > seg.x1 - 1);
     const leftNear = left.filter((c) => c.x > seg.x0 - 60);
-    if (!left.length && !right.length) continue;
-    if (right.length && right.some((c) => c.x < seg.x1 + 40)) return { kind: 'blank', line: l, left: left.map((c) => c.ch).join(''), right: right.map((c) => c.ch).join('') };
+    // Satzzeichen direkt hinter der Linie („… im Jahr ____.“) → Lücke
+    const punct = all.some((c) => /[.,;:!?)]/.test(c.ch) && c.x > seg.x1 - 3 && c.x < seg.x1 + 8);
+    if (!left.length && !right.length && !punct) continue;
+    if ((right.length && right.some((c) => c.x < seg.x1 + 40)) || punct) return { kind: 'blank', line: l, left: left.map((c) => c.ch).join(''), right: right.map((c) => c.ch).join('') };
     if (leftNear.length) {
       const leftText = textBefore(l, seg.x0);
       const long = seg.x1 - seg.x0 > 0.35 * contentW;
@@ -349,7 +364,8 @@ function classifySegment(seg, lines, contentW) {
 }
 
 function textBefore(l, x) {
-  return charsOf(l).filter((c) => c.x < x).map((c) => c.ch).join('').replace(/[_.…]{2,}.*$/, '').trimEnd();
+  // (+3 pt: geschätzte Zeichenpositionen sind etwas ungenau)
+  return charsOf(l).filter((c) => c.x < x + 3).map((c) => c.ch).join('').replace(/[_.…]{2,}.*$/, '').trimEnd();
 }
 function textAfter(l, x) {
   return charsOf(l).filter((c) => c.x > x).map((c) => c.ch).join('').replace(/^[_.…\s]+/, '').trimStart();
@@ -390,8 +406,12 @@ function pageFields(page) {
   const cells = (page.scan ? page.scan.cells : []).map((c) => {
     const w = c.x1 - c.x0, h = c.y1 - c.y0;
     const inner = lines.filter((l) => l.x0 < c.x1 - 2 && l.x1 > c.x0 + 2 && (l.y0 + l.y1) / 2 > c.y0 + 1 && (l.y0 + l.y1) / 2 < c.y1 - 1);
-    const occ = page.scan.occ ? occCount(page.scan.occ, c.x0 + 2.5, c.y0 + 2.5, c.x1 - 2.5, c.y1 - 2.5) : 0;
-    const empty = !inner.length && occ <= Math.max(2, 0.004 * w * h);
+    // leer: kein dunkler Inhalt (Text, Bild) und höchstens ein Viertel helle Reste (Kantenglättung feiner Linien)
+    const ins = Math.min(2.5, w * 0.2, h * 0.2);
+    const area = Math.max(1, (w - 2 * ins) * (h - 2 * ins));
+    const occ = page.scan.occ ? occCount(page.scan.occ, c.x0 + ins, c.y0 + ins, c.x1 - ins, c.y1 - ins) : 0;
+    const dark = page.scan.dark ? occCount(page.scan.dark, c.x0 + ins, c.y0 + ins, c.x1 - ins, c.y1 - ins) : occ;
+    const empty = !inner.length && dark <= Math.max(2, 0.004 * w * h) && occ <= 0.25 * area;
     const check = w >= 7 && w <= 22 && h >= 7 && h <= 22 && Math.abs(w - h) < 0.35 * Math.max(w, h);
     return { ...c, w, h, empty, check, text: inner.map((l) => l.text).join(' ') };
   }).filter((c) => c.check || (c.w >= 14 && c.h >= 9));
@@ -403,14 +423,16 @@ function pageFields(page) {
       cells.push({ x0: c.x - s / 2, x1: c.x + s / 2, y0: l.y1 - 0.22 * l.h - s, y1: l.y1 - 0.22 * l.h, w: s, h: s, empty: true, check: true, glyph: true, text: '' });
     }
   }
-  // Tabellen: Zellen, die eine Reihe/Spalte mit anderen Zellen teilen
+  // Tabellen: Zellen berühren sich (gemeinsame Kante); einzelne Kästen und Ankreuzkästchen nicht
+  const ov = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0) > 3;
+  const touches = (c, d) =>
+    ((Math.abs(d.y0 - c.y1) < 3 || Math.abs(d.y1 - c.y0) < 3) && ov(c.x0, c.x1, d.x0, d.x1)) ||
+    ((Math.abs(d.x0 - c.x1) < 3 || Math.abs(d.x1 - c.x0) < 3) && ov(c.y0, c.y1, d.y0, d.y1));
   for (const c of cells) {
-    if (c.check || c.w < 14 || c.h < 9) continue;
-    // Tabellenzellen berühren sich (gemeinsame Kante), einzelne Kästen untereinander nicht
-    const ov = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0) > 3;
-    c.table = cells.some((d) => d !== c && !d.check && (
-      ((Math.abs(d.y0 - c.y1) < 3 || Math.abs(d.y1 - c.y0) < 3) && ov(c.x0, c.x1, d.x0, d.x1)) ||
-      ((Math.abs(d.x0 - c.x1) < 3 || Math.abs(d.x1 - c.x0) < 3) && ov(c.y0, c.y1, d.y0, d.y1))));
+    if (c.glyph) continue;
+    const adj = cells.some((d) => d !== c && !d.glyph && touches(c, d));
+    if (adj) c.check = false; // Rechenkästchen, Tabelle
+    c.table = adj && c.w >= 8 && c.h >= 8;
   }
   const right = Math.min((page.wPt || 595) - 14, Math.max(...lines.map((l) => l.x1), ...segs.map((s) => s.x1), (page.wPt || 595) * 0.7));
   return (page._fields = { segs, cells, right });
@@ -462,6 +484,19 @@ export function computeRegions(page, anchors) {
     // a) Lücken im Text
     const blanks = F.segs.filter((s) => s.kind === 'blank' && inZone(s.y));
     if (blanks.length) {
+      // kurze Linien mitten im Lückentext-Absatz sind auch Lücken (Satzzeichen dahinter nicht erkannt)
+      const ys = blanks.map((b) => b.y);
+      const pitch = ys.length > 1 ? Math.max(12, median(ys.slice(1).map((y, i) => y - ys[i]).filter((d) => d > 4)) || 20) : 22;
+      for (const s of F.segs) {
+        if (s.kind !== 'line' || !inZone(s.y) || blanks.includes(s)) continue;
+        if (s.x1 - s.x0 > 0.55 * (F.right - start.x0) || s.y < Math.min(...ys) - 3 || s.y > Math.max(...ys) + 1.5 * pitch) continue;
+        if (!lines.some((l) => Math.abs((l.y1 - 0.22 * l.h) - s.y) < 0.6 * l.h + 3 && l.x1 > s.x1 + 3)) {
+          const prevRow = lines.some((l) => s.y - l.y1 > 2 && s.y - l.y1 < 1.6 * pitch && l.x1 > s.x0);
+          if (!prevRow) continue;
+        }
+        blanks.push({ ...s, kind: 'blank', line: lines.find((l) => Math.abs((l.y0 + l.y1) / 2 - s.y) < 1.2 * l.h) || s.line || { text: '', parts: [], raw: '', x0: s.x0, x1: s.x0, y0: s.y - 10, y1: s.y, h: 10 } });
+      }
+      blanks.sort((a, b) => (Math.abs(a.y - b.y) < 3 ? a.x0 - b.x0 : a.y - b.y));
       const bl = blanks.map((s) => ({ x0: s.x0, x1: s.x1, y: s.y, left: textBefore(s.line, s.x0), right: textAfter(s.line, s.x1), room: roomAbove(page, s.x0, s.x1, s.y, 30), line: s.line.text }));
       regions.push(region({ ...base, kind: 'cloze', blanks: bl }, bl.map((b) => ({ x0: b.x0, x1: b.x1, y0: b.y - 14, y1: b.y + 3 }))));
       continue;
@@ -474,14 +509,25 @@ export function computeRegions(page, anchors) {
     }
     // c) leere Tabellenzellen (Zeile der Aufgabe oder darunter)
     const tcells = F.cells.filter((c) => c.table && !c.check && c.y0 > qBottom - 4 - (c.y1 - c.y0) && c.y1 < zone.y1 + 4 && c.y0 >= zone.y0 - 4);
+    // Kästchenraster (Rechenkästchen): wie im Heft auf jeder zweiten Kästchenlinie schreiben
+    const gridR = gridOf(tcells);
+    if (gridR) {
+      const step = gridR.ch < 17 ? 2 : 1;
+      const slots = [];
+      for (let k = step; k < gridR.ys.length; k += step) slots.push({ x0: gridR.x0 + gridR.cw * 0.6, x1: gridR.x1 - gridR.cw * 0.4, y: gridR.ys[k] });
+      if (slots.length) {
+        regions.push(region({ ...base, kind: 'lines', slots, pitch: gridR.ch * step, room: gridR.ch * step, baselines: slots.map((s) => s.y), grid: true }, [{ x0: gridR.x0, x1: gridR.x1, y0: gridR.ys[0], y1: gridR.ys[gridR.ys.length - 1] }]));
+        continue;
+      }
+    }
     if (tcells.some((c) => c.empty) && tcells.some((c) => !c.empty)) {
       regions.push(region({ ...base, kind: 'cells', cells: tableOf(tcells) }, tcells.filter((c) => c.empty)));
       continue;
     }
     // Antwortzelle rechts neben der Frage (Tabelle „Frage | Antwort“)
     const side = F.cells.find((c) => !c.check && c.empty && c.y0 <= start.y0 + 2 && c.y1 >= start.y1 - 2 && c.x0 >= start.x0 + 20 && c.w >= 40);
-    // d) Schreiblinien unter der Frage
-    const segs = [...lineSegs, ...extraRules].filter((s) => s.y > qBottom + 2 && s.y < zone.y1 + 1 && (s.x0 == null || (s.x1 > x + 20 && s.x0 < right - 20)));
+    // d) Schreiblinien unter der Frage – oder in der Fragezeile selbst („1. laufen: ______“)
+    const segs = [...lineSegs, ...extraRules].filter((s) => ((s.y > qBottom + 2) || (s.label != null && qLines.includes(s.line))) && s.y < zone.y1 + 1 && (s.x0 == null || (s.x1 > Math.min(x, s.x0) + 20 && s.x0 < right - 20)));
     if (segs.length) {
       const sl = [];
       for (const s of segs) {
@@ -535,6 +581,17 @@ function labelRight(lines, c) {
     if (cut) return cut;
   }
   return '';
+}
+
+// Regelmäßiges Raster aus leeren, etwa quadratischen Kästchen (3–8 mm)? → { x0, x1, ys, cw, ch }
+function gridOf(cells) {
+  if (cells.length < 8 || cells.filter((c) => !c.empty).length > cells.length * 0.15) return null;
+  const cw = median(cells.map((c) => c.w)), ch = median(cells.map((c) => c.h));
+  if (cw < 8 || cw > 24 || ch < 8 || ch > 24 || Math.abs(cw - ch) > 0.3 * Math.max(cw, ch)) return null;
+  if (cells.filter((c) => Math.abs(c.w - cw) < 2.5 && Math.abs(c.h - ch) < 2.5).length < cells.length * 0.8) return null;
+  const ys = [];
+  for (const y of [...cells.map((c) => c.y0), ...cells.map((c) => c.y1)].sort((a, b) => a - b)) if (!ys.length || y - ys[ys.length - 1] > ch * 0.5) ys.push(y);
+  return { x0: Math.min(...cells.map((c) => c.x0)), x1: Math.max(...cells.map((c) => c.x1)), ys, cw, ch };
 }
 
 // Tabellenzellen zu Reihen ordnen
@@ -615,7 +672,9 @@ export function parseAnswers(raw, { known = null } = {}) {
   // Nutzt die Antwort Überschriften wie „Aufgabe 2“, sind einfache Nummern darunter Listen innerhalb der Antwort.
   const headed = /^[\s#*_>-]*(?:Aufgabe|Aufg\.?|Übung|Frage|Task|Exercise)\s*\d/im.test(String(raw || ''));
   const src = String(raw || '').replace(/\r/g, '').replace(/^\s*\|?\s*:?-{3,}.*$/gm, (m) => (/\|/.test(m) ? '' : m));
-  for (const line0 of src.split('\n')) {
+  for (const line00 of src.split('\n')) {
+    // ChatGPT-Emojis: „1️⃣“ → „1.“, sonstige Bildzeichen weg (die eigene Schrift hat sie nicht)
+    const line0 = line00.replace(/(\d{1,2})️?⃣\s*/g, '$1. ').replace(/[\p{Extended_Pictographic}️‍]/gu, '').replace(/[ \t]+$/, '');
     const line = stripMd(line0).replace(new RegExp(`^\\s*([${CIRCLED}])`), (_, c) => `${CIRCLED.indexOf(c) + 1}. `);
     let m;
     if ((m = line.match(A_WORD)) && ok(m[2] ? `${m[1]}.${m[2]}` : m[3] ? `${m[1]}${m[3].toLowerCase()}` : m[1], true)) {
@@ -735,7 +794,10 @@ export function dropQuestion(text, question) {
 
 // ------------------------------------------------------------------ 5. Handschrift setzen
 const FIT = [1, 0.92, 0.85, 0.78, 0.7, 0.62];
+const MIN_CAP = 2.3; // mm: kleiner schreibt niemand
 const LIFT = 0.45; // mm: Grundlinie knapp über der gedruckten Linie
+// Verkleinerungsstufen bei Platzmangel – weiter als FIT, solange die Schrift nicht unter MIN_CAP fällt
+const fitSteps = (c) => [...FIT, 0.55, 0.5, 0.45, 0.4].filter((f, i) => i < FIT.length || c * f >= MIN_CAP);
 
 /** Handschrift-Großbuchstabenhöhe (mm) passend zum gedruckten Text des Blattes */
 export function naturalCap(fsPt) {
@@ -795,7 +857,7 @@ function layoutLines(region, text, o0, cap0) {
   const extraSpacing = pitch || cap / 0.58;
   const zoneBottom = mm(region.zone ? region.zone.y1 : region.y1);
   let best = null;
-  for (const f of FIT) {
+  for (const f of fitSteps(cap)) {
     const c = cap * f;
     const res = write(text, o, { slots, spacing: extraSpacing, left: slots[0].left, right: slots[0].right, firstBaseline: slots[0].y }, c, { calm: 0.4 });
     best = { res, c, f };
@@ -812,11 +874,12 @@ function layoutFree(region, text, o0, cap0) {
   const rects = (region.rects && region.rects.length ? region.rects : [{ x0: region.x, x1: region.right, y0: region.y0, y1: region.y1 }]).map((q) => ({ left: mm(q.x0), right: mm(q.x1), top: mm(q.y0), bottom: mm(q.y1) }));
   const inBox = region.kind === 'box' || region.kind === 'cell';
   let pick = null;
+  const fitsIn = (b) => b.used <= b.q.bottom + 0.3;
   for (const q of rects) {
     const h = q.bottom - q.top;
     const capFit = Math.min(cap0, Math.max(1.8, (h - 1.2) / 1.75));
     let best = null;
-    for (const f of FIT) {
+    for (const f of fitSteps(capFit)) {
       const c = capFit * f;
       const spacing = c / 0.6;
       const first = q.top + (inBox ? c * 1.05 : Math.max(c * 1.15, 1.4 + c));
@@ -825,12 +888,12 @@ function layoutFree(region, text, o0, cap0) {
       best = { res, c, used, q, f: c / cap0 };
       if (used <= q.bottom + 0.3) break;
     }
-    const fits = best.used <= best.q.bottom + 0.3;
-    if (fits && best.f >= 0.84) {
+    // erster Bereich, in den die Antwort in fast voller Größe passt; sonst der mit der größten Schrift, die passt
+    if (fitsIn(best) && best.f >= 0.84) {
       pick = best;
       break;
     }
-    if (!pick || (fits && !(pick.used <= pick.q.bottom + 0.3)) || ((fits || !(pick.used <= pick.q.bottom + 0.3)) && best.f > pick.f)) pick = best;
+    if (!pick || (fitsIn(best) && (!fitsIn(pick) || best.f > pick.f)) || (!fitsIn(best) && !fitsIn(pick) && best.used - best.q.bottom < pick.used - pick.q.bottom)) pick = best;
   }
   return { strokes: strokesOf(pick.res), cap: pick.c, rows: pick.res.rows, lines: pick.res.lines, overflow: pick.used > pick.q.bottom + 0.5, missing: pick.res.missing };
 }
@@ -849,7 +912,7 @@ function layoutCloze(region, text, o0, cap0) {
     const o = seedOf(o0, `${region.id}#${i}`);
     const room = mm(b.room);
     const c0 = Math.min(cap0, Math.max(0.62 * cap0, 0.66 * room + 0.4));
-    const slot = { left: mm(b.x0) + 0.8, right: mm(b.x1) - 0.4, y: mm(b.y) - LIFT };
+    const slot = { left: mm(b.x0) + 1.3, right: mm(b.x1) - 0.4, y: mm(b.y) - LIFT };
     let best = null;
     for (const f of [...FIT, 0.55]) {
       const res = write(t, o, { slots: [slot], spacing: 8, left: slot.left, right: slot.right, firstBaseline: slot.y }, c0 * f, { calm: 0.3, indentJitter: 0.2 });
@@ -929,6 +992,8 @@ export function pickChecks(text, checks) {
   const norm = (s) => ` ${normalizeText(s, { stripMd: true }).toLowerCase().replace(/[^a-zäöüß0-9]+/g, ' ').trim()} `;
   const t = norm(text);
   const letters = [...text.matchAll(/(?:^|[\s,;(])([a-h])\)/g)].map((m) => m[1]);
+  // nur Buchstaben als Antwort: „b“, „a, c“
+  if (/^\s*\(?[a-h]\)?[.)]?(\s*(,|und|&)\s*\(?[a-h]\)?[.)]?)*\s*$/i.test(text)) letters.push(...text.toLowerCase().match(/[a-h]/g));
   return checks.filter((c, i) => {
     const l = norm(c.label);
     const lm = c.label.match(/^\(?([a-h])\)/);
@@ -964,6 +1029,11 @@ function cross(c, o, i) {
 // Tabelle: leere Zellen aus einer Markdown-Tabelle (oder „Zeile: a, b“) füllen
 function layoutCells(region, text, o0, cap0) {
   const fills = fillTable(o0.raw || text, region.cells);
+  if (!fills.length) {
+    // Antwort ist keine Tabelle: in die größte leere Zelle schreiben
+    const empty = region.cells.flatMap((r) => r.cells).filter((c) => c.empty).sort((a, b) => b.w * b.h - a.w * a.h);
+    if (empty.length) return layoutFree({ id: region.id, kind: 'cell', rects: [{ x0: empty[0].x0 + 5, x1: empty[0].x1 - 4, y0: empty[0].y0 + 2, y1: empty[0].y1 - 1.5 }] }, text, o0, cap0);
+  }
   const strokes = [];
   const rows = [];
   const missing = new Set();
@@ -983,16 +1053,19 @@ export function fillTable(raw, table) {
   const norm = (s) => normalizeText(s || '', { stripMd: true }).toLowerCase().replace(/[^a-zäöüß0-9]+/g, '');
   let rows = String(raw).split('\n').filter((l) => /\|/.test(l)).map((l) => l.replace(/^\s*\|/, '').replace(/\|\s*$/, '').split('|').map((c) => normalizeText(c, { stripMd: true }).trim()));
   rows = rows.filter((r) => !r.every((c) => /^:?-{2,}:?$/.test(c) || !c));
+  const isMd = rows.length > 0;
   if (!rows.length) {
-    // „Forelle: Fisch, Kiemen“
-    rows = String(raw).split('\n').map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '')).filter((l) => /:/.test(l)).map((l) => {
-      const [k, v] = l.split(/:(.*)/s);
-      return [k.trim(), ...v.split(/[,;]/).map((s) => s.trim())];
-    });
+    // „Forelle: Fisch, Kiemen“, „der Hund – the dog“, „Hund = dog“, „Hund → dog“
+    rows = String(raw).split('\n').map((l) => normalizeText(l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, ''), { stripMd: true }))
+      .map((l) => l.match(/^(.+?)\s*(?::|\s[-–—]\s|=|→|->)\s*(.+)$/))
+      .filter(Boolean)
+      .map((m) => [m[1].trim(), ...(/[,;]/.test(m[2]) && !/\s[-–—]\s/.test(m[0]) ? m[2].split(/[,;]/) : [m[2]]).map((s) => s.trim())]);
   }
   const out = [];
   const used = new Set();
   const sheetRows = table.filter((r) => r.cells.some((c) => c.empty));
+  // keine Tabelle in der Antwort und keine beschrifteten Zeilen auf dem Blatt → nichts zuordnen
+  if (!isMd && !sheetRows.some((r) => r.cells.some((c) => !c.empty))) return [];
   sheetRows.forEach((sr, k) => {
     const key = norm((sr.cells.find((c) => !c.empty) || {}).text);
     let ai = key ? rows.findIndex((r, i) => !used.has(i) && r.some((c) => norm(c) === key)) : -1;
@@ -1023,7 +1096,79 @@ function hashStr(s) {
 export function analyzeSheet(sheet) {
   const anchors = detectAnchors(sheet.pages);
   const regions = sheet.pages.map((pg, i) => computeRegions(pg, anchors.filter((a) => a.page === i)));
-  return { anchors, regions, fsPt: printedSize(sheet.pages) };
+  carryOver(sheet.pages, anchors, regions);
+  // ohne erkennbare Aufgabennummern: Antwortfelder der Reihe nach (Lückentext, Linienblöcke, Kästen)
+  const blocks = anchors.length ? [] : fieldBlocks(sheet.pages);
+  return { anchors, regions, blocks, fsPt: printedSize(sheet.pages) };
+}
+
+const lineSlots = (segs, x, right) => segs.map((s) => ({ x0: s.x0 ?? x, x1: s.x1 ?? right, y: s.y }));
+const pitchOf = (ys) => (ys.length > 1 ? median(ys.slice(1).map((y, i) => y - ys[i])) : null);
+const HEADER_LABEL = /^\s*(name|vorname|nachname|datum|klasse|kurs|fach|schule|lehrer(in)?|note|punkte|unterschrift)\b/i;
+
+/**
+ * Letzte Aufgabe einer Seite ohne Platz, aber oben auf der nächsten Seite stehen Schreiblinien vor der
+ * ersten Aufgabe? Dann gehört die Antwort dorthin.
+ */
+function carryOver(pages, anchors, regions) {
+  for (let p = 0; p + 1 < pages.length; p++) {
+    const mine = anchors.filter((a) => a.page === p);
+    if (!mine.length) continue;
+    const lastA = mine.reduce((a, b) => (pages[p].lines[b.line].y0 > pages[p].lines[a.line].y0 ? b : a));
+    const ri = regions[p].findIndex((r) => r.id === lastA.id);
+    const r = regions[p][ri];
+    // (nur wenn die Aufgabe auf ihrer Seite kein eigenes Antwortfeld hat – Linien ohne Aufgabe oben auf der
+    // nächsten Seite gehören dann zu ihr)
+    if (!r || r.kind !== 'free') continue;
+    const next = pages[p + 1];
+    const firstY = Math.min(next.hPt, ...anchors.filter((a) => a.page === p + 1).map((a) => next.lines[a.line].y0));
+    const F = pageFields(next);
+    const segs = F.segs.filter((s) => s.kind === 'line' && s.y < firstY - 4 && s.y > 15);
+    if (!segs.length) continue;
+    const slots = lineSlots(segs, r.x, r.right);
+    const ys = slots.map((s) => s.y), pitch = pitchOf(ys);
+    regions[p].splice(ri, 1);
+    regions[p + 1].push(region({ ...r, kind: 'lines', slots, pitch: pitch && pitch >= 10 && pitch <= 60 ? pitch : null, room: 30, baselines: ys, zone: { y0: 0, y1: firstY - 2 }, carried: true }, slots.map((s) => ({ x0: s.x0, x1: s.x1, y0: s.y - 20, y1: s.y + 3 }))));
+  }
+}
+
+/** Antwortfelder ohne Aufgabennummern, in Lesereihenfolge: [{ page, region }] (ids 1, 2, 3 …) */
+function fieldBlocks(pages) {
+  const out = [];
+  pages.forEach((page, pi) => {
+    const F = pageFields(page);
+    const rs = [];
+    const zone = { y0: 0, y1: page.hPt };
+    const blanks = F.segs.filter((s) => s.kind === 'blank');
+    if (blanks.length) {
+      const bl = blanks.map((s) => ({ x0: s.x0, x1: s.x1, y: s.y, left: textBefore(s.line, s.x0), right: textAfter(s.line, s.x1), room: roomAbove(page, s.x0, s.x1, s.y, 30), line: s.line.text }));
+      rs.push(region({ id: '', kind: 'cloze', blanks: bl, anchor: null, x: Math.min(...bl.map((b) => b.x0)), right: F.right, qBottom: bl[0].y - 14, question: '', zone }, bl.map((b) => ({ x0: b.x0, x1: b.x1, y0: b.y - 14, y1: b.y + 3 }))));
+    }
+    // Schreiblinien zu Blöcken: zwischen zwei Blöcken steht Text (eine Frage) oder ein großer Abstand
+    const ls = F.segs.filter((s) => s.kind === 'line' && !(s.label && HEADER_LABEL.test(s.label))).sort((a, b) => a.y - b.y);
+    let cur = null;
+    const groups = [];
+    for (const s of ls) {
+      const textBetween = cur && page.lines.some((l) => l.y0 > cur.last.y + 2 && l.y1 < s.y - 2 && hasLetters(l.text));
+      if (cur && !textBetween && s.y - cur.last.y < 45) {
+        cur.segs.push(s);
+        cur.last = s;
+      } else groups.push((cur = { segs: [s], last: s }));
+    }
+    for (const g of groups) {
+      const slots = lineSlots(g.segs, F.right * 0.1, F.right);
+      const ys = slots.map((s) => s.y), pitch = pitchOf(ys);
+      rs.push(region({ id: '', kind: 'lines', slots, pitch: pitch && pitch >= 10 && pitch <= 60 ? pitch : null, room: roomAbove(page, slots[0].x0, slots[0].x1, slots[0].y, 40), baselines: ys, anchor: null, x: slots[0].x0, right: slots[0].x1, qBottom: ys[0] - 20, question: '', zone }, slots.map((s) => ({ x0: s.x0, x1: s.x1, y0: s.y - 20, y1: s.y + 3 }))));
+    }
+    for (const c of F.cells) {
+      if (c.check || !c.empty || c.table || c.w < 40 || c.h < 14) continue;
+      rs.push(region({ id: '', kind: 'box', rects: [{ x0: c.x0 + 7, x1: c.x1 - 7, y0: c.y0 + 4, y1: c.y1 - 3 }], anchor: null, x: c.x0, right: c.x1, qBottom: c.y0, question: '', zone }, [c]));
+    }
+    rs.sort((a, b) => a.y0 - b.y0);
+    for (const r of rs) out.push({ page: pi, region: r });
+  });
+  out.forEach((b, i) => (b.region.id = String(i + 1)));
+  return out;
 }
 
 /**
@@ -1058,6 +1203,28 @@ export function fillSheet(sheet, analysis, raw, base) {
     layouts.set(id, lay);
     lay.missing.forEach((c) => missing.add(c));
   };
+  if (!ids.length && analysis.blocks && analysis.blocks.length) {
+    // keine Aufgabennummern auf dem Blatt: Antworten der Reihe nach in die Antwortfelder
+    const blocks = analysis.blocks;
+    blocks.forEach((b) => (regions[b.page] = []));
+    blocks.forEach((b) => regions[b.page].push(b.region));
+    let parts = parseAnswers(raw).filter((a) => a.id !== '0');
+    const introText = parseAnswers(raw).filter((a) => a.id === '0').map((a) => a.text).join('\n');
+    if (parts.length < 2) {
+      const all = [introText, ...parts.map((p) => p.text)].filter(Boolean).join('\n');
+      const paras = all.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+      const lines = all.split('\n').map((p) => p.trim()).filter(Boolean);
+      const seq = paras.length >= Math.min(2, blocks.length) ? paras : lines.length === blocks.length ? lines : [all];
+      parts = seq.map((t, i) => ({ id: String(i + 1), text: t, raw: t }));
+    }
+    if (blocks.length === 1) parts = [{ id: '1', text: parts.map((p) => p.text).join('\n'), raw: String(raw) }];
+    parts.slice(0, blocks.length).forEach((p, i) => put(blocks[i].region.id, p.text, blocks.length === 1 ? String(raw) : p.raw));
+    notes.push(blocks.length === 1
+      ? 'Auf dem Blatt stehen keine Aufgabennummern – die Lösung steht im erkannten Antwortfeld.'
+      : `Auf dem Blatt stehen keine Aufgabennummern – die Antworten stehen der Reihe nach in den ${blocks.length} erkannten Antwortfeldern.`);
+    if (parts.length > blocks.length) notes.push(`Es gibt mehr Antworten (${parts.length}) als Antwortfelder (${blocks.length}); die übrigen fehlen.`);
+    return out;
+  }
   if (!ids.length) {
     const pg = sheet.pages[0];
     const region = fallbackRegion(pg);
@@ -1084,7 +1251,9 @@ export function fillSheet(sheet, analysis, raw, base) {
     placed.set(target, placed.has(target) ? `${placed.get(target)}\n${u.text}` : u.text);
     notes.push(`Zu „${u.id}“ gibt es keine passende Aufgabe auf dem Blatt. Der Text steht unter Aufgabe ${target}.`);
   }
-  if (intro && !OUTRO.test(intro.text) && intro.text.length > 0) notes.push('Der Einleitungstext vor der ersten Aufgabennummer (zum Beispiel „Hier ist die Lösung“) wird nicht geschrieben.');
+  // typische Einleitung („Hier ist die Lösung:“, „Klar! …“) wird stillschweigend weggelassen
+  const chatty = intro && (intro.text.length < 90 && (/:\s*$/.test(intro.text.trim()) || /^(hier|klar|gern|gerne|natürlich|okay|ok|super|alles klar|na klar|sicher)\b/i.test(intro.text.trim())));
+  if (intro && !chatty && !OUTRO.test(intro.text)) notes.push('Der Text vor der ersten Aufgabennummer wird nicht geschrieben. Gehört er zu einer Aufgabe, schreib die Nummer davor.');
   for (const [id, text] of placed) put(id, text, raws.get(id));
   // Hauptaufgaben mit Teilaufgaben (3 → 3a, 3b) brauchen keine eigene Antwort
   const isSubOf = (o, id) => o !== id && o.startsWith(id) && /^(\.\d+|[a-z])$/.test(o.slice(id.length));

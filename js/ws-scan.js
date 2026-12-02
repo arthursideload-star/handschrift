@@ -268,10 +268,19 @@ function scanRuns(bin, ctx, w, h, { minLen, maxGap, minFill, maxThick, band, gra
  * @param ptPerPx Umrechnung Bildpunkt → pt
  * @returns {{ hsegs, vsegs, cells, occ: { w, h, data: Uint8Array } }}  (pt)
  */
-export function scanPage(gray, w, h, ptPerPx, { threshold = 228, occThreshold = 242, lineMean = 255, lineContrast = 0 } = {}) {
+export function scanPage(gray, w, h, ptPerPx, { threshold = 228, occThreshold = 242, lineMean = 255, lineContrast = 0, thinLight = 0 } = {}) {
   const pxPerPt = 1 / ptPerPx;
   const P = (pt) => Math.max(1, Math.round(pt * pxPerPt));
   const bin = binarize(gray, w, h, threshold);
+  if (thinLight) {
+    // hauchdünne helle Linien (Rechenkästchen, feine Lineatur): heller Pixel mit reinem Papier 2 px
+    // darüber und darunter (oder links und rechts) – helle Flächen erfüllen das nie
+    for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) {
+      const i = y * w + x, v = gray[i];
+      if (bin[i] || v >= thinLight) continue;
+      if ((gray[i - 2 * w] >= 248 && gray[i + 2 * w] >= 248) || (gray[i - 2] >= 248 && gray[i + 2] >= 248)) bin[i] = 1;
+    }
+  }
   const ctx = binarize(gray, w, h, Math.min(threshold, 200));
   const opts = { minLen: P(6), maxGap: P(3.6), minFill: 0.28, maxThick: P(3.2), band: P(2.8), gray, maxMean: lineMean, minContrast: lineContrast };
   const hRaw = scanRuns(bin, ctx, w, h, opts).filter((s) => s.above < 0.45 && s.below < 0.45);
@@ -323,7 +332,13 @@ export function scanPage(gray, w, h, ptPerPx, { threshold = 228, occThreshold = 
     }
     if (nb >= 2) data[y * ow + x] = 1;
   }
-  return { hsegs, vsegs, cells, occ: { w: ow, h: oh, data }, _dbg: { h: hAll, v: vAll } };
+  // dunkle Belegung (Text, Bilder): ohne helle Reste von Linien und Flächen
+  const dark = new Uint8Array(ow * oh);
+  for (let y = 0; y < h; y++) {
+    const oy = Math.min(oh - 1, Math.floor(y * ptPerPx)) * ow;
+    for (let x = 0; x < w; x++) if (ctx[y * w + x] && mask[y * w + x]) dark[oy + Math.min(ow - 1, Math.floor(x * ptPerPx))] = 1;
+  }
+  return { hsegs, vsegs, cells, occ: { w: ow, h: oh, data }, dark: { w: ow, h: oh, data: dark } };
 }
 
 /**

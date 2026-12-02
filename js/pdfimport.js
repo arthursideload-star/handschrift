@@ -63,7 +63,7 @@ function scanOf(canvas, wPt, photo = false) {
   let norm = photo ? normalizeBackground(g, W, H) : g;
   // Fotos rauschen: leicht glätten (hellgraue Flächen bleiben sonst ein Pünktchenmuster), „belegt“ erst ab etwas deutlicherem Grau
   if (photo) norm = boxBlur3(norm, W, H);
-  return scanPage(norm, W, H, wPt / W, photo ? { occThreshold: 238, lineContrast: 20 } : {});
+  return scanPage(norm, W, H, wPt / W, photo ? { occThreshold: 238, lineContrast: 20, threshold: 238 } : { thinLight: 243 });
 }
 
 function boxBlur3(g, W, H) {
@@ -88,12 +88,27 @@ function ocrItems(lines, k) {
     for (const w of ws) {
       const t = (w.text || '').trim();
       // Erkennungsmüll aus Bildern und Rahmen: „|“, „}“, „—“, unsichere Buchstabenfetzen („ED“, „N|“)
-      if (/^[|}{)(\][\\/_~—–\-=:;'"`´^°*,.]+$/.test(t)) continue;
+      if (/^[|}{)(\][\\/_~—–\-=:;'"`´^°*,.]+$/.test(t) && !(/^[.,;:!?]$/.test(t) && (w.conf ?? 0) >= 50)) continue;
       if (w.conf != null && w.conf < 45 && !/[A-Za-zÄÖÜäöüß]{3}/.test(t) && !/^\(?\d{1,2}[.)]?$/.test(t) && !/^[a-z]\)$/.test(t)) continue;
       items.push({ str: w.text, x0: w.x0 * k, x1: w.x1 * k, y0: w.y0 * k, y1: w.y1 * k, conf: w.conf });
     }
   }
   return items;
+}
+
+/** Kopie des Bildes, in der alle gefundenen Linien und Rahmen weiß übermalt sind (nur für die Texterkennung) */
+function withoutLines(canvas, scan, wPt) {
+  const k = canvas.width / wPt;
+  const out = document.createElement('canvas');
+  out.width = canvas.width;
+  out.height = canvas.height;
+  const ctx = out.getContext('2d');
+  ctx.drawImage(canvas, 0, 0);
+  ctx.fillStyle = '#fff';
+  const pad = 1.2; // pt
+  for (const s of scan.hsegs) ctx.fillRect((s.x0 - pad) * k, (s.y - s.thick / 2 - pad) * k, (s.x1 - s.x0 + 2 * pad) * k, (s.thick + 2 * pad) * k);
+  for (const s of scan.vsegs) ctx.fillRect((s.x - s.thick / 2 - pad) * k, (s.y0 - pad) * k, (s.thick + 2 * pad) * k, (s.y1 - s.y0 + 2 * pad) * k);
+  return out;
 }
 
 /** Schiefes Foto/Scan gerade drehen. → { canvas, angle } (angle = gemessene Schräglage in Grad) */
@@ -163,12 +178,14 @@ async function loadPdf(file, onProgress) {
       onProgress({ status: `Seite ${i}: Texterkennung`, progress: (i - 1) / n });
       const st = straighten(canvas);
       (bg = st.canvas), (skew = st.angle);
-      const r = await recognizeCanvas(bg, (p) => onProgress({ status: p.status, progress: ((i - 1) + (p.progress || 0)) / n }));
-      lines = groupLines(ocrItems(r.lines, wPt / bg.width));
+      const scan0 = scanOf(bg, wPt, true);
+      const r = await recognizeCanvas(withoutLines(bg, scan0, wPt), (p) => onProgress({ status: p.status, progress: ((i - 1) + (p.progress || 0)) / n }));
+      lines = dropOcrNoise(groupLines(ocrItems(r.lines, wPt / bg.width)), scan0);
       usedOcr = true;
+      pages.push({ wPt, hPt, canvas: bg, lines, scan: scan0, rules: scan0.hsegs.map((s) => s.y), ocr: true, deskew: skew });
+      continue;
     }
-    const scan = scanOf(bg, wPt, usedOcr);
-    if (usedOcr) lines = dropOcrNoise(lines, scan);
+    const scan = scanOf(bg, wPt, false);
     pages.push({ wPt, hPt, canvas: bg, lines, scan, rules: scan.hsegs.map((s) => s.y), ocr: usedOcr, deskew: skew });
   }
   onProgress({ status: 'Fertig', progress: 1 });
@@ -181,11 +198,13 @@ async function loadPhoto(file, onProgress) {
   // schräg fotografiert? Erst gerade drehen – dann liegen Zeilen und Linien waagerecht
   const st = straighten(prep.color, [prep.canvas]);
   const color = st.canvas, ocrCanvas = st.extra[0];
-  const r = await recognizeCanvas(ocrCanvas, onProgress);
   const wPt = 595; // das Foto wird als Seite in A4-Breite behandelt
   const k = wPt / prep.width;
   const hPt = prep.height * k;
+  // erst Linien/Rahmen finden und für die Texterkennung wegradieren (Tesseract liest sonst Tabellen
+  // schlecht und macht aus Schreiblinien „Wörter“)
   const scan = scanOf(color, wPt, true);
+  const r = await recognizeCanvas(withoutLines(ocrCanvas, scan, wPt), onProgress);
   const lines = dropOcrNoise(groupLines(ocrItems(r.lines, k)), scan);
   const mmW = wPt / PT_MM;
   return {
