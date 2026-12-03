@@ -138,7 +138,8 @@ const $ = (id) => document.getElementById(id);
 // Read font, settings and templates from the local store into `state`.
 async function loadStored() {
   const [font, settings, storedTemplates] = await Promise.all([store.get('font'), store.get('settings'), store.get('gnTemplate')]);
-  const checked = cleanFont(font);
+  let checked = { valid: false, dropped: 0 };
+  try { checked = cleanFont(font); } catch (err) { console.warn('Gespeicherte Schrift unbrauchbar', err); }
   if (checked.valid) state.font = checked.font;
   if (checked.dropped) console.warn(`Schrift: ${checked.dropped} beschädigte Varianten übersprungen`);
   if (settings) state.settings = { ...DEFAULTS, ...settings };
@@ -1271,15 +1272,7 @@ document.addEventListener('handschrift:data-replaced', async () => {
 startAuthGate(init);
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  // A new version took over (e.g. the old cache-first worker was replaced): reload once
-  // so the page shows the new version right away instead of on the next visit.
-  const hadController = !!navigator.serviceWorker.controller;
-  let reloaded = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || reloaded) return;
-    reloaded = true;
-    location.reload();
-  });
+  // Neue Versionen meldet sw.js per postMessage; js/update-banner.js zeigt dann „Neu laden“.
   navigator.serviceWorker
     .register('sw.js', { updateViaCache: 'none' })
     .then((reg) => {
