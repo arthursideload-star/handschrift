@@ -50,14 +50,18 @@ export function stripMarkdown(s) {
       let l = line;
       l = l.replace(/^\s{0,3}#{1,6}\s+/, ''); // headings
       l = l.replace(/^\s*>\s?/, ''); // quotes
-      l = l.replace(/^(\s*)[*+•]\s+/, '$1- '); // bullets
+      l = l.replace(/^(\s*)[*•]\s+/, '$1- '); // bullets
       l = l.replace(/^\s*([-*_])(\s*\1){2,}\s*$/, ''); // horizontal rules
-      l = l.replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1');
-      l = l.replace(/(^|[\s(])\*(?!\s)([^*\n]+?)\*(?=[\s.,;:!?)]|$)/g, '$1$2'); // *italic*
+      // Emphasis only when the marks hug the words ("**fett**", "*kursiv*"): maths such as
+      // "5 *3 * 2 = 30" or "2**3 + 4**5" must survive.
+      l = l.replace(/(^|[^\w*])\*\*(\S(?:.*?\S)?)\*\*(?![\w*])/g, '$1$2');
+      l = l.replace(/(^|[^\w_])__(\S(?:.*?\S)?)__(?![\w_])/g, '$1$2');
+      l = l.replace(/(^|[\s(])\*(?!\s)([^*\n]*?[^*\s])\*(?=[\s.,;:!?)]|$)/g, '$1$2'); // *italic*
       l = l.replace(/`+([^`]*)`+/g, '$1');
       l = l.replace(/!?\[([^\]]+)\]\([^)]*\)/g, '$1'); // links
       l = l.replace(/\\[()[\]]/g, ''); // \( \) \[ \]
-      l = l.replace(/\$+/g, '');
+      // $...$ / $$...$$ only when it wraps LaTeX-like content; "10$" or "5$ und 10$" stay
+      l = l.replace(/\$\$?(\S(?:[^$\n]*?\S)?)\$\$?/g, (m, inner) => (/[A-Za-z\\=^_{}]/.test(inner) ? inner : m));
       l = l.replace(/\\cdot/g, '*').replace(/\\times/g, 'x').replace(/\\div/g, ':');
       l = l.replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, '($1)/($2)');
       l = l.replace(/\\sqrt\{([^{}]*)\}/g, 'Wurzel($1)');

@@ -44,6 +44,27 @@ export function debounce(fn, ms) {
   };
 }
 
+/** canvas.toBlob as a promise; a missing blob (out of memory) becomes a readable error. */
+export function canvasBlob(canvas, type = 'image/png', quality) {
+  return new Promise((resolve, reject) => {
+    try {
+      canvas.toBlob(
+        (b) => (b ? resolve(b) : reject(new Error('Das Bild konnte nicht erzeugt werden (zu wenig Speicher?). Versuch es mit weniger Seiten.'))),
+        type,
+        quality,
+      );
+    } catch (err) {
+      reject(new Error('Das Bild konnte nicht erzeugt werden (zu wenig Speicher?). Versuch es mit weniger Seiten.'));
+    }
+  });
+}
+
+/** Free a canvas' pixel memory right away (iPad Safari keeps big canvases around otherwise). */
+export function releaseCanvas(canvas) {
+  canvas.width = 0;
+  canvas.height = 0;
+}
+
 // Offer files to the user: on iPad use the share sheet (→ "In GoodNotes öffnen"),
 // otherwise trigger normal downloads.
 export async function deliverFiles(files) {
@@ -73,7 +94,13 @@ function shareOnTap(files) {
     'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;padding:14px 22px;border:0;border-radius:14px;background:#0a84ff;color:#fff;font:600 16px system-ui;box-shadow:0 6px 24px rgba(0,0,0,.25)';
   document.body.appendChild(btn);
   return new Promise((resolve) => {
+    // Nobody tapped: give up after a minute, so the export buttons are not blocked forever.
+    const giveUp = setTimeout(() => {
+      btn.remove();
+      resolve('aborted');
+    }, 60000);
     btn.onclick = async () => {
+      clearTimeout(giveUp);
       btn.remove();
       try {
         await navigator.share({ files });
