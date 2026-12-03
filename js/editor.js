@@ -29,6 +29,7 @@ export function createEditor({ getFont, saveFont, onChange }) {
   let strokes = []; // strokes being drawn (glyph units)
   let active = null;
   let penSeen = false;
+  let saving = false; // a variant is being saved/deleted: ignore further save/delete taps
   let dpr = 1;
 
   // ---------- coordinate mapping
@@ -140,6 +141,11 @@ export function createEditor({ getFont, saveFont, onChange }) {
 
   // ---------- pointer input
   pad.addEventListener('pointerdown', (e) => {
+    if (active) {
+      // a second finger/pointer while a stroke is being drawn must not cut that stroke
+      e.preventDefault();
+      return;
+    }
     if (e.pointerType === 'pen') penSeen = true;
     if (e.pointerType === 'touch' && penSeen) return; // palm rejection
     e.preventDefault();
@@ -178,6 +184,7 @@ export function createEditor({ getFont, saveFont, onChange }) {
   };
   pad.addEventListener('pointerup', end);
   pad.addEventListener('pointercancel', end);
+  pad.addEventListener('lostpointercapture', end);
   pad.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
 
   function pressureOf(e) {
@@ -191,15 +198,30 @@ export function createEditor({ getFont, saveFont, onChange }) {
       toast('Erst das Zeichen schreiben, dann speichern.');
       return;
     }
+    if (saving) return;
+    saving = true;
+    setBusy(true);
+    // `current` may change while the save is running (arrow keys, tapping another char)
+    const ch = current;
     const font = getFont();
-    (font.glyphs[current] ||= []).push({ s: strokes });
-    strokes = [];
-    await saveFont();
+    try {
+      (font.glyphs[ch] ||= []).push({ s: strokes });
+      strokes = [];
+      await saveFont();
+    } finally {
+      saving = false;
+      setBusy(false);
+    }
     renderVariants();
     renderCharset();
     draw();
     onChange();
-    if (autoNext.checked && font.glyphs[current].length >= TARGET_VARIANTS) select(nextChar(1, true));
+    if (autoNext.checked && current === ch && (font.glyphs[ch] || []).length >= TARGET_VARIANTS) select(nextChar(1, true));
+  }
+
+  function setBusy(on) {
+    document.getElementById('pad-save').disabled = on;
+    variantsEl.querySelectorAll('.variant-del').forEach((b) => (b.disabled = on));
   }
 
   function undo() {
@@ -250,7 +272,8 @@ export function createEditor({ getFont, saveFont, onChange }) {
       variantsEl.innerHTML = `<p class="muted small">Noch keine Variante. Ziel: ${TARGET_VARIANTS} Stück, damit nicht jeder Buchstabe gleich aussieht.</p>`;
       return;
     }
-    list.forEach((variant, idx) => {
+    const ch = current;
+    list.forEach((variant) => {
       const wrap = document.createElement('div');
       wrap.className = 'variant';
       const c = document.createElement('canvas');
@@ -262,9 +285,21 @@ export function createEditor({ getFont, saveFont, onChange }) {
       del.title = 'Variante löschen';
       del.textContent = '×';
       del.onclick = async () => {
-        list.splice(idx, 1);
-        if (!list.length) delete getFont().glyphs[current];
-        await saveFont();
+        if (saving) return;
+        // find the variant by identity in the live list – the index may be stale by now
+        const live = getFont().glyphs[ch] || [];
+        const at = live.indexOf(variant);
+        if (at < 0) return;
+        saving = true;
+        setBusy(true);
+        try {
+          live.splice(at, 1);
+          if (!live.length) delete getFont().glyphs[ch];
+          await saveFont();
+        } finally {
+          saving = false;
+          setBusy(false);
+        }
         renderVariants();
         renderCharset();
         onChange();
