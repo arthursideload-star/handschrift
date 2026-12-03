@@ -14,7 +14,7 @@ const walk = (dir, base = '') => {
   }
 };
 const ROOT = new URL('..', import.meta.url).pathname;
-const SITE = ['index.html', 'dashboard', 'css', 'js', 'icon.svg', 'icon-180.png', 'icon-512.png', 'manifest.webmanifest', 'sw.js'];
+const SITE = ['index.html', 'impressum.html', 'datenschutz.html', 'dashboard', 'css', 'js', 'icon.svg', 'icon-180.png', 'icon-512.png', 'manifest.webmanifest', 'sw.js'];
 for (const item of SITE) {
   const p = join(ROOT, item);
   if (statSync(p).isDirectory()) walk(p, '/' + item);

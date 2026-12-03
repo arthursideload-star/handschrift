@@ -24,6 +24,7 @@ export const isMemoryOnly = () => memoryOnly;
 
 function memoryOp(fn) {
   const fake = {
+    clear: () => (memory.clear(), { result: undefined }),
     get: (k) => ({ result: memory.get(k) }),
     put: (v, k) => (memory.set(k, v), { result: k }),
     delete: (k) => (memory.delete(k), { result: undefined }),
@@ -70,6 +71,9 @@ export const set = (key, value, { quiet = false } = {}) =>
   run('readwrite', (s) => s.put(value, key)).then(notify(key, quiet));
 export const del = (key, { quiet = false } = {}) =>
   run('readwrite', (s) => s.delete(key)).then(notify(key, quiet));
+
+// Delete everything (account deletion). Does not notify the change listeners.
+export const clearAll = () => run('readwrite', (s) => s.clear());
 
 // Ask the browser not to evict our data (Safari deletes site data after
 // 7 days without a visit unless the app is on the home screen).

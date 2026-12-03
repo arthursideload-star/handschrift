@@ -15,7 +15,7 @@ export function createClient(_url, _key, opts) {
   const load = () => JSON.parse(localStorage.getItem(storageKey) || 'null');
   const save = (s) => (s ? localStorage.setItem(storageKey, JSON.stringify(s)) : localStorage.removeItem(storageKey));
   const emit = (ev, s) => subs.forEach((cb) => cb(ev, s));
-  const session = (email) => ({ access_token: 'fake', user: { id: `u-${email}`, email, identities: [{ provider: 'email' }] } });
+  const session = (email) => ({ access_token: 'fake', user: { id: `u-${email}`, email, created_at: '2026-01-02T03:04:05Z', identities: [{ provider: 'email' }] } });
   const fail = (message, code) => ({ data: { user: null, session: null }, error: { message, code, status: 400 } });
 
   // Links from mails (#access_token=…&type=signup|recovery)
@@ -113,5 +113,19 @@ export function createClient(_url, _key, opts) {
     return q;
   }
 
-  return { auth, from };
+  // functions.invoke: 'delete-account' removes the user's row; cfg().deleteFails makes it fail.
+  const functions = {
+    async invoke(name, opts) {
+      calls.push(['invoke', name, opts && opts.method]);
+      if (cfg().deleteFails) return { data: null, error: { message: 'Edge Function returned a non-2xx status code' } };
+      const s = load();
+      if (!s) return { data: null, error: { message: 'Not signed in' } };
+      const d = db();
+      delete d[s.user.id];
+      localStorage.setItem('fake.db', JSON.stringify(d));
+      return { data: { ok: true }, error: null };
+    },
+  };
+
+  return { auth, from, functions };
 }

@@ -93,11 +93,15 @@ async function shot(page, name) {
   await page.screenshot({ path: join(SHOTS, `${name}.png`) });
 }
 
-async function fillSignup(page, email, pw, pw2 = pw) {
+async function fillSignup(page, email, pw, pw2 = pw, consent = true) {
   await page.getByRole('tab', { name: 'Konto erstellen' }).click();
   await page.getByLabel('E-Mail').fill(email);
   await page.getByLabel('Passwort', { exact: true }).fill(pw);
   await page.getByLabel('Passwort wiederholen').fill(pw2);
+  if (consent) {
+    await page.getByLabel(/Datenschutzerklärung.*gelesen/).check();
+    await page.getByLabel('Ich bin mindestens 16 Jahre alt.').check();
+  }
 }
 
 async function fillLogin(page, email, pw) {
@@ -402,6 +406,112 @@ test('Abgelaufener Link (#error_code=otp_expired) → Hinweis auf dem Gate', asy
   await page.getByText('Der Link aus der Mail ist abgelaufen').waitFor();
   assert(!(await page.evaluate(() => location.hash)), 'hash cleaned');
   assert(!errors.length, errors.join('\n'));
+  await context.close();
+});
+
+test('Registrierung: Datenschutz-Häkchen und Altersangabe sind Pflicht, Auswahl landet in den Metadaten', async () => {
+  const { page, errors, context } = await open();
+  await page.goto(BASE);
+  await fillSignup(page, 'kind@example.com', 'geheim123', 'geheim123', false);
+  await page.keyboard.press('Enter');
+  await page.getByText('Datenschutzerklärung gelesen hast').waitFor();
+  await page.getByLabel(/Datenschutzerklärung.*gelesen/).check();
+  await page.keyboard.press('Enter');
+  await page.getByText('mindestens 16 bist').waitFor();
+  assert((await calls(page)).filter((x) => x[0] === 'signUp').length === 0, 'no signUp without consent + age');
+  assert(await page.locator('#gate-panel a[href="/datenschutz.html"]').getAttribute('target') === '_blank', 'privacy link opens in a new tab');
+  await page.getByLabel('Ich bin jünger als 16 und meine Eltern sind einverstanden.').check();
+  await page.keyboard.press('Enter');
+  await page.getByRole('heading', { name: 'Check deine E-Mails' }).waitFor();
+  const su = (await calls(page)).find((x) => x[0] === 'signUp');
+  assert(su && su[2].data.age_16 === false && !Number.isNaN(Date.parse(su[2].data.consent_at)), `signUp metadata: ${JSON.stringify(su && su[2])}`);
+  assert(!errors.length, errors.join('\n'));
+  await context.close();
+});
+
+test('Impressum / Datenschutz: Links im Gate und in der App, Seiten laden', async () => {
+  const { page, errors, context } = await open({ fake: { users: { 'a@example.com': { password: 'richtig123' } } } });
+  await page.goto(BASE);
+  await gate(page).waitFor({ state: 'visible' });
+  assert(await gate(page).locator('.gate-legal a[href="/impressum.html"]').isVisible() && await gate(page).locator('.gate-legal a[href="/datenschutz.html"]').isVisible(), 'legal links on the gate');
+  await fillLogin(page, 'a@example.com', 'richtig123');
+  await page.keyboard.press('Enter');
+  await expectUnlocked(page);
+  assert(await page.locator('footer.site-footer a[href="/impressum.html"]').count() === 1, 'footer link Impressum');
+  for (const [path, h1] of [['impressum.html', 'Impressum'], ['datenschutz.html', 'Datenschutzerklärung']]) {
+    const res = await page.goto(BASE + path);
+    assert(res.status() === 200, `${path} 200`);
+    await page.getByRole('heading', { level: 1, name: h1 }).waitFor();
+    assert((await page.locator('mark').count()) > 3, 'placeholders marked');
+  }
+  assert(!errors.length, errors.join('\n'));
+  await context.close();
+});
+
+async function loginViaGate(page) {
+  await page.goto(BASE);
+  await fillLogin(page, 'a@example.com', 'richtig123');
+  await page.keyboard.press('Enter');
+  await expectUnlocked(page);
+}
+
+test('Konto löschen: doppelte Bestätigung, Edge Function, lokale Daten weg, Gate mit Hinweis', async () => {
+  const { page, errors, context } = await open({ fake: { users: { 'a@example.com': { password: 'richtig123' } } } });
+  await loginViaGate(page);
+  await page.evaluate(() => { localStorage.setItem('handschrift.ws.text', 'Geheim'); localStorage.setItem('handschrift.text', 'Hallo'); });
+  await page.locator('#account-btn').click();
+  await page.getByRole('button', { name: 'Konto löschen' }).click();
+  const go = page.getByRole('button', { name: 'Endgültig löschen' });
+  assert(await go.isDisabled(), 'delete disabled before typing');
+  await page.getByLabel(/LÖSCHEN/).fill('loeschen');
+  assert(await go.isDisabled(), 'still disabled for a wrong word');
+  await page.getByLabel(/LÖSCHEN/).fill('LÖSCHEN');
+  assert(await go.isEnabled(), 'enabled after LÖSCHEN');
+  await go.click();
+  await gate(page).waitFor({ state: 'visible' });
+  await page.getByText('Dein Konto und alle Daten wurden gelöscht.').waitFor();
+  const s = await page.evaluate(() => ({ keys: Object.keys(localStorage).filter((k) => k.startsWith('handschrift.')), inert: document.querySelector('main').inert }));
+  assert(s.keys.length === 0 && s.inert, `local data wiped: ${s.keys}`);
+  assert(await page.evaluate(() => !localStorage.getItem('fake.db') || !JSON.parse(localStorage.getItem('fake.db'))['u-a@example.com']), 'row removed');
+  assert(!errors.length, errors.join('\n'));
+  await context.close();
+});
+
+test('Konto löschen: Fehler vom Server → Meldung, Konto und Daten bleiben', async () => {
+  const { page, errors, context } = await open({ fake: { deleteFails: true, users: { 'a@example.com': { password: 'richtig123' } } } });
+  await loginViaGate(page);
+  await page.locator('#account-btn').click();
+  await page.getByRole('button', { name: 'Konto löschen' }).click();
+  await page.getByLabel(/LÖSCHEN/).fill('LÖSCHEN');
+  await page.getByRole('button', { name: 'Endgültig löschen' }).click();
+  await page.getByText('Das Konto konnte nicht gelöscht werden').waitFor();
+  assert(await page.evaluate(() => !!localStorage.getItem('handschrift.auth')), 'session kept');
+  assert(await gate(page).isHidden(), 'still in the app');
+  assert(!errors.length, errors.join('\n'));
+  await context.close();
+});
+
+test('Meine Daten herunterladen: JSON mit E-Mail, created_at, Schrift, Einstellungen, Vorlagen', async () => {
+  const { page, errors, context } = await open({ fake: { users: { 'a@example.com': { password: 'richtig123' } } } });
+  await loginViaGate(page);
+  await page.evaluate(() => new Promise((res, rej) => {
+    const r = indexedDB.open('handschrift', 1);
+    r.onsuccess = () => {
+      const tx = r.result.transaction('kv', 'readwrite');
+      tx.objectStore('kv').put({ version: 1, glyphs: { a: [[[{ x: 1, y: 2 }]]] } }, 'font');
+      tx.objectStore('kv').put({ size: 42 }, 'settings');
+      tx.oncomplete = res;
+      tx.onerror = () => rej(tx.error);
+    };
+  }));
+  await page.locator('#account-btn').click();
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Meine Daten herunterladen' }).click()]);
+  assert(/^handschrift-daten-\d{4}-\d{2}-\d{2}\.json$/.test(dl.suggestedFilename()), dl.suggestedFilename());
+  const data = JSON.parse(await readFile(await dl.path(), 'utf8'));
+  assert(data.konto.email === 'a@example.com' && data.konto.created_at === '2026-01-02T03:04:05Z', 'account block');
+  assert(data.font && data.font.glyphs.a && data.settings.size === 42 && 'templates' in data && 'cursive' in data, 'data blocks');
+  const bad = errors.filter((e) => !/_download/.test(e)); // the download goes through the /_download route
+  assert(!bad.length, bad.join('\n'));
   await context.close();
 });
 
