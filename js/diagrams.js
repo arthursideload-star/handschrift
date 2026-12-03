@@ -16,6 +16,12 @@ const label = (s) => normalizeText(s, { stripMd: true }).replace(/\n+/g, ' ').tr
 
 // ------------------------------------------------------------------ parsing
 
+const MONTH = '(?:Jan(?:uar)?|Feb(?:ruar)?|M[äa]r(?:z)?|Apr(?:il)?|Mai|Juni?|Juli?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Okt(?:ober)?|Nov(?:ember)?|Dez(?:ember)?)\\.?';
+// one date: "1789", "14.07.1789", "1. Mai 1945", "Mai 1945", "-500", "500 v. Chr.", "ca. 1200"
+const DATE = `(?:ca\\.\\s*)?(?:(?:\\d{1,2}\\.\\s*)?${MONTH}\\s+)?[-\u2212\u2013]?\\d[\\d./]*(?:\\s*(?:v\\.|n\\.)\\s*Chr\\.)?`;
+// date or date range at the start of a line, followed by ":", "|", tab, " - " or just a space
+const LEAD = new RegExp(`^\\s*(${DATE})(?:\\s*[-\u2013\u2014]\\s*(${DATE}))?(?:(?:\\s*[:|]\\s*|\\t\\s*|\\s+[-\u2013\u2014]\\s+|\\s+)(.*))?$`, 'i');
+
 /**
  * Timeline input: one event per line, "Datum: Ereignis" (also "Datum - Ereignis",
  * "Datum | Ereignis", tab, or "1789 Ereignis"). A Markdown heading becomes the title.
@@ -31,18 +37,20 @@ export function parseTimeline(text) {
       if (!title) title = label(h[1]);
       continue;
     }
-    line = line.replace(/^\s*(?:[-*+•]|\d+[.)])\s+/, ''); // list bullets / numbering
+    // list bullets / numbering – but keep the day of "1. Mai 1945"
+    line = line.replace(new RegExp(`^\\s*(?:[-*+•]|\\d+[.)](?!\\s*${MONTH}\\b))\\s+`, 'i'), '');
     line = line.replace(/\*\*(.+?)\*\*/g, '$1');
     let date = '', desc = '';
-    const sep = line.match(/:(?=\s|$)|\s[-–—|]\s|\t/);
-    if (sep) {
-      date = line.slice(0, sep.index);
-      desc = line.slice(sep.index + sep[0].length);
+    const lead = line.match(LEAD);
+    if (lead) {
+      date = lead[2] ? `${lead[1]} – ${lead[2]}` : lead[1];
+      desc = lead[3] || '';
     } else {
-      // "1789 Sturm auf die Bastille", "14.07.1789 …", "500 v. Chr. …"
-      const m = line.match(/^\s*((?:ca\.\s*)?\d[\d./–-]*(?:\s*(?:v\.|n\.)\s*Chr\.)?)\s+(.+)$/);
-      if (m) [, date, desc] = m;
-      else desc = line;
+      const sep = line.match(/:(?=\s|$)|\s[-–—|]\s|\t/);
+      if (sep) {
+        date = line.slice(0, sep.index);
+        desc = line.slice(sep.index + sep[0].length);
+      } else desc = line;
     }
     date = label(date);
     desc = label(desc);
@@ -115,9 +123,29 @@ function transformAll(strokes, f) {
 }
 
 /** Writes labels with the user's handwriting and collects missing glyphs. */
-function makeWriter(font, base) {
+function makeWriter(font, base, hard = false) {
   let n = 0;
   const missing = new Set();
+  const widthOf = (t, cap) => raw(t, cap, 1e6, 'left', cap * 1.55).w;
+  /** Breaks words that are wider than maxWidth into pieces ("Donau-" "dampf-" …). */
+  function breakLong(text, cap, maxWidth) {
+    return text
+      .split(/\s+/)
+      .map((w) => {
+        if (w.length < 2 || widthOf(w, cap) <= maxWidth) return w;
+        const parts = [];
+        let cur = '';
+        for (const ch of w) {
+          if (cur && widthOf(cur + ch + '-', cap) > maxWidth) {
+            parts.push(cur + '-');
+            cur = ch;
+          } else cur += ch;
+        }
+        parts.push(cur);
+        return parts.join(' ');
+      })
+      .join(' ');
+  }
   /**
    * Text block with its top-left at (0,0), wrapped to maxWidth.
    * @returns {{ strokes, w, h, x0, x1 }} x0/x1 = real ink extent, h = layout height
@@ -126,12 +154,15 @@ function makeWriter(font, base) {
     const spacing = cap * 1.55;
     // never break inside a word: widen the block to the longest word
     const words = text.split(/\s+/).filter((w) => w.length > 3);
-    if (words.length) {
+    if (hard) text = breakLong(text, cap, maxWidth);
+    else if (words.length) {
       const longest = Math.max(...words.map((w) => raw(w, cap, 1e6, 'left', spacing).w));
+      if (longest + cap * 0.4 > maxWidth + 0.5) W.widened = true;
       maxWidth = Math.max(maxWidth, longest + cap * 0.4);
     }
     const out = raw(text, cap, maxWidth, align, spacing);
     out.maxWidth = maxWidth;
+    if (out.w > maxWidth + 0.5) W.widened = true;
     return out;
   }
   function raw(text, cap, maxWidth, align, spacing) {
@@ -160,7 +191,8 @@ function makeWriter(font, base) {
       w: bb ? bb.x1 - bb.x0 : 0,
     };
   }
-  return { block, missing };
+  const W = { block, missing, widthOf, widened: false };
+  return W;
 }
 
 /** Hand-drawn polyline: resampled with a soft, smooth wobble. */
@@ -263,15 +295,37 @@ export function layoutTimeline(data, font, o) {
       : o.page.w > o.page.h && events.length <= 8
         ? 'waagerecht'
         : 'senkrecht';
-  const fn = dir === 'waagerecht' ? timelineHorizontal : timelineVertical;
-  // Shrink the writing until it fits (horizontal) / stays readable (vertical).
-  let cap = o.cap;
-  for (let i = 0; i < 14; i++) {
-    const res = fn(title, events, font, { ...o, cap });
-    if (res.fits || cap < 1.6) return { pages: res.pages, missing: res.missing, shrunk: cap < o.cap * 0.95 };
-    cap *= 0.9;
+  const minCap = Math.max(2.2, o.cap * 0.55);
+  const notes = [];
+  const done = (res, cap, extra) => {
+    if (extra) notes.push(extra);
+    if (cap < o.cap * 0.95) notes.unshift('Schrift verkleinert, damit alles draufpasst');
+    return { pages: res.pages, missing: res.missing, shrunk: cap < o.cap * 0.95 || notes.length > 0, notes, unfit: !res.fits };
+  };
+  // Shrink the writing (down to a readable size) until nothing leaves the page.
+  const attempt = (fn, hard) => {
+    let cap = o.cap, res;
+    for (; cap >= minCap - 1e-6; cap *= 0.9) {
+      res = fn(title, events, font, { ...o, cap, hard });
+      if (res.fits) return { res, cap };
+    }
+    return { res, cap: cap / 0.9, fail: true };
+  };
+  if (dir === 'waagerecht') {
+    const h = attempt(timelineHorizontal, false);
+    if (!h.fail) return done(h.res, h.cap);
+    notes.push('Waagerecht passt nicht lesbar – Zeitstrahl wurde senkrecht gelegt');
   }
-  return { pages: [], missing: new Set(), shrunk: true };
+  const v = attempt(timelineVertical, false);
+  if (!v.fail) return done(v.res, v.cap);
+  // last resort: break long words, keep shrinking
+  let cap = minCap, res;
+  for (let i = 0; i < 6; i++, cap *= 0.9) {
+    res = timelineVertical(title, events, font, { ...o, cap, hard: true });
+    if (res.fits) return done(res, cap, 'Lange Wörter wurden getrennt');
+  }
+  notes.push('Zeitstrahl passt nicht lesbar auf die Seite – bitte Texte kürzen');
+  return done(res, cap / 0.9, null);
 }
 
 function timelineBox(o) {
@@ -290,7 +344,7 @@ function writeTitle(title, W, box, cap, color, rng, m, strokes) {
 
 function timelineVertical(title, events, font, o) {
   const base = opts(o);
-  const W = makeWriter(font, base);
+  const W = makeWriter(font, base, o.hard);
   const rng = mulberry32((base.seed ^ 0x5bd1e995) >>> 0);
   const m = base.messiness;
   const cap = o.cap;
@@ -340,12 +394,12 @@ function timelineVertical(title, events, font, o) {
     y += rowH + gap;
   });
   if (events.length) closeAxis(lastBottom, true);
-  return { pages, missing: W.missing, fits: true };
+  return { pages, missing: W.missing, fits: !W.widened };
 }
 
 function timelineHorizontal(title, events, font, o) {
   const base = opts(o);
-  const W = makeWriter(font, base);
+  const W = makeWriter(font, base, o.hard);
   const rng = mulberry32((base.seed ^ 0x5bd1e995) >>> 0);
   const m = base.messiness;
   const cap = o.cap;
@@ -374,7 +428,23 @@ function timelineHorizontal(title, events, font, o) {
   const above = pad + dateZone(-1) + pad + maxOf(texts, -1, (t) => t.h);
   const below = pad + dateZone(1) + pad + maxOf(texts, 1, (t) => t.h);
   const axisY = top + above + cap * 0.3;
-  const fits = axisY + below <= box.bottom;
+  // labels must stay on the page and must not touch their neighbours on the same side
+  const ext = (b, x) => [x - b.maxWidth / 2 + b.x0, x - b.maxWidth / 2 + b.x1];
+  const inside = (b, x) => {
+    if (!b.w) return true;
+    const [l, r] = ext(b, x);
+    return l >= box.left - 0.3 && r <= box.right + 0.3;
+  };
+  const clear = (arr) => arr.every((b, i) => {
+    if (i < 2 || !b.w || !arr[i - 2].w) return true;
+    return ext(arr[i - 2], xs[i - 2])[1] + cap * 0.3 <= ext(b, xs[i])[0];
+  });
+  const fits =
+    axisY + below <= box.bottom &&
+    texts.every((t, i) => inside(t, xs[i])) &&
+    dates.every((d, i) => inside(d, xs[i])) &&
+    clear(texts) &&
+    clear(dates);
 
   if (events.length) {
     strokes.push(handPath([[axisL, axisY], [axisR, axisY]], rng, m));
@@ -407,7 +477,7 @@ function timelineHorizontal(title, events, font, o) {
  * @returns {{ pages: { strokes }[], missing: Set<string>, shrunk: boolean }}
  */
 export function layoutMindmap(root, font, o) {
-  if (!root) return { pages: [{ strokes: [] }], missing: new Set(), shrunk: false };
+  if (!root) return { pages: [{ strokes: [] }], missing: new Set(), shrunk: false, notes: [], unfit: false };
   // Narrower labels make the map taller and slimmer. Try a few widths and keep the
   // one that allows the biggest writing on this page (portrait pages profit most).
   const pick = (oneSided) => {
@@ -431,7 +501,12 @@ export function layoutMindmap(root, font, o) {
     if (r.scale < best.scale * 0.99) break;
     best = r;
   }
-  return { pages: best.pages, missing: best.missing, shrunk: best.scale < 0.95 };
+  const notes = [];
+  if (best.scale < 0.95) notes.push('Schrift verkleinert, damit alles draufpasst');
+  // effective writing height after shrinking: below this it is hard to read
+  const unfit = best.scale < 0.4 || best.scale * o.cap < 2.2;
+  if (unfit) notes.push('Mindmap ist sehr klein geworden – weniger Äste oder kürzere Texte lesen sich besser');
+  return { pages: best.pages, missing: best.missing, shrunk: best.scale < 0.95, notes, unfit };
 }
 
 function mindmapOnce(root, font, o, wf, oneSided, vg) {
@@ -553,6 +628,25 @@ function setColor(node, color) {
 
 // ------------------------------------------------------------------ table
 
+/** Splits at unescaped "|" ("\\|" stays inside the cell); outer pipes of Markdown tables are dropped. */
+function splitCells(line) {
+  const cells = [];
+  let cur = '';
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] === '\\' && line[i + 1] === '|') {
+      cur += '\\|';
+      i++;
+    } else if (line[i] === '|') {
+      cells.push(cur);
+      cur = '';
+    } else cur += line[i];
+  }
+  cells.push(cur);
+  if (line.startsWith('|')) cells.shift();
+  if (cells.length && line.endsWith('|') && !line.endsWith('\\|')) cells.pop();
+  return cells;
+}
+
 /**
  * Table input: one row per line. Cells separated by "|" (also Markdown tables from
  * ChatGPT), tab or ";". A Markdown heading becomes the title.
@@ -570,11 +664,11 @@ export function parseTable(text) {
     }
     if (/^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(line)) continue; // |---|---|
     let cells;
-    if (line.includes('|')) cells = line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|');
+    if (/(^|[^\\])\|/.test(line)) cells = splitCells(line.trim());
     else if (line.includes('\t')) cells = line.split('\t');
     else if (line.includes(';')) cells = line.split(';');
     else cells = [line];
-    rows.push(cells.map((c) => label(c)));
+    rows.push(cells.map((c) => label(c.replace(/\\\|/g, '|'))));
   }
   const cols = Math.max(0, ...rows.map((r) => r.length));
   rows.forEach((r) => {
@@ -590,18 +684,33 @@ export function parseTable(text) {
  */
 export function layoutTable(data, font, o) {
   const title = o.title != null && o.title.trim() ? label(o.title) : data.title;
-  let cap = o.cap;
-  for (let i = 0; i < 12; i++) {
+  const minCap = Math.max(2.2, o.cap * 0.55);
+  const notes = [];
+  const done = (res, cap, extra, unfit = false) => {
+    if (cap < o.cap * 0.95) notes.unshift('Schrift verkleinert, damit alles draufpasst');
+    if (extra) notes.push(extra);
+    return { pages: res.pages, missing: res.missing, shrunk: cap < o.cap * 0.95 || !!extra, notes, unfit };
+  };
+  // 1. shrink the writing down to a readable size
+  for (let cap = o.cap; cap >= minCap - 1e-6; cap *= 0.9) {
     const res = tableOnce(title, data.rows, font, { ...o, cap });
-    if (res.fits || cap < 1.8) return { pages: res.pages, missing: res.missing, shrunk: cap < o.cap * 0.95 };
-    cap *= 0.9;
+    if (res.fits) return done(res, cap);
   }
-  return { pages: [], missing: new Set(), shrunk: true };
+  // 2. break words that are wider than their column
+  for (let cap = o.cap, i = 0; i < 14; i++, cap *= 0.9) {
+    const res = tableOnce(title, data.rows, font, { ...o, cap, hard: true });
+    if (res.fits) return done(res, cap, 'Lange Wörter wurden getrennt');
+    if (cap < 1.6) break;
+  }
+  // 3. never export an empty page: draw it anyway and tell the caller
+  const cap = minCap;
+  const res = tableOnce(title, data.rows, font, { ...o, cap, hard: true, force: true });
+  return done(res, cap, 'Tabelle passt nicht lesbar auf die Seite – weniger Spalten oder kürzere Texte nehmen', true);
 }
 
 function tableOnce(title, rows, font, o) {
   const base = opts(o);
-  const W = makeWriter(font, base);
+  const W = makeWriter(font, base, o.hard);
   const rng = mulberry32((base.seed ^ 0x27d4eb2f) >>> 0);
   const m = base.messiness;
   const cap = o.cap;
@@ -625,13 +734,14 @@ function tableOnce(title, rows, font, o) {
       if (!cell) return;
       const one = W.block(cell, capOf(r), 1e6);
       nat[c] = Math.max(nat[c], one.w + 2 * padX + cap * 0.3);
-      const longest = Math.max(0, ...cell.split(/\s+/).map((w) => W.block(w, capOf(r), 1e6).w));
+      // with broken words the column only has to hold a few letters
+      const longest = o.hard ? W.widthOf('Mm-', capOf(r)) : Math.max(0, ...cell.split(/\s+/).map((w) => W.block(w, capOf(r), 1e6).w));
       min[c] = Math.max(min[c], longest + 2 * padX + cap * 0.3);
     }),
   );
   const sumNat = nat.reduce((a, b) => a + b, 0), sumMin = min.reduce((a, b) => a + b, 0);
   let widths;
-  if (sumMin > cw) widths = null; // does not fit: smaller writing
+  if (sumMin > cw) widths = o.force ? nat.map((w) => (w * cw) / sumNat) : null; // does not fit: smaller writing
   else if (sumNat <= cw) widths = nat.map((w) => w + ((cw - sumNat) * w) / sumNat); // fill the width
   else {
     const extra = sumNat - sumMin || 1;
@@ -647,7 +757,7 @@ function tableOnce(title, rows, font, o) {
     return { cells, h: Math.max(capOf(r) * 1.45, ...cells.map((b) => b.h)) + 2 * padY };
   });
   // a single row taller than a page cannot be split: shrink instead
-  if (laid.some((l) => l.h > box.bottom - box.top - cap * 4)) return { pages, missing: W.missing, fits: false };
+  if (!o.force && laid.some((l) => l.h > box.bottom - box.top - cap * 4)) return { pages, missing: W.missing, fits: false };
 
   let top = y; // top line of the table on this page
   const hLine = (yy, color, mm = m) => strokes.push(paint([handPath([[xs[0], yy], [xs[cols], yy]], rng, mm * 0.6)], color)[0]);

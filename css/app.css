@@ -237,10 +237,12 @@ code { background: #efece4; padding: 2px 5px; border-radius: 5px; font-size: 12p
 .cloud-choices { display: flex; flex-direction: column; gap: 8px; }
 .cloud-choices .btn { flex-direction: column; min-height: 54px; gap: 2px; }
 .cloud-choices .btn small { font-weight: 500; font-size: 12px; opacity: .8; }
-@media (max-width: 980px) {
+/* iPad hochkant/quer und schmale Fenster: Marke + Konto in der ersten Zeile (Konto rechts), Reiter darunter */
+@media (max-width: 1279px) {
   .brand { order: 0; }
   .account { order: 1; margin-left: auto; }
-  .tabs { order: 2; }
+  .tabs { order: 2; margin-left: 0; width: 100%; }
+  .tabs button { flex: 1; }
 }
 @media (max-width: 560px) {
   .sync-status { display: none; }
@@ -284,3 +286,20 @@ code { background: #efece4; padding: 2px 5px; border-radius: 5px; font-size: 12p
 #ws-pages.moving .ws-page:active { cursor: grabbing; }
 .btn.nowrap { white-space: nowrap; }
 .hint code { white-space: nowrap; }
+
+/* ------------------------------------------------------------ Touch-Geräte (iPhone / iPad): Tippflächen >= 44 px */
+@media (pointer: coarse) {
+  .tabs button { min-height: 44px; }
+  .btn.small { min-height: 44px; padding: 0 14px; }
+  .check { min-height: 44px; gap: 12px; margin-top: 4px; }
+  .check input { width: 26px; height: 26px; flex: none; }
+  .site-footer a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; }
+  .variant-del {
+    width: 44px; height: 44px; top: -16px; right: -16px; border: 0; font-size: 20px;
+    background: radial-gradient(circle, #fff 0 12px, #ddd 12px 13px, transparent 13px);
+  }
+  .segmented button, .presets button, summary { min-height: 44px; }
+  .char { height: 44px; }
+  .chip { min-width: 44px; height: 44px; }
+  .tour-actions .btn { min-height: 44px; }
+}
