@@ -1040,7 +1040,7 @@ async function saveTemplates() {
     if (value) await store.set('gnTemplate', value);
     else await store.del('gnTemplate');
   } catch (err) {
-    fail(new Error('Die Vorlagen konnten auf diesem Gerät nicht gespeichert werden.'));
+    fail(new Error(err?.message && /zu groß/i.test(err.message) ? err.message : 'Die Vorlagen konnten auf diesem Gerät nicht gespeichert werden.'));
   }
 }
 

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { DEVICES, SHOT_DIR, DL_DIR, sleep } from './config.mjs';
 import { fileURLToPath } from 'node:url';
 
-const CDN = /cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js/;
+const CDN = /(cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js|\/js\/vendor\/supabase\.js)/;
 const FAKE_SB = readFileSync(fileURLToPath(new URL('../../fake-supabase.js', import.meta.url)), 'utf8');
 
 /**

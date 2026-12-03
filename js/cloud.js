@@ -23,7 +23,7 @@ import { templatesToColumn, templatesFromColumn, templatesSignature, mergeTempla
 // Row Level Security in the database makes sure everybody only sees their own row.
 const SUPABASE_URL = 'https://bzoqgzvnoxiygxulncjp.supabase.co';
 const SUPABASE_KEY = 'sb_publishable__nme3P2nKV-ap1K1LQ-Ciw_7oDqcDYp';
-const SUPABASE_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1/+esm';
+const SUPABASE_JS = new URL('./vendor/supabase.js', import.meta.url).href; // selbst ausgeliefert (früher jsDelivr-CDN)
 export const AUTH_STORAGE_KEY = 'handschrift.auth';
 const OWNER_KEY = 'handschrift.owner'; // id of the account the local data belongs to
 const LAST_USER_KEY = 'handschrift.lastUser';
