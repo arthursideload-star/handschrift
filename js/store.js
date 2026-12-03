@@ -42,6 +42,7 @@ export const isMemoryOnly = () => memoryOnly;
 
 function memoryOp(fn) {
   const fake = {
+    clear: () => (memory.clear(), { result: undefined }),
     get: (k) => ({ result: memory.get(k) }),
     put: (v, k) => (memory.set(k, v), memoryDeleted.delete(k), { result: k }),
     delete: (k) => (memory.delete(k), memoryDeleted.add(k), { result: undefined }),

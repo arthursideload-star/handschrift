@@ -13,7 +13,7 @@ import { createHash } from 'node:crypto';
 const DOWNLOAD = readFileSync(new URL('./download-handler.mjs', import.meta.url), 'utf8').replace('export async function', 'async function');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8' };
 const ROOT = new URL('..', import.meta.url).pathname;
-const SITE = ['index.html', 'dashboard', 'css', 'js', 'icon.svg', 'icon-180.png', 'icon-512.png', 'manifest.webmanifest', 'robots.txt', 'sw.js'];
+const SITE = ['index.html', 'impressum.html', 'datenschutz.html', 'dashboard', 'css', 'js', 'icon.svg', 'icon-180.png', 'icon-512.png', 'manifest.webmanifest', 'robots.txt', 'sw.js'];
 
 // ---- collect files
 const raw = {}; // path -> Buffer

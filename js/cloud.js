@@ -16,7 +16,7 @@
 //    dialog (union of both sides). Without that choice a deletion is never undone:
 //    CAS either uploads the deletion or asks.
 import * as store from './store.js';
-import { toast } from './util.js';
+import { toast, deliverFiles } from './util.js';
 import { templatesToColumn, templatesFromColumn, templatesSignature, mergeTemplates, checkTemplateSize } from './templates.js';
 
 // Public project settings. The publishable key is meant to be in the page –
@@ -335,10 +335,13 @@ export async function signIn(email, password) {
 // { exists: true } when the address already has an account (Supabase hides that behind a
 // fake user without identities). The gate must show the SAME neutral "Check deine E-Mails"
 // screen for both, so nobody can find out which addresses are registered.
-export async function signUp(email, password) {
+// `consent` = { consent_at, age_16 } is stored in the user metadata (privacy policy read, age notice).
+export async function signUp(email, password, consent = null) {
+  const options = { emailRedirectTo: appUrl() };
+  if (consent) options.data = consent;
   let data;
   try {
-    data = check(await client().auth.signUp({ email, password, options: { emailRedirectTo: appUrl() } }));
+    data = check(await client().auth.signUp({ email, password, options }));
   } catch (err) {
     if (/user_already_exists|email_exists/.test(err.code || '')) return { session: null, exists: true };
     throw err;
@@ -396,6 +399,72 @@ export async function signOut() {
   setStatus('local');
   renderAccount();
   if (wasUser || !sb) listener('auth', { event: 'SIGNED_OUT', user: null });
+}
+
+// ------------------------------------------------------------------ account deletion + data export
+export const DELETED_KEY = 'handschrift.deletedNotice'; // sessionStorage: shown once on the login gate after a reload
+
+// Removes everything this app keeps on the device: IndexedDB and all handschrift.* localStorage keys
+// (login token, owner marker, texts, tour flag …).
+async function wipeAllLocalData() {
+  clearTimeout(pushTimer);
+  clearTimeout(retryTimer);
+  await store.clear().catch((err) => console.warn('IndexedDB leeren fehlgeschlagen', err));
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith('handschrift.')) localStorage.removeItem(k);
+  } catch (_) {
+    /* storage blocked */
+  }
+}
+
+// Deletes the account on the server (Edge Function "delete-account", user JWT), then wipes local data
+// and reloads into the login gate.
+export async function deleteAccount() {
+  if (!sb || !user) throw new Error('Keine Verbindung zum Server. Bist du online?');
+  const { error } = await sb.functions.invoke('delete-account', { method: 'POST' });
+  if (error) {
+    const e = new Error('Das Konto konnte nicht gelöscht werden. Bist du online? Probier es gleich nochmal.');
+    e.raw = String(error.message || '');
+    throw e;
+  }
+  const keepSb = sb;
+  user = null; // stops any pending upload
+  await wipeAllLocalData();
+  await keepSb.auth.signOut({ scope: 'local' }).catch(() => {});
+  await wipeAllLocalData(); // the sign-out may have written bookkeeping again
+  sessionStorage.setItem(DELETED_KEY, 'Dein Konto und alle Daten wurden gelöscht.');
+  location.reload();
+}
+
+// JSON file with everything stored about this account (Art. 15/20 DSGVO).
+export async function exportData() {
+  let row = null;
+  if (sb && user) {
+    try {
+      row = await fetchRow();
+    } catch (err) {
+      console.warn('Cloud-Daten für den Export nicht geladen', err);
+    }
+  }
+  const local = await readLocal();
+  let templates = null;
+  try {
+    templates = await toColumn('gnTemplate', local.gnTemplate);
+  } catch (_) {
+    templates = row ? row.template ?? null : null;
+  }
+  const data = {
+    exportiert_am: new Date().toISOString(),
+    konto: { email: accountEmail(), id: user ? user.id : null, created_at: (user && user.created_at) || null },
+    font: local.font,
+    cursive: (local.font && local.font.cursive) || null,
+    settings: local.settings,
+    templates,
+    cloud: row,
+  };
+  const stamp = new Date().toISOString().slice(0, 10);
+  const file = new File([JSON.stringify(data, null, 2)], `handschrift-daten-${stamp}.json`, { type: 'application/json' });
+  return deliverFiles([file]);
 }
 
 // ------------------------------------------------------------------ local data helpers
@@ -858,9 +927,27 @@ const views = {
         <button type="button" class="btn" data-act="sync"${sb && user ? '' : ' disabled'}>Jetzt abgleichen</button>
         <button type="button" class="btn danger" data-act="signout">Abmelden</button>
       </div>
+      <div class="cloud-actions">
+        <button type="button" class="btn" data-act="export">Meine Daten herunterladen</button>
+        <button type="button" class="btn danger" data-act="delete"${sb && user ? '' : ' disabled'}>Konto löschen</button>
+      </div>
       <p class="muted small">Beim Abmelden bist du auch auf deinen anderen Geräten abgemeldet. Deine Schrift bleibt auf diesem Gerät, die App ist dann aber gesperrt. Meldet sich hier später jemand anderes an, wird sie von diesem Gerät entfernt. Auf fremden/Schul-iPads nach dem Benutzen abmelden.</p>
-      <div class="cloud-actions between"><span></span><button type="button" class="link" data-act="close">Schließen</button></div>
+      <div class="cloud-actions between"><span class="muted small"><a href="/impressum.html" target="_blank" rel="noopener">Impressum</a> · <a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutz</a></span><button type="button" class="link" data-act="close">Schließen</button></div>
     </div>`,
+  delete: () => `
+    <form class="cloud-form" data-form="delete" novalidate>
+      <h2>Konto löschen?</h2>
+      <p>Dein Konto, deine in der Cloud gespeicherte Schrift, die Einstellungen und die GoodNotes-Vorlagen werden <b>endgültig gelöscht</b>. Auch die Daten auf diesem Gerät werden entfernt. Das lässt sich nicht rückgängig machen.</p>
+      <p class="muted small">Tipp: Lade vorher mit „Meine Daten herunterladen“ eine Kopie herunter.</p>
+      <label class="cloud-field">Zur Bestätigung tippe LÖSCHEN
+        <input type="text" name="confirm" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="del-msg">
+      </label>
+      <p class="cloud-msg" id="del-msg" data-msg role="alert"></p>
+      <div class="cloud-actions between">
+        <button type="button" class="btn" data-act="cancel">Abbrechen</button>
+        <button type="submit" class="btn danger" data-act="confirm-delete" disabled>Endgültig löschen</button>
+      </div>
+    </form>`,
 };
 
 const bind = {
@@ -875,6 +962,46 @@ const bind = {
       toast('Abgemeldet.');
     };
     dlg.querySelector('[data-act="close"]').onclick = () => dlg.close();
+    const exp = dlg.querySelector('[data-act="export"]');
+    exp.onclick = async () => {
+      exp.disabled = true;
+      try {
+        await exportData();
+      } catch (err) {
+        console.warn('Export fehlgeschlagen', err);
+        toast('Der Download hat nicht geklappt.', 'error');
+      } finally {
+        exp.disabled = false;
+      }
+    };
+    dlg.querySelector('[data-act="delete"]').onclick = () => openDialog('delete');
+  },
+  delete(dlg) {
+    const form = dlg.querySelector('form');
+    const input = form.confirm;
+    const go = form.querySelector('[data-act="confirm-delete"]');
+    const msg = form.querySelector('[data-msg]');
+    const matches = () => input.value.trim().toLocaleUpperCase('de') === 'LÖSCHEN';
+    input.oninput = () => (go.disabled = !matches());
+    form.querySelector('[data-act="cancel"]').onclick = () => openDialog('account');
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      if (!matches()) return;
+      go.disabled = true;
+      input.disabled = true;
+      go.textContent = 'Wird gelöscht …';
+      msg.textContent = '';
+      try {
+        await deleteAccount();
+      } catch (err) {
+        msg.textContent = err.message;
+        msg.dataset.kind = 'error';
+        input.disabled = false;
+        go.textContent = 'Endgültig löschen';
+        go.disabled = !matches();
+      }
+    };
+    input.focus();
   },
 };
 

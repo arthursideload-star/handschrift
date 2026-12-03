@@ -973,7 +973,8 @@ function renderDiagram(kind) {
   const res = computeDiagram(kind);
   showPages(sec.querySelector('.pages'), res);
   const info = [pagesInfo(res)];
-  if (res.shrunk) info.push('Schrift verkleinert, damit alles draufpasst');
+  if (res.notes && res.notes.length) info.push(...res.notes);
+  else if (res.shrunk) info.push('Schrift verkleinert, damit alles draufpasst');
   sec.querySelector('.page-info').textContent = info.join(' · ');
   showMissing(sec.querySelector('.missing'), res);
 }

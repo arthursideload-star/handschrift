@@ -20,7 +20,7 @@ const types = {
 };
 
 // Only what the real worker ships (scripts/build-worker.mjs SITE list) – never .git, tests, supabase/ …
-const ALLOWED = /^\/(index\.html|sw\.js|manifest\.webmanifest|robots\.txt|icon\.svg|icon-180\.png|icon-512\.png|(css|js|dashboard)\/.+)$/;
+const ALLOWED = /^\/(index\.html|impressum\.html|datenschutz\.html|sw\.js|manifest\.webmanifest|robots\.txt|icon\.svg|icon-180\.png|icon-512\.png|(css|js|dashboard)\/.+)$/;
 
 http
   .createServer(async (req, res) => {
