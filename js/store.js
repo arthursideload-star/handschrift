@@ -8,39 +8,87 @@ function db() {
     dbPromise = new Promise((resolve, reject) => {
       const req = indexedDB.open(DB_NAME, 1);
       req.onupgradeneeded = () => req.result.createObjectStore('kv');
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess = () => {
+        const d = req.result;
+        // The browser may close the connection (storage cleared, version change): open anew next time.
+        d.onclose = d.onversionchange = () => {
+          dbPromise = null;
+          try {
+            d.close();
+          } catch (_) {
+            /* already closed */
+          }
+        };
+        resolve(d);
+      };
       req.onerror = () => reject(req.error);
+    }).catch((err) => {
+      dbPromise = null; // a failed open must not be remembered: the next operation tries again
+      throw err;
     });
   }
   return dbPromise;
 }
 
 // Fallback when IndexedDB is blocked (some private modes, disabled storage): keep the
-// data in memory for this visit, so drawing and exporting still work. The cloud copy
-// (when signed in) is then the only lasting one.
+// data in memory, so drawing and exporting still work. The cloud copy (when signed in)
+// is then the only lasting one. This is NOT permanent: every operation tries IndexedDB
+// again first, and once it opens, what was written meanwhile is copied over.
 const memory = new Map();
+const memoryDeleted = new Set();
 let memoryOnly = false;
+let warned = false;
 export const isMemoryOnly = () => memoryOnly;
 
 function memoryOp(fn) {
   const fake = {
     get: (k) => ({ result: memory.get(k) }),
-    put: (v, k) => (memory.set(k, v), { result: k }),
-    delete: (k) => (memory.delete(k), { result: undefined }),
+    put: (v, k) => (memory.set(k, v), memoryDeleted.delete(k), { result: k }),
+    delete: (k) => (memory.delete(k), memoryDeleted.add(k), { result: undefined }),
+    clear: () => {
+      for (const k of memory.keys()) memoryDeleted.add(k);
+      memory.clear();
+      return { result: undefined };
+    },
   };
   const req = fn(fake);
   return req && req.result;
 }
 
+// IndexedDB is back: write what happened in memory meanwhile into it.
+async function flushMemory(d) {
+  if (!memory.size && !memoryDeleted.size) return;
+  const entries = [...memory];
+  const gone = [...memoryDeleted];
+  await runDb(d, 'readwrite', (s) => {
+    for (const k of gone) s.delete(k);
+    for (const [k, v] of entries) s.put(v, k);
+  });
+  memory.clear();
+  memoryDeleted.clear();
+}
+
 function run(mode, fn) {
-  if (memoryOnly) return Promise.resolve(memoryOp(fn));
-  return db()
-    .catch((err) => {
-      if (!memoryOnly) console.warn('Speicher nicht verfügbar – Daten bleiben nur bis zum Neuladen', err);
+  return db().then(
+    async (d) => {
+      if (memoryOnly) {
+        try {
+          await flushMemory(d);
+          memoryOnly = false;
+        } catch (err) {
+          console.warn('Speicher: Zwischenstand konnte nicht übernommen werden', err);
+          return memoryOp(fn);
+        }
+      }
+      return runDb(d, mode, fn);
+    },
+    (err) => {
+      if (!warned) console.warn('Speicher nicht verfügbar – Daten bleiben vorerst nur bis zum Neuladen', err);
+      warned = true;
       memoryOnly = true;
-      return null;
-    })
-    .then((d) => (d ? runDb(d, mode, fn) : memoryOp(fn)));
+      return memoryOp(fn);
+    },
+  );
 }
 
 function runDb(d, mode, fn) {
@@ -65,11 +113,27 @@ const notify = (key, quiet) => (result) => {
   return result;
 };
 
+// Optional per-key checks before a (non-quiet) write: fn(value) throws an Error with a
+// German message. Used so e.g. too-large GoodNotes templates are rejected when saving
+// instead of silently blocking the cloud sync later.
+const validators = new Map();
+export const setValidator = (key, fn) => validators.set(key, fn);
+
 export const get = (key) => run('readonly', (s) => s.get(key));
-export const set = (key, value, { quiet = false } = {}) =>
-  run('readwrite', (s) => s.put(value, key)).then(notify(key, quiet));
+export const set = (key, value, { quiet = false } = {}) => {
+  if (!quiet && validators.has(key)) {
+    try {
+      validators.get(key)(value);
+    } catch (err) {
+      return Promise.reject(err);
+    }
+  }
+  return run('readwrite', (s) => s.put(value, key)).then(notify(key, quiet));
+};
 export const del = (key, { quiet = false } = {}) =>
   run('readwrite', (s) => s.delete(key)).then(notify(key, quiet));
+// Remove everything (used when another account signs in on this device).
+export const clear = () => run('readwrite', (s) => s.clear());
 
 // Ask the browser not to evict our data (Safari deletes site data after
 // 7 days without a visit unless the app is on the home screen).
