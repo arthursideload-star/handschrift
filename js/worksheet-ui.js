@@ -1,7 +1,7 @@
 // Arbeitsblatt-Reiter: Blatt (PDF/Foto) laden, ChatGPT-Lösung einfügen, Antworten werden mit der
 // eigenen Handschrift unter die passenden Aufgaben gesetzt. Vorschau mit Verschieben, Export als
 // Bild, PDF und radierbare GoodNotes-Datei (das Blatt ist dann der Hintergrund).
-import { detectAnchors, computeRegions, parseAnswers, matchAnswers, layoutAnswer, fallbackRegion, PT_MM } from './worksheet.js';
+import { detectAnchors, computeRegions, parseAnswers, matchAnswers, layoutAnswer, fallbackRegion, baseId, PT_MM } from './worksheet.js';
 import { loadWorksheet } from './pdfimport.js';
 import { drawStrokes } from './render.js';
 import { buildPdf, pageContent } from './pdf.js';
@@ -23,6 +23,8 @@ const ws = {
   notes: [],
   moveMode: false,
   api: null,
+  loadToken: 0, // zählt Ladevorgänge: ein langsamerer, älterer darf einen neueren nicht überschreiben
+  abort: null,
 };
 export const worksheetState = ws;
 
@@ -34,7 +36,8 @@ export function initWorksheet(api) {
     localStorage.setItem(TEXT_KEY, ta.value);
     api.scheduleRender();
   });
-  $('ws-load').onclick = () => $('ws-file').click();
+  $('ws-load').onclick = () => (ws.abort ? ws.abort.abort() : $('ws-file').click());
+  setExportEnabled(false);
   $('ws-file').addEventListener('change', (e) => {
     const f = e.target.files[0];
     e.target.value = '';
@@ -49,6 +52,14 @@ export function initWorksheet(api) {
     }
   };
   $('ws-clear').onclick = () => {
+    if (!ta.value && ws.sheet) {
+      // zweiter Klick bei leerem Textfeld: auch das geladene Blatt entfernen
+      ws.sheet = null;
+      ws.anchors = [];
+      ws.regions = [];
+      ws.offsets.clear();
+      $('ws-info').textContent = 'PDF oder Foto vom Arbeitsblatt. Bei einem Foto: gerade von oben, gutes Licht.';
+    }
     ta.value = '';
     ta.dispatchEvent(new Event('input'));
   };
@@ -90,15 +101,27 @@ export function initWorksheet(api) {
 
 const run = (fn) => fn().catch(ws.api.fail);
 
+function setExportEnabled(on) {
+  for (const id of ['ws-export-png', 'ws-export-pdf', 'ws-export-gn']) {
+    const b = $(id);
+    if (b) b.disabled = !on;
+  }
+}
+
 async function openFile(file) {
+  if (ws.abort) ws.abort.abort(); // ein älterer, noch laufender Ladevorgang wird abgebrochen
+  const token = ++ws.loadToken;
   const btn = $('ws-load');
   const label = btn.textContent;
-  btn.disabled = true;
+  const abort = new AbortController();
+  ws.abort = abort;
+  btn.textContent = 'Abbrechen';
   const info = $('ws-info');
   try {
     const sheet = await loadWorksheet(file, ({ status, progress }) => {
-      info.textContent = `${status}${progress ? ` … ${Math.round(progress * 100)} %` : ' …'}`;
-    });
+      if (token === ws.loadToken) info.textContent = `${status}${progress ? ` … ${Math.round(progress * 100)} %` : ' …'}`;
+    }, { signal: abort.signal });
+    if (token !== ws.loadToken) return;
     ws.sheet = sheet;
     ws.offsets.clear();
     ws.anchors = detectAnchors(sheet.pages);
@@ -106,16 +129,27 @@ async function openFile(file) {
     const ids = ws.anchors.map((a) => a.id);
     info.innerHTML = `<b>${esc(sheet.name)}</b> · ${sheet.pages.length} Seite${sheet.pages.length === 1 ? '' : 'n'}` +
       (sheet.kind === 'photo' ? ' (Foto)' : '') +
-      (ids.length ? `<br>Erkannte Aufgaben: ${esc(ids.join(', '))}` : '<br>Keine Aufgabennummern gefunden – die Lösung kommt unter den Text des Blattes, du kannst sie verschieben.') +
+      (ids.length ? `<br>Erkannte Aufgaben: ${esc(ids.map(labelOf).join(', '))}` : '<br>Keine Aufgabennummern gefunden – die Lösung kommt unter den Text des Blattes, du kannst sie verschieben.') +
       (sheet.truncated ? '<br>Nur die ersten Seiten wurden geladen.' : '');
     $('ws-drop').hidden = true;
     ws.api.render();
     if (!$('ws-text').value.trim()) $('ws-text').focus();
+  } catch (e) {
+    if (token === ws.loadToken) {
+      info.textContent = ws.sheet ? `Das Blatt „${ws.sheet.name}“ ist weiter geladen. ${e && e.message ? e.message : 'Laden fehlgeschlagen.'}` : (e && e.message) || 'Laden fehlgeschlagen.';
+    }
+    if (token !== ws.loadToken) return; // überholter Ladevorgang: Fehler still verwerfen
+    throw e;
   } finally {
-    btn.disabled = false;
-    btn.textContent = label;
+    if (token === ws.loadToken) {
+      ws.abort = null;
+      btn.textContent = label;
+    }
   }
 }
+
+/** „1@2“ → „1 (Seite 2)“ */
+const labelOf = (id) => String(id).replace(/@(\d+)$/, ' (Seite $1)');
 
 // ------------------------------------------------------------------ Layout
 function penOf() {
@@ -159,10 +193,12 @@ export function layoutAll() {
       lay.page = 0;
       ws.layouts.set('0', lay);
       lay.missing.forEach((c) => missing.add(c));
+      if (lay.overflow) ws.notes.push('Die Lösung ist länger als der freie Platz auf der ersten Seite und läuft unten aus dem Blatt. Kürze den Text oder verkleinere die Schrift (Größe-Regler).');
     }
     return { missing };
   }
-  const answers = parseAnswers(raw, { known: new Set(ids) });
+  const answers = parseAnswers(raw, { known: new Set(ids.map(baseId)), cycleEnd: cycleEndOf(ws.anchors) });
+  if (ids.some((id) => id.includes('@'))) ws.notes.push('Die Nummerierung beginnt auf einer späteren Seite neu. Schreib die Antworten in der Reihenfolge des Blattes, jede Nummer noch einmal, dann werden sie der richtigen Seite zugeordnet.');
   let intro = answers.find((a) => a.id === '0');
   const real = answers.filter((a) => a.id !== '0');
   if (!real.length && intro) {
@@ -173,17 +209,17 @@ export function layoutAll() {
   }
   const { placed, unmatched, lastId } = matchAnswers(real, ids);
   for (const u of unmatched) {
-    const target = lastId || ids[ids.length - 1];
+    const target = u.after || lastId || ids[0];
     placed.set(target, placed.has(target) ? `${placed.get(target)}\n${u.text}` : u.text);
-    ws.notes.push(`Zu „${u.id}“ gibt es keine passende Aufgabe auf dem Blatt. Der Text steht unter Aufgabe ${target}.`);
+    ws.notes.push(`Zu „${u.id}“ gibt es keine passende Aufgabe auf dem Blatt. Der Text steht unter Aufgabe ${labelOf(target)}.`);
   }
   if (intro) ws.notes.push('Der Einleitungstext vor der ersten Aufgabennummer (zum Beispiel „Hier ist die Lösung“) wird nicht geschrieben.');
   for (const [id, text] of placed) put(id, text);
   // Hauptaufgaben mit Teilaufgaben (3 → 3a, 3b) brauchen keine eigene Antwort
   const empty = ids.filter((id) => !ws.layouts.has(id) && !ids.some((o) => o !== id && o.startsWith(id) && /[a-z]$/.test(o) && ws.layouts.has(o)));
-  if (empty.length && ws.layouts.size) ws.notes.push(`Noch keine Antwort für: ${empty.join(', ')}.`);
+  if (empty.length && ws.layouts.size) ws.notes.push(`Noch keine Antwort für: ${empty.map(labelOf).join(', ')}.`);
   const over = [...ws.layouts.values()].filter((l) => l.overflow).map((l) => l.id);
-  if (over.length) ws.notes.push(`Für Aufgabe ${over.join(', ')} ist auf dem Blatt wenig Platz. Die Schrift wurde verkleinert, schieb den Text bei Bedarf (✋ Verschieben).`);
+  if (over.length) ws.notes.push(`Für Aufgabe ${over.map(labelOf).join(', ')} ist auf dem Blatt wenig Platz. Die Schrift wurde verkleinert, schieb den Text bei Bedarf (✋ Verschieben).`);
   return { missing };
 }
 
@@ -292,6 +328,11 @@ function attachDrag(c) {
   c.addEventListener('pointercancel', end);
 }
 
+function cycleEndOf(anchors) {
+  const first = anchors.filter((a) => !a.ns && !a.sub).map((a) => a.main);
+  return anchors.some((a) => a.ns) ? Math.max(0, ...first) : 0;
+}
+
 /** Wird von main.render() aufgerufen, wenn der Reiter aktiv ist. */
 export function renderWorksheet() {
   const { state } = ws.api;
@@ -306,6 +347,7 @@ export function renderWorksheet() {
   notice.hidden = !msgs.length;
   notice.innerHTML = msgs.map(esc).join('<br>');
   $('ws-drop').hidden = !!ws.sheet;
+  setExportEnabled(!!ws.sheet);
   $('ws-page-info').textContent = ws.sheet ? `${ws.sheet.pages.length} Seite${ws.sheet.pages.length === 1 ? '' : 'n'} · ${ws.layouts.size} Antwort${ws.layouts.size === 1 ? '' : 'en'}` : '';
   draw();
   ws.api.showMissing($('ws-missing'), { missing: res.missing, cursive: state.settings.script === 'cursive', text: $('ws-text').value });
@@ -327,7 +369,10 @@ const pageStrokes = (pi) =>
       return l.strokes.map((s) => s.map((v, i) => (i % 3 === 0 ? v + dx : i % 3 === 1 ? v + dy : v)));
     });
 
-const toBlob = (c, type, q) => new Promise((r) => c.toBlob(r, type, q));
+const toBlob = (c, type, q) =>
+  new Promise((resolve, reject) =>
+    c.toBlob((b) => (b ? resolve(b) : reject(new Error('Das Bild konnte nicht erzeugt werden (zu wenig Speicher?). Versuch es mit weniger Seiten oder lade die Seite neu.'))), type, q),
+  );
 const jpegOf = async (canvas, q = 0.9) => new Uint8Array(await (await toBlob(canvas, 'image/jpeg', q)).arrayBuffer());
 const baseName = () => (ws.sheet.name || 'Arbeitsblatt').replace(/\.[A-Za-z0-9]+$/, '').replace(/[^\wÄÖÜäöüß\- ]+/g, '').trim().slice(0, 40) || 'Arbeitsblatt';
 

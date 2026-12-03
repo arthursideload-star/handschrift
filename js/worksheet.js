@@ -86,39 +86,64 @@ const RE_WRITE_LINE = /^[\s_.·…\-–—=]{4,}$/;
 
 export const isWriteLine = (t) => RE_WRITE_LINE.test(t) && /[_.\-–—·…=]{3,}/.test(t);
 
-/** Findet Aufgabenanfänge. pages: [{ lines }] → [{ id, main, sub, page, line, textX }] in Lesereihenfolge */
+const MONTHS = '(?:Januar|Jänner|Februar|März|Maerz|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|Jan|Feb|Mär|Apr|Jun|Jul|Aug|Sept?|Okt|Nov|Dez)';
+const RE_MONTH = new RegExp(`^${MONTHS}(?![A-Za-zäöüß])`, 'i');
+/** „3. Mai 1789 …“: Tag + Monat ist keine Aufgabennummer. rest = Text hinter „3.“ */
+export const isDayMonth = (rest) => RE_MONTH.test(String(rest || '').trim());
+const ROMAN = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9, X: 10, XI: 11, XII: 12, XIII: 13, XIV: 14, XV: 15, XVI: 16, XVII: 17, XVIII: 18, XIX: 19, XX: 20 };
+const RE_ROMAN = /^\(?(XVIII|XVII|XIII|VIII|XIX|XIV|XVI|III|VII|XII|II|IV|VI|IX|XI|XV|XX|I|V|X)\s*[.)]\s*(?=\S)/;
+const idOf = (main, sub, ns) => `${main}${sub || ''}${ns ? `@${ns}` : ''}`;
+/** Grund-ID ohne Seiten-Namensraum ("1@2" → "1") */
+export const baseId = (id) => String(id).split('@')[0];
+
+/** Findet Aufgabenanfänge. pages: [{ lines }] → [{ id, main, sub, page, line, textX }] in Lesereihenfolge.
+ *  Beginnt die Nummerierung auf einer späteren Seite neu bei 1, bekommen diese Aufgaben die ID „1@<Seite>“. */
 export function detectAnchors(pages) {
   const anchors = [];
   let lastMain = 0;
   let lastSub = '';
+  let ns = 0;
   pages.forEach((pg, pi) => {
     const pageW = pg.wPt || 595;
+    let onPage = 0;
     pg.lines.forEach((line, li) => {
       const t = line.text;
       if (!t || isWriteLine(t)) return;
       if (line.x0 > pageW * 0.4) return; // Aufgabennummern stehen links
-      let m, main = null, sub = '', len = 0;
+      let m, main = null, sub = '', len = 0, roman = false;
       if ((m = t.match(RE_WORD))) (main = +m[1]), (sub = m[2] ? m[2].toLowerCase() : ''), (len = m[0].length);
       else if ((m = t.match(RE_NUM_SUB))) (main = +m[1]), (sub = m[2]), (len = m[0].length);
       else if ((m = t.match(RE_NUM))) (main = +m[1]), (len = m[0].length);
       else if ((m = t.match(RE_NUM_ONLY))) (main = +m[1]), (len = m[0].length);
+      else if ((m = t.match(RE_ROMAN))) (main = ROMAN[m[1]]), (len = m[0].length), (roman = true);
+      if (main != null && !sub && !/^(?:Aufgabe|Aufg|Übung|Frage|Task|Nr)/i.test(t) && isDayMonth(t.slice(len))) main = null;
+      // Nummerierung beginnt auf einer späteren Seite wieder bei 1
+      if (main === 1 && !sub && pi > 0 && !onPage && lastMain >= 1 && anchors.length && anchors[anchors.length - 1].page < pi) {
+        lastMain = 0;
+        lastSub = '';
+        ns = pi + 1;
+      }
+      const push = (mn, sb, textLen) => {
+        onPage++;
+        anchors.push({ id: idOf(mn, sb, ns), main: mn, sub: sb, ns, page: pi, line: li, textX: lineTextX(line, textLen) });
+      };
       if (main != null && sub && main === lastMain && LETTERS.indexOf(sub) > LETTERS.indexOf(lastSub || '`')) {
         // „3a)“, „3b)“ nacheinander beschriftet
         lastSub = sub;
-        anchors.push({ id: `${main}${sub}`, main, sub, page: pi, line: li, textX: lineTextX(line, len) });
+        push(main, sub, len);
         return;
       }
-      if (main != null && main > lastMain && main <= lastMain + 2) {
+      if (main != null && (roman ? main === lastMain + 1 : main > lastMain && main <= lastMain + 2)) {
         lastMain = main;
         lastSub = sub;
-        anchors.push({ id: sub ? `${main}${sub}` : String(main), main, sub, page: pi, line: li, textX: lineTextX(line, len) });
+        push(main, sub, len);
         return;
       }
       if (lastMain && (m = t.match(RE_SUB))) {
         const want = lastSub ? LETTERS[LETTERS.indexOf(lastSub) + 1] : 'a';
         if (m[1] === want) {
           lastSub = want;
-          anchors.push({ id: `${lastMain}${want}`, main: lastMain, sub: want, page: pi, line: li, textX: lineTextX(line, m[0].length) });
+          push(lastMain, want, m[0].length);
         }
       }
     });
@@ -126,10 +151,12 @@ export function detectAnchors(pages) {
   return fillGaps(anchors, pages);
 }
 
-// Foto-Erkennung liest Ziffern manchmal falsch („4.“ statt „1.“). Steht in der Anker-Spalte eine Zeile
-// wie „4. Wann begann …“ genau dort, wo laut Nummernfolge eine Aufgabe fehlt, wird sie mit der fehlenden
-// Nummer ergänzt.
-const RE_CAND = /^[A-Za-z0-9|]{1,2}\s*[.)]\s*\S/;
+// Foto-Erkennung liest Ziffern manchmal falsch („4.“ statt „1.“, „l.“ statt „1.“). Steht in der Anker-Spalte
+// eine Zeile wie „4. Wann begann …“ genau dort, wo laut Nummernfolge eine Aufgabe fehlt, wird sie mit der fehlenden
+// Nummer ergänzt. Kandidaten: nur Ziffern oder typische Verwechslungen (O, I, l, |, S, B, Z, G) – keine Wörter wie „Es.“.
+const CAND = '(?:\\d{1,2}|[OIl|SBZG]\\d?|\\d[OIl|SBZG])';
+const RE_CAND = new RegExp(`^${CAND}\\s*[.)]\\s*\\S`);
+const RE_CAND_LEN = new RegExp(`^${CAND}\\s*[.)]\\s*`);
 function fillGaps(anchors, pages) {
   const mains = anchors.filter((a) => !a.sub);
   if (!mains.length) return anchors;
@@ -141,8 +168,10 @@ function fillGaps(anchors, pages) {
   pages.forEach((pg, pi) =>
     pg.lines.forEach((l, li) => {
       if (have.has(`${pi}:${li}`) || isWriteLine(l.text) || !RE_CAND.test(l.text)) return;
+      const len = (l.text.match(RE_CAND_LEN) || [''])[0].length;
+      if (isDayMonth(l.text.slice(len))) return;
       if (Math.abs(l.x0 - colX) > Math.max(10, (pg.wPt || 595) * 0.02)) return;
-      cands.push({ pi, li, at: pos(pi, li), len: (l.text.match(/^[A-Za-z0-9|]{1,2}\s*[.)]\s*/) || [''])[0].length });
+      cands.push({ pi, li, at: pos(pi, li), len });
     }),
   );
   if (!cands.length) return anchors;
@@ -155,9 +184,10 @@ function fillGaps(anchors, pages) {
     const from = i ? sorted[i - 1].main + 1 : 1;
     const to = i < sorted.length ? sorted[i].main - 1 : from - 1; // hinter der letzten Aufgabe: nichts erraten
     if (between.length && between.length === to - from + 1) {
+      const ns = (i < sorted.length ? sorted[i] : sorted[i - 1]).ns || 0;
       between.forEach((c, k) => {
         const line = pages[c.pi].lines[c.li];
-        added.push({ id: String(from + k), main: from + k, sub: '', page: c.pi, line: c.li, textX: lineTextX(line, c.len) });
+        added.push({ id: idOf(from + k, '', ns), main: from + k, sub: '', ns, page: c.pi, line: c.li, textX: lineTextX(line, c.len) });
       });
     }
   }
@@ -240,39 +270,68 @@ const A_WORD = new RegExp(`^\\s*${WORD}\\s*(\\d{1,2})\\s*(?:([a-z])\\s*\\))?\\s*
 const A_NUM_SUB = /^\s*(\d{1,2})\s*([a-z])\s*\)\s*/;
 const A_NUM = /^\s*\(?(\d{1,2})\s*[.):]\s+/;
 const A_NUM_ONLY = /^\s*(\d{1,2})\s*[.):]\s*$/;
+const A_ROMAN = /^\s*\(?(XVIII|XVII|XIII|VIII|XIX|XIV|XVI|III|VII|XII|II|IV|VI|IX|XI|XV|XX|I|V|X)\s*[.)]\s+(?=\S)/;
 const A_SUB = /^\s*\(?([a-z])\)\s*/;
+
+/** Eine „N.“-Zeile ohne Wort davor → { n, len, roman } oder null (Datum „3. Mai“ zählt nicht) */
+function bareNumber(line) {
+  let m;
+  if ((m = line.match(A_NUM)) || (m = line.match(A_NUM_ONLY))) {
+    if (isDayMonth(line.slice(m[0].length))) return null;
+    return { n: +m[1], len: m[0].length, roman: false };
+  }
+  if ((m = line.match(A_ROMAN))) return { n: ROMAN[m[1]], len: m[0].length, roman: true };
+  return null;
+}
 
 /**
  * Zerlegt die ChatGPT-Antwort. `known` (Menge der Aufgaben-IDs vom Blatt) verhindert, dass
- * nummerierte Listen *innerhalb* einer Antwort als neue Aufgaben gelesen werden.
+ * nummerierte Listen *innerhalb* einer Antwort als neue Aufgaben gelesen werden: Eine einfache
+ * „N.“-Zeile beginnt nur dann eine neue Antwort, wenn N die erwartete nächste Nummer ist (kein Neustart bei 1
+ * mitten in einer offenen Antwort). Unbekannte Nummern bekommen einen eigenen Block (→ Hinweis in der UI).
+ * `cycleEnd`: höchste Hauptnummer vor einem Neustart der Nummerierung auf einer späteren Seite (0 = kein Neustart).
  * @returns {{ id:string, text:string }[]}  id '0' = Text vor der ersten Aufgabe
  */
-export function parseAnswers(raw, { known = null } = {}) {
+export function parseAnswers(raw, { known = null, cycleEnd = 0 } = {}) {
   const out = [];
   let cur = null;
   let main = 0;
+  let listLast = 0; // letzte Nummer einer Liste innerhalb der offenen Antwort (0 = keine Liste)
   const open = (id, first) => {
     cur = { id, lines: first ? [first] : [] };
+    listLast = 0;
     out.push(cur);
   };
-  const ok = (id, strong) => !known || known.has(id) || (strong && known.size === 0);
+  const ok = (id, strong) => !known || strong || known.has(id);
+  const opensBare = (b) => {
+    const n = b.n;
+    if (b.roman && cur && n !== main + 1) return false;
+    if (listLast && n === listLast + 1) return false; // Fortsetzung der Liste
+    if (!known) return !cur || n === main + 1 || !main;
+    if (!cur) return known.has(String(n)) || n === 1;
+    if (n === main + 1) return true; // erwartete nächste Aufgabe (fehlt sie auf dem Blatt: eigener Block + Hinweis)
+    if (n === main + 2 && known.has(String(n)) && !listLast) return true; // eine Aufgabe übersprungen
+    if (n === 1 && cycleEnd && main >= cycleEnd && known.has('1')) return true; // Neustart auf der nächsten Seite
+    return false; // Neustart bei 1 / kleinere Nummer: Liste innerhalb der Antwort
+  };
   // Nutzt die Antwort Überschriften wie „Aufgabe 2“, sind einfache Nummern darunter Listen innerhalb der Antwort.
   const headed = /^[\s#*_>-]*(?:Aufgabe|Aufg\.?|Übung|Frage|Task)\s*\d/im.test(String(raw || ''));
   for (const line0 of String(raw || '').replace(/\r/g, '').split('\n')) {
     const line = stripMd(line0);
-    let m;
+    let m, b;
     if ((m = line.match(A_WORD)) && ok(m[2] ? `${m[1]}${m[2].toLowerCase()}` : m[1], true)) {
       main = +m[1];
       open(m[2] ? `${m[1]}${m[2].toLowerCase()}` : m[1], line.slice(m[0].length).trim());
     } else if ((m = line.match(A_NUM_SUB)) && ok(`${m[1]}${m[2]}`, false)) {
       main = +m[1];
       open(`${m[1]}${m[2]}`, line.slice(m[0].length).trim());
-    } else if ((!headed || /^\s*(#{1,6}\s|\*\*|__)/.test(line0) || A_NUM_ONLY.test(line)) && ((m = line.match(A_NUM)) || (m = line.match(A_NUM_ONLY))) && ok(m[1], false) && (known ? known.has(m[1]) : !cur || +m[1] === main + 1 || !main)) {
-      main = +m[1];
-      open(m[1], line.slice(m[0].length).trim());
+    } else if ((b = bareNumber(line)) && (!headed || /^\s*(#{1,6}\s|\*\*|__)/.test(line0) || A_NUM_ONLY.test(line)) && opensBare(b)) {
+      main = b.n;
+      open(String(b.n), line.slice(b.len).trim());
     } else if (main && (m = line.match(A_SUB)) && (known ? known.has(`${main}${m[1]}`) : true)) {
       open(`${main}${m[1]}`, line.slice(m[0].length).trim());
     } else {
+      if (b && cur && !b.roman) listLast = b.n; // „1. Steuern“ innerhalb der Antwort: Liste merken
       if (!cur) {
         if (!line.trim()) continue;
         open('0', '');
@@ -285,32 +344,50 @@ export function parseAnswers(raw, { known = null } = {}) {
     .filter((b) => b.text.trim());
 }
 
-/** Ordnet Antworten den Aufgaben zu. → { placed: Map<id,text>, unmatched: {id,text}[] } */
+/**
+ * Ordnet Antworten den Aufgaben zu. → { placed: Map<id,text>, unmatched: {id,text,after}[], lastId }
+ * `after` = Aufgabe, nach der der nicht passende Text stand (dort wird er angehängt).
+ * Gibt es Aufgaben mit Seiten-Namensraum („1@2“), wandert eine zweite Antwort „1“ zur Aufgabe „1@2“.
+ */
 export function matchAnswers(answers, anchorIds) {
   const ids = new Set(anchorIds);
   const placed = new Map();
   const unmatched = [];
   const add = (id, text) => placed.set(id, placed.has(id) ? `${placed.get(id)}\n${text}` : text);
+  const spaces = [...new Set(anchorIds.filter((x) => x.includes('@')).map((x) => x.split('@')[1]))].sort((p, q) => p - q);
+  const cycles = [''].concat(spaces); // Namensräume in Reihenfolge
+  let cyc = 0;
+  const inCycle = (id, c) => (c ? `${id}@${cycles[c]}` : id);
+  const resolve = (id) => {
+    // Antwort-ID in der aktuellen Nummerierungsrunde suchen, sonst in einer früheren
+    for (let c = cyc; c >= 0; c--) if (ids.has(inCycle(id, c))) return inCycle(id, c);
+    return null;
+  };
   let lastId = null;
   for (const a of answers) {
-    if (ids.has(a.id)) {
-      add(a.id, a.text);
-      lastId = a.id;
+    if (a.id !== '0' && cyc < cycles.length - 1) {
+      const r = resolve(a.id);
+      if (r && placed.has(r) && ids.has(inCycle(a.id, cyc + 1))) cyc++; // Nummerierung beginnt neu
+    }
+    const direct = resolve(a.id);
+    if (direct) {
+      add(direct, a.text);
+      lastId = direct;
       continue;
     }
-    const mainId = a.id.replace(/[a-z]+$/, '');
-    if (a.id !== '0' && ids.has(mainId)) {
-      add(mainId, /[a-z]$/.test(a.id) ? `${a.id.slice(-1)}) ${a.text}` : a.text); // Teilantwort ohne eigene Zeile auf dem Blatt
+    const mainId = a.id !== '0' ? resolve(a.id.replace(/[a-z]+$/, '')) : null;
+    if (mainId && /[a-z]$/.test(a.id)) {
+      add(mainId, `${a.id.slice(-1)}) ${a.text}`); // Teilantwort ohne eigene Zeile auf dem Blatt
       lastId = mainId;
       continue;
     }
-    const firstSub = anchorIds.find((x) => x.replace(/[a-z]+$/, '') === a.id);
+    const firstSub = anchorIds.find((x) => baseId(x) !== a.id && baseId(x).replace(/[a-z]+$/, '') === a.id && (cyc ? x.endsWith(`@${cycles[cyc]}`) : !x.includes('@')));
     if (firstSub) {
       add(firstSub, a.text);
       lastId = firstSub;
       continue;
     }
-    unmatched.push(a);
+    unmatched.push({ ...a, after: lastId });
   }
   return { placed, unmatched, lastId };
 }
