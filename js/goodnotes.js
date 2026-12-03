@@ -28,12 +28,12 @@ function readVarint(u8, p) {
   let v = 0n;
   let shift = 0n;
   for (;;) {
-    if (p >= u8.length) throw new Error('varint truncated');
+    if (p >= u8.length) throw new Error('Zahl im Datensatz abgeschnitten');
     const b = u8[p++];
     v |= BigInt(b & 0x7f) << shift;
     if (!(b & 0x80)) return [v, p];
     shift += 7n;
-    if (shift > 70n) throw new Error('varint too long');
+    if (shift > 70n) throw new Error('Zahl im Datensatz zu lang');
   }
 }
 
@@ -82,7 +82,12 @@ export function splitDelimited(u8) {
   let p = 0;
   while (p < u8.length) {
     let len;
-    [len, p] = readVarint(u8, p);
+    try {
+      [len, p] = readVarint(u8, p);
+    } catch (_) {
+      throw new Error('GoodNotes-Daten beschädigt (abgeschnittener Datensatz).');
+    }
+    if (len > BigInt(u8.length - p)) throw new Error('GoodNotes-Daten beschädigt (Datensatz länger als die Datei).');
     recs.push(u8.subarray(p, p + Number(len)));
     p += Number(len);
   }
@@ -156,22 +161,28 @@ function joinDelimited(records) {
 }
 
 // ---------------------------------------------------------------- Apple LZ4 + TPL
+const LZ4_BAD = 'GoodNotes-Daten beschädigt (LZ4-Block).';
+const MAX_LZ4_RAW = 128 * 1024 * 1024;
 function lz4Block(src, outSize) {
+  if (outSize > MAX_LZ4_RAW) throw new Error(LZ4_BAD);
   const dst = new Uint8Array(outSize);
   let p = 0, o = 0;
   while (p < src.length) {
     const tok = src[p++];
     let ll = tok >> 4;
-    if (ll === 15) { let b; do { b = src[p++]; ll += b; } while (b === 255); }
+    if (ll === 15) { let b; do { if (p >= src.length) throw new Error(LZ4_BAD); b = src[p++]; ll += b; } while (b === 255); }
+    if (o + ll > outSize || p + ll > src.length) throw new Error(LZ4_BAD);
     dst.set(src.subarray(p, p + ll), o);
     p += ll;
     o += ll;
     if (p >= src.length) break;
+    if (p + 2 > src.length) throw new Error(LZ4_BAD);
     const off = src[p] | (src[p + 1] << 8);
     p += 2;
     let ml = tok & 15;
-    if (ml === 15) { let b; do { b = src[p++]; ml += b; } while (b === 255); }
+    if (ml === 15) { let b; do { if (p >= src.length) throw new Error(LZ4_BAD); b = src[p++]; ml += b; } while (b === 255); }
     ml += 4;
+    if (off === 0 || off > o || o + ml > outSize) throw new Error(LZ4_BAD);
     for (let k = 0; k < ml; k++) { dst[o] = dst[o - off]; o++; }
   }
   return dst.subarray(0, o);
@@ -182,18 +193,22 @@ export function appleLz4Decode(u8, start) {
   const parts = [];
   let p = start;
   for (;;) {
+    if (p + 4 > u8.length) throw new Error(LZ4_BAD);
     const magic = utf8d.decode(u8.subarray(p, p + 4));
     p += 4;
     if (magic === 'bv4$') return [concat(parts), p];
     const dv = new DataView(u8.buffer, u8.byteOffset + p);
+    if ((magic === 'bv41' && p + 8 > u8.length) || (magic === 'bv4-' && p + 4 > u8.length)) throw new Error(LZ4_BAD);
     if (magic === 'bv41') {
       const raw = dv.getUint32(0, true), size = dv.getUint32(4, true);
       p += 8;
+      if (p + size > u8.length) throw new Error(LZ4_BAD);
       parts.push(lz4Block(u8.subarray(p, p + size), raw));
       p += size;
     } else if (magic === 'bv4-') {
       const raw = dv.getUint32(0, true);
       p += 4;
+      if (p + raw > u8.length) throw new Error(LZ4_BAD);
       parts.push(u8.slice(p, p + raw));
       p += raw;
     } else throw new Error('Unbekannter LZ4-Block');
@@ -440,7 +455,8 @@ export async function analyzeTemplate(buffer) {
   }
   if (!ptSize) ptSize = { w: 595.28, h: 841.89 };
 
-  const noteBytes = byName.get(page.path)?.data || new Uint8Array();
+  if (!byName.has(page.path)) throw new Error(`Die GoodNotes-Datei ist unvollständig (Seitendatei ${page.path} fehlt).`);
+  const noteBytes = byName.get(page.path).data;
   const records = splitDelimited(noteBytes);
   const dataRecs = new Map();
   records.forEach((r, i) => {

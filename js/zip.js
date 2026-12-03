@@ -16,16 +16,41 @@ export function crc32(bytes) {
   return (c ^ 0xffffffff) >>> 0;
 }
 
-async function inflateRaw(bytes) {
+export const MAX_ENTRY_BYTES = 128 * 1024 * 1024;
+export const MAX_TOTAL_BYTES = 256 * 1024 * 1024;
+
+/** Inflate with a hard output cap; aborts the stream as soon as the cap is exceeded. */
+async function inflateRaw(bytes, cap = MAX_ENTRY_BYTES) {
   const ds = new DecompressionStream('deflate-raw');
-  const stream = new Blob([bytes]).stream().pipeThrough(ds);
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+  const reader = new Blob([bytes]).stream().pipeThrough(ds).getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.length;
+      if (total > cap) {
+        reader.cancel().catch(() => {});
+        throw new Error('Die Datei ist entpackt zu groß (möglicherweise eine ZIP-Bombe).');
+      }
+      chunks.push(value);
+    }
+  } catch (e) {
+    if (e && /zu groß/.test(e.message)) throw e;
+    throw new Error('ZIP-Daten sind beschädigt (Entpacken fehlgeschlagen).');
+  }
+  const out = new Uint8Array(total);
+  let o = 0;
+  for (const c of chunks) { out.set(c, o); o += c.length; }
+  return out;
 }
 
 /** @returns {Promise<{name:string, data:Uint8Array}[]>} in archive order */
 export async function readZip(buffer) {
   const u8 = new Uint8Array(buffer);
   const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  const bad = () => new Error('ZIP-Verzeichnis beschädigt');
   let eocd = -1;
   for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) {
     if (dv.getUint32(i, true) === 0x06054b50) {
@@ -36,26 +61,36 @@ export async function readZip(buffer) {
   if (eocd < 0) throw new Error('Keine gültige ZIP-/GoodNotes-Datei');
   const count = dv.getUint16(eocd + 10, true);
   let p = dv.getUint32(eocd + 16, true);
+  if (count * 46 > u8.length) throw bad();
   const dec = new TextDecoder();
   const entries = [];
+  let total = 0;
   for (let i = 0; i < count; i++) {
-    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('ZIP-Verzeichnis beschädigt');
+    if (p < 0 || p + 46 > u8.length || dv.getUint32(p, true) !== 0x02014b50) throw bad();
     const method = dv.getUint16(p + 10, true);
+    const crc = dv.getUint32(p + 16, true);
     const compSize = dv.getUint32(p + 20, true);
+    const size = dv.getUint32(p + 24, true);
     const nameLen = dv.getUint16(p + 28, true);
     const extraLen = dv.getUint16(p + 30, true);
     const commentLen = dv.getUint16(p + 32, true);
     const local = dv.getUint32(p + 42, true);
+    if (p + 46 + nameLen > u8.length) throw bad();
     const name = dec.decode(u8.subarray(p + 46, p + 46 + nameLen));
     p += 46 + nameLen + extraLen + commentLen;
+    if (local + 30 > u8.length || dv.getUint32(local, true) !== 0x04034b50) throw bad();
+    if (size > MAX_ENTRY_BYTES || total + size > MAX_TOTAL_BYTES) throw new Error('Die Datei ist entpackt zu groß (möglicherweise eine ZIP-Bombe).');
     const lNameLen = dv.getUint16(local + 26, true);
     const lExtraLen = dv.getUint16(local + 28, true);
     const start = local + 30 + lNameLen + lExtraLen;
+    if (start + compSize > u8.length) throw bad();
     const raw = u8.subarray(start, start + compSize);
     let data;
     if (method === 0) data = raw.slice();
-    else if (method === 8) data = await inflateRaw(raw);
+    else if (method === 8) data = await inflateRaw(raw, Math.min(MAX_ENTRY_BYTES, MAX_TOTAL_BYTES - total, size + 1));
     else throw new Error(`ZIP-Kompression ${method} wird nicht unterstützt`);
+    if (data.length !== size || crc32(data) !== crc) throw new Error(`ZIP-Prüfsumme stimmt nicht (${name}) – Datei beschädigt.`);
+    total += data.length;
     entries.push({ name, data });
   }
   return entries;
