@@ -376,7 +376,23 @@ export function scanPage(gray, w, h, ptPerPx, { threshold = 228, occThreshold = 
     const oy = Math.min(oh - 1, Math.floor(y * ptPerPx)) * ow;
     for (let x = 0; x < w; x++) if (ctx[y * w + x] && mask[y * w + x]) dark[oy + Math.min(ow - 1, Math.floor(x * ptPerPx))] = 1;
   }
-  return { hsegs: mergeSegs(hsegs), vsegs, cells, occ: { w: ow, h: oh, data }, dark: { w: ow, h: oh, data: dark } };
+  // Helligkeit direkt über und unter jeder Linie (ohne Text): unter einer Schreiblinie ist Papier wie darüber,
+  // unter der Oberkante eines Bildes oder einer Farbfläche ist es dunkler
+  const merged = mergeSegs(hsegs);
+  const tone = (s, d0, d1) => {
+    let sum = 0, n = 0;
+    const X0 = Math.max(0, Math.round((s.x0 + 2) * pxPerPt)), X1 = Math.min(w - 1, Math.round((s.x1 - 2) * pxPerPt));
+    for (let yy = Math.round((s.y + d0) * pxPerPt); yy <= Math.round((s.y + d1) * pxPerPt); yy++) {
+      if (yy < 0 || yy >= h) continue;
+      for (let x = X0; x <= X1; x += 2) {
+        const v = gray[yy * w + x];
+        if (v >= 200) (sum += v), n++;
+      }
+    }
+    return n ? sum / n : 255;
+  };
+  for (const sg of merged) sg.fillBelow = Math.max(0, tone(sg, -8, -2.5) - tone(sg, 2.5, 8));
+  return { hsegs: merged, vsegs, cells, occ: { w: ow, h: oh, data }, dark: { w: ow, h: oh, data: dark } };
 }
 
 /**
@@ -386,7 +402,11 @@ export function scanPage(gray, w, h, ptPerPx, { threshold = 228, occThreshold = 
 export function mergeSegs(segs) {
   const out = [];
   for (const s of [...segs].sort((a, b) => a.x0 - b.x0)) {
-    const m = out.find((o) => Math.abs(o.y - s.y) < Math.max(2.5, (o.thick + s.thick) / 2) && s.x0 <= o.x1 + 4 && s.x1 >= o.x0 - 4);
+    // (gleiche Höhe: auch über kleine Unterbrechungen hinweg, z. B. durch Rauschen zerrissene Linien)
+    const m = out.find((o) => {
+      const dy = Math.abs(o.y - s.y);
+      return (dy < Math.max(2.5, (o.thick + s.thick) / 2) && s.x0 <= o.x1 + 4 && s.x1 >= o.x0 - 4) || (dy < 1.2 && s.x0 <= o.x1 + 9 && s.x1 >= o.x0 - 9);
+    });
     if (!m) {
       out.push({ ...s });
       continue;

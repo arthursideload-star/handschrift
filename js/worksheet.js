@@ -402,6 +402,8 @@ const POINTS = /^\s*\/\s*\d+([.,]\d)?\s*(p\b|p\.|pkt|punkte|be\b|vp\b)/i;
 function filledBelow(page, s) {
   const occ = page.scan && page.scan.occ;
   if (!occ) return false;
+  const seg = page.scan.hsegs.find((h) => Math.abs(h.y - s.y) < 1.5 && Math.min(h.x1, s.x1) - Math.max(h.x0, s.x0) > 0.6 * (s.x1 - s.x0));
+  if (seg && seg.fillBelow > 9) return true;
   const x0 = s.x0 + 2, x1 = s.x1 - 2, y0 = s.y + 2.5, y1 = s.y + 8;
   const area = Math.max(1, (Math.ceil(x1) - Math.floor(x0)) * (Math.ceil(y1) - Math.floor(y0)));
   return occCount(occ, x0, y0, x1, y1) > 0.6 * area;
@@ -556,6 +558,15 @@ export function computeRegions(page, anchors) {
       const ys = sl.map((s) => s.y);
       const pitch = ys.length > 1 ? median(ys.slice(1).map((y, i) => y - ys[i])) : null;
       const room = roomAbove(page, sl[0].x0 ?? x, sl[0].x1 ?? right, sl[0].y, 40);
+      // Eine einzelne „Linie“ dicht unter der Frage (kaum Platz darüber), darunter viel freie Fläche:
+      // das ist eher die Oberkante eines Kastens (Seiten nicht erkannt) → in die Fläche darunter schreiben
+      if (sl.length === 1 && room < 16 && sl[0].label == null && page.scan) {
+        const below = freeRects(page, F, Math.max(x, (sl[0].x0 ?? x) + 6), Math.min(right, (sl[0].x1 ?? right) - 6), sl[0].y + 3, zone.y1);
+        if (below.length && below[0].y1 - below[0].y0 >= 40 && below[0].y0 < sl[0].y + 12) {
+          regions.push(region({ ...base, kind: 'box', rects: [{ ...below[0], y0: below[0].y0 + 3 }] }, [below[0]]));
+          continue;
+        }
+      }
       const slots = sl.map((s) => ({ x0: s.x0 ?? Math.max(x - 4, (lines[a.line].x0 || x)), x1: s.x1 ?? right, y: s.y }));
       const r = region({ ...base, kind: 'lines', slots, pitch: pitch && pitch >= 10 && pitch <= 60 ? pitch : null, room, baselines: ys, spacing: pitch && pitch >= 11 && pitch <= 40 ? pitch : null }, slots.map((s) => ({ x0: s.x0, x1: s.x1, y0: s.y - Math.min(pitch || room, 30), y1: s.y + 3 })));
       r.y0 = Math.min(r.y0, qBottom);
