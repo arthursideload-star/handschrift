@@ -266,6 +266,16 @@ const stripMd = (s) =>
     .replace(/\*\*|__|`/g, '')
     .replace(/^\s*[-*•]\s+(?=(?:\d{1,2}\s*[.)]|[a-z]\)|\(?[a-z]\)|Aufgabe))/i, '');
 
+/** Rest von `raw` hinter dem Präfix `prefix` (= Anfang der bereinigten Zeile); Markdown-Zeichen im Rest bleiben erhalten. */
+function restAfter(raw, prefix) {
+  let i = 0, j = 0;
+  while (j < prefix.length && i < raw.length) {
+    if (raw[i] === prefix[j]) j++;
+    i++;
+  }
+  return raw.slice(i);
+}
+
 const A_WORD = new RegExp(`^\\s*${WORD}\\s*(\\d{1,2})\\s*(?:([a-z])\\s*\\))?\\s*[:.)\\-–]?\\s*`, 'i');
 const A_NUM_SUB = /^\s*(\d{1,2})\s*([a-z])\s*\)\s*/;
 const A_NUM = /^\s*\(?(\d{1,2})\s*[.):]\s+/;
@@ -290,10 +300,31 @@ function bareNumber(line) {
  * „N.“-Zeile beginnt nur dann eine neue Antwort, wenn N die erwartete nächste Nummer ist (kein Neustart bei 1
  * mitten in einer offenen Antwort). Unbekannte Nummern bekommen einen eigenen Block (→ Hinweis in der UI).
  * `cycleEnd`: höchste Hauptnummer vor einem Neustart der Nummerierung auf einer späteren Seite (0 = kein Neustart).
- * @returns {{ id:string, text:string }[]}  id '0' = Text vor der ersten Aufgabe
+ * `cycleCount`: Anzahl der Hauptaufgaben der späteren Seite (0 = unbekannt).
+ * `stripMd`: false = Markdown-Zeichen (**, __, `) im Antworttext bleiben stehen (nur für die Erkennung der Nummern ignoriert).
+ * @returns {{ id:string, text:string }[]}  id '0' = Text vor der ersten Aufgabe; Eigenschaft `hints` (nicht aufzählbar):
+ *   { type:'restart'|'list', line, n } für mehrdeutige „1.“ nach einem Neustart-Kandidaten
  */
-export function parseAnswers(raw, { known = null, cycleEnd = 0 } = {}) {
+export function parseAnswers(raw, { known = null, cycleEnd = 0, cycleCount = 0, stripMd: doStrip = true } = {}) {
   const out = [];
+  const hints = [];
+  const allLines = String(raw || '').replace(/\r/g, '').split('\n');
+  const plain = allLines.map(stripMd);
+  let idx = 0;
+  // Länge der aufsteigenden Nummernfolge 1,2,3 … ab Zeile i (für die Neustart-Entscheidung)
+  const runFrom = (i) => {
+    let last = 1, cnt = 1;
+    for (let k = i + 1; k < plain.length; k++) {
+      const bn = bareNumber(plain[k]);
+      if (bn && !bn.roman && bn.n === last + 1) (cnt++, (last = bn.n));
+    }
+    return cnt;
+  };
+  const prevEndsColon = () => {
+    if (!cur) return false;
+    for (let k = cur.lines.length - 1; k >= 0; k--) if (cur.lines[k].trim()) return /:\s*$/.test(cur.lines[k]);
+    return false;
+  };
   let cur = null;
   let main = 0;
   let listLast = 0; // letzte Nummer einer Liste innerhalb der offenen Antwort (0 = keine Liste)
@@ -311,37 +342,54 @@ export function parseAnswers(raw, { known = null, cycleEnd = 0 } = {}) {
     if (!cur) return known.has(String(n)) || n === 1;
     if (n === main + 1) return true; // erwartete nächste Aufgabe (fehlt sie auf dem Blatt: eigener Block + Hinweis)
     if (n === main + 2 && known.has(String(n)) && !listLast) return true; // eine Aufgabe übersprungen
-    if (n === 1 && cycleEnd && main >= cycleEnd && known.has('1')) return true; // Neustart auf der nächsten Seite
+    if (n === 1 && cycleEnd && main >= cycleEnd && known.has('1')) {
+      // Neustart auf der nächsten Seite – oder nur eine Liste „1. 2. 3.“ am Ende der letzten Antwort?
+      const run = runFrom(idx);
+      const asList = prevEndsColon() || (cycleCount > 0 && run > cycleCount);
+      hints.push({ type: asList ? 'list' : 'restart', line: plain[idx].trim(), n: main });
+      return !asList;
+    }
     return false; // Neustart bei 1 / kleinere Nummer: Liste innerhalb der Antwort
   };
   // Nutzt die Antwort Überschriften wie „Aufgabe 2“, sind einfache Nummern darunter Listen innerhalb der Antwort.
   const headed = /^[\s#*_>-]*(?:Aufgabe|Aufg\.?|Übung|Frage|Task)\s*\d/im.test(String(raw || ''));
-  for (const line0 of String(raw || '').replace(/\r/g, '').split('\n')) {
-    const line = stripMd(line0);
+  for (idx = 0; idx < allLines.length; idx++) {
+    const line0 = allLines[idx];
+    const line = plain[idx];
+    // Inhalt hinter dem erkannten Anfang: bei ausgeschaltetem Markdown-Entfernen mit Original-Zeichen
+    const rest = (len) => (doStrip ? line.slice(len) : restAfter(line0, line.slice(0, len))).trim();
     let m, b;
     if ((m = line.match(A_WORD)) && ok(m[2] ? `${m[1]}${m[2].toLowerCase()}` : m[1], true)) {
       main = +m[1];
-      open(m[2] ? `${m[1]}${m[2].toLowerCase()}` : m[1], line.slice(m[0].length).trim());
+      open(m[2] ? `${m[1]}${m[2].toLowerCase()}` : m[1], rest(m[0].length));
     } else if ((m = line.match(A_NUM_SUB)) && ok(`${m[1]}${m[2]}`, false)) {
       main = +m[1];
-      open(`${m[1]}${m[2]}`, line.slice(m[0].length).trim());
+      open(`${m[1]}${m[2]}`, rest(m[0].length));
+    } else if ((m = line.match(A_NUM_SUB)) && known && known.has(m[1]) && !known.has(`${m[1]}${m[2]}`)) {
+      // „2a)“ ohne eigene Zeile auf dem Blatt (nur „2“): gehört zu Aufgabe 2, Teilbuchstabe bleibt im Text
+      main = +m[1];
+      const sub = `${m[2]}) ${rest(m[0].length)}`;
+      if (cur && cur.id === m[1]) cur.lines.push(sub);
+      else open(m[1], sub);
     } else if ((b = bareNumber(line)) && (!headed || /^\s*(#{1,6}\s|\*\*|__)/.test(line0) || A_NUM_ONLY.test(line)) && opensBare(b)) {
       main = b.n;
-      open(String(b.n), line.slice(b.len).trim());
+      open(String(b.n), rest(b.len));
     } else if (main && (m = line.match(A_SUB)) && (known ? known.has(`${main}${m[1]}`) : true)) {
-      open(`${main}${m[1]}`, line.slice(m[0].length).trim());
+      open(`${main}${m[1]}`, rest(m[0].length));
     } else {
       if (b && cur && !b.roman) listLast = b.n; // „1. Steuern“ innerhalb der Antwort: Liste merken
       if (!cur) {
         if (!line.trim()) continue;
         open('0', '');
       }
-      cur.lines.push(line.trimEnd());
+      cur.lines.push((doStrip ? line : line0).trimEnd());
     }
   }
-  return out
+  const res = out
     .map((b) => ({ id: b.id, text: b.lines.join('\n').replace(/^\n+|\n+$/g, '').replace(/\n{3,}/g, '\n\n') }))
     .filter((b) => b.text.trim());
+  Object.defineProperty(res, 'hints', { value: hints, enumerable: false });
+  return res;
 }
 
 /**
@@ -393,7 +441,7 @@ export function matchAnswers(answers, anchorIds) {
 }
 
 // ------------------------------------------------------------------ 5. Handschrift setzen
-const FIT = [1, 0.92, 0.84, 0.76, 0.68, 0.6];
+const FIT = [1, 0.92, 0.84, 0.76, 0.68, 0.6, 0.52, 0.45];
 
 /**
  * Setzt `text` in eine Region (pt) und gibt Striche in mm (absolut auf der Seite) zurück.

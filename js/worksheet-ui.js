@@ -36,6 +36,7 @@ export function initWorksheet(api) {
     localStorage.setItem(TEXT_KEY, ta.value);
     api.scheduleRender();
   });
+  ws.loadLabel = $('ws-load').textContent;
   $('ws-load').onclick = () => (ws.abort ? ws.abort.abort() : $('ws-file').click());
   setExportEnabled(false);
   $('ws-file').addEventListener('change', (e) => {
@@ -112,7 +113,6 @@ async function openFile(file) {
   if (ws.abort) ws.abort.abort(); // ein älterer, noch laufender Ladevorgang wird abgebrochen
   const token = ++ws.loadToken;
   const btn = $('ws-load');
-  const label = btn.textContent;
   const abort = new AbortController();
   ws.abort = abort;
   btn.textContent = 'Abbrechen';
@@ -143,7 +143,7 @@ async function openFile(file) {
   } finally {
     if (token === ws.loadToken) {
       ws.abort = null;
-      btn.textContent = label;
+      btn.textContent = ws.loadLabel;
     }
   }
 }
@@ -197,7 +197,12 @@ export function layoutAll() {
     }
     return { missing };
   }
-  const answers = parseAnswers(raw, { known: new Set(ids.map(baseId)), cycleEnd: cycleEndOf(ws.anchors) });
+  const answers = parseAnswers(raw, { known: new Set(ids.map(baseId)), cycleEnd: cycleEndOf(ws.anchors), cycleCount: cycleCountOf(ws.anchors), stripMd: s.stripMd });
+  for (const h of answers.hints || []) {
+    ws.notes.push(h.type === 'list'
+      ? `Die Liste „${h.line} …“ am Ende von Aufgabe ${h.n} wurde als Aufzählung innerhalb der Antwort gelesen, nicht als Neustart auf der nächsten Seite. Falls es die nächste Seite ist, schreib „Aufgabe 1“ davor.`
+      : `Die „1.“ nach Aufgabe ${h.n} wurde als Neustart der Nummerierung auf der nächsten Seite gelesen. Falls es eine Aufzählung innerhalb der Antwort ist, setz davor einen Satz mit Doppelpunkt.`);
+  }
   if (ids.some((id) => id.includes('@'))) ws.notes.push('Die Nummerierung beginnt auf einer späteren Seite neu. Schreib die Antworten in der Reihenfolge des Blattes, jede Nummer noch einmal, dann werden sie der richtigen Seite zugeordnet.');
   let intro = answers.find((a) => a.id === '0');
   const real = answers.filter((a) => a.id !== '0');
@@ -333,6 +338,20 @@ function cycleEndOf(anchors) {
   return anchors.some((a) => a.ns) ? Math.max(0, ...first) : 0;
 }
 
+/** Anzahl der Hauptaufgaben im späteren Namensraum (erste Seite mit Neustart) */
+function cycleCountOf(anchors) {
+  const sp = anchors.find((a) => a.ns);
+  if (!sp) return 0;
+  return anchors.filter((a) => a.ns === sp.ns && !a.sub).length;
+}
+
+/** Fragt vor dem Export nach, wenn eine Antwort nicht auf das Blatt passt. → false = abbrechen */
+function confirmOverflow() {
+  const over = [...ws.layouts.values()].filter((l) => l.overflow).map((l) => labelOf(l.id));
+  if (!over.length) return true;
+  return window.confirm(`Antwort zu Aufgabe ${over.join(', ')} passt nicht – trotzdem exportieren?`);
+}
+
 /** Wird von main.render() aufgerufen, wenn der Reiter aktiv ist. */
 export function renderWorksheet() {
   const { state } = ws.api;
@@ -378,6 +397,7 @@ const baseName = () => (ws.sheet.name || 'Arbeitsblatt').replace(/\.[A-Za-z0-9]+
 
 async function exportPng() {
   ensureReady();
+  if (!confirmOverflow()) return;
   const files = [];
   for (let i = 0; i < ws.sheet.pages.length; i++) {
     const pg = ws.sheet.pages[i];
@@ -390,6 +410,7 @@ async function exportPng() {
 
 async function exportPdf() {
   ensureReady();
+  if (!confirmOverflow()) return;
   const pen = penOf();
   const pages = [];
   for (let i = 0; i < ws.sheet.pages.length; i++) {
@@ -412,6 +433,7 @@ async function exportGoodnotes() {
     return;
   }
   ensureReady();
+  if (!confirmOverflow()) return;
   const item = api.pickTemplate(tpls, api.PAPERS.leer, 'auto');
   const tpl = item.tpl;
   const pen = penOf();

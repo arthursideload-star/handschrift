@@ -227,3 +227,29 @@ test('Tafel-Erkennung: dunkler Grund + helle Kreide ja, weißes Blatt auf dunkle
   assert.equal(looksLikeBoard({ ...dark, border: edgeDark.hist, borderTotal: edgeDark.total }), false);
   assert.match(HEIC_MESSAGE, /JPG/);
 });
+
+test('Teilantworten 2a)/2b) bei Anker nur „2“ gehören zu Aufgabe 2', () => {
+  const known = new Set(['1', '2']);
+  assert.deepEqual(parseAnswers('1. Berlin\n2a) 7\n2b) 15', { known }).map((x) => x.id), ['1', '2']);
+  const b = parseAnswers('1. Berlin\n2a) 12 b) 15', { known });
+  assert.deepEqual(b.map((x) => x.id), ['1', '2']);
+  assert.match(b[1].text, /12 b\) 15/);
+  assert.equal(parseAnswers('1. Berlin\n2a) 7\n2b) 15', { known })[0].text, 'Berlin');
+});
+
+test('Neustart-Regel: Liste nach „:“ bleibt in der Antwort, echter Neustart wird erkannt', () => {
+  const opt = { known: new Set(['1', '2', '3']), cycleEnd: 3, cycleCount: 2 };
+  const list = parseAnswers('1. A\n2. B\n3. Drei Schritte:\n1. Steuern\n2. Hunger\n3. Schulden', opt);
+  assert.deepEqual(list.map((x) => x.id), ['1', '2', '3']);
+  assert.ok(list.hints.some((h) => h.type === 'list'));
+  const lang = parseAnswers('1. A\n2. B\n3. Drei Schritte\n1. Steuern\n2. Hunger\n3. Schulden', opt);
+  assert.deepEqual(lang.map((x) => x.id), ['1', '2', '3']);
+  const neu = parseAnswers('1. A\n2. B\n3. C\n1. D\n2. E', opt);
+  assert.deepEqual(neu.map((x) => x.id), ['1', '2', '3', '1', '2']);
+  assert.ok(neu.hints.some((h) => h.type === 'restart'));
+});
+
+test('stripMd:false behält Markdown-Zeichen im Antworttext', () => {
+  assert.equal(parseAnswers('1. a **b** __c__ `d`', { stripMd: false })[0].text, 'a **b** __c__ `d`');
+  assert.equal(parseAnswers('1. a **b** __c__ `d`')[0].text, 'a b c d');
+});
