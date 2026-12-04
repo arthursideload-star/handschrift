@@ -32,6 +32,8 @@ export const COMPOSE = {
 
 const REPLACE = [
   [/\r\n?/g, '\n'],
+  [/[\u00AD\uFEFF\u200B-\u200D\u2060]/g, ''], // invisible: soft hyphen, BOM, zero-width chars
+
   [/[“”„‟«»″]/g, '"'],
   [/[‘’‚‛′´`]/g, "'"],
   [/[–—−‐‑]/g, '-'],
@@ -69,12 +71,12 @@ export function stripMarkdown(s) {
       return l;
     })
     .join('\n')
-    .replace(/\n{3,}/g, '\n\n');
+    .replace(/\n{5,}/g, '\n\n\n\n'); // keep up to 3 blank lines
 }
 
 export function normalizeText(text, { stripMd = true } = {}) {
   let s = text || '';
   for (const [re, rep] of REPLACE) s = s.replace(re, rep);
   if (stripMd) s = stripMarkdown(s);
-  return s.replace(/[ ]+\n/g, '\n').trim();
+  return s.replace(/[ ]+\n/g, '\n').replace(/^(?:[ ]*\n)+/, '').trimEnd();
 }

@@ -22,7 +22,7 @@ const DEG = Math.PI / 180;
 // Glyphs that were drawn too small (e.g. capitals as small as lower-case letters)
 // are enlarged at layout time, measured against the user's own x-height.
 const SMALL = 'acemnorsuvwxz';
-const TALL = new Set([...'ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜ0123456789bdhkl']);
+const TALL = new Set([...'ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜ0123456789bdfhklß']); // same tall set as editor.js
 const MIN_TALL = 1.45; // tall glyph must be at least this × x-height …
 const TARGET_TALL = 1.75; // … otherwise it is enlarged to this × x-height
 const heightAbove = (strokes) => {
@@ -145,6 +145,19 @@ export function layoutText(text, font, o) {
   // how strongly line starts and word heights vary: 1 at the default messiness (35 %)
   const vary = Math.min(1.8, m / 0.35) * (o.indentJitter ?? 1);
 
+  // descender depth (glyph units): ink below the baseline must not leave the page
+  let descU = 0.5;
+  for (const ch of 'gjpqy') for (const v of glyphs[ch] || font.glyphs[ch] || []) {
+    const bb = bbox(clean(v.s));
+    if (bb) descU = Math.max(descU, Math.min(1, bb.y1));
+  }
+  const notes = [];
+  if (cap * (1 + descU) > o.geo.spacing * 1.02) {
+    notes.push('Schrift ist für den Zeilenabstand sehr groß – Buchstaben können sich berühren.');
+  }
+  const descMm = cap * (descU * (1 + 0.06 * m) + 0.08 * m + 0.02) + 0.012 * m * Math.max(0, o.geo.right - o.geo.left);
+  const lastBaseline = Math.min(o.geo.bottom, (o.page ? o.page.h : Infinity) - 1 - descMm);
+
   const pages = [{ strokes: [] }];
   let page = pages[0];
   let lineIdx = 0;
@@ -153,7 +166,7 @@ export function layoutText(text, font, o) {
   const baselineY = () => o.geo.firstBaseline + lineIdx * o.geo.spacing;
   const newLine = () => {
     lineIdx++;
-    if (baselineY() > o.geo.bottom) {
+    if (baselineY() > lastBaseline + 0.01) {
       page = { strokes: [] };
       pages.push(page);
       lineIdx = 0;
@@ -243,7 +256,7 @@ export function layoutText(text, font, o) {
   const spaceWidth = () => cap * 0.5 * (o.wordSpacing ?? 1) * (1 + (rng() - 0.5) * 0.35 * m);
   // Every line starts a little left or right of the margin – a ruler along the
   // line starts would give away that it's generated.
-  const lineStart = () => o.geo.left + (rng() - 0.4) * cap * 0.55 * vary;
+  const lineStart = () => Math.max(1, o.geo.left + (rng() - 0.4) * cap * 0.55 * vary);
   // Words sit slightly higher or lower; now and then one jumps a bit more.
   const wordShift = () => {
     let d = (rng() - 0.5) * 2 * 0.045 * cap;
@@ -319,6 +332,9 @@ export function layoutText(text, font, o) {
     if (pi > 0) newLine();
     lineCount++;
     let x = lineStart();
+    // leading spaces stay as indentation
+    const lead = para.match(/^ */)[0].length;
+    if (lead) x += Math.min(lead * cap * 0.5 * (o.wordSpacing ?? 1), (o.geo.right - o.geo.left) * 0.5);
     const words = para.split(/ +/);
     let first = true;
     for (const word of words) {
@@ -360,5 +376,5 @@ export function layoutText(text, font, o) {
     flushLine();
   });
 
-  return { pages, missing, lines: lineCount };
+  return { pages, missing, lines: lineCount, notes };
 }

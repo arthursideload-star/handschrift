@@ -60,6 +60,8 @@ const defOf = (paper) => (paper && typeof paper === 'object' ? paper : PAPERS[pa
 
 // Text line distance on grid/dot paper: every 2nd row on small grids (the `spacing`
 // in PAPERS), always a whole number of rows.
+export const MIN_LINE_SPACING = 5; // mm; smaller manual values would give hundreds of lines per page
+
 function gridSpacing(def, override) {
   const g = def.grid;
   const base = def.spacing || (g < 6 ? 2 * g : g);
@@ -74,13 +76,25 @@ function gridStart(def, page) {
   return { x: off.x, y: off.y };
 }
 
+/**
+ * The line distance (mm) that is really used for a manual value (0 / empty = automatic):
+ * at least MIN_LINE_SPACING, grid papers snap to whole grid rows, template papers to
+ * whole template lines. The UI label should show this value.
+ */
+export function effectiveLineSpacing(paper, value) {
+  const def = defOf(paper);
+  const v = Number(value) || 0;
+  if (def.kind === 'grid' || def.kind === 'dots') return gridSpacing(def, v);
+  if (def.kind === 'lines' && def.fixed && v) return Math.max(1, Math.round(v / def.spacing)) * def.spacing;
+  if (!v) return def.spacing || 9;
+  return Math.max(MIN_LINE_SPACING, v);
+}
+
 // Where text goes: baselines, margins.
 export function paperGeometry(paper, page, spacingOverride, margin = DEFAULT_MARGIN) {
   const def = defOf(paper);
-  let spacing = spacingOverride || def.spacing || 9;
   const m = Math.max(2, Number(margin) || DEFAULT_MARGIN);
-  if (def.kind === 'grid' || def.kind === 'dots') spacing = gridSpacing(def, spacingOverride);
-  else if (def.kind === 'lines' && def.fixed && spacingOverride) spacing = Math.max(1, Math.round(spacingOverride / def.spacing)) * def.spacing;
+  const spacing = effectiveLineSpacing(paper, spacingOverride);
   const g = {
     spacing,
     left: def.marginLeft ? def.marginLeft + 3 : m,
@@ -127,9 +141,12 @@ export function paperOps(paper, colorKey, page, spacingOverride, margin = DEFAUL
     for (let y = def.top; y <= def.bottom + 0.01; y += def.spacing) line(0, y, page.w, y, col.line, 0.22);
     if (def.marginLeft) line(def.marginLeft, 0, def.marginLeft, page.h, col.margin, 0.3);
   } else if (def.kind === 'lines') {
-    const spacing = spacingOverride || def.spacing;
-    const top = linesTop(def, spacing, Math.max(2, Number(margin) || DEFAULT_MARGIN));
-    for (let y = top; y <= page.h - 10; y += spacing) line(0, y, page.w, y, col.line, 0.22);
+    const spacing = effectiveLineSpacing(paper, spacingOverride);
+    const m = Math.max(2, Number(margin) || DEFAULT_MARGIN);
+    const top = linesTop(def, spacing, m);
+    // rule every text baseline: the text box ends at page.h - max(6, m)
+    const last = Math.max(page.h - 10, page.h - Math.max(6, m)) + 0.01;
+    for (let k = 0, y = top; y <= last; y = top + ++k * spacing) line(0, y, page.w, y, col.line, 0.22);
     if (def.marginLeft) line(def.marginLeft, 0, def.marginLeft, page.h, col.margin, 0.3);
     if (def.marginRight) line(page.w - def.marginRight, 0, page.w - def.marginRight, page.h, col.margin, 0.3);
     if (def.cornell) {
