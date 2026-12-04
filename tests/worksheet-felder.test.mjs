@@ -1,0 +1,223 @@
+// Arbeitsblatt: Seitenanalyse aus dem Bild und Antwortfelder (ohne Browser).
+// Run: node --test tests/worksheet-felder.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { scanPage, normalizeBackground, estimateSkew, binarize, findSheetQuad, homography, mergeSegs } from '../js/ws-scan.js';
+import { groupLines, detectAnchors, computeRegions, parseAnswers, dropQuestion, splitCloze, pickChecks, fillTable, analyzeSheet, fillSheet, layoutAnswer, PT_MM } from '../js/worksheet.js';
+import { makeFont } from './fixtures.mjs';
+
+// ---- synthetisches Seitenbild: A4 mit 2 Bildpunkten pro pt
+const K = 2;
+function canvas(wPt = 595, hPt = 842) {
+  const w = wPt * K, h = hPt * K;
+  return { w, h, g: new Uint8Array(w * h).fill(255), wPt, hPt };
+}
+const set = (c, x, y, v) => x >= 0 && y >= 0 && x < c.w && y < c.h && (c.g[y * c.w + x] = Math.min(c.g[y * c.w + x], v));
+function hline(c, x0, x1, y, { v = 150, thick = 1, dash = 0 } = {}) {
+  for (let x = Math.round(x0 * K); x <= Math.round(x1 * K); x++) {
+    if (dash && Math.floor((x / K - x0) / dash) % 2) continue;
+    for (let t = 0; t < thick * K; t++) set(c, x, Math.round(y * K) + t, v);
+  }
+}
+function vline(c, x, y0, y1, { v = 60, thick = 1 } = {}) {
+  for (let y = Math.round(y0 * K); y <= Math.round(y1 * K); y++) for (let t = 0; t < thick * K; t++) set(c, Math.round(x * K) + t, y, v);
+}
+const rect = (c, x0, y0, x1, y1, o) => (hline(c, x0, x1, y0, o), hline(c, x0, x1, y1, o), vline(c, x0, y0, y1, o), vline(c, x1, y0, y1, o));
+// „Text“: senkrechte Striche wie Buchstaben (dicht, über die ganze Zeilenhöhe)
+function text(c, x0, x1, y0, y1) {
+  for (let x = Math.round(x0 * K); x < x1 * K; x += 5) for (let y = Math.round(y0 * K); y < y1 * K; y++) (set(c, x, y, 20), set(c, x + 1, y, 20));
+  for (let x = Math.round(x0 * K); x < x1 * K; x++) set(c, x, Math.round(y1 * K) - 1, 20);
+}
+const scanOf = (c) => scanPage(c.g, c.w, c.h, 1 / K);
+const item = (str, x0, y0, w = str.length * 5.2, h = 11) => ({ str, x0, y0, x1: x0 + w, y1: y0 + h });
+
+test('Linien: hell und gestrichelt werden mit ihrer Länge gefunden, Text nicht', () => {
+  const c = canvas();
+  hline(c, 60, 540, 200, { v: 200, dash: 3 }); // hellgrau gestrichelt
+  hline(c, 120, 540, 260, { v: 120 }); // „Antwort: ____“-Linie
+  text(c, 60, 300, 300, 311); // eine Textzeile
+  const s = scanOf(c);
+  const ys = s.hsegs.map((h) => Math.round(h.y));
+  assert.ok(ys.some((y) => Math.abs(y - 200) <= 1), `gestrichelt fehlt: ${ys}`);
+  const a = s.hsegs.find((h) => Math.abs(h.y - 260) <= 1);
+  assert.ok(a && Math.abs(a.x0 - 120) < 3 && Math.abs(a.x1 - 540) < 3, 'Ausdehnung der Linie');
+  assert.ok(!s.hsegs.some((h) => h.y > 298 && h.y < 313), 'Text ist keine Linie');
+});
+
+test('Kästen, Tabellenzellen und Ankreuzkästchen werden als Zellen erkannt', () => {
+  const c = canvas();
+  rect(c, 60, 100, 540, 200, { v: 60 }); // Antwortkasten
+  rect(c, 70, 300, 80, 310, { v: 40 }); // Ankreuzkästchen 10 pt
+  for (const x of [60, 200, 340]) for (const y of [400, 430]) rect(c, x, y, x + 140, y + 30, { v: 60 }); // Tabelle
+  const s = scanOf(c);
+  const has = (x0, y0, x1, y1) => s.cells.some((q) => Math.abs(q.x0 - x0) < 3 && Math.abs(q.y0 - y0) < 3 && Math.abs(q.x1 - x1) < 3 && Math.abs(q.y1 - y1) < 3);
+  assert.ok(has(60, 100, 540, 200), 'Kasten');
+  assert.ok(has(70, 300, 80, 310), 'Ankreuzkästchen');
+  assert.ok(has(200, 430, 340, 460), 'Tabellenzelle');
+});
+
+test('Teilstriche einer Linie werden zusammengefasst', () => {
+  const m = mergeSegs([{ x0: 50, x1: 120, y: 100, thick: 1, above: 0, below: 0 }, { x0: 126, x1: 300, y: 100.6, thick: 1, above: 0, below: 0 }, { x0: 50, x1: 300, y: 140, thick: 1, above: 0, below: 0 }]);
+  assert.equal(m.length, 2);
+  assert.ok(m[0].x0 === 50 && m[0].x1 === 300);
+});
+
+test('Lichtausgleich: weicher Schatten wird Papier, ein dunkles Bild bleibt dunkel', () => {
+  const w = 400, h = 400, g = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) g[y * w + x] = Math.round(240 * (1 - 0.35 * (x / w))); // Schatten nach rechts
+  for (let y = 150; y < 250; y++) for (let x = 40; x < 140; x++) g[y * w + x] = 120; // Bild mit harter Kante
+  const n = normalizeBackground(g, w, h);
+  assert.ok(n[200 * w + 380] > 235, `Papier im Schatten: ${n[200 * w + 380]}`);
+  assert.ok(n[200 * w + 90] < 160, `Bild: ${n[200 * w + 90]}`);
+});
+
+test('Schräglage eines Fotos wird gemessen', () => {
+  const w = 800, h = 1000, g = new Uint8Array(w * h).fill(255);
+  const t = Math.tan((2 * Math.PI) / 180);
+  for (let r = 100; r < 900; r += 40) for (let x = 80; x < 720; x++) for (let d = 0; d < 3; d++) g[(Math.round(r + x * t) + d) * w + x] = 30;
+  const a = estimateSkew(binarize(g, w, h, 200), w, h);
+  assert.ok(Math.abs(a - 2) < 0.2, `Winkel ${a}`);
+});
+
+test('Blatt im Foto: Ecken finden, Entzerrung bildet Ecken aufeinander ab', () => {
+  const w = 600, h = 800, g = new Uint8Array(w * h).fill(90);
+  const q = [[80, 60], [520, 90], [540, 740], [60, 720]];
+  const inside = (x, y) => q.every(([ax, ay], i) => {
+    const [bx, by] = q[(i + 1) % 4];
+    return (bx - ax) * (y - ay) - (by - ay) * (x - ax) > 0;
+  });
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (inside(x, y)) g[y * w + x] = 235;
+  const f = findSheetQuad(g, w, h);
+  assert.ok(f, 'Blatt gefunden');
+  f.forEach(([x, y], i) => assert.ok(Math.hypot(x - q[i][0], y - q[i][1]) < 2, `Ecke ${i}: ${x},${y}`));
+  const H = homography([[0, 0], [1, 0], [1, 1], [0, 1]], q);
+  const map = (x, y) => {
+    const z = H[6] * x + H[7] * y + 1;
+    return [(H[0] * x + H[1] * y + H[2]) / z, (H[3] * x + H[4] * y + H[5]) / z];
+  };
+  const [u, v] = map(1, 1);
+  assert.ok(Math.abs(u - 540) < 1e-6 && Math.abs(v - 740) < 1e-6);
+  assert.equal(findSheetQuad(new Uint8Array(w * h).fill(235), w, h), null, 'ohne sichtbaren Rand: nichts entzerren');
+});
+
+test('Aufgabennummern: Folge ab 4, 1.1-Stil, Nummernspalte, Liste in der Frage', () => {
+  const page = (items) => [{ wPt: 595, lines: groupLines(items) }];
+  assert.deepEqual(detectAnchors(page([item('4. Ökosystem?', 60, 100), item('5. Produzent?', 60, 200), item('6. Kette?', 60, 300)])).map((a) => a.id), ['4', '5', '6']);
+  assert.deepEqual(detectAnchors(page([item('1.1 Bruch?', 60, 100), item('1.2 Zähler?', 60, 200), item('2.1 Kürze', 60, 300)])).map((a) => a.id), ['1.1', '1.2', '2.1']);
+  assert.deepEqual(detectAnchors(page([item('1', 60, 100, 6), item('Was bedeutet Demokratie?', 90, 100), item('2', 60, 200, 6), item('Zwei Grundrechte', 90, 200)])).map((a) => a.id), ['1', '2']);
+  const inner = detectAnchors(page([item('1. Was war das?', 60, 100), item('2. Ordne zu:', 60, 200), item('1. Adel', 84, 220), item('2. Klerus', 84, 235), item('3. Bauern', 84, 250), item('3. Welcher Stand?', 60, 300)]));
+  assert.deepEqual(inner.map((a) => a.id), ['1', '2', '3']);
+  assert.equal(inner[2].line, 5, 'die echte Aufgabe 3, nicht der Listenpunkt');
+});
+
+test('Antworttext: Emoji-Nummern, wiederholte Frage, Schlusssatz, Teilantworten in einer Zeile', () => {
+  const raw = 'Klar! 😊\n\n1️⃣ Was ist ein Thermometer?\nEin Thermometer misst die Temperatur.\n\n2️⃣ a) Rom b) Paris\n\nIch hoffe, das hilft!';
+  const a = parseAnswers(raw, { known: new Set(['1', '2', '2a', '2b']) });
+  assert.deepEqual(a.filter((x) => x.id !== '0').map((x) => x.id), ['1', '2a', '2b']);
+  assert.equal(dropQuestion(a.find((x) => x.id === '1').text, 'Was ist ein Thermometer?'), 'Ein Thermometer misst die Temperatur.');
+  assert.equal(a.find((x) => x.id === '2b').text, 'Paris');
+  assert.equal(dropQuestion('Was misst ein Barometer? – Ein Barometer misst den Luftdruck.', 'Was misst ein Barometer?'), 'Ein Barometer misst den Luftdruck.');
+});
+
+test('Lückentext: Liste, Fettdruck, ganze Sätze, Kommaliste', () => {
+  const blanks = [{ left: 'Die Revolution begann im Jahr', right: '.' }, { left: 'Die Bürger stürmten die', right: 'in Paris.' }];
+  assert.deepEqual(splitCloze('- 1789\n- Bastille', '- 1789\n- Bastille', blanks).items, ['1789', 'Bastille']);
+  assert.deepEqual(splitCloze('Im Jahr **1789** stürmten sie die **Bastille**.', 'Im Jahr 1789 stürmten sie die Bastille.', blanks).items, ['1789', 'Bastille']);
+  const t = 'Die Revolution begann im Jahr 1789. Die Bürger stürmten die Bastille in Paris.';
+  assert.deepEqual(splitCloze(t, t, blanks).items, ['1789', 'Bastille']);
+  assert.deepEqual(splitCloze('1789, Bastille', '1789, Bastille', blanks).items, ['1789', 'Bastille']);
+});
+
+test('Ankreuzen: Beschriftung oder Buchstabe', () => {
+  const checks = [{ label: 'a) Mailand' }, { label: 'b) Rom' }, { label: 'c) Neapel' }];
+  assert.deepEqual(pickChecks('b) Rom', checks).map((c) => c.label), ['b) Rom']);
+  assert.deepEqual(pickChecks('b', checks).map((c) => c.label), ['b) Rom']);
+  const fahrrad = [{ label: 'Klingel' }, { label: 'Radio' }, { label: 'Licht vorne und hinten' }];
+  assert.deepEqual(pickChecks('Klingel, Licht vorne und hinten', fahrrad).map((c) => c.label), ['Klingel', 'Licht vorne und hinten']);
+});
+
+test('Tabelle: Markdown-Tabelle und „Hund – dog“ füllen die leeren Zellen der passenden Zeile', () => {
+  const cell = (x0, text = '') => ({ x0, x1: x0 + 100, y0: 0, y1: 20, empty: !text, text });
+  const table = [{ cells: [cell(0, 'Tier'), cell(100, 'Klasse')] }, { cells: [cell(0, 'Frosch'), cell(100)] }, { cells: [cell(0, 'Forelle'), cell(100)] }];
+  const md = fillTable('| Tier | Klasse |\n|---|---|\n| Forelle | Fisch |\n| Frosch | Amphibie |', table);
+  assert.deepEqual(md.map((f) => f.value), ['Amphibie', 'Fisch']);
+  const vocab = [{ cells: [cell(0, 'der Hund'), cell(100)] }, { cells: [cell(0, 'die Katze'), cell(100)] }];
+  assert.deepEqual(fillTable('- die Katze – the cat\n- der Hund – the dog', vocab).map((f) => f.value), ['the dog', 'the cat']);
+});
+
+// ---- ganze Seite: Text + Seitenbild
+function sheetOf(c, items) {
+  const page = { wPt: c.wPt, hPt: c.hPt, lines: groupLines(items), scan: scanOf(c) };
+  page.rules = page.scan.hsegs.map((s) => s.y);
+  return { pages: [page] };
+}
+const base = { font: makeFont(), size: 1, messiness: 0.2, slant: 0, letterSpacing: 1, wordSpacing: 1, seed: 3, cursive: false, stripMd: true };
+
+test('„Antwort: ____“: die Antwort steht auf der Linie, rechts neben dem Wort', () => {
+  const c = canvas();
+  text(c, 60, 300, 100, 111);
+  text(c, 60, 105, 150, 161);
+  hline(c, 112, 540, 161, { v: 110 });
+  text(c, 60, 300, 260, 271);
+  const sh = sheetOf(c, [item('1. Lisa kauft drei Hefte.', 60, 100, 240), item('Antwort:', 60, 150, 45), item('2. Nächste Aufgabe.', 60, 260, 240)]);
+  const an = analyzeSheet(sh);
+  const r = an.regions[0].find((x) => x.id === '1');
+  assert.equal(r.kind, 'lines');
+  assert.ok(Math.abs(r.slots[0].x0 - 112) < 4 && Math.abs(r.slots[0].y - 161.5) < 2, JSON.stringify(r.slots));
+  const res = fillSheet(sh, an, '1. Sie bezahlt 3,60 Euro.', base);
+  const lay = res.layouts.get('1');
+  const baseY = lay.rows[0].y * PT_MM;
+  assert.ok(baseY < 161.5 && baseY > 157, `Grundlinie ${baseY} pt (Linie 161,5)`);
+  assert.ok(lay.bb.x0 * PT_MM > 108, 'beginnt rechts von „Antwort:“');
+});
+
+test('Lückentext im Satz: jede Lücke bekommt ihr Wort', () => {
+  const c = canvas();
+  text(c, 60, 300, 100, 111);
+  text(c, 60, 200, 150, 161);
+  hline(c, 205, 290, 160, { v: 60 });
+  text(c, 292, 295, 158, 161);
+  const sh = sheetOf(c, [item('1. Ergänze den Satz.', 60, 100, 240), item('Die Hauptstadt ist', 60, 150, 140), item('.', 292, 150, 3)]);
+  const an = analyzeSheet(sh);
+  const r = an.regions[0][0];
+  assert.equal(r.kind, 'cloze');
+  assert.equal(r.blanks.length, 1);
+  const lay = fillSheet(sh, an, '1. Paris', base).layouts.get('1');
+  assert.equal(lay.pieces[0].text, 'Paris');
+  assert.ok(lay.bb.x0 * PT_MM > 205 && lay.bb.x1 * PT_MM < 295, 'Wort steht in der Lücke');
+});
+
+test('Freier Platz neben einem Bild: nicht über das Bild schreiben', () => {
+  const c = canvas();
+  text(c, 60, 300, 100, 111);
+  for (let y = 120 * K; y < 250 * K; y++) for (let x = 350 * K; x < 540 * K; x++) c.g[y * c.w + x] = 150; // Bild rechts
+  text(c, 60, 300, 300, 311);
+  const sh = sheetOf(c, [item('1. Welche Tiere leben im Wald?', 60, 100, 240), item('2. Nächste Aufgabe.', 60, 300, 240)]);
+  const an = analyzeSheet(sh);
+  const lay = fillSheet(sh, an, '1. Im Wald leben Rehe, Füchse, Wildschweine, Eichhörnchen und viele Vögel, außerdem Igel und Dachse.', base).layouts.get('1');
+  assert.ok(lay.bb.x1 * PT_MM < 350, `rechter Rand ${lay.bb.x1 * PT_MM} pt`);
+  assert.ok(lay.bb.y0 * PT_MM > 111, 'unter der Frage');
+});
+
+test('Ohne Aufgabennummern: Antworten der Reihe nach in die Linienblöcke', () => {
+  const c = canvas();
+  text(c, 60, 300, 100, 111);
+  for (const y of [140, 165]) hline(c, 60, 540, y);
+  text(c, 60, 300, 200, 211);
+  for (const y of [240, 265]) hline(c, 60, 540, y);
+  const sh = sheetOf(c, [item('• Welche Grundfarben gibt es?', 60, 100, 240), item('• Was entsteht aus Blau und Gelb?', 60, 200, 240)]);
+  const an = analyzeSheet(sh);
+  assert.equal(an.anchors.length, 0);
+  assert.equal(an.blocks.length, 2);
+  const res = fillSheet(sh, an, '1. Rot, Gelb und Blau.\n2. Grün.', base);
+  assert.equal(res.layouts.get('1').text, 'Rot, Gelb und Blau.');
+  assert.equal(res.layouts.get('2').text, 'Grün.');
+  assert.ok(res.layouts.get('2').rows[0].y * PT_MM > 230, 'zweite Antwort im zweiten Block');
+});
+
+test('Schrift auf Linien: Großbuchstaben passen zwischen die Linien', () => {
+  const region = { id: '1', kind: 'lines', slots: [{ x0: 60, x1: 540, y: 140 }, { x0: 60, x1: 540, y: 160 }], pitch: 20, room: 20, x: 60, right: 540, y0: 120, y1: 165, zone: { y0: 100, y1: 200 } };
+  const lay = layoutAnswer(region, 'Ein langer Satz, der hoffentlich auf zwei Linien verteilt wird, weil er so lang ist und noch weiter geht.', { ...base, fsPt: 11.5, pageHmm: 297, pageWmm: 210 });
+  assert.ok(lay.cap <= 0.56 * (20 / PT_MM) + 1e-9, `cap ${lay.cap}`);
+  assert.ok(lay.rows.every((r, i) => Math.abs(r.y * PT_MM - [140, 160][i]) < 2), JSON.stringify(lay.rows));
+});

@@ -171,7 +171,7 @@ function drawPage(canvas, pi, pxPerMm, { overlay = true, withBg = true } = {}) {
   if (overlay && $('ws-debug').checked) drawFields(ctx, pi, pxPerMm);
 }
 
-// „Erkannte Aufgaben und Platz anzeigen“: Feld je Aufgabe, Linien/Lücken grün, Kästchen und Zellen blau
+// „Erkannte Aufgaben und Felder anzeigen“: Feld je Aufgabe, Linien/Lücken grün, Kästchen und Zellen blau
 const KIND_LABEL = { lines: 'Linien', cloze: 'Lücken', checks: 'Ankreuzen', cells: 'Tabelle', box: 'Kasten', free: 'freier Platz', cell: 'Zelle' };
 function drawFields(ctx, pi, pxPerMm) {
   const k = pxPerMm / PT_MM;
@@ -190,12 +190,12 @@ function drawFields(ctx, pi, pxPerMm) {
     ctx.fillRect(r.x * k, r.y0 * k, (r.right - r.x) * k, Math.max(2, (r.y1 - r.y0) * k));
     ctx.strokeRect(r.x * k, r.y0 * k, (r.right - r.x) * k, Math.max(2, (r.y1 - r.y0) * k));
     ctx.setLineDash([]);
-    // Etikett oben rechts im Feld (verdeckt den Fragetext nicht)
+    // Etikett unten rechts im Feld (verdeckt weder Frage noch Antwort)
     const fs = Math.max(10, 2.6 * pxPerMm);
     ctx.font = `${fs}px system-ui`;
     const label = r.id === '0' ? 'Text' : `${r.id}${KIND_LABEL[r.kind] ? ` · ${KIND_LABEL[r.kind]}` : ''}`;
     const tw = ctx.measureText(label).width;
-    const lx = r.right * k - tw - 8, ly = r.y0 * k + 3;
+    const lx = r.right * k - tw - 8, ly = Math.max(r.y0 * k + 3, r.y1 * k - fs - 9);
     ctx.fillStyle = 'rgba(255,255,255,.85)';
     ctx.fillRect(lx - 4, ly, tw + 8, fs + 6);
     ctx.fillStyle = 'rgba(43,74,203,.95)';

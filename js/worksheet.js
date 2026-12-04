@@ -742,12 +742,15 @@ export function parseAnswers(raw, { known = null } = {}) {
   // Teilantworten in einer Zeile: „3. a) Anwalt b) Rechte“
   const res = [];
   for (const b of blocks) {
-    const subs = known ? [...known].filter((k) => k.startsWith(b.id) && /^[a-z]$/.test(k.slice(b.id.length))) : [];
+    // (auch wenn der Block schon eine Teilaufgabe ist: „2. a) Rom b) Paris“ → 2a, 2b)
+    const mainId = /^\d+[a-z]$/.test(b.id) ? b.id.slice(0, -1) : b.id;
+    const subs = known ? [...known].filter((k) => k.startsWith(mainId) && /^[a-z]$/.test(k.slice(mainId.length))) : [];
     const parts = subs.length ? b.text.split(/(?:^|\s)(?=\(?[a-z]\)\s)/) : null;
-    if (parts && parts.length > 1 && parts.filter((p) => /^\(?[a-z]\)\s/.test(p)).length >= 2) {
+    const marked = parts ? parts.filter((p) => { const mm = p.match(/^\(?([a-z])\)\s/); return mm && known.has(`${mainId}${mm[1]}`); }).length : 0;
+    if (parts && parts.length > 1 && marked >= (b.id === mainId ? 2 : 1)) {
       for (const p of parts) {
         const mm = p.match(/^\(?([a-z])\)\s*/);
-        if (mm && known.has(`${b.id}${mm[1]}`)) res.push({ id: `${b.id}${mm[1]}`, text: tidy(p.slice(mm[0].length)), raw: p });
+        if (mm && known.has(`${mainId}${mm[1]}`)) res.push({ id: `${mainId}${mm[1]}`, text: tidy(p.slice(mm[0].length)), raw: p });
         else if (p.trim()) res.push({ id: b.id, text: tidy(p), raw: p });
       }
     } else res.push(b);
