@@ -376,7 +376,30 @@ export function scanPage(gray, w, h, ptPerPx, { threshold = 228, occThreshold = 
     const oy = Math.min(oh - 1, Math.floor(y * ptPerPx)) * ow;
     for (let x = 0; x < w; x++) if (ctx[y * w + x] && mask[y * w + x]) dark[oy + Math.min(ow - 1, Math.floor(x * ptPerPx))] = 1;
   }
-  return { hsegs, vsegs, cells, occ: { w: ow, h: oh, data }, dark: { w: ow, h: oh, data: dark } };
+  return { hsegs: mergeSegs(hsegs), vsegs, cells, occ: { w: ow, h: oh, data }, dark: { w: ow, h: oh, data: dark } };
+}
+
+/**
+ * Unscharfe Linien (Fotos) zerfallen manchmal in mehrere fast deckungsgleiche Teilstriche, gestrichelte
+ * in Stücke: was auf gleicher Höhe liegt und sich überlappt oder fortsetzt, ist eine Linie.
+ */
+export function mergeSegs(segs) {
+  const out = [];
+  for (const s of [...segs].sort((a, b) => a.x0 - b.x0)) {
+    const m = out.find((o) => Math.abs(o.y - s.y) < Math.max(2.5, (o.thick + s.thick) / 2) && s.x0 <= o.x1 + 4 && s.x1 >= o.x0 - 4);
+    if (!m) {
+      out.push({ ...s });
+      continue;
+    }
+    const lm = m.x1 - m.x0, ls = s.x1 - s.x0;
+    m.y = (m.y * lm + s.y * ls) / (lm + ls);
+    m.x0 = Math.min(m.x0, s.x0);
+    m.x1 = Math.max(m.x1, s.x1);
+    m.thick = Math.max(m.thick, s.thick);
+    m.above = Math.min(m.above, s.above);
+    m.below = Math.min(m.below, s.below);
+  }
+  return out.sort((a, b) => a.y - b.y || a.x0 - b.x0);
 }
 
 /**
@@ -431,4 +454,163 @@ export function freeRightOf(occ, x0, x1, y) {
   const X0 = clamp(Math.floor(x0), 0, occ.w), X1 = clamp(Math.ceil(x1), 0, occ.w);
   for (let x = X0; x < X1; x++) if (occ.data[Y * occ.w + x]) return x;
   return x1;
+}
+
+// ------------------------------------------------------------------ Blatt im Foto finden und entzerren
+/**
+ * Findet die vier Ecken des Blattes in einem Foto: Das Blatt ist heller als der Untergrund und seine Kanten
+ * sind zu sehen. Jede Kante wird aus vielen Kantenpunkten als Gerade bestimmt (robust gegen Text am Rand).
+ * @returns [[x,y] oben links, oben rechts, unten rechts, unten links] (Pixel) oder null
+ */
+export function findSheetQuad(gray, w, h) {
+  const at = (x, y) => gray[y * w + x];
+  const center = [];
+  for (let y = Math.floor(h * 0.3); y < h * 0.7; y += 4) for (let x = Math.floor(w * 0.3); x < w * 0.7; x += 4) center.push(at(x, y));
+  center.sort((a, b) => a - b);
+  const paper = center[Math.floor(center.length * 0.9)];
+  if (!paper || paper < 70) return null;
+  const R = Math.max(2, Math.round(w / 300)); // halbe Breite des Helligkeitssprungs
+  const L = Math.max(8, Math.round(w / 45)); // Strecke dahinter, die hell bleiben muss
+  const minStep = Math.max(20, paper * 0.18);
+  // Kante in einem Profil (von außen nach innen): bis dorthin alles deutlich dunkler, dahinter hell
+  const edgeIn = (p) => {
+    const n = p.length;
+    const pre = new Float64Array(n + 1);
+    for (let i = 0; i < n; i++) pre[i + 1] = pre[i] + p[i];
+    const mean = (a, b) => (pre[Math.min(n, b)] - pre[Math.max(0, a)]) / Math.max(1, Math.min(n, b) - Math.max(0, a));
+    const limit = Math.floor(n * 0.42);
+    for (let i = R + 2; i < limit; i++) {
+      const inside = mean(i + R, i + R + L);
+      if (inside < 0.55 * paper) continue;
+      const outside = mean(i - R - L, i - R);
+      if (inside - outside < minStep || outside > 0.82 * inside) continue;
+      if (mean(0, i - R) > 0.85 * inside) continue; // auch ganz außen kein Papier
+      let best = i, g = -1;
+      for (let j = Math.max(1, i - R); j < Math.min(n - 1, i + R + L); j++) {
+        const d = p[j + 1] - p[j - 1];
+        if (d > g) (g = d), (best = j);
+      }
+      return best;
+    }
+    return -1;
+  };
+  const rowProfile = (y, rev) => {
+    const p = new Float32Array(w);
+    for (let x = 0; x < w; x++) {
+      let s = 0;
+      for (let d = -2; d <= 2; d++) s += at(rev ? w - 1 - x : x, clamp(y + d, 0, h - 1));
+      p[x] = s / 5;
+    }
+    return p;
+  };
+  const colProfile = (x, rev) => {
+    const p = new Float32Array(h);
+    for (let y = 0; y < h; y++) {
+      let s = 0;
+      for (let d = -2; d <= 2; d++) s += at(clamp(x + d, 0, w - 1), rev ? h - 1 - y : y);
+      p[y] = s / 5;
+    }
+    return p;
+  };
+  const side = (vertical, rev) => {
+    const pts = [];
+    const n = vertical ? h : w, step = Math.max(3, Math.round(n / 150));
+    for (let t = Math.floor(n * 0.12); t < n * 0.88; t += step) {
+      const e = edgeIn(vertical ? rowProfile(t, rev) : colProfile(t, rev));
+      if (e < 0) continue;
+      const pos = rev ? (vertical ? w : h) - 1 - e : e;
+      pts.push([t, pos]); // Kante als pos = a*t + b
+    }
+    if (pts.length < 0.25 * ((n * 0.76) / step)) return null;
+    // robuste Gerade: wiederholt anpassen und Ausreißer weglassen
+    let use = pts;
+    let a = 0, b = 0;
+    for (let it = 0; it < 4; it++) {
+      const m = use.length;
+      if (m < 6) return null;
+      let st = 0, sp = 0, stt = 0, stp = 0;
+      for (const [t, p] of use) (st += t), (sp += p), (stt += t * t), (stp += t * p);
+      const den = m * stt - st * st;
+      a = den ? (m * stp - st * sp) / den : 0;
+      b = (sp - a * st) / m;
+      const res = use.map(([t, p]) => Math.abs(p - (a * t + b)));
+      const lim = Math.max(1.5, [...res].sort((x, y) => x - y)[Math.floor(m * 0.6)] * 2.5);
+      use = use.filter((_, i) => res[i] <= lim);
+    }
+    if (use.length < 0.6 * pts.length || Math.abs(a) > 0.36) return null;
+    return { a, b };
+  };
+  const left = side(true, false), right = side(true, true), top = side(false, false), bottom = side(false, true);
+  if (!left || !right || !top || !bottom) return null;
+  // Schnittpunkte: senkrechte Kante x = a*y + b, waagerechte y = a*x + b
+  const cross = (v, hz) => {
+    const y = (hz.a * v.b + hz.b) / (1 - hz.a * v.a);
+    return [v.a * y + v.b, y];
+  };
+  const q = [cross(left, top), cross(right, top), cross(right, bottom), cross(left, bottom)];
+  // Plausibel? Ecken im Bild, Fläche groß genug, Winkel fast rechtwinklig, Gegenseiten ähnlich lang
+  if (q.some(([x, y]) => x < -0.03 * w || x > 1.03 * w || y < -0.03 * h || y > 1.03 * h)) return null;
+  const len = (p, r) => Math.hypot(r[0] - p[0], r[1] - p[1]);
+  const area = Math.abs(q.reduce((s, p, i) => s + p[0] * q[(i + 1) % 4][1] - q[(i + 1) % 4][0] * p[1], 0)) / 2;
+  if (area < 0.3 * w * h) return null;
+  const [t1, b1, l1, r1] = [len(q[0], q[1]), len(q[3], q[2]), len(q[0], q[3]), len(q[1], q[2])];
+  if (Math.min(t1, b1) / Math.max(t1, b1) < 0.75 || Math.min(l1, r1) / Math.max(l1, r1) < 0.75) return null;
+  for (let i = 0; i < 4; i++) {
+    const p = q[(i + 3) % 4], c = q[i], nx = q[(i + 1) % 4];
+    const v1 = [p[0] - c[0], p[1] - c[1]], v2 = [nx[0] - c[0], nx[1] - c[1]];
+    const cos = (v1[0] * v2[0] + v1[1] * v2[1]) / (Math.hypot(...v1) * Math.hypot(...v2));
+    if (Math.abs(cos) > 0.34) return null; // mehr als ~20° von rechtwinklig
+  }
+  return q;
+}
+
+/** Projektive Abbildung: Matrix H (3×3, h8 = 1), die Punkte `from` auf `to` abbildet (je 4 Punkte). */
+export function homography(from, to) {
+  const A = [], B = [];
+  for (let i = 0; i < 4; i++) {
+    const [x, y] = from[i], [u, v] = to[i];
+    A.push([x, y, 1, 0, 0, 0, -x * u, -y * u]);
+    B.push(u);
+    A.push([0, 0, 0, x, y, 1, -x * v, -y * v]);
+    B.push(v);
+  }
+  // Gauß mit Spaltenpivot
+  for (let c = 0; c < 8; c++) {
+    let piv = c;
+    for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[piv][c])) piv = r;
+    [A[c], A[piv]] = [A[piv], A[c]];
+    [B[c], B[piv]] = [B[piv], B[c]];
+    if (Math.abs(A[c][c]) < 1e-12) return null;
+    for (let r = 0; r < 8; r++) {
+      if (r === c) continue;
+      const f = A[r][c] / A[c][c];
+      for (let k = c; k < 8; k++) A[r][k] -= f * A[c][k];
+      B[r] -= f * B[c];
+    }
+  }
+  return [...B.map((b, i) => b / A[i][i]), 1];
+}
+
+/**
+ * Bild entzerren: das Viereck `quad` (oben links, oben rechts, unten rechts, unten links) aus src (RGBA)
+ * wird zu einem Rechteck dw×dh. Bilinear abgetastet.
+ */
+export function warpPerspective(src, sw, sh, quad, dw, dh) {
+  const H = homography([[0, 0], [dw - 1, 0], [dw - 1, dh - 1], [0, dh - 1]], quad);
+  const out = new Uint8ClampedArray(dw * dh * 4);
+  if (!H) return out;
+  for (let y = 0; y < dh; y++) {
+    for (let x = 0; x < dw; x++) {
+      const z = H[6] * x + H[7] * y + 1;
+      const u = (H[0] * x + H[1] * y + H[2]) / z, v = (H[3] * x + H[4] * y + H[5]) / z;
+      const x0 = Math.floor(u), y0 = Math.floor(v), tx = u - x0, ty = v - y0;
+      const o = (y * dw + x) * 4;
+      const X0 = clamp(x0, 0, sw - 1), X1 = clamp(x0 + 1, 0, sw - 1), Y0 = clamp(y0, 0, sh - 1), Y1 = clamp(y0 + 1, 0, sh - 1);
+      const i00 = (Y0 * sw + X0) * 4, i10 = (Y0 * sw + X1) * 4, i01 = (Y1 * sw + X0) * 4, i11 = (Y1 * sw + X1) * 4;
+      for (let c = 0; c < 4; c++) {
+        out[o + c] = (src[i00 + c] * (1 - tx) + src[i10 + c] * tx) * (1 - ty) + (src[i01 + c] * (1 - tx) + src[i11 + c] * tx) * ty;
+      }
+    }
+  }
+  return out;
 }

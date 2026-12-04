@@ -396,13 +396,28 @@ function roomAbove(page, x0, x1, y, max = 40) {
   return Math.max(4, room);
 }
 
+const POINTS = /^\s*\/\s*\d+([.,]\d)?\s*(p\b|p\.|pkt|punkte|be\b|vp\b)/i;
+
+// direkt unter der Linie eine gefüllte Fläche (Bild, Farbfläche)? → keine Schreiblinie
+function filledBelow(page, s) {
+  const occ = page.scan && page.scan.occ;
+  if (!occ) return false;
+  const x0 = s.x0 + 2, x1 = s.x1 - 2, y0 = s.y + 2.5, y1 = s.y + 8;
+  const area = Math.max(1, (Math.ceil(x1) - Math.floor(x0)) * (Math.ceil(y1) - Math.floor(y0)));
+  return occCount(occ, x0, y0, x1, y1) > 0.6 * area;
+}
+
 /** Ganze Seite vorbereiten: Linien, Kästen, Ankreuzkästchen */
 function pageFields(page) {
   if (page._fields) return page._fields;
   const lines = page.lines;
   const contentW = (page.wPt || 595) * 0.7;
-  // Schreiblinie = über ihr ist Platz zum Schreiben (sonst: Rand eines Bildes, Tabellenstrich …)
-  const segs = writeSegments(page).map((s) => ({ ...s, ...classifySegment(s, lines, contentW) })).filter((s) => s.kind === 'blank' || s.src === 'text' || roomAbove(page, s.x0, s.x1, s.y, 12) >= 7);
+  // Schreiblinie = über ihr ist Platz zum Schreiben und unter ihr keine gefüllte Fläche (sonst: Oberkante
+  // eines Bildes, Tabellenstrich …); Punktefelder am Rand („___ / 3 P.“) sind keine Antwortfelder
+  const segs = writeSegments(page)
+    .map((s) => ({ ...s, ...classifySegment(s, lines, contentW) }))
+    .filter((s) => !(s.kind === 'blank' && (POINTS.test(s.right || '') || /(punkte|pkt\.?|p\.)\s*:?\s*$/i.test(s.left || ''))))
+    .filter((s) => s.src === 'text' || ((s.kind === 'blank' || roomAbove(page, s.x0, s.x1, s.y, 12) >= 7) && !filledBelow(page, s)));
   const cells = (page.scan ? page.scan.cells : []).map((c) => {
     const w = c.x1 - c.x0, h = c.y1 - c.y0;
     const inner = lines.filter((l) => l.x0 < c.x1 - 2 && l.x1 > c.x0 + 2 && (l.y0 + l.y1) / 2 > c.y0 + 1 && (l.y0 + l.y1) / 2 < c.y1 - 1);
@@ -554,7 +569,8 @@ export function computeRegions(page, anchors) {
       continue;
     }
     // f) freier Platz: zuerst direkt unter der Frage, sonst der nächste freie Bereich (nicht über Bilder/Text)
-    const rects = freeRects(page, F, x, right, qBottom, zone.y1);
+    let rects = freeRects(page, F, x, right, qBottom, zone.y1);
+    if (!rects.length && page.scan) rects = freeRects(page, F, x, right, qBottom, zone.y1, true);
     if (rects.length) {
       regions.push(region({ ...base, kind: 'free', rects }, rects));
       continue;
@@ -610,8 +626,9 @@ function tableOf(cells) {
  * Freie Rechtecke unter der Frage: Zeilen (je 1 pt), in denen ab x genug Platz frei ist.
  * Belegt ist, was im Seitenbild schon steht (Text, Bilder), und jede Textzeile.
  */
-function freeRects(page, F, x, right, top, bottom) {
-  const occ = page.scan && page.scan.occ;
+function freeRects(page, F, x, right, top, bottom, light = false) {
+  // light: helle Inhalte (blasses Raster, Hintergrundfarbe) zählen nicht – nur dunkler Text und Bilder
+  const occ = page.scan && (light ? page.scan.dark : page.scan.occ);
   const blocked = [...page.lines.map((l) => ({ x0: l.x0 - 2, x1: l.x1 + 2, y0: l.y0 - 1, y1: l.y1 + 1 })), ...F.cells.filter((c) => !c.empty || c.table).map((c) => ({ x0: c.x0 - 2, x1: c.x1 + 2, y0: c.y0 - 2, y1: c.y1 + 2 }))];
   const minW = Math.min(150, (right - x) * 0.45);
   const rowRight = (y) => {

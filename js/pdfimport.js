@@ -1,7 +1,7 @@
 // Arbeitsblatt laden: PDF (Text mit Position + Seitenbild über pdf.js) oder Foto/Bild (Texterkennung).
 // pdf.js wird erst bei Bedarf vom CDN geladen.
 import { groupLines, dropOcrNoise, PT_MM } from './worksheet.js';
-import { normalizeBackground, binarize, estimateSkew, scanPage, paperBlocks } from './ws-scan.js';
+import { normalizeBackground, binarize, estimateSkew, scanPage, paperBlocks, findSheetQuad, warpPerspective } from './ws-scan.js';
 import { prepareImage, recognizeCanvas } from './ocr.js';
 
 const PDFJS = '3.11.174';
@@ -111,6 +111,35 @@ function withoutLines(canvas, scan, wPt) {
   return out;
 }
 
+/**
+ * Foto: Blattkanten finden und das Blatt entzerren (Perspektive + Drehung, wie ein Dokumentenscanner).
+ * Sind keine Blattkanten zu sehen (Blatt füllt das Foto), bleibt das Foto, wie es ist → null.
+ */
+function unwarp(canvas, extra = []) {
+  const { g, W, H } = grayOf(canvas, 900);
+  const q = findSheetQuad(g, W, H);
+  if (!q) return null;
+  const k = canvas.width / W;
+  // ein paar Pixel nach innen: die Blattkante selbst soll nicht als Linie im Bild bleiben
+  const cx = q.reduce((a, p) => a + p[0], 0) / 4, cy = q.reduce((a, p) => a + p[1], 0) / 4;
+  const quad = q.map(([x, y]) => [(cx + (x - cx) * 0.992) * k, (cy + (y - cy) * 0.992) * k]);
+  const len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+  let dw = Math.max(len(quad[0], quad[1]), len(quad[3], quad[2]));
+  let dh = Math.max(len(quad[0], quad[3]), len(quad[1], quad[2]));
+  const lim = 2400 / Math.max(dw, dh);
+  if (lim < 1) (dw *= lim), (dh *= lim);
+  (dw = Math.round(dw)), (dh = Math.round(dh));
+  const warp = (c) => {
+    const d = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, c.width, c.height);
+    const out = document.createElement('canvas');
+    out.width = dw;
+    out.height = dh;
+    out.getContext('2d').putImageData(new ImageData(warpPerspective(d.data, c.width, c.height, quad, dw, dh), dw, dh), 0, 0);
+    return out;
+  };
+  return { canvas: warp(canvas), extra: extra.map(warp), quad };
+}
+
 /** Schiefes Foto/Scan gerade drehen. → { canvas, angle } (angle = gemessene Schräglage in Grad) */
 function straighten(canvas, extra = []) {
   const { g, W, H } = grayOf(canvas, 900);
@@ -196,11 +225,13 @@ async function loadPhoto(file, onProgress) {
   onProgress({ status: 'Foto wird vorbereitet', progress: 0 });
   const prep = await prepareImage(file, { maxSide: 2400, minSide: 1600 });
   // schräg fotografiert? Erst gerade drehen – dann liegen Zeilen und Linien waagerecht
-  const st = straighten(prep.color, [prep.canvas]);
+  onProgress({ status: 'Blatt wird entzerrt', progress: 0 });
+  const uw = unwarp(prep.color, [prep.canvas]);
+  const st = straighten(uw ? uw.canvas : prep.color, [uw ? uw.extra[0] : prep.canvas]);
   const color = st.canvas, ocrCanvas = st.extra[0];
   const wPt = 595; // das Foto wird als Seite in A4-Breite behandelt
-  const k = wPt / prep.width;
-  const hPt = prep.height * k;
+  const k = wPt / color.width;
+  const hPt = color.height * k;
   // erst Linien/Rahmen finden und für die Texterkennung wegradieren (Tesseract liest sonst Tabellen
   // schlecht und macht aus Schreiblinien „Wörter“)
   const scan = scanOf(color, wPt, true);
@@ -210,7 +241,7 @@ async function loadPhoto(file, onProgress) {
   return {
     name: file.name || 'Foto',
     kind: 'photo',
-    pages: [{ wPt, hPt, canvas: color, lines, scan, rules: scan.hsegs.map((s) => s.y), ocr: true, deskew: st.angle, map: st.angle ? { angle: st.angle, cx: mmW / 2, cy: hPt / PT_MM / 2 } : null }],
+    pages: [{ wPt, hPt, canvas: color, lines, scan, rules: scan.hsegs.map((s) => s.y), ocr: true, deskew: st.angle, unwarped: !!uw, map: uw || st.angle ? { quad: !!uw, angle: st.angle, cx: mmW / 2, cy: hPt / PT_MM / 2 } : null }],
   };
 }
 
