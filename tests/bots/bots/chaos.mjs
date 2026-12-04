@@ -32,7 +32,7 @@ async function mark(run) {
   return { n: run.downloads.length, m: run.mark() };
 }
 
-const LAX = new Set(['seitenpfad-fehlt.goodnotes']);
+const LAX = new Set();
 
 export default async function (run) {
   const page = () => run.page;

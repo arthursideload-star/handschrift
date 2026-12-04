@@ -398,6 +398,17 @@ function findPagePaper(eventsBytes, pageUuid) {
   return p && p.w > 10 && p.h > 10 ? p : null;
 }
 
+/** True if the first length-prefixed record fits into the data (empty is fine). */
+function looksDelimited(u8) {
+  if (!u8.length) return true;
+  try {
+    const [len, p] = readVarint(u8, 0);
+    return p + Number(len) <= u8.length;
+  } catch {
+    return false;
+  }
+}
+
 /** Read a .goodnotes notebook exported from the user's app and learn its structure. */
 export async function analyzeTemplate(buffer) {
   const entries = await readZip(buffer);
@@ -418,6 +429,12 @@ export async function analyzeTemplate(buffer) {
     .map((f) => ({ uuid: fieldStr(f, 1), path: fieldStr(f, 2) }))
     .filter((a) => a.uuid && a.path && byName.has(a.path));
   const page = pages[0];
+  if (!byName.has(page.path)) {
+    throw new Error('Die Datei ist unvollständig oder beschädigt: Die erste Seite (' + page.path + ') fehlt. Bitte die Notiz in GoodNotes noch einmal als „.goodnotes“ exportieren.');
+  }
+  if (!looksDelimited(byName.get('index.events.pb').data)) {
+    throw new Error('Die Datei ist beschädigt: index.events.pb lässt sich nicht lesen. Bitte die Notiz in GoodNotes noch einmal als „.goodnotes“ exportieren.');
+  }
   // Background PDF + size: prefer what the page's paper record says, otherwise the
   // first PDF attachment with a real MediaBox, otherwise A4.
   const paper = findPagePaper(byName.get('index.events.pb').data, page.uuid);
