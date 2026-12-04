@@ -662,6 +662,15 @@ function remapIds(entries) {
   });
 }
 
+const FOUNTAIN_MEAN = 0.925;
+
+/** German hint for the UI when the chosen pen cannot be reproduced in the GoodNotes export (else null). */
+export function goodnotesPenHint(pen) {
+  return pen && pen.type === 'fountain'
+    ? 'Der Füller wird in GoodNotes als Kugelschreiber-Strich exportiert (gleichmäßige Breite). Für den Füllereffekt nimm den PDF-Export.'
+    : null;
+}
+
 /**
  * @param tpl      result of analyzeTemplate
  * @param strokes  page strokes in mm (flat [x,y,p,...])
@@ -674,7 +683,9 @@ export function buildGoodnotes(tpl, strokes, pen, bgPdf, thumb, opts = {}) {
   // TPL width = full line diameter in GoodNotes units. Evidence: the user's own ballpoint sample
   // stores 3.118 = 0.600 mm × (132/25.4) exactly (and kaih1825/parser-for-goodnotes also treats it as
   // diameter: radius = width / 2). Same mm value as preview (render.js) and PDF (pdf.js).
-  const widthGN = pen.width * scale;
+  // GoodNotes fountain strokes use a different (undocumented) TPL layout than the classic ballpoint
+  // one, so "Füller" is exported as a ballpoint stroke of the mean fountain width (width * (0.35+1.15*0.5)).
+  const widthGN = (pen.type === 'fountain' ? pen.width * FOUNTAIN_MEAN : pen.width) * scale;
   const rgbOf = (hex) => hexToRgb(hex).map((c) => c / 255);
   const penRgb = rgbOf(pen.color);
   const tool = tpl.sample ? tpl.sample.tool : 2;

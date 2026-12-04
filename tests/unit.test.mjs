@@ -248,3 +248,36 @@ test('templates with other page sizes keep their size', async () => {
   assert.equal(tpl.paperGeo.kind, 'dots');
   assert.ok(tpl.sample, 'sample stroke found');
 });
+
+test('kindFromText: "Unliniert" ist leer, nicht liniert', () => {
+  assert.equal(kindFromText('Unliniert.goodnotes'), 'leer');
+  assert.equal(kindFromText('unkariert'), 'leer');
+  assert.equal(kindFromText('Blanko'), 'leer');
+  assert.equal(kindFromText('Liniert'), 'liniert');
+});
+
+test('detectPaperFromPdf beachtet /Rotate 180', async () => {
+  const src = new TextDecoder('latin1').decode(foreignPaperPdf('lines', { step: 8, top: 32 }));
+  const rot = src.replace('/Type /Page /Parent 2 0 R', '/Type /Page /Parent 2 0 R /Rotate 180');
+  assert.notEqual(rot, src);
+  const g = await detectPaperFromPdf(new TextEncoder().encode(rot), { w: 210, h: 297 });
+  assert.equal(g.kind, 'lines');
+  assert.ok(g.top < 20, 'Linien liegen auf dem Kopf: top ' + g.top);
+});
+
+test('readZip: Nicht-ZIP gibt eine verständliche Meldung', async () => {
+  await assert.rejects(readZip(new TextEncoder().encode('hallo welt, kein zip').buffer), /keine GoodNotes-Datei/);
+});
+
+test('goodnotesPenHint: nur beim Füller', async () => {
+  const { goodnotesPenHint } = await import('../js/goodnotes.js');
+  assert.match(goodnotesPenHint({ type: 'fountain' }), /Füller/);
+  assert.equal(goodnotesPenHint({ type: 'ballpoint' }), null);
+});
+
+test('Editor: ein einzelner Tipp ist zu klein, Punkt-Zeichen sind erlaubt', async () => {
+  const { bigEnough } = await import('../js/editor.js');
+  assert.equal(bigEnough([[0.5, -0.5, 0.5]], 'a'), false);
+  assert.equal(bigEnough([[0.5, -0.5, 0.5]], '.'), true);
+  assert.equal(bigEnough([[0.2, -0.9, 0.5, 0.4, 0, 0.5]], 'a'), true);
+});

@@ -36,10 +36,11 @@ export function kindFromText(text) {
   const t = String(text || '').toLowerCase();
   if (!t) return '';
   if (/cornell/.test(t)) return 'cornell';
+  if (/unlinier|unkarier|unkaria|ohne\s+lini/.test(t)) return 'leer';
   if (/punkt|dot(s|ted)?\b|bullet/.test(t)) return 'gepunktet';
   if (/karier|kästchen|kaestchen|karo|grid|squared|square|mathe/.test(t)) return 'kariert';
   if (/linie|lineatur|lined|ruled|college|narrow|zeilen/.test(t)) return 'liniert';
-  if (/\bleer|blank|blanko|plain|empty|unliniert/.test(t)) return 'leer';
+  if (/\bleer|blank|blanko|plain|empty|unlinier|unkarier/.test(t)) return 'leer';
   return '';
 }
 
