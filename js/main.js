@@ -1,12 +1,12 @@
 import * as store from './store.js';
 import { normalizeText, ALL_CHARS } from './charset.js';
-import { PAPERS, PAPER_COLORS, PAGE_SIZES, LEGACY_PAPERS, DEFAULT_MARGIN, paperGeometry, paperOps } from './paper.js';
+import { PAPERS, PAPER_COLORS, PAGE_SIZES, LEGACY_PAPERS, DEFAULT_MARGIN, paperGeometry, paperOps, effectiveLineSpacing } from './paper.js';
 import { layoutText } from './layout.js';
 import { parseTimeline, parseMindmap, parseTable, layoutTimeline, layoutMindmap, layoutTable } from './diagrams.js';
 import { renderPage, drawStrokes } from './render.js';
 import { bbox } from './geom.js';
 import { buildPdf, pageContent, PT_PER_MM } from './pdf.js';
-import { analyzeTemplate, buildGoodnotes, diagnosticFiles } from './goodnotes.js';
+import { analyzeTemplate, buildGoodnotes, diagnosticFiles, goodnotesPenHint } from './goodnotes.js';
 import { describeGeo } from './gn-paper.js';
 import {
   TEMPLATE_KINDS, TEMPLATE_LIMIT_BYTES, normalizeStored, toStored, totalBytes, detectKind, suggestName, pickTemplate, fixDefault,
@@ -427,7 +427,7 @@ function buildSettingsUi() {
     ['set-slant', 'slant', (v) => `${v}°`],
     ['set-letter', 'letterSpacing', (v) => `${v} %`],
     ['set-word', 'wordSpacing', (v) => `${v} %`],
-    ['set-line', 'lineSpacing', (v) => (v ? `${String(v).replace('.', ',')} mm` : 'Auto')],
+    ['set-line', 'lineSpacing', (v) => (v ? `${String(effectiveLineSpacing(state.settings.paper, v)).replace('.', ',')} mm` : 'Auto')],
     ['set-margin', 'margin', (v) => `${v} mm`],
   ];
   for (const [id, key, fmt] of ranges) {
@@ -653,7 +653,7 @@ function scheduleCount(res) {
     if (state.result !== res) return;
     res.totalPages = full.pages.length;
     res.missing = full.missing;
-    $('page-info').textContent = pagesInfo(res);
+    $('page-info').textContent = [pagesInfo(res), ...(res.notes || [])].join(' · ');
     showMissing($('missing'), res);
   }, 500);
 }
@@ -662,7 +662,7 @@ function renderWrite() {
   const res = compute(false, true);
   state.result = res;
   showPages($('pages'), res);
-  $('page-info').textContent = pagesInfo(res);
+  $('page-info').textContent = [pagesInfo(res), ...(res.notes || [])].join(' · ');
   showMissing($('missing'), res);
   scheduleCount(res);
 }
@@ -920,6 +920,8 @@ async function exportGoodnotes(computeFn, name) {
   if (!res.template) throw userError('Keine passende GoodNotes-Vorlage gefunden.');
   if (!confirmExport(res, true)) return;
   const tpl = res.template.tpl;
+  const penHint = goodnotesPenHint(res.pen);
+  if (penHint) toast(penHint);
   const files = [];
   const progress = makeProgress('GoodNotes:', res.pages.length);
   for (let i = 0; i < res.pages.length; i++) {

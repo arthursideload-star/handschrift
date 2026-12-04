@@ -5,7 +5,7 @@ import { detectAnchors, computeRegions, parseAnswers, matchAnswers, layoutAnswer
 import { loadWorksheet } from './pdfimport.js';
 import { drawStrokes } from './render.js';
 import { buildPdf, pageContent } from './pdf.js';
-import { buildGoodnotes } from './goodnotes.js';
+import { buildGoodnotes, goodnotesPenHint } from './goodnotes.js';
 import { deliverFiles, toast } from './util.js';
 import { normalizeText } from './charset.js';
 
@@ -437,6 +437,8 @@ async function exportGoodnotes() {
   const item = api.pickTemplate(tpls, api.PAPERS.leer, 'auto');
   const tpl = item.tpl;
   const pen = penOf();
+  const penHint = goodnotesPenHint(pen);
+  if (penHint) toast(penHint);
   const files = [];
   for (let i = 0; i < ws.sheet.pages.length; i++) {
     const pg = ws.sheet.pages[i];
