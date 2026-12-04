@@ -12,7 +12,10 @@ export const OCR_URLS = {
   lang: `${CDN}/@tesseract.js-data/deu@1.0.0/4.0.0_best_int`,
 };
 
-export const LOAD_TIMEOUT_MS = 60000; // Programmteile + Sprachpaket vom CDN
+export const LOAD_TIMEOUT_MS = 60000; // kleine Downloads (PDF-Leser, Skript) vom CDN
+export const LOAD_IDLE_MS = 30000; // Texterkennung laden: Abbruch erst, wenn so lange gar kein Fortschritt kommt
+export const LOAD_CAP_MS = 300000; // ... und nach höchstens 5 Minuten insgesamt
+export const WORKER_IDLE_MS = 60000; // Worker nach so langer Pause beenden (Speicher freigeben)
 export const RECOGNIZE_TIMEOUT_MS = 120000; // eine Seite erkennen
 export const MAX_PIXELS = 16e6; // iOS-Canvas-Grenze (ca. 16,7 MP) – darüber wird verkleinert
 export const HEIC_MESSAGE = 'HEIC-Fotos bitte als JPG speichern (iPhone: Einstellungen → Kamera → Formate → Maximale Kompatibilität).';
@@ -22,17 +25,26 @@ let libPromise = null;
 let workerPromise = null;
 let workerObj = null;
 let currentJob = null; // { onProgress } – Fortschritt gehört immer genau zu einem Auftrag
+let lastLoadActivity = Date.now(); // letzter Fortschritt beim Laden der Texterkennung
+let idleTimer = null;
+
+/** Phase einer Tesseract-Meldung: 'erkennen' (Seite lesen) oder 'laden' (Programm/Sprachpaket). */
+export function phaseOf(status) {
+  return /recogniz/i.test(String(status || '')) ? 'erkennen' : 'laden';
+}
 
 /** Promise mit Zeitlimit und Abbruch (AbortSignal). Beides liefert deutsche Fehler. */
-export function guard(promise, { ms = 0, signal = null, message = 'Das hat zu lange gedauert. Prüf deine Internetverbindung und versuch es noch einmal.', onTimeout = null } = {}) {
+export function guard(promise, { ms = 0, idleMs = 0, lastActivity = null, signal = null, message = 'Das hat zu lange gedauert. Prüf deine Internetverbindung und versuch es noch einmal.', onTimeout = null } = {}) {
   return new Promise((resolve, reject) => {
     if (signal && signal.aborted) return reject(new Error(ABORT_MESSAGE));
     let done = false;
     let timer = null;
+    let idleTimer = null;
     const finish = (fn, v) => {
       if (done) return;
       done = true;
       clearTimeout(timer);
+      clearTimeout(idleTimer);
       if (signal) signal.removeEventListener('abort', onAbort);
       fn(v);
     };
@@ -46,6 +58,19 @@ export function guard(promise, { ms = 0, signal = null, message = 'Das hat zu la
         onTimeout && onTimeout();
         finish(reject, new Error(message));
       }, ms);
+    }
+    if (idleMs && lastActivity) {
+      // Inaktivitäts-Zeitlimit: scheitert nur, wenn idleMs lang kein Fortschritt gemeldet wurde
+      const arm = () => {
+        const wait = idleMs - (Date.now() - lastActivity());
+        idleTimer = setTimeout(() => {
+          if (done) return;
+          if (idleMs - (Date.now() - lastActivity()) > 5) return arm();
+          onTimeout && onTimeout();
+          finish(reject, new Error(message));
+        }, Math.max(wait, 10));
+      };
+      arm();
     }
     Promise.resolve(promise).then((v) => finish(resolve, v), (e) => finish(reject, e));
   });
@@ -90,7 +115,13 @@ async function getWorker(signal) {
         workerPath: OCR_URLS.worker,
         corePath: OCR_URLS.core,
         langPath: OCR_URLS.lang,
-        logger: (m) => currentJob && currentJob.onProgress && currentJob.onProgress(m),
+        logger: (m) => {
+          lastLoadActivity = Date.now();
+          if (currentJob && currentJob.onProgress && m) {
+            const phase = phaseOf(m.status);
+            currentJob.onProgress({ ...m, phase }, phase);
+          }
+        },
       });
       if (cancelled) {
         await w.terminate().catch(() => {}); // Laden wurde inzwischen aufgegeben
@@ -107,10 +138,13 @@ async function getWorker(signal) {
     p.cancel = () => (cancelled = true);
   }
   const p = workerPromise;
+  lastLoadActivity = Date.now();
   return guard(p, {
-    ms: LOAD_TIMEOUT_MS,
+    ms: LOAD_CAP_MS,
+    idleMs: LOAD_IDLE_MS,
+    lastActivity: () => lastLoadActivity,
     signal,
-    message: 'Das Sprachpaket wird zu langsam geladen. Prüf deine Internetverbindung und versuch es noch einmal.',
+    message: 'Die Texterkennung wird zu langsam geladen. Prüf deine Internetverbindung und versuch es noch einmal.',
     onTimeout: () => {
       p.cancel && p.cancel();
       if (workerPromise === p) workerPromise = null;
@@ -143,7 +177,6 @@ function decodeWithImg(file, { decode = true } = {}) {
 
 /** Foto dekodieren: EXIF-Drehung beachten und große Fotos (z. B. 48 MP) schon beim Dekodieren verkleinern. */
 export async function decodeImage(file, { maxSide = 2600, minSide = 1500 } = {}) {
-  if (isHeic(file)) throw new Error(HEIC_MESSAGE);
   const target = (w, h) => {
     const k = Math.min(maxSide / Math.max(w, h), Math.max(1, minSide / Math.max(w, h)), Math.sqrt(MAX_PIXELS / (w * h)));
     return { k, w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)) };
@@ -154,8 +187,8 @@ export async function decodeImage(file, { maxSide = 2600, minSide = 1500 } = {})
     const probe = await decodeWithImg(file, { decode: false });
     dims = { w: probe.width, h: probe.height };
     probe.src.src = '';
-  } catch (e) {
-    if (e && e.message === HEIC_MESSAGE) throw e;
+  } catch (_) {
+    /* Größe unbekannt – weiter, die Fehlermeldung (z. B. HEIC) kommt vom endgültigen Dekodieren */
   }
   if (typeof createImageBitmap === 'function') {
     try {
@@ -188,7 +221,12 @@ export function looksLikeBoard({ hist, total, border, borderTotal }) {
   const median = histPct(hist, total, 0.5);
   const bMedian = histPct(border, borderTotal, 0.5);
   const bright = histPct(hist, total, 0.995);
-  return median < 95 && bMedian < 110 && bright - median > 45;
+  if (!(median < 95 && bMedian < 110 && bright - median > 45)) return false;
+  // Kreide besteht aus dünnen Strichen: nur wenige Prozent der Pixel sind deutlich heller als der Grund.
+  // Ein großes weißes Blatt auf dunklem Tisch (viele helle Pixel) ist keine Tafel.
+  let bigBright = 0;
+  for (let i = Math.min(255, median + 50); i < 256; i++) bigBright += hist[i];
+  return bigBright / total < 0.2;
 }
 
 /** Foto → Graustufen-Canvas: begrenzt die Größe, streckt den Kontrast, dreht Tafelbilder um. */
@@ -213,6 +251,14 @@ export async function prepareImage(file, { maxSide = 2600, minSide = 1500 } = {}
   color.width = w;
   color.height = h;
   color.getContext('2d').drawImage(c, 0, 0);
+  const invert = enhanceContext(ctx, w, h);
+  return { canvas: c, color, inverted: invert, width: w, height: h };
+}
+
+/**
+ * Graustufen + Kontrast strecken (+ Tafel umkehren), direkt im Canvas-Kontext. Liefert true, wenn umgekehrt wurde.
+ */
+function enhanceContext(ctx, w, h) {
   const img = ctx.getImageData(0, 0, w, h);
   const d = img.data;
   const hist = new Uint32Array(256);
@@ -245,7 +291,19 @@ export async function prepareImage(file, { maxSide = 2600, minSide = 1500 } = {}
     d[i + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
-  return { canvas: c, color, inverted: invert, width: w, height: h };
+  return invert;
+}
+
+/** Kopie eines (Farb-)Canvas in derselben Aufbereitung wie Fotos (Graustufen, Kontrast, Tafel umkehren). Das Original bleibt unverändert. */
+export function enhanceCanvas(src) {
+  const c = document.createElement('canvas');
+  c.width = src.width;
+  c.height = src.height;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return { canvas: src, inverted: false };
+  ctx.drawImage(src, 0, 0);
+  const inverted = enhanceContext(ctx, c.width, c.height);
+  return { canvas: c, inverted };
 }
 
 /** Räumt typische Erkennungsreste auf (Leerzeilen, Zeilenenden, lose Striche). */
@@ -255,6 +313,8 @@ export function cleanOcrText(text) {
     .split('\n')
     .map((l) => l.replace(/[ \t]+$/g, '').replace(/^[|¦]\s+/, ''))
     .join('\n')
+    // Silbentrennung am Zeilenende: "Hand-\n\nschrift" → "Handschrift". Bei "Nord- und Südamerika" bleibt der Bindestrich.
+    .replace(/([a-zäöüß]{2})-[ \t]*\n(?:[ \t]*\n)*[ \t]*(?=([a-zäöüß]+))/g, (m, a, next) => (/^(und|oder|bis|sowie|bzw)$/.test(next) ? `${a}- ` : a))
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
@@ -266,8 +326,9 @@ export function cleanOcrText(text) {
 export async function recognizeCanvas(canvas, onProgress, { signal = null, timeoutMs = RECOGNIZE_TIMEOUT_MS } = {}) {
   const job = { onProgress: onProgress || null };
   currentJob = job;
+  clearTimeout(idleTimer);
   try {
-    onProgress && onProgress({ status: 'Texterkennung wird geladen', progress: 0 });
+    onProgress && onProgress({ status: 'Texterkennung wird geladen', progress: 0, phase: 'laden' }, 'laden');
     const worker = await getWorker(signal);
     let data;
     try {
@@ -287,17 +348,22 @@ export async function recognizeCanvas(canvas, onProgress, { signal = null, timeo
     return { text: cleanOcrText(data.text), lines };
   } finally {
     if (currentJob === job) currentJob = null;
+    if (workerObj) {
+      // Worker nach einer Pause beenden (gibt ~100 MB frei); jede neue Nutzung setzt den Zähler zurück
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => { if (!currentJob) killWorker(); }, WORKER_IDLE_MS);
+    }
   }
 }
 
 /**
  * @param {File|Blob} file
- * @param {(p:{status:string, progress:number})=>void} [onProgress]
+ * @param {(p:{status:string, progress:number, phase:'vorbereiten'|'laden'|'erkennen'}, phase:string)=>void} [onProgress]
  * @param {{signal?:AbortSignal}} [opts]
  * @returns {Promise<{ text:string, lines:{text:string, x0:number,y0:number,x1:number,y1:number}[], width:number, height:number, inverted:boolean, canvas:HTMLCanvasElement, color:HTMLCanvasElement }>}
  */
 export async function recognizeImage(file, onProgress, opts = {}) {
-  onProgress && onProgress({ status: 'Bild wird vorbereitet', progress: 0 });
+  onProgress && onProgress({ status: 'Bild wird vorbereitet', progress: 0, phase: 'vorbereiten' }, 'vorbereiten');
   const prep = await prepareImage(file);
   const r = await recognizeCanvas(prep.canvas, onProgress, opts);
   return { ...r, width: prep.width, height: prep.height, inverted: prep.inverted, canvas: prep.canvas, color: prep.color };

@@ -1,7 +1,7 @@
 // Arbeitsblatt laden: PDF (Text mit Position + Seitenbild über pdf.js) oder Foto/Bild (Texterkennung).
 // pdf.js wird erst bei Bedarf vom CDN geladen.
 import { groupLines, findRulesInGray, PT_MM } from './worksheet.js';
-import { prepareImage, recognizeCanvas, guard, LOAD_TIMEOUT_MS, MAX_PIXELS, ABORT_MESSAGE } from './ocr.js';
+import { prepareImage, enhanceCanvas, recognizeCanvas, guard, LOAD_TIMEOUT_MS, MAX_PIXELS, ABORT_MESSAGE } from './ocr.js';
 
 const PDFJS = '3.11.174';
 const CDN = 'https://cdn.jsdelivr.net/npm';
@@ -117,7 +117,7 @@ async function loadPdf(file, onProgress, signal) {
       if (lines.reduce((a, l) => a + l.text.length, 0) < 15) {
         // gescanntes PDF ohne Text: Texterkennung auf dem Seitenbild
         onProgress({ status: `Seite ${i}: Texterkennung`, progress: (i - 1) / n });
-        const r = await recognizeCanvas(canvas, (p) => onProgress({ status: p.status, progress: ((i - 1) + (p.progress || 0)) / n }), { signal });
+        const r = await recognizeCanvas(enhanceCanvas(canvas).canvas, (p, phase) => onProgress({ status: p.status, phase: phase || p.phase, progress: ((i - 1) + (p.progress || 0)) / n }), { signal });
         const k = wPt / canvas.width;
         lines = groupLines(r.lines.map((l) => ({ str: l.text, x0: l.x0 * k, x1: l.x1 * k, y0: l.y0 * k, y1: l.y1 * k })));
         usedOcr = true;
