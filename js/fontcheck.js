@@ -2,7 +2,11 @@
 // app uses it. A variant is { s: [stroke, …] }, a stroke a flat array x, y, p, x, y, p, …
 // Anything malformed is dropped instead of crashing the layout or overwriting good letters.
 
-const isStroke = (s) => Array.isArray(s) && s.length >= 3 && s.length % 3 === 0 && s.every((n) => typeof n === 'number' && Number.isFinite(n));
+// Glyph units: baseline 0, cap line -1, editor view about -0.35..1.85 x -1.45..0.75, pressure 0..1.
+// Generous bounds – anything beyond is garbage that would turn into NaN/huge strokes.
+const COORD_MIN = -5;
+const COORD_MAX = 10;
+const isStroke = (s) => Array.isArray(s) && s.length >= 3 && s.length % 3 === 0 && s.every((n) => typeof n === 'number' && Number.isFinite(n) && n >= COORD_MIN && n <= COORD_MAX);
 const isVariant = (v) => !!v && typeof v === 'object' && Array.isArray(v.s) && v.s.length > 0 && v.s.every(isStroke);
 const isGlyphMap = (g) => !!g && typeof g === 'object' && !Array.isArray(g);
 
