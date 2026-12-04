@@ -38,7 +38,7 @@ async function inflateRaw(bytes, cap = MAX_ENTRY_BYTES) {
     }
   } catch (e) {
     if (e && /zu groß/.test(e.message)) throw e;
-    throw new Error('ZIP-Daten sind beschädigt (Entpacken fehlgeschlagen).');
+    throw new Error('Die GoodNotes-Datei ist beschädigt. Exportiere die Vorlage erneut.');
   }
   const out = new Uint8Array(total);
   let o = 0;
@@ -50,7 +50,7 @@ async function inflateRaw(bytes, cap = MAX_ENTRY_BYTES) {
 export async function readZip(buffer) {
   const u8 = new Uint8Array(buffer);
   const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
-  const bad = () => new Error('ZIP-Verzeichnis beschädigt');
+  const bad = () => new Error('Das ist keine gültige GoodNotes-Datei (beschädigt). Exportiere die Vorlage erneut in GoodNotes.');
   let eocd = -1;
   for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) {
     if (dv.getUint32(i, true) === 0x06054b50) {
@@ -58,7 +58,7 @@ export async function readZip(buffer) {
       break;
     }
   }
-  if (eocd < 0) throw new Error('Keine gültige ZIP-/GoodNotes-Datei');
+  if (eocd < 0) throw new Error('Das ist keine GoodNotes-Datei. Exportiere die Vorlage in GoodNotes als .goodnotes und lade sie hier hoch.');
   const count = dv.getUint16(eocd + 10, true);
   let p = dv.getUint32(eocd + 16, true);
   if (count * 46 > u8.length) throw bad();
@@ -88,8 +88,8 @@ export async function readZip(buffer) {
     let data;
     if (method === 0) data = raw.slice();
     else if (method === 8) data = await inflateRaw(raw, Math.min(MAX_ENTRY_BYTES, MAX_TOTAL_BYTES - total, size + 1));
-    else throw new Error(`ZIP-Kompression ${method} wird nicht unterstützt`);
-    if (data.length !== size || crc32(data) !== crc) throw new Error(`ZIP-Prüfsumme stimmt nicht (${name}) – Datei beschädigt.`);
+    else throw new Error('Diese GoodNotes-Datei nutzt eine nicht unterstützte Komprimierung. Exportiere die Vorlage erneut.');
+    if (data.length !== size || crc32(data) !== crc) throw new Error('Die GoodNotes-Datei ist beschädigt. Exportiere die Vorlage erneut.');
     total += data.length;
     entries.push({ name, data });
   }

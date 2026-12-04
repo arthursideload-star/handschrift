@@ -567,6 +567,18 @@ export async function detectPaperFromPdf(bytes, pageMm) {
     const [bx0, by0, bx1, by1] = mb.map((v) => Number(resolve(pdf, v)));
     const bw = Math.abs(bx1 - bx0), bh = Math.abs(by1 - by0);
     if (!(bw > 10 && bh > 10)) return null;
+    // /Rotate (may be inherited): the page is shown turned, so swap/flip the geometry
+    let rot = resolve(pdf, page.Rotate);
+    if (rot == null || !Number.isFinite(Number(rot))) {
+      let parent = dictOf(resolve(pdf, page.Parent));
+      for (let i = 0; parent && (rot == null || !Number.isFinite(Number(rot))) && i < 8; i++) {
+        rot = resolve(pdf, parent.Rotate);
+        parent = dictOf(resolve(pdf, parent.Parent));
+      }
+    }
+    rot = Number.isFinite(Number(rot)) && rot !== null && rot !== undefined ? ((Math.round(Number(rot) / 90) * 90) % 360 + 360) % 360 : 0;
+    const swap = rot === 90 || rot === 270;
+    const dw = swap ? bh : bw, dh = swap ? bw : bh; // displayed size in pt
     let resources = page.Resources;
     if (!resources) {
       let parent = dictOf(resolve(pdf, page.Parent));
@@ -585,9 +597,13 @@ export async function detectPaperFromPdf(bytes, pageMm) {
     const out = new Collector();
     // a content array is one stream split into pieces: run them joined
     await runContent(pdf, parts.join('\n'), resources, IDENT, out, 0);
-    const sx = (pageMm ? pageMm.w : bw / PT) / (bw / PT), sy = (pageMm ? pageMm.h : bh / PT) / (bh / PT);
-    const left = Math.min(bx0, bx1), top = Math.max(by0, by1);
-    const toMm = (x, y) => [((x - left) / PT) * sx, ((top - y) / PT) * sy];
+    const sx = (pageMm ? pageMm.w : dw / PT) / (dw / PT), sy = (pageMm ? pageMm.h : dh / PT) / (dh / PT);
+    const left = Math.min(bx0, bx1), bottom = Math.min(by0, by1);
+    const toMm = (x, y) => {
+      const u = x - left, v = y - bottom;
+      const [X, Y] = rot === 90 ? [v, u] : rot === 180 ? [bw - u, v] : rot === 270 ? [bh - v, bw - u] : [u, bh - v];
+      return [(X / PT) * sx, (Y / PT) * sy];
+    };
     const prims = {
       segs: out.segs.map(([x1, y1, x2, y2]) => [...toMm(x1, y1), ...toMm(x2, y2)]),
       dots: out.dots.map(([x, y]) => toMm(x, y)),
@@ -595,7 +611,7 @@ export async function detectPaperFromPdf(bytes, pageMm) {
       images: out.images,
       unknown: out.unknown,
     };
-    return classifyPaper(prims, pageMm || { w: bw / PT, h: bh / PT });
+    return classifyPaper(prims, pageMm || { w: dw / PT, h: dh / PT });
   } catch (err) {
     console.warn('Papier der Vorlage nicht erkannt', err);
     return null;

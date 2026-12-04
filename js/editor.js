@@ -29,6 +29,9 @@ export function createEditor({ getFont, saveFont, onChange }) {
   let strokes = []; // strokes being drawn (glyph units)
   let active = null;
   let penSeen = false;
+  let penLastT = 0; // last pen activity (ms); finger input is accepted again after PEN_LOCK_MS
+  let penHinted = false;
+  const drafts = new Map(); // unsaved strokes per character (mode + char), restored on return
   let saving = false; // a variant is being saved/deleted: ignore further save/delete taps
   let dpr = 1;
 
@@ -44,7 +47,11 @@ export function createEditor({ getFont, saveFont, onChange }) {
   };
   const toGlyph = (e) => {
     const v = view();
-    return [(e.clientX - v.r.left - v.ox) / v.s + VIEW.x0, (e.clientY - v.r.top - v.oy) / v.s + VIEW.y0];
+    // clamp to the pad (plus a little tolerance) so strokes dragged outside don't blow up the glyph
+    return [
+      clamp((e.clientX - v.r.left - v.ox) / v.s + VIEW.x0, VIEW.x0 - 0.05, VIEW.x1 + 0.05),
+      clamp((e.clientY - v.r.top - v.oy) / v.s + VIEW.y0, VIEW.y0 - 0.05, VIEW.y1 + 0.05),
+    ];
   };
   const toPx = (x, y, v) => [(x - VIEW.x0) * v.s + v.ox, (y - VIEW.y0) * v.s + v.oy];
 
@@ -146,8 +153,21 @@ export function createEditor({ getFont, saveFont, onChange }) {
       e.preventDefault();
       return;
     }
-    if (e.pointerType === 'pen') penSeen = true;
-    if (e.pointerType === 'touch' && penSeen) return; // palm rejection
+    if (e.pointerType === 'pen') {
+      penSeen = true;
+      penLastT = Date.now();
+    }
+    if (e.pointerType === 'touch' && penSeen) {
+      // palm rejection – but only while the pen was used recently
+      if (Date.now() - penLastT < PEN_LOCK_MS) {
+        if (!penHinted) {
+          penHinted = true;
+          toast('Fingereingabe ist aus, solange du mit dem Stift schreibst.');
+        }
+        return;
+      }
+      penSeen = false;
+    }
     e.preventDefault();
     try {
       pad.setPointerCapture(e.pointerId);
@@ -163,6 +183,7 @@ export function createEditor({ getFont, saveFont, onChange }) {
   pad.addEventListener('pointermove', (e) => {
     if (!active || e.pointerId !== active.pointerId) return;
     e.preventDefault();
+    if (e.pointerType === 'pen') penLastT = Date.now();
     const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
     for (const ev of evs.length ? evs : [e]) {
       // iPad Safari repeats older coalesced points – only take newer ones.
@@ -198,6 +219,10 @@ export function createEditor({ getFont, saveFont, onChange }) {
       toast('Erst das Zeichen schreiben, dann speichern.');
       return;
     }
+    if (!bigEnough(strokes, current)) {
+      toast('Zu klein – zeichne das Zeichen größer.');
+      return;
+    }
     if (saving) return;
     saving = true;
     setBusy(true);
@@ -207,6 +232,7 @@ export function createEditor({ getFont, saveFont, onChange }) {
     try {
       (font.glyphs[ch] ||= []).push({ s: strokes });
       strokes = [];
+      drafts.delete(draftKey(ch));
       await saveFont();
     } finally {
       saving = false;
@@ -231,6 +257,7 @@ export function createEditor({ getFont, saveFont, onChange }) {
 
   function clear() {
     strokes = [];
+    drafts.delete(draftKey(current));
     draw();
   }
 
@@ -244,9 +271,14 @@ export function createEditor({ getFont, saveFont, onChange }) {
     return ALL_CHARS[(ALL_CHARS.indexOf(current) + dir + ALL_CHARS.length) % ALL_CHARS.length];
   }
 
+  const draftKey = (ch) => mode + ':' + ch;
   function select(ch) {
+    // keep unsaved strokes of the character we leave; restore them when we come back
+    if (strokes.length) drafts.set(draftKey(current), strokes);
+    else drafts.delete(draftKey(current));
     current = ch;
-    strokes = [];
+    strokes = drafts.get(draftKey(ch)) || [];
+    active = null;
     curEl.textContent = ch === ' ' ? '␣' : ch;
     hintEl.textContent =
       (mode === 'cursive' && ch !== '¨'
@@ -347,9 +379,10 @@ export function createEditor({ getFont, saveFont, onChange }) {
         const n = (font.glyphs[ch] || []).length;
         if (n) done++;
         const b = document.createElement('button');
-        b.className = 'char' + (ch === current ? ' current' : '') + (n >= TARGET_VARIANTS ? ' done' : n ? ' partial' : '');
+        const hasDraft = ch === current ? strokes.length > 0 : drafts.has(draftKey(ch));
+        b.className = 'char' + (ch === current ? ' current' : '') + (n >= TARGET_VARIANTS ? ' done' : n ? ' partial' : '') + (hasDraft ? ' has-draft' : '');
         b.innerHTML = `<span>${ch === '¨' ? '¨' : escapeHtml(ch)}</span>${n ? `<i>${n}</i>` : ''}`;
-        b.title = n ? `${n} Variante(n)` : 'noch nicht gezeichnet';
+        b.title = (n ? `${n} Variante(n)` : 'noch nicht gezeichnet') + (hasDraft ? ' – ungespeicherter Entwurf' : '');
         b.onclick = () => select(ch);
         grid.append(b);
       }
@@ -403,6 +436,23 @@ export function createEditor({ getFont, saveFont, onChange }) {
       select(ALL_CHARS.find((c) => (font.glyphs[c] || []).length < TARGET_VARIANTS) || ALL_CHARS[0]);
     },
   };
+}
+
+const PEN_LOCK_MS = 10000;
+const DOT_CHARS = new Set([...".,:;·'’‘\"`´¨-–—•"]);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+/** Extent check: a single tap / tiny scribble must not become a variant (dots are fine). */
+export function bigEnough(strokes, ch) {
+  if (DOT_CHARS.has(ch)) return true;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const st of strokes) {
+    for (let i = 0; i + 1 < st.length; i += 3) {
+      x0 = Math.min(x0, st[i]); x1 = Math.max(x1, st[i]);
+      y0 = Math.min(y0, st[i + 1]); y1 = Math.max(y1, st[i + 1]);
+    }
+  }
+  return Math.max(x1 - x0, y1 - y0) >= 0.05 * (VIEW.x1 - VIEW.x0);
 }
 
 function escapeHtml(s) {

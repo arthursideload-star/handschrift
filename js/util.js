@@ -217,6 +217,11 @@ async function downloadFiles(files) {
 
 // After a download (no share sheet): a bar that stays, so the file can be fetched or shared again.
 function showResultBar(files) {
+  let held = files; // dropped on close/timeout so the big blobs can be garbage-collected
+  if (!files || !files.length) {
+    toast('Nichts zu exportieren – keines der Zeichen ist in deiner Schrift vorhanden.');
+    return;
+  }
   document.getElementById('result-bar')?.remove();
   const bar = document.createElement('div');
   bar.id = 'result-bar';
@@ -234,22 +239,24 @@ function showResultBar(files) {
     b.onclick = fn;
     bar.appendChild(b);
   };
-  mk('Nochmal laden', () => downloadFiles(files));
-  if (navigator.canShare && navigator.share && navigator.canShare({ files })) {
+  mk('Nochmal laden', () => held && downloadFiles(held));
+  if (navigator.canShare && navigator.share && navigator.canShare({ files: held })) {
     mk('Teilen', async () => {
       try {
-        await navigator.share({ files });
+        if (held) await navigator.share({ files: held });
       } catch (_) {}
     });
   }
-  mk('Schließen', () => bar.remove());
-  document.body.appendChild(bar);
-  const away = (e) => e.target.closest && e.target.closest('[data-tab]') && bar.remove(); // Reiterwechsel räumt auf
-  document.addEventListener('click', away, true);
-  setTimeout(() => {
-    bar.isConnected && bar.remove();
+  const cleanup = () => {
+    held = null;
+    bar.remove();
     document.removeEventListener('click', away, true);
-  }, 25000);
+  };
+  mk('Schließen', cleanup);
+  document.body.appendChild(bar);
+  const away = (e) => e.target.closest && e.target.closest('[data-tab]') && cleanup(); // Reiterwechsel räumt auf
+  document.addEventListener('click', away, true);
+  setTimeout(cleanup, 25000);
 }
 
 export function toast(msg, kind = 'info', ms = 3800) {

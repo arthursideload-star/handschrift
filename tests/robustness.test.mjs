@@ -88,7 +88,7 @@ test('zip: round trip with CRC still works', async () => {
 test('zip: CRC mismatch is rejected in German', async () => {
   const data = Buffer.from('hallo welt');
   const z = rawZip([{ name: 'a', comp: data, method: 0, crc: (crc32(data) ^ 1) >>> 0, size: data.length }]);
-  await assert.rejects(readZip(z), /Prüfsumme/);
+  await assert.rejects(readZip(z), /beschädigt/);
 });
 
 test('zip: declared size too large is rejected before inflating', async () => {
