@@ -335,7 +335,7 @@ export async function signIn(email, password) {
 // { exists: true } when the address already has an account (Supabase hides that behind a
 // fake user without identities). The gate must show the SAME neutral "Check deine E-Mails"
 // screen for both, so nobody can find out which addresses are registered.
-// `consent` = { consent_at, age_16 } is stored in the user metadata (privacy policy read, age notice).
+// `consent` = { consent_at } is stored in the user metadata (privacy policy read).
 export async function signUp(email, password, consent = null) {
   const options = { emailRedirectTo: appUrl() };
   if (consent) options.data = consent;

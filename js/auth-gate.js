@@ -298,15 +298,10 @@ function mount() {
   document.body.append(root);
 }
 
-// Signup only: privacy policy + age notice (Art. 8 DSGVO: under 16 needs the parents' consent).
+// Signup only: privacy policy.
 const CONSENT = `
       <div class="gate-consent">
         <label class="gate-check"><input type="checkbox" name="privacy" id="gate-privacy"> <span>Ich habe die <a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a> gelesen.</span></label>
-        <fieldset class="gate-age">
-          <legend>Wie alt bist du?</legend>
-          <label class="gate-check"><input type="radio" name="age" value="16"> <span>Ich bin mindestens 16 Jahre alt.</span></label>
-          <label class="gate-check"><input type="radio" name="age" value="under16"> <span>Ich bin jünger als 16 und meine Eltern sind einverstanden.</span></label>
-        </fieldset>
       </div>`;
 
 const EYE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path class="eye-off" d="M4 4l16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
@@ -681,8 +676,6 @@ const submits = {
     if (pw.length < PW_MIN) return invalid(form['gate-pw'], `Das Passwort braucht mindestens ${PW_MIN} Zeichen.`);
     if (pw !== pw2) return invalid(form['gate-pw2'], 'Die beiden Passwörter sind nicht gleich.');
     if (!form.privacy.checked) return invalid(form.privacy, 'Bitte bestätige, dass du die Datenschutzerklärung gelesen hast.');
-    const age = form.age.value;
-    if (!age) return invalid(form.age[0], 'Bitte gib an, ob du mindestens 16 bist oder ob deine Eltern einverstanden sind.');
     st.email = email;
     const done = busy(form, 'Konto wird erstellt …');
     say('');
@@ -690,7 +683,7 @@ const submits = {
     try {
       // Same neutral "Check deine E-Mails" screen whether or not the address already has an
       // account (r.exists) – otherwise anybody could probe which e-mails are registered.
-      const r = await cloud.signUp(email, pw, { consent_at: new Date().toISOString(), age_16: age === '16' });
+      const r = await cloud.signUp(email, pw, { consent_at: new Date().toISOString() });
       if (r.session) {
         // Server confirmed right away (auto-confirm): straight into the app.
         if (!st.unlocked) render('syncing');
