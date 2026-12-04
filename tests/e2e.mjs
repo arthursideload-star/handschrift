@@ -16,7 +16,7 @@ import { readZip } from '../js/zip.js';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
-const PORT = 4311;
+const PORT = Number(process.env.E2E_PORT) || 4311;
 const BASE = `http://localhost:${PORT}/`;
 const shots = process.argv[2] || (await mkdtemp(join(tmpdir(), 'hs-shots-')));
 await mkdir(shots, { recursive: true });

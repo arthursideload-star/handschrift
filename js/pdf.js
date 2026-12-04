@@ -128,8 +128,9 @@ async function deflate(bytes) {
 }
 
 /** pages: [{ wPt, hPt, content, images?: [{ jpeg: Uint8Array, w, h }] }] → Uint8Array PDF
- *  Bilder heißen im Inhalt /Im0, /Im1 … (JPEG, DeviceRGB). */
-export async function buildPdf(pages) {
+ *  Bilder heißen im Inhalt /Im0, /Im1 … (JPEG, DeviceRGB).
+ *  onProgress(i, n) (optional, async erlaubt) wird vor jeder Seite gerufen. */
+export async function buildPdf(pages, onProgress) {
   const chunks = [];
   let length = 0;
   const offsets = [];
@@ -163,6 +164,7 @@ export async function buildPdf(pages) {
         imgIds[i].length ? ` /XObject << ${imgIds[i].map((id, k) => `/Im${k} ${id} 0 R`).join(' ')} >>` : ''
       } >> >>`,
     );
+    if (onProgress) await onProgress(i + 1, pages.length);
     const raw = winAnsi(p.content);
     const z = await deflate(raw);
     const data = z || raw;

@@ -209,11 +209,11 @@ async function init() {
       toast('Einfügen nicht erlaubt – halte ins Textfeld gedrückt und wähle „Einsetzen“.');
     }
   };
-  $('photo-btn').onclick = () => $('photo-file').click();
+  $('photo-btn').onclick = () => (photoJob ? photoJob.abort() : $('photo-file').click());
   $('photo-file').addEventListener('change', (e) => {
     const f = e.target.files[0];
     e.target.value = '';
-    if (f) photoToText(f).catch(fail);
+    if (f) photoToText(f).catch((err) => (err && err.message === 'Abgebrochen.' ? toast('Abgebrochen.') : fail(err)));
   });
   $('clear-text').onclick = () => {
     $('text').value = '';
@@ -235,6 +235,7 @@ async function init() {
     usableTemplates, pickTemplate, PAPERS,
   });
   $('gn-diag').onclick = () => exportDiagnostics().catch(fail);
+  initPageDrop();
   $('font-export').onclick = () => exportFont().catch(fail);
   $('font-import').addEventListener('change', (e) => importFont(e.target.files[0]).catch(fail));
   $('font-reset').onclick = () => resetFont().catch(fail);
@@ -255,14 +256,25 @@ async function init() {
 }
 
 // Foto von Tafel/Heft → erkannter Text im Textfeld (zum Prüfen), danach läuft alles wie gewohnt.
+let photoJob = null; // AbortController of the running recognition
 async function photoToText(file) {
   const btn = $('photo-btn');
-  const label = btn.textContent;
-  btn.disabled = true;
+  const label = btn.textContent; // remembered before the job starts
+  const ctl = new AbortController();
+  photoJob = ctl;
+  btn.textContent = 'Abbrechen';
   try {
-    const r = await recognizeImage(file, ({ status, progress }) => {
-      btn.textContent = progress ? `Erkenne … ${Math.round(progress * 100)} %` : `${status} …`;
-    });
+    const r = await recognizeImage(
+      file,
+      ({ status, progress }) => {
+        if (ctl.signal.aborted) return;
+        const st = String(status || '');
+        if (/recogniz|erkenn/i.test(st) && progress > 0) btn.textContent = `Abbrechen · Erkenne … ${Math.round(progress * 100)} %`;
+        else if (/load|initializ|geladen/i.test(st)) btn.textContent = 'Abbrechen · Lade Texterkennung …';
+        else btn.textContent = `Abbrechen · ${st} …`;
+      },
+      { signal: ctl.signal },
+    );
     if (!r.text) throw new Error('Auf dem Foto konnte kein Text erkannt werden. Versuch es mit mehr Licht oder näher dran.');
     const ta = $('text');
     const cur = ta.value.trim();
@@ -272,7 +284,7 @@ async function photoToText(file) {
     ta.focus();
     toast(`Text erkannt${r.inverted ? ' (Tafelbild)' : ''}. Lies ihn kurz durch und korrigiere Fehler direkt im Textfeld.`, 'ok', 7000);
   } finally {
-    btn.disabled = false;
+    if (photoJob === ctl) photoJob = null;
     btn.textContent = label;
   }
 }
@@ -318,14 +330,14 @@ function showTab(name) {
   document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.id === `tab-${name}`));
   if (name === 'font') state.editor.show();
-  if (name === 'write' || name === 'worksheet' || DIAGRAM_KINDS.includes(name)) render();
+  if (name === 'write' || name === 'worksheet' || DIAGRAM_KINDS.includes(name)) renderIfStale(name);
 }
 
 function readIncomingText() {
   let incoming = null;
   const h = location.hash;
   if (h.startsWith('#text=')) {
-    const raw = h.slice(6).replace(/\+/g, ' ');
+    const raw = h.slice(6); // the fragment is not form-encoded: a "+" stays a plus
     try {
       incoming = decodeURIComponent(raw);
     } catch (_) {
@@ -499,12 +511,14 @@ function saveSettings() {
 window.addEventListener('pagehide', flushSettings);
 document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flushSettings());
 
+// fast = slider drag: the slider shows its own value, so only save (debounced) and
+// schedule one coalesced render; the full UI sync happens for discrete controls only.
 function update(patch, fast = false) {
   Object.assign(state.settings, patch);
-  syncSettingsUi();
   saveSettings();
-  if (fast) scheduleRender();
-  else render();
+  if (fast) return scheduleRender();
+  syncSettingsUi();
+  render();
 }
 
 // ------------------------------------------------------------------ layout + preview
@@ -516,7 +530,7 @@ function pageSize(item, forTemplate) {
 
 // forTemplate: lay the text out on the GoodNotes template's page without touching the
 // user's own paper format setting (used by the radierbar export).
-function compute(forTemplate = false) {
+function compute(forTemplate = false, preview = false) {
   const s = state.settings;
   const item = templateFor('write');
   const page = pageSize(item, forTemplate);
@@ -527,7 +541,7 @@ function compute(forTemplate = false) {
   // endless runs of empty lines would only produce blank pages: at most 3 in a row
   const text = normalizeText($('text').value, { stripMd: s.stripMd }).replace(/\n{5,}/g, '\n\n\n\n');
   const capHeight = geo.spacing * 0.62 * (s.size / 100);
-  const res = layoutText(text, state.font, {
+  const lo = {
     page,
     geo,
     capHeight,
@@ -537,7 +551,8 @@ function compute(forTemplate = false) {
     wordSpacing: s.wordSpacing / 100,
     seed: s.seed,
     cursive: s.script === 'cursive',
-  });
+  };
+  const res = preview ? layoutPreview(text, lo) : layoutText(text, state.font, lo);
   res.cursive = s.script === 'cursive';
   res.page = page;
   res.paper = paperOps(paper, s.paperColor, page, s.lineSpacing || 0, s.margin);
@@ -547,36 +562,120 @@ function compute(forTemplate = false) {
   return res;
 }
 
-const scheduleRender = debounce(() => render(), 90);
+// The preview only draws PREVIEW_MAX_PAGES pages, and a page never depends on the text
+// after it (the layout runs front to back). So a long text is laid out only as far as
+// those pages reach (cut at a space); the real page count follows lazily (scheduleCount).
+// Exports always lay out the whole text with compute().
+const PREVIEW_MAX_PAGES = 30;
+let charsPerPage = 1800; // learned from the last layout, to guess how much text is enough
+function layoutPreview(text, o) {
+  const need = PREVIEW_MAX_PAGES + 1; // page 31 existing proves the first 30 are complete
+  let k = Math.ceil(charsPerPage * need * 1.1);
+  while (k < text.length) {
+    const rel = text.slice(k).search(/\s/);
+    if (rel < 0) break;
+    const res = layoutText(text.slice(0, k + rel), state.font, o);
+    charsPerPage = Math.max(200, (k + rel) / Math.max(1, res.pages.length));
+    if (res.pages.length >= need) {
+      res.pages.length = PREVIEW_MAX_PAGES;
+      res.partial = true;
+      return res;
+    }
+    k = Math.ceil(k * Math.min(4, (need / Math.max(1, res.pages.length)) * 1.15));
+  }
+  const res = layoutText(text, state.font, o);
+  charsPerPage = Math.max(200, text.length / Math.max(1, res.pages.length));
+  return res;
+}
+
+// Debounce adapts to what a render costs, so slow devices / long texts never queue
+// renders faster than they can be drawn (a new render is only started after the quiet time).
+let lastRenderMs = 0;
+let renderTimer = 0;
+let dirtySeq = 0; // bumped by every change that may alter a preview
+const rendered = {}; // tab -> { seq, width }
+function scheduleRender() {
+  dirtySeq++;
+  clearTimeout(renderTimer);
+  renderTimer = setTimeout(() => {
+    renderTimer = 0;
+    render();
+  }, Math.max(90, Math.min(700, Math.round(lastRenderMs * 1.5))));
+}
+
+function activeRenderTab() {
+  if ($('tab-write').classList.contains('active')) return 'write';
+  if ($('tab-worksheet').classList.contains('active')) return 'worksheet';
+  return DIAGRAM_KINDS.find((k) => section(k).classList.contains('active')) || null;
+}
+const previewWrap = (tab) => (tab === 'write' ? $('pages') : DIAGRAM_KINDS.includes(tab) ? section(tab).querySelector('.pages') : null);
 
 function render() {
+  dirtySeq++;
+  clearTimeout(renderTimer);
+  renderTimer = 0;
+  doRender();
+}
+
+function doRender() {
+  const tab = activeRenderTab();
+  if (!tab) return;
+  const t0 = performance.now();
   try {
-    if ($('tab-write').classList.contains('active')) return renderWrite();
-    if ($('tab-worksheet').classList.contains('active')) return renderWorksheet();
-    for (const k of DIAGRAM_KINDS) if (section(k).classList.contains('active')) return renderDiagram(k);
+    if (tab === 'write') renderWrite();
+    else if (tab === 'worksheet') renderWorksheet();
+    else renderDiagram(tab);
+    const wrap = previewWrap(tab);
+    rendered[tab] = { seq: dirtySeq, width: wrap ? wrap.clientWidth : 0 };
   } catch (err) {
     console.error('Vorschau fehlgeschlagen', err);
     toast('Die Vorschau konnte nicht gezeichnet werden. Prüf deine Buchstaben unter „Meine Schrift“.', 'error', 6000);
   }
+  lastRenderMs = performance.now() - t0;
+}
+
+// Tab switch: only draw again when something changed (or the preview width did).
+function renderIfStale(tab) {
+  const r = rendered[tab];
+  const wrap = previewWrap(tab);
+  if (r && r.seq === dirtySeq && (!wrap || r.width === wrap.clientWidth) && tab !== 'worksheet') return;
+  doRender();
+}
+
+let countTimer = 0;
+// Real page count (and missing letters) of a long text, computed when typing pauses.
+function scheduleCount(res) {
+  clearTimeout(countTimer);
+  if (!res.partial) return;
+  countTimer = setTimeout(() => {
+    if (state.result !== res) return;
+    const full = compute();
+    if (state.result !== res) return;
+    res.totalPages = full.pages.length;
+    res.missing = full.missing;
+    $('page-info').textContent = pagesInfo(res);
+    showMissing($('missing'), res);
+  }, 500);
 }
 
 function renderWrite() {
-  const res = compute();
+  const res = compute(false, true);
   state.result = res;
   showPages($('pages'), res);
   $('page-info').textContent = pagesInfo(res);
   showMissing($('missing'), res);
+  scheduleCount(res);
 }
 
 // ---- preview: only pages near the viewport own a bitmap
 // A long text can mean hundreds of pages; a full-resolution canvas for each one makes
 // iPad Safari run out of memory. So: at most PREVIEW_MAX_PAGES placeholders (correct
 // aspect ratio), painted when they scroll into view and released again when they leave.
-const PREVIEW_MAX_PAGES = 30;
 const previews = new WeakMap(); // wrap -> { io, res, pxPerMm, visible: Set<canvas> }
 
 function pagesInfo(res) {
-  const n = res.pages.length;
+  if (res.partial && res.totalPages == null) return `mehr als ${PREVIEW_MAX_PAGES} Seiten · Vorschau zeigt die ersten ${PREVIEW_MAX_PAGES} · zähle …`;
+  const n = res.totalPages ?? res.pages.length;
   const info = `${n} Seite${n === 1 ? '' : 'n'}`;
   return n > PREVIEW_MAX_PAGES ? `${info} · Vorschau zeigt die ersten ${PREVIEW_MAX_PAGES} von ${n} Seiten` : info;
 }
@@ -713,12 +812,34 @@ function confirmExport(res, filesPerPage = false) {
 // ------------------------------------------------------------------ exports
 const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
 
+// Long exports: give the event loop a turn now and then (UI stays alive, toast repaints)
+// and show "Seite 37 von 194 …". Progress is only shown for more than one page.
+const tick = () => new Promise((r) => setTimeout(r));
+function makeProgress(label, total) {
+  let last = performance.now();
+  let lastToast = 0;
+  return async (i) => {
+    const now = performance.now();
+    if (total > 1 && now - lastToast > 120) {
+      toast(`${label} Seite ${i} von ${total} …`, 'info', 60000);
+      lastToast = now;
+      await tick();
+      last = performance.now();
+    } else if (now - last > 40) {
+      await tick();
+      last = performance.now();
+    }
+  };
+}
+
 async function exportPng(computeFn, name) {
   const res = computeFn();
   ensureContent(res);
   if (!confirmExport(res, true)) return;
   const files = [];
+  const progress = makeProgress('PNG:', res.pages.length);
   for (let i = 0; i < res.pages.length; i++) {
+    await progress(i + 1);
     const c = renderPage(document.createElement('canvas'), res.pages[i], res.paper, res.pen, res.page, 8);
     let blob;
     try {
@@ -739,7 +860,9 @@ async function exportCutout(computeFn, name) {
   if (!confirmExport(res, true)) return;
   const files = [];
   const px = 10; // px per mm
+  const progress = makeProgress('Schrift-PNG:', res.pages.length);
   for (let i = 0; i < res.pages.length; i++) {
+    await progress(i + 1);
     const strokes = res.pages[i].strokes;
     const bb = bbox(strokes);
     if (!bb) continue;
@@ -765,12 +888,18 @@ async function exportPdf(computeFn, name) {
   const res = computeFn();
   ensureContent(res);
   if (!confirmExport(res)) return;
-  const pages = res.pages.map((p) => ({
-    wPt: res.page.w * PT_PER_MM,
-    hPt: res.page.h * PT_PER_MM,
-    content: pageContent({ pageMm: res.page, paper: res.paper, strokes: p.strokes, pen: res.pen }),
-  }));
-  const bytes = await buildPdf(pages);
+  const pages = [];
+  const progress = makeProgress('PDF:', res.pages.length);
+  for (let i = 0; i < res.pages.length; i++) {
+    await progress(i + 1);
+    pages.push({
+      wPt: res.page.w * PT_PER_MM,
+      hPt: res.page.h * PT_PER_MM,
+      content: pageContent({ pageMm: res.page, paper: res.paper, strokes: res.pages[i].strokes, pen: res.pen }),
+    });
+  }
+  const packProgress = makeProgress('PDF wird gepackt:', pages.length);
+  const bytes = await buildPdf(pages, packProgress);
   await deliverFiles([new File([bytes], `${name}-${stamp()}.pdf`, { type: 'application/pdf' })]);
 }
 
@@ -792,7 +921,9 @@ async function exportGoodnotes(computeFn, name) {
   if (!confirmExport(res, true)) return;
   const tpl = res.template.tpl;
   const files = [];
+  const progress = makeProgress('GoodNotes:', res.pages.length);
   for (let i = 0; i < res.pages.length; i++) {
+    await progress(i + 1);
     let bg = null;
     if (!state.settings.keepGnBackground) {
       bg = await buildPdf([
@@ -1045,6 +1176,14 @@ async function saveTemplates() {
   }
 }
 
+function sameBytes(a, b) {
+  if (!a || !b || a.byteLength !== b.byteLength) return false;
+  const x = new Uint8Array(a);
+  const y = new Uint8Array(b);
+  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
+  return true;
+}
+
 async function addTemplates(files) {
   const added = [];
   for (const file of files) {
@@ -1057,6 +1196,10 @@ async function addTemplates(files) {
       const buffer = await file.arrayBuffer();
       if (totalBytes(state.templates) + buffer.byteLength > TEMPLATE_LIMIT_BYTES) {
         toast(`„${file.name}“ passt nicht mehr: Alle Vorlagen zusammen dürfen höchstens 5,5 MB groß sein (Grenze für die Cloud). Lösch eine Vorlage, die du nicht brauchst.`, 'error', 8000);
+        continue;
+      }
+      if (state.templates.some((t) => sameBytes(t.buffer, buffer)) || added.some((t) => sameBytes(t.buffer, buffer))) {
+        toast('Diese Vorlage ist schon da.');
         continue;
       }
       const tpl = await analyzeTemplate(buffer);
@@ -1080,9 +1223,15 @@ async function addTemplates(files) {
   if (!added.length) return;
   await saveTemplates();
   renderTemplateList();
-  if (state.settings.pageFormat !== 'vorlage') update({ pageFormat: 'vorlage' });
+  const switched = state.settings.pageFormat !== 'vorlage';
+  if (switched) update({ pageFormat: 'vorlage' });
   else update({});
-  toast(added.length === 1 ? `Vorlage „${added[0].name}“ gespeichert.` : `${added.length} Vorlagen gespeichert.`, 'ok');
+  toast(
+    (added.length === 1 ? `Vorlage „${added[0].name}“ gespeichert.` : `${added.length} Vorlagen gespeichert.`) +
+      (switched ? ' Seitenformat auf „Vorlage“ gestellt.' : ''),
+    'ok',
+    switched ? 6000 : undefined,
+  );
 }
 
 function initTemplateList() {
@@ -1206,6 +1355,34 @@ function mergeGlyphs(base, add) {
   return out;
 }
 
+function singleCharGlyphs(g) {
+  const out = {};
+  for (const [ch, list] of Object.entries(g || {})) if ([...ch].length === 1 && list && list.length) out[ch] = list;
+  return out;
+}
+const countLetters = (f) =>
+  Object.keys(singleCharGlyphs(f && f.glyphs)).length + Object.keys(singleCharGlyphs(f && f.cursive && f.cursive.glyphs)).length;
+
+// Dropping a file anywhere on the page must never make the browser open/leave it.
+function initPageDrop() {
+  document.addEventListener('dragover', (e) => {
+    if (e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files')) e.preventDefault();
+  });
+  document.addEventListener('drop', (e) => {
+    if (!e.dataTransfer || ![...(e.dataTransfer.types || [])].includes('Files')) return;
+    const handled = e.defaultPrevented; // the worksheet drop zone already took it
+    e.preventDefault();
+    if (handled) return;
+    const files = [...e.dataTransfer.files];
+    if (!files.length) return;
+    const json = files.find((f) => /\.json$/i.test(f.name));
+    const tpls = files.filter((f) => /\.goodnotes$/i.test(f.name));
+    if (json) importFont(json).catch(fail);
+    else if (tpls.length) addTemplates(tpls).catch(fail);
+    else toast('Datei hier nicht unterstützt');
+  });
+}
+
 async function exportFont() {
   const json = JSON.stringify(state.font);
   await deliverFiles([new File([json], `meine-handschrift-${stamp()}.json`, { type: 'application/json' })]);
@@ -1235,10 +1412,15 @@ async function importFont(file) {
   } catch (_) {
     throw userError('Das ist keine Handschrift-Datei.');
   }
-  const { font, kept, dropped, valid } = cleanFont(data);
+  const { font: cleaned, kept, dropped, valid } = cleanFont(data);
   if (!valid) throw userError('Das ist keine Handschrift-Datei.');
-  if (!kept) throw userError('In der Datei sind keine brauchbaren Buchstaben.');
-  const replace = confirm('Vorhandene Buchstaben ersetzen? (Abbrechen = zusammenführen)');
+  // Only keys of exactly one character are letters (the check in fontcheck.js keeps longer
+  // keys); replacing and merging must both work on the same set.
+  const font = { version: 1, glyphs: singleCharGlyphs(cleaned.glyphs) };
+  if (cleaned.cursive) font.cursive = { glyphs: singleCharGlyphs(cleaned.cursive.glyphs) };
+  if (!kept || !countLetters(font)) throw userError('Diese Datei enthält keine brauchbaren Buchstaben.');
+  // Nothing there yet: nothing to replace, so do not ask.
+  const replace = countLetters(state.font) === 0 || confirm('Vorhandene Buchstaben ersetzen? (Abbrechen = zusammenführen)');
   let next = font;
   if (!replace) {
     next = { version: 1, glyphs: mergeGlyphs(state.font.glyphs, font.glyphs) };
