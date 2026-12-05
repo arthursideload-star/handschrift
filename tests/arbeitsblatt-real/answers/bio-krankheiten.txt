@@ -1,0 +1,8 @@
+1. Mutationen, Krankheiten, genetisch, Bluterkrankheit, Blutgerinnung, lebensbedrohlich
+2. Der Vater ist gesund. Die Mutter trägt auf einem X-Chromosom die Anlage zur Krankheit.
+Bei der Mutter tritt die Krankheit selbst nicht auf.
+Jens ist gesund, doch Alex ist krank.
+Alex ist krank, weil sein X-Chromosom die Anlage zur Krankheit trägt.
+Sarah trägt auf einem X-Chromosom die Anlage zur Krankheit. Sie ist aber nicht selbst krank, da sie noch ein zweites X-Chromosom hat, das nicht verändert ist.
+Alex kann die Anlage zur Krankheit weitervererben.
+3. Moni kann die Anlage nicht weitervererben, da ihre Chromosomen die Anlage gar nicht tragen. Alex hat die Anlage, daher kann er sie vererben.

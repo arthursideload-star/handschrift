@@ -174,9 +174,9 @@ const RE_WRITE_LINE = /^[\s_.·…\-–—=]{4,}$/;
 
 export const isWriteLine = (t) => RE_WRITE_LINE.test(t) && /[_.\-–—·…=]{3,}/.test(t);
 
-function candidateOf(line, pageW) {
+function candidateOf(line, pageW, maxX = 0.45) {
   const t = line.text;
-  if (!t || isWriteLine(t) || line.x0 > pageW * 0.45) return null;
+  if (!t || isWriteLine(t) || line.x0 > pageW * maxX) return null;
   let m;
   const c = (main, dot, sub, len, w) => ({ main, dot, sub: sub ? sub.toLowerCase() : '', textX: lineTextX(line, len), w });
   if ((m = t.match(RE_WORD))) return c(+m[1], m[2] ? +m[2] : null, m[3], m[0].length, 1.25);
@@ -233,12 +233,49 @@ export function detectAnchors(pages) {
   for (let i = end; i >= 0; i = from[i]) chain.unshift(cands[i]);
   // eine einzelne Zahl ohne Punkt („2“) ist keine Aufgabe
   if (chain.length === 1 && chain[0].w < 1) chain.length = 0;
-  const anchors = chain.map((c) => ({ id: idOf(c), main: c.main, sub: c.dot != null ? String(c.dot) : c.sub, page: c.page, line: c.line, textX: c.textX }));
+  // Weitere Spalten: „9. … 10. …“ rechts neben „1. … 8. …“ (gleiche Zeilenhöhe wie ein Anker links, Nummer = letzte + 1)
+  if (chain.length >= 3) {
+    const far = [];
+    pages.forEach((pg, pi) => pg.lines.forEach((line, li) => {
+      const c = candidateOf(line, pg.wPt || 595, 0.8);
+      if (c && c.main >= 1 && c.dot == null && !c.sub && !c.only) far.push({ ...c, page: pi, line: li, x0: line.x0, y0: line.y0 });
+    }));
+    const yOf = (c) => pages[c.page].lines[c.line].y0;
+    const plainMain = chain.filter((c) => c.dot == null && !c.sub);
+    let last = plainMain[plainMain.length - 1];
+    for (let guard = 0; guard < 4 && last; guard++) {
+      const wantN = last.main + 1;
+      const W = pages[last.page].wPt || 595;
+      const first = far.find((f) => f.main === wantN && f.page === last.page && f.x0 > last.x0 + 0.15 * W && chain.some((c) => c.page === f.page && Math.abs(yOf(c) - f.y0) < 4));
+      if (!first) break;
+      const col = [first];
+      for (;;) {
+        const prev = col[col.length - 1];
+        const nx = far.find((f) => f.main === prev.main + 1 && f.page === prev.page && Math.abs(f.x0 - prev.x0) < 14 && f.y0 > prev.y0);
+        if (!nx) break;
+        col.push(nx);
+      }
+      if (col.length < 2) break;
+      chain.push(...col);
+      last = col[col.length - 1];
+    }
+  }
+  const colXs = [];
+  for (const c of chain) if (!colXs.some((x) => Math.abs(x - c.x0) < 20)) colXs.push(c.x0);
+  colXs.sort((a, b) => a - b);
+  const multiCol = colXs.length > 1 && colXs.every((x, i) => i === 0 || x - colXs[i - 1] > 0.15 * (pages[chain[0].page].wPt || 595));
+  const colIdx = (x) => (multiCol ? colXs.findIndex((q) => Math.abs(q - x) < 20) : 0);
+  const anchors = chain.map((c) => ({ id: idOf(c), main: c.main, sub: c.dot != null ? String(c.dot) : c.sub, page: c.page, line: c.line, textX: c.textX, ...(multiCol ? { col: colIdx(c.x0) } : {}) }));
   // Teilaufgaben „a)“, „b)“ unter einer Aufgabe
   const out = [];
   const key = (a) => a.page * 1e5 + pages[a.page].lines[a.line].y0;
   const sorted = [...anchors].sort((a, b) => key(a) - key(b));
-  sorted.forEach((a, k) => {
+  sorted.forEach((a0, k) => {
+    let a = a0;
+    // „1. a) Erkläre …“: die Zeile der Aufgabe ist schon Teilaufgabe a
+    const la = pages[a.page].lines[a.line];
+    const ma = !a.sub && la.text.match(/^(?:\S+?\s*)?\d{1,2}\s*[.)]?\s*(a\)\s+)/i);
+    if (ma) a = { ...a, id: `${a.main}a`, sub: 'a', textX: lineTextX(la, ma[0].length) };
     out.push(a);
     if (/\d$/.test(a.id) && a.sub) return; // 1.1-Stil hat keine Buchstaben darunter
     const stop = sorted[k + 1] ? key(sorted[k + 1]) : Infinity;
@@ -253,7 +290,7 @@ export function detectAnchors(pages) {
         if (boxLeftOf(pages[pi], l)) continue; // „☐ a) Mailand“ ist eine Antwortmöglichkeit, keine Teilaufgabe
         const m = l.text.match(RE_SUB);
         if (m && (m[1] || m[2]) === want) {
-          out.push({ id: `${a.main}${want}`, main: a.main, sub: want, page: pi, line: li, textX: lineTextX(l, m[0].length) });
+          out.push({ id: `${a.main}${want}`, main: a.main, sub: want, page: pi, line: li, textX: lineTextX(l, m[0].length), ...(a.col != null ? { col: a.col } : {}) });
           want = LETTERS[LETTERS.indexOf(want) + 1];
         }
       }
@@ -448,6 +485,7 @@ function pageFields(page) {
   const segs = writeSegments(page)
     .map((s) => ({ ...s, ...classifySegment(s, lines, contentW) }))
     .filter((s) => !(s.kind === 'blank' && (POINTS.test(s.right || '') || /(punkte|pkt\.?|p\.)\s*:?\s*$/i.test(s.left || ''))))
+    .filter((s) => !(s.kind === 'blank' && s.x1 - s.x0 > 0.6 * (page.wPt || 595))) // Trennlinie unter einer Überschrift
     .filter((s) => s.src === 'text' || ((s.kind === 'blank' || roomAbove(page, s.x0, s.x1, s.y, 12) >= 7) && !filledBelow(page, s)));
   const cells = (page.scan ? page.scan.cells : []).map((c) => {
     const w = c.x1 - c.x0, h = c.y1 - c.y0;
@@ -504,8 +542,12 @@ export function computeRegions(page, anchors) {
   for (let k = 0; k < sorted.length; k++) {
     const a = sorted[k];
     const start = lines[a.line];
-    const nextA = sorted[k + 1];
+    // mehrere Spalten: nächste Aufgabe derselben Spalte, rechts begrenzt durch die nächste Spalte
+    const nextA = a.col != null ? sorted.slice(k + 1).find((b) => b.col === a.col) : sorted[k + 1];
     const zoneEnd = nextA ? lines[nextA.line].y0 - 2 : bottomLimit;
+    const colRight = a.col != null ? Math.min(Infinity, ...sorted.filter((b) => b.col > a.col).map((b) => lines[b.line].x0 - 4)) : Infinity;
+    const colLeft = a.col > 0 ? start.x0 - 10 : -Infinity;
+    const inCol = (s) => a.col == null || ((s.x0 + s.x1) / 2 < colRight + 2 && (s.x0 + s.x1) / 2 > colLeft);
     const zone = { y0: start.y0, y1: zoneEnd };
     const labelRow = (l) => lineSegs.some((s) => s.label != null && s.line === l);
     // Frage: alle dicht folgenden Textzeilen (Schreiblinien und „Antwort: ___“ zählen nicht dazu)
@@ -523,18 +565,18 @@ export function computeRegions(page, anchors) {
     const qBottom = prev.y1;
     const question = qLines.map((l) => l.text).join(' ').replace(/^\S+\s*/, '');
     const x = a.textX;
-    const right = Math.max(F.right, x + 140);
+    const right = Math.min(colRight, Math.max(F.right, x + 140));
     const base = { id: a.id, anchor: a, x, right, qBottom, question, zone };
     const inZone = (y) => y > zone.y0 - 1 && y < zone.y1;
 
     // a) Lücken im Text
-    const blanks = F.segs.filter((s) => s.kind === 'blank' && inZone(s.y));
+    const blanks = F.segs.filter((s) => s.kind === 'blank' && inZone(s.y) && inCol(s));
     if (blanks.length) {
       // kurze Linien mitten im Lückentext-Absatz sind auch Lücken (Satzzeichen dahinter nicht erkannt)
       const ys = blanks.map((b) => b.y);
       const pitch = ys.length > 1 ? Math.max(12, median(ys.slice(1).map((y, i) => y - ys[i]).filter((d) => d > 4)) || 20) : 22;
       for (const s of F.segs) {
-        if (s.kind !== 'line' || !inZone(s.y) || blanks.includes(s)) continue;
+        if (s.kind !== 'line' || !inZone(s.y) || !inCol(s) || blanks.includes(s)) continue;
         if (s.x1 - s.x0 > 0.55 * (F.right - start.x0) || s.y < Math.min(...ys) - 3 || s.y > Math.max(...ys) + 1.5 * pitch) continue;
         if (!lines.some((l) => Math.abs((l.y1 - 0.22 * l.h) - s.y) < 0.6 * l.h + 3 && l.x1 > s.x1 + 3)) {
           const prevRow = lines.some((l) => s.y - l.y1 > 2 && s.y - l.y1 < 1.6 * pitch && l.x1 > s.x0);
@@ -573,7 +615,7 @@ export function computeRegions(page, anchors) {
     // Antwortzelle rechts neben der Frage (Tabelle „Frage | Antwort“)
     const side = F.cells.find((c) => !c.check && c.empty && c.y0 <= start.y0 + 2 && c.y1 >= start.y1 - 2 && c.x0 >= start.x0 + 20 && c.w >= 40);
     // d) Schreiblinien unter der Frage – oder in der Fragezeile selbst („1. laufen: ______“)
-    const segs = [...lineSegs, ...extraRules].filter((s) => ((s.y > qBottom + 2) || (s.label != null && qLines.includes(s.line))) && s.y < zone.y1 + 1 && (s.x0 == null || (s.x1 > Math.min(x, s.x0) + 20 && s.x0 < right - 20)));
+    const segs = [...lineSegs, ...extraRules].filter((s) => (s.x0 == null || inCol(s)) && ((s.y > qBottom + 2) || (s.label != null && qLines.includes(s.line))) && s.y < zone.y1 + 1 && (s.x0 == null || (s.x1 > Math.min(x, s.x0) + 20 && s.x0 < right - 20)));
     if (segs.length) {
       const sl = [];
       for (const s of segs) {
@@ -606,6 +648,11 @@ export function computeRegions(page, anchors) {
     const box = F.cells.find((c) => !c.check && c.empty && !c.table && c.y0 > qBottom - 6 && c.y1 < zone.y1 + 6 && c.w >= 40 && c.h >= 14) || side;
     if (box) {
       regions.push(region({ ...base, kind: 'box', rects: [{ x0: box.x0 + 7, x1: box.x1 - 7, y0: box.y0 + 4, y1: box.y1 - 3 }] }, [box]));
+      continue;
+    }
+    // Beispielzeile: auf der Antwortlinie in der Zeile der Aufgabe steht schon gedruckter Text („1. das Lie__ → die Lieder“)
+    if (zone.y1 - qBottom < 4.5 * start.h && /[→=]\s*[A-Za-zÄÖÜäöüß]{2}/.test(start.text)) {
+      regions.push({ ...base, kind: 'free', done: true, y0: qBottom, y1: qBottom, rects: [], baselines: null, spacing: null });
       continue;
     }
     // f) freier Platz: zuerst direkt unter der Frage, sonst der nächste freie Bereich (nicht über Bilder/Text)
@@ -772,7 +819,7 @@ export function parseAnswers(raw, { known = null } = {}) {
     cur = { id, lines: first ? [first] : [], raws: [first ? line0 : ''] };
     out.push(cur);
   };
-  const ok = (id, strong) => !known || known.has(id) || (strong && known.size === 0);
+  const ok = (id, strong) => !known || known.has(id) || (strong && known.size === 0) || (/^\d+$/.test(id) && [...known].some((k) => k.startsWith(id) && /^(\.\d+|[a-z])$/.test(k.slice(id.length))));
   // Nutzt die Antwort Überschriften wie „Aufgabe 2“, sind einfache Nummern darunter Listen innerhalb der Antwort.
   const headed = /^[\s#*_>-]*(?:Aufgabe|Aufg\.?|Übung|Frage|Task|Exercise)\s*\d/im.test(String(raw || ''));
   const src = String(raw || '').replace(/\r/g, '').replace(/^\s*\|?\s*:?-{3,}.*$/gm, (m) => (/\|/.test(m) ? '' : m));
@@ -1327,10 +1374,17 @@ function fillByHeaders(model, entries) {
     }
     if (done) continue;
     // Zeilenbeschriftung?
-    const row = model.grid.find((r, ri) => (!model.head || ri > 0) && r.some((g) => !g.c.empty && g.col === 0 && looseEq(g.c.text, e.label)) && r.some((g) => g.c.empty));
-    if (row) {
-      const cells = row.filter((g) => g.c.empty);
-      cells.forEach((g, i) => take(g.c, e.values[i]));
+    for (let ri = model.head ? 1 : 0; ri < model.grid.length && !done; ri++) {
+      const row = model.grid[ri];
+      for (let i = 0; i < row.length && !done; i++) {
+        if (row[i].c.empty || !looseEq(row[i].c.text, e.label)) continue;
+        const cells = [];
+        for (let j = i + 1; j < row.length && row[j].c.empty; j++) cells.push(row[j]);
+        if (cells.length && !cells.every((g) => used.has(g.c))) {
+          cells.forEach((g, k) => take(g.c, e.values[k]));
+          done = true;
+        }
+      }
     }
   }
   return out;
@@ -1440,10 +1494,36 @@ function fieldBlocks(pages) {
     const F = pageFields(page);
     const rs = [];
     const zone = { y0: 0, y1: page.hPt };
-    const blanks = F.segs.filter((s) => s.kind === 'blank');
-    if (blanks.length) {
-      const bl = blanks.map((s) => ({ x0: s.x0, x1: s.x1, y: s.y, left: textBefore(s.line, s.x0), right: textAfter(s.line, s.x1), room: roomAbove(page, s.x0, s.x1, s.y, 30), line: s.line.text }));
-      rs.push(region({ id: '', kind: 'cloze', blanks: bl, table: blankGridTable(page, bl), anchor: null, x: Math.min(...bl.map((b) => b.x0)), right: F.right, qBottom: bl[0].y - 14, question: '', zone }, bl.map((b) => ({ x0: b.x0, x1: b.x1, y0: b.y - 14, y1: b.y + 3 }))));
+    const blanks = F.segs.filter((s) => s.kind === 'blank').sort((a, b) => (Math.abs(a.y - b.y) < 3 ? a.x0 - b.x0 : a.y - b.y));
+    // Lücken zu Abschnitten: zwischen zwei Lückenzeilen steht eine Überschrift/Anweisung ohne Lücke → neuer Abschnitt
+    const hasBlankOn = (l) => blanks.some((b) => b.line === l || Math.abs((l.y0 + l.y1) / 2 - (b.y - 0.3 * l.h)) < 0.7 * l.h);
+    const groupsB = [];
+    for (const b of blanks) {
+      const cur = groupsB[groupsB.length - 1];
+      const lastY = cur ? cur[cur.length - 1].y : null;
+      const sep = cur && b.y - lastY > 3 && page.lines.some((l) => l.y0 > lastY + 2 && l.y1 < b.y - 8 && hasLetters(l.text) && !hasBlankOn(l) && l.x0 < (page.wPt || 595) * 0.6);
+      if (cur && !sep) cur.push(b);
+      else groupsB.push([b]);
+    }
+    for (const g of groupsB) {
+      const bl = g.map((s) => ({ x0: s.x0, x1: s.x1, y: s.y, left: textBefore(s.line, s.x0), right: textAfter(s.line, s.x1), room: roomAbove(page, s.x0, s.x1, s.y, 30), line: s.line.text }));
+      const zoneG = { y0: Math.max(0, bl[0].y - 30), y1: bl[bl.length - 1].y + 4 };
+      rs.push(region({ id: '', kind: 'cloze', blanks: bl, table: blankGridTable(page, bl), anchor: null, x: Math.min(...bl.map((b) => b.x0)), right: F.right, qBottom: bl[0].y - 14, question: '', zone: zoneG }, bl.map((b) => ({ x0: b.x0, x1: b.x1, y0: b.y - 14, y1: b.y + 3 }))));
+    }
+    // Tabellen mit beschrifteten Zeilen/Spalten und leeren Zellen
+    {
+      const tc = F.cells.filter((c) => c.table && !c.check).sort((a, b) => a.y0 - b.y0);
+      const tg = [];
+      for (const c of tc) {
+        const cur = tg[tg.length - 1];
+        if (cur && c.y0 <= cur.bottom + 14) (cur.cells.push(c), (cur.bottom = Math.max(cur.bottom, c.y1)));
+        else tg.push({ cells: [c], bottom: c.y1 });
+      }
+      for (const g of tg) {
+        if (!g.cells.some((c) => c.empty) || !g.cells.some((c) => !c.empty) || gridOf(g.cells)) continue;
+        const empties = g.cells.filter((c) => c.empty);
+        rs.push(region({ id: '', kind: 'cells', cells: tableOf(g.cells), anchor: null, x: Math.min(...g.cells.map((c) => c.x0)), right: Math.max(...g.cells.map((c) => c.x1)), qBottom: g.cells[0].y0, question: '', zone }, empties));
+      }
     }
     // Schreiblinien zu Blöcken: zwischen zwei Blöcken steht Text (eine Frage) oder ein großer Abstand
     const ls = F.segs.filter((s) => s.kind === 'line' && !(s.label && HEADER_LABEL.test(s.label))).sort((a, b) => a.y - b.y);
@@ -1457,6 +1537,7 @@ function fieldBlocks(pages) {
       } else groups.push((cur = { segs: [s], last: s }));
     }
     for (const g of groups) {
+      if (g.segs.length === 1 && g.segs[0].x1 - g.segs[0].x0 < 80) continue; // kurze Einzellinie: Beschriftung an einer Abbildung
       const slots = lineSlots(g.segs, F.right * 0.1, F.right);
       const ys = slots.map((s) => s.y), pitch = pitchOf(ys);
       rs.push(region({ id: '', kind: 'lines', slots, pitch: pitch && pitch >= 10 && pitch <= 60 ? pitch : null, room: roomAbove(page, slots[0].x0, slots[0].x1, slots[0].y, 40), baselines: ys, anchor: null, x: slots[0].x0, right: slots[0].x1, qBottom: ys[0] - 20, question: '', zone }, slots.map((s) => ({ x0: s.x0, x1: s.x1, y0: s.y - 20, y1: s.y + 3 }))));
@@ -1496,7 +1577,7 @@ export function fillSheet(sheet, analysis, raw, base) {
       const r = rs.find((x) => x.id === id);
       if (r && !region) (region = r), (pageIdx = pi);
     });
-    if (!region) return;
+    if (!region || region.done) return;
     const t = region.kind === 'cloze' || region.kind === 'checks' || region.kind === 'cells' ? text : dropQuestion(text, region.question);
     const lay = layoutAnswer(region, t, { ...pageOpts(sheet.pages[pageIdx]), raw: rawText });
     if (!lay) return;
@@ -1519,7 +1600,27 @@ export function fillSheet(sheet, analysis, raw, base) {
       parts = seq.map((t, i) => ({ id: String(i + 1), text: t, raw: t }));
     }
     if (blocks.length === 1) parts = [{ id: '1', text: parts.map((p) => p.text).join('\n'), raw: String(raw) }];
-    parts.slice(0, blocks.length).forEach((p, i) => put(blocks[i].region.id, p.text, blocks.length === 1 ? String(raw) : p.raw));
+    // mehr/weniger Absätze als Felder: Lückentext-Felder bekommen den Absatz, dessen Wörter zu den Wörtern um die Lücken passen
+    let order = parts.map((_, i) => i);
+    if (parts.length !== blocks.length && blocks.length > 1) {
+      const ctx = (blk, text) => {
+        if (blk.region.kind !== 'cloze') return 0;
+        const t = new Set(words(text));
+        let hit = 0, tot = 0;
+        for (const b of blk.region.blanks) for (const w of [...words(b.left).slice(-3), ...words(b.right).slice(0, 3)]) (tot++, t.has(w) && hit++);
+        return tot ? hit / tot : 0;
+      };
+      const assign = new Array(blocks.length).fill(-1);
+      const taken = new Set();
+      blocks.forEach((blk, bi) => {
+        let best = -1, bs = 0.5;
+        parts.forEach((p, pi) => { const sc = taken.has(pi) ? 0 : ctx(blk, p.text); if (sc > bs) (bs = sc, (best = pi)); });
+        if (best >= 0) (assign[bi] = best, taken.add(best));
+      });
+      const rest = parts.map((_, i) => i).filter((i) => !taken.has(i));
+      order = assign.map((a) => (a >= 0 ? a : rest.shift() ?? -1));
+    }
+    blocks.forEach((b, i) => { const p = parts[order[i]]; if (p) put(b.region.id, p.text, blocks.length === 1 ? String(raw) : p.raw); });
     notes.push(blocks.length === 1
       ? 'Auf dem Blatt stehen keine Aufgabennummern – die Lösung steht im erkannten Antwortfeld.'
       : `Auf dem Blatt stehen keine Aufgabennummern – die Antworten stehen der Reihe nach in den ${blocks.length} erkannten Antwortfeldern.`);
@@ -1558,7 +1659,8 @@ export function fillSheet(sheet, analysis, raw, base) {
   for (const [id, text] of placed) put(id, text, raws.get(id));
   // Hauptaufgaben mit Teilaufgaben (3 → 3a, 3b) brauchen keine eigene Antwort
   const isSubOf = (o, id) => o !== id && o.startsWith(id) && /^(\.\d+|[a-z])$/.test(o.slice(id.length));
-  const empty = ids.filter((id) => !layouts.has(id) && !ids.some((o) => isSubOf(o, id) && layouts.has(o)));
+  const doneIds = new Set(regions.flat().filter((r) => r.done).map((r) => r.id));
+  const empty = ids.filter((id) => !layouts.has(id) && !doneIds.has(id) && !ids.some((o) => isSubOf(o, id) && layouts.has(o)));
   if (empty.length && layouts.size) notes.push(`Noch keine Antwort für: ${empty.join(', ')}.`);
   const over = [...layouts.values()].filter((l) => l.overflow && l.kind !== 'checks').map((l) => l.id);
   if (over.length) notes.push(`Für Aufgabe ${over.join(', ')} ist auf dem Blatt wenig Platz. Die Schrift wurde verkleinert, schieb den Text bei Bedarf (✋ Verschieben).`);

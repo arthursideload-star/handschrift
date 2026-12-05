@@ -9,6 +9,6 @@ SW: Südwesten
 NW: Nordwesten
 
 Lückentext:
-Der Indische Ozean wird im Norden von Asien begrenzt. An den Pazifischen Ozean grenzen im Osten die Kontinente Nord- und Südamerika. Europa und Afrika grenzen im Osten an den Atlantischen Ozean. Afrika wird im Westen vom Atlantischen Ozean und im Osten vom Indischen Ozean begrenzt. Der Äquator verläuft durch die Kontinente Afrika, Südamerika und Asien.
+Asien, Osten, Afrika, Indischen, Atlantischen, Osten, Indischen, Afrika
 
 Etwa 3/10 der Erdoberfläche sind Landflächen, etwa 7/10 sind Wasserflächen. Auf der Nordhalbkugel ist mehr Landfläche als auf der Südhalbkugel.

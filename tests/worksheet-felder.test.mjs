@@ -145,6 +145,30 @@ test('Tabelle: Markdown-Tabelle und „Hund – dog“ füllen die leeren Zellen
   assert.deepEqual(fillTable('- die Katze – the cat\n- der Hund – the dog', vocab).map((f) => f.value), ['the dog', 'the cat']);
 });
 
+test('Tabelle: „Kopf: a, b, c“ füllt die Spalte, lose Liste füllt zeilenweise', () => {
+  const cell = (x0, y0, text = '') => ({ x0, x1: x0 + 100, y0, y1: y0 + 20, empty: !text, text });
+  const rowsOf = (head, n) => [{ cells: head.map((t, i) => cell(i * 100, 0, t)) }, ...Array.from({ length: n }, (_, r) => ({ cells: head.map((_, i) => cell(i * 100, (r + 1) * 20)) }))];
+  const t = rowsOf(['Großschreibung', 'Kleinschreibung'], 3);
+  const f = fillTable('Großschreibung: Hund, Haus, Baum\nKleinschreibung: laufen, rot, schön', t);
+  assert.deepEqual(f.map((x) => x.value), ['Hund', 'Haus', 'Baum', 'laufen', 'rot', 'schön']);
+  assert.ok(f.slice(0, 3).every((x) => x.cell.x0 === 0) && f.slice(3).every((x) => x.cell.x0 === 100));
+  // lose Liste ohne Beschriftung: Zeile für Zeile
+  const plain = [{ cells: [cell(0, 0), cell(100, 0)] }, { cells: [cell(0, 20), cell(100, 20)] }];
+  assert.deepEqual(fillTable('loved, stopped, tried, answered', plain).map((x) => x.value), ['loved', 'stopped', 'tried', 'answered']);
+  // Zeilenbeschriftung ↔ Anfang der Antwort („Einheit Volt (V)“ → Zeile „Einheit …“)
+  const lab = [{ cells: [cell(0, 0, ''), cell(100, 0, 'Spannung')] }, { cells: [cell(0, 20, 'Einheit (Wort)'), cell(100, 20)] }, { cells: [cell(0, 40, 'Schaltzeichen'), cell(100, 40)] }, { cells: [cell(0, 60, 'Schaltungsart'), cell(100, 60)] }];
+  lab[0].cells[0].empty = false;
+  const g = fillTable('Spannung: Einheit Volt (V); Schaltung parallel', lab);
+  assert.deepEqual(g.map((x) => [x.cell.y0, x.value]).sort((a, b) => a[0] - b[0]), [[20, 'Einheit Volt (V)'], [60, 'Schaltung parallel']]);
+});
+
+test('Lückentext: ganze Sätze mit Satzvorlage vergleichen (Lücke am Satzanfang)', () => {
+  const q = '____ du so wütend bist, ____ du am liebsten schreien würdest.';
+  const blanks = [{ x0: 100, x1: 130, y: 20, left: '', right: 'du so wütend bist,' }, { x0: 300, x1: 330, y: 20, left: 'du so wütend bist,', right: 'du am liebsten schreien würdest.' }];
+  const answer = 'Dass du so wütend bist, dass du am liebsten schreien würdest.';
+  assert.deepEqual(splitCloze(answer, answer, blanks, q).items, ['Dass', 'dass']);
+});
+
 // ---- ganze Seite: Text + Seitenbild
 function sheetOf(c, items) {
   const page = { wPt: c.wPt, hPt: c.hPt, lines: groupLines(items), scan: scanOf(c) };
