@@ -248,3 +248,11 @@ test('templates with other page sizes keep their size', async () => {
   assert.equal(tpl.paperGeo.kind, 'dots');
   assert.ok(tpl.sample, 'sample stroke found');
 });
+
+test('analyzeTemplate: Datei ohne Seiten-Datei wird mit Hinweis abgelehnt', async () => {
+  const { BROKEN_GOODNOTES } = await import('./bots/lib/fixtures.mjs');
+  await assert.rejects(
+    () => analyzeTemplate(new Uint8Array(BROKEN_GOODNOTES['seitenpfad-fehlt.goodnotes']).buffer),
+    /fehlt.*exportieren|unvollständig/s,
+  );
+});
