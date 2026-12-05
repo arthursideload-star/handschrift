@@ -16,7 +16,7 @@ import { makeFont } from '../fixtures.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..', '..');
 const NM = process.env.OCR_LIB || '/tmp/ocrlib/node_modules';
-const SRC = process.env.WS_REAL || '/tmp/ws-real/dl';
+const SRC = process.env.WS_REAL || join(HERE, 'pdfs');
 const require = createRequire(join(REPO, 'package.json'));
 const { chromium } = require('playwright');
 const args = process.argv.slice(2);
@@ -153,7 +153,12 @@ try {
     out.pngs.forEach((u, i) => writeFileSync(join(outDir, `${sh.name}-${tag}-${i + 1}.png`), Buffer.from(u.split(',')[1], 'base64')));
     const nAns = raw.split('\n').filter((l) => /^\s*(\d+|[A-Za-z])[.)]/.test(l)).length;
     const over = out.ink.length ? out.ink.reduce((a, b) => a + b.over * b.n, 0) / Math.max(1, out.ink.reduce((a, b) => a + b.n, 0)) : 0;
-    summary.push({ sheet: sh.name, anchors: out.anchors.length, layouts: out.layouts.length, over, ms: out.ms });
+    // Quote: Antworten der Lösungsdatei, die platziert wurden, ohne Überlauf und mit < 3 % Tinte über Gedrucktem
+    const lines = raw.split('\n').filter((l) => l.trim());
+    const expected = Math.max(1, nAns || lines.length);
+    const okN = out.layouts.filter((l) => !l.overflow && ((out.ink.find((i) => i.id === l.id) || { over: 0 }).over < 0.03)).length;
+    const quote = { ok: Math.min(okN, expected), total: expected };
+    summary.push({ sheet: sh.name, anchors: out.anchors.length, layouts: out.layouts.length, over, ms: out.ms, quote });
     console.log(`\n== ${sh.name} (${sh.fach}: ${sh.kind}) [${tag}]  Aufgaben ${out.anchors.length}  platziert ${out.layouts.length}  über Gedrucktem ${(over * 100).toFixed(1)}%  ${Math.round(out.ms)} ms`);
     console.log('   Felder:', out.regions.flat().map((r) => `${r.id}:${r.kind}${r.lines ? '/' + r.lines + 'L' : ''}${r.blanks ? '/' + r.blanks + 'Lü' : ''}${r.cells ? '/' + r.cells + 'Z' : ''}${r.checks ? '/' + r.checks + 'K' : ''}`).join(' '));
     for (const l of out.layouts) { const o = out.ink.find((i) => i.id === l.id); console.log(`   ${String(l.id).padEnd(5)} S${l.page + 1} ${String(l.kind || '').padEnd(8)} cap ${l.cap ? l.cap.toFixed(1) : '-'}mm  Zeilen ${l.rows}  Druck ${o ? (o.over * 100).toFixed(0) : '-'}%${l.overflow ? '  ÜBERLAUF' : ''}  «${String(l.text).slice(0, 50).replace(/\n/g, ' ')}»`); }
@@ -169,4 +174,6 @@ try {
   server.kill();
 }
 writeFileSync(join(outDir, 'summary.json'), JSON.stringify(summary, null, 1));
-console.log(`\nBilder: ${outDir}`);
+const qa = summary.filter((x) => x.quote).reduce((a, x) => [a[0] + x.quote.ok, a[1] + x.quote.total], [0, 0]);
+console.log(`\nQUOTE (platziert, ohne Überlauf, nicht über Gedrucktem): ${qa[0]}/${qa[1]} = ${qa[1] ? Math.round(100 * qa[0] / qa[1]) : 0} %`);
+console.log(`Bilder: ${outDir}`);
