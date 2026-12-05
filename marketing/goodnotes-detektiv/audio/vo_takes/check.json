@@ -1,0 +1,134 @@
+{
+ "D1_t1.wav": [
+  "D1",
+  2.1945,
+  0.975609756097561,
+  "Keine Sorge, ich übernehme die Ermittlung."
+ ],
+ "D1_t2.wav": [
+  "D1",
+  2.491,
+  1.0,
+  "Keine Sorge. Ich übernehme die Ermittlungen."
+ ],
+ "D2_t1.wav": [
+  "D2",
+  5.19825,
+  0.9774436090225563,
+  "Hm, nur getippter Text? Moment mal, wir brauchen eine bessere Lösung."
+ ],
+ "D2_t2.wav": [
+  "D2",
+  5.6235625,
+  0.9774436090225563,
+  "Hm. Nur getippter Text? Moment mal. Wir brauchen eine bessere Lösung."
+ ],
+ "D3_t1.wav": [
+  "D3",
+  3.7626875,
+  0.9811320754716981,
+  "Aha! Deine Handschrift.com. Genau das habe ich gesucht."
+ ],
+ "D3_t2.wav": [
+  "D3",
+  4.49175,
+  0.9811320754716981,
+  "Aha! Deine Handschrift.com. Genau das habe ich gesucht."
+ ],
+ "D4_t1.wav": [
+  "D4",
+  4.5431875,
+  0.9876543209876543,
+  "Erster Beweis. Hier wird getippter Text zur Handschrift und zwar zu deiner eigenen."
+ ],
+ "D4_t2.wav": [
+  "D4",
+  4.714,
+  0.9876543209876543,
+  "Erster Beweis. Hier wird getippter Text zur Handschrift und zwar zu deiner eigenen."
+ ],
+ "D5a_t1.wav": [
+  "D5a",
+  3.1815625,
+  1.0,
+  "eigene Buchstaben. Einmal gezeichnet? Check!"
+ ],
+ "D5a_t2.wav": [
+  "D5a",
+  2.731875,
+  1.0,
+  "eigene Buchstaben einmal gezeichnet? Check!"
+ ],
+ "D5b_t1.wav": [
+  "D5b",
+  2.1706875,
+  1.0,
+  "Druck- oder Schreibschrift. Check!"
+ ],
+ "D5b_t2.wav": [
+  "D5b",
+  1.896,
+  1.0,
+  "Druck- oder Schreibschrift? Check!"
+ ],
+ "D5c_t1.wav": [
+  "D5c",
+  3.680375,
+  1.0,
+  "Größe, Abstände, Papier, alles einstellbar."
+ ],
+ "D5c_t2.wav": [
+  "D5c",
+  4.1849375,
+  1.0,
+  "Größe, Abstände, Papier, alles einstellbar."
+ ],
+ "D5d_t1.wav": [
+  "D5d",
+  2.0764375,
+  1.0,
+  "Mindmaps auch gefunden!"
+ ],
+ "D5d_t2.wav": [
+  "D5d",
+  2.13975,
+  1.0,
+  "Mindmaps auch gefunden."
+ ],
+ "D6_t1.wav": [
+  "D6",
+  5.2035,
+  0.9932885906040269,
+  "Und das Beste, radierbar in Goodnotes. Fall gelöst, deine Notizen sind bereit."
+ ],
+ "D6_t2.wav": [
+  "D6",
+  5.407625,
+  0.9932885906040269,
+  "Und das Beste radierbar in Goodnotes. Fall gelöst, deine Notizen sind bereit."
+ ],
+ "D7_t1.wav": [
+  "D7",
+  5.3436875,
+  0.9923664122137404,
+  "Dein Fall? Deine Handschrift. Jetzt selbst ausprobieren. Link in Bio."
+ ],
+ "D7_t2.wav": [
+  "D7",
+  5.1325,
+  0.9923664122137404,
+  "Dein Fall? Deine Handschrift. Jetzt selbst ausprobieren, Link in Bio."
+ ],
+ "S1_t1.wav": [
+  "S1",
+  2.0604375,
+  1.0,
+  "Wie soll ich das denn alles schaffen?"
+ ],
+ "S1_t2.wav": [
+  "S1",
+  1.5086875,
+  1.0,
+  "Wie soll ich das denn alles schaffen?"
+ ]
+}

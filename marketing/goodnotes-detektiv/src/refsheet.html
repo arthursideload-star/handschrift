@@ -1,0 +1,33 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Bangers;src:url(fonts/bangers-latin-400-normal.woff2)}
+@font-face{font-family:ComicNeue;src:url(fonts/comic-neue-latin-700-normal.woff2);font-weight:700}
+body{margin:0;width:2400px;height:1500px;background:radial-gradient(circle at 30% 20%,#2b3550,#0d1220 70%);font-family:ComicNeue;color:#f4f2ec;overflow:hidden}
+h1{font-family:Bangers;font-size:80px;letter-spacing:3px;margin:30px 50px 0;color:#ffc15e;text-shadow:5px 5px 0 #0b0f1a}
+.row{display:flex;gap:10px;padding:0 30px}
+.cell{width:470px;text-align:center}
+.cell svg{width:470px;height:780px}
+.cap{font-size:30px;font-weight:700;margin-top:-10px}
+.faces{position:absolute;left:30px;top:1004px;display:flex;gap:16px}
+.face{width:360px;height:478px;overflow:hidden;border:5px solid #0b0f1a;border-radius:14px;background:#f4f2ec;position:relative}
+.face svg{position:absolute;left:-330px;top:-60px;width:1000px;height:1666px}
+.face b{position:absolute;bottom:0;left:0;right:0;height:46px;line-height:46px;text-align:center;background:#1d2433;color:#ffc15e;font-size:26px;letter-spacing:1px}
+</style></head><body>
+<h1>DER GOODNOTES-DETEKTIV · Referenzblatt</h1>
+<div class="row" id="row"></div>
+<div class="faces" id="faces"></div>
+<script src="detective.js"></script>
+<script>
+const poses=[
+ ['Grundpose',{}],
+ ['Ermitteln (Lupe)',{nearSh:50,nearEl:70,headRot:-4,lookX:-1,brow:-0.4,browTilt:0.9,mouth:'closed'}],
+ ['Zeigen',{farSh:95,farEl:-5,farHand:'point',lookX:-1,brow:0.5,mouth:'smile'}],
+ ['Aha!',{farSh:30,farEl:125,farHand:'point',brow:0.9,mouth:'o',lookX:-0.3}],
+ ['Lupe zur Kamera',{nearSh:-25,nearEl:-130,lookX:0.2,mouth:'smile',brow:0.3,headRot:3}],
+];
+const row=document.getElementById('row');
+poses.forEach(([n,o],i)=>{const d=document.createElement('div');d.className='cell';d.innerHTML=Detective.create('p'+i)+`<div class="cap">${n}</div>`;row.appendChild(d);Detective.pose(d.querySelector('svg'),'p'+i,o);});
+const faces=[['neutral',{mouth:'smirk'}],['skeptisch',{brow:-0.6,browTilt:1,mouth:'closed',lookX:-0.6}],['überrascht',{brow:1,mouth:'o'}],['spricht',{mouth:'a',brow:0.3}],['zwinkert',{mouth:'smile',blink:0.95,brow:0.2}],['gelöst!',{mouth:'smile',brow:0.6,lookX:0.3}]];
+const fr=document.getElementById('faces');
+faces.forEach(([n,o],i)=>{const d=document.createElement('div');d.className='face';d.innerHTML=Detective.create('f'+i)+`<b>${n}</b>`;fr.appendChild(d);Detective.pose(d.querySelector('svg'),'f'+i,o);});
+</script></body></html>

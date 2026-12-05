@@ -1,0 +1,21 @@
+# ElevenLabs-Hörproben (nicht freigeschaltet, nicht weitergeben)
+stimmproben/ElevenLabs_*
+
+# Große, neu erzeugbare Bildfolgen der App-Aufnahmen (node tools/capture.mjs)
+captures/typing/
+captures/script/
+captures/sliders/
+captures/draw/
+captures/mindmap/
+captures/explore/
+captures/explore-p/
+
+# Roh-Takes der Sprachausgabe (python3 tools/genvo.py); die finalen Zeilen liegen in audio/vo/
+audio/vo_takes/*.wav
+
+# Zwischenstände beim Bauen (bash tools/build.sh)
+out/frames/
+out/stills/
+out/stems/
+out/mix_raw.wav
+out/mix.wav

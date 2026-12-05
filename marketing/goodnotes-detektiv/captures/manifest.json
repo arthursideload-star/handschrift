@@ -1,0 +1,467 @@
+{
+ "typing": {
+  "frames": 89,
+  "rects": {
+   "end": {
+    "#text": [
+     37,
+     186,
+     306,
+     180
+    ],
+    "#tab-write .pages": [
+     380,
+     185,
+     780,
+     1101
+    ],
+    "#tab-write .pages > *": [
+     380,
+     185,
+     778,
+     1101
+    ],
+    "#tab-write [data-script]": [
+     37,
+     1492,
+     306,
+     40
+    ],
+    "#set-size": [
+     39,
+     1570,
+     306,
+     28
+    ],
+    "#set-word": [
+     39,
+     1856,
+     306,
+     28
+    ],
+    "#set-paper": [
+     37,
+     548,
+     306,
+     40
+    ],
+    "#tab-write .export": [
+     729,
+     133,
+     431,
+     40
+    ],
+    "#export-gn": [
+     990,
+     133,
+     170,
+     40
+    ],
+    "#tab-write details:nth-of-type(3)": [
+     37,
+     1413,
+     306,
+     511
+    ]
+   }
+  }
+ },
+ "script": {
+  "frames": 3,
+  "rects": {
+   "start": {
+    "#text": [
+     37,
+     186,
+     306,
+     180
+    ],
+    "#tab-write .pages": [
+     380,
+     185,
+     780,
+     1101
+    ],
+    "#tab-write .pages > *": [
+     380,
+     185,
+     778,
+     1101
+    ],
+    "#tab-write [data-script]": [
+     37,
+     662,
+     306,
+     40
+    ],
+    "#set-size": [
+     39,
+     740,
+     306,
+     28
+    ],
+    "#set-word": [
+     39,
+     1026,
+     306,
+     28
+    ],
+    "#set-paper": [
+     37,
+     548,
+     306,
+     40
+    ],
+    "#tab-write .export": [
+     729,
+     133,
+     431,
+     40
+    ],
+    "#export-gn": [
+     990,
+     133,
+     170,
+     40
+    ],
+    "#tab-write details:nth-of-type(3)": [
+     37,
+     583,
+     306,
+     511
+    ]
+   }
+  }
+ },
+ "sliders": {
+  "frames": 41,
+  "rects": {
+   "start": {
+    "#text": [
+     37,
+     186,
+     306,
+     180
+    ],
+    "#tab-write .pages": [
+     380,
+     185,
+     780,
+     1101
+    ],
+    "#tab-write .pages > *": [
+     380,
+     185,
+     778,
+     1101
+    ],
+    "#tab-write [data-script]": [
+     37,
+     662,
+     306,
+     40
+    ],
+    "#set-size": [
+     39,
+     740,
+     306,
+     28
+    ],
+    "#set-word": [
+     39,
+     1026,
+     306,
+     28
+    ],
+    "#set-paper": [
+     37,
+     548,
+     306,
+     40
+    ],
+    "#tab-write .export": [
+     729,
+     133,
+     431,
+     40
+    ],
+    "#export-gn": [
+     990,
+     133,
+     170,
+     40
+    ],
+    "#tab-write details:nth-of-type(3)": [
+     37,
+     583,
+     306,
+     511
+    ]
+   },
+   "paper": {
+    "#text": [
+     37,
+     186,
+     306,
+     180
+    ],
+    "#tab-write .pages": [
+     380,
+     185,
+     780,
+     1101
+    ],
+    "#tab-write .pages > *": [
+     380,
+     185,
+     778,
+     1101
+    ],
+    "#tab-write [data-script]": [
+     37,
+     1076,
+     306,
+     40
+    ],
+    "#set-size": [
+     39,
+     1154,
+     306,
+     28
+    ],
+    "#set-word": [
+     39,
+     1441,
+     306,
+     28
+    ],
+    "#set-paper": [
+     37,
+     548,
+     306,
+     40
+    ],
+    "#tab-write .export": [
+     729,
+     133,
+     431,
+     40
+    ],
+    "#export-gn": [
+     990,
+     133,
+     170,
+     40
+    ],
+    "#tab-write details:nth-of-type(3)": [
+     37,
+     998,
+     306,
+     511
+    ]
+   }
+  },
+  "paperFrom": 37,
+  "papers": [
+   "Leer",
+   "Liniert – Eng (7 mm)",
+   "Liniert – Mittel (8,5 mm)",
+   "Liniert – Weit (10 mm)",
+   "Kariert – Eng (4 mm)",
+   "Kariert – Mittel (5 mm)",
+   "Kariert – Weit (7 mm)",
+   "Gepunktet – Eng (4 mm)",
+   "Gepunktet – Mittel (5 mm)",
+   "Gepunktet – Weit (7 mm)",
+   "Cornell"
+  ]
+ },
+ "draw": {
+  "frames": 15,
+  "rects": {
+   "start": {
+    "#pad": [
+     21,
+     258,
+     758,
+     525
+    ],
+    "#charset": [
+     817,
+     265,
+     326,
+     945
+    ],
+    "#font-progress": [
+     817,
+     209,
+     326,
+     42
+    ],
+    "#cur-char": [
+     20,
+     183,
+     64,
+     64
+    ]
+   }
+  },
+  "saveAt": 14
+ },
+ "mindmap": {
+  "frames": 9,
+  "colorAt": 8,
+  "rects": {
+   "end": {
+    "#tab-mindmap .pages > *": [
+     380,
+     185,
+     778,
+     550
+    ],
+    "#mindmap-color": [
+     41,
+     725,
+     18,
+     18
+    ]
+   }
+  }
+ },
+ "export": {
+  "frames": 3,
+  "rects": {
+   "start": {
+    "#text": [
+     37,
+     186,
+     306,
+     180
+    ],
+    "#tab-write .pages": [
+     380,
+     185,
+     780,
+     1101
+    ],
+    "#tab-write .pages > *": [
+     380,
+     185,
+     778,
+     1101
+    ],
+    "#tab-write [data-script]": [
+     37,
+     1492,
+     306,
+     40
+    ],
+    "#set-size": [
+     39,
+     1570,
+     306,
+     28
+    ],
+    "#set-word": [
+     39,
+     1856,
+     306,
+     28
+    ],
+    "#set-paper": [
+     37,
+     548,
+     306,
+     40
+    ],
+    "#tab-write .export": [
+     729,
+     133,
+     431,
+     40
+    ],
+    "#export-gn": [
+     990,
+     133,
+     170,
+     40
+    ],
+    "#tab-write details:nth-of-type(3)": [
+     37,
+     1413,
+     306,
+     511
+    ]
+   },
+   "end": {
+    "#text": [
+     37,
+     186,
+     306,
+     180
+    ],
+    "#tab-write .pages": [
+     380,
+     185,
+     780,
+     1101
+    ],
+    "#tab-write .pages > *": [
+     380,
+     185,
+     778,
+     1101
+    ],
+    "#tab-write [data-script]": [
+     37,
+     1492,
+     306,
+     40
+    ],
+    "#set-size": [
+     39,
+     1570,
+     306,
+     28
+    ],
+    "#set-word": [
+     39,
+     1856,
+     306,
+     28
+    ],
+    "#set-paper": [
+     37,
+     548,
+     306,
+     40
+    ],
+    "#tab-write .export": [
+     729,
+     133,
+     431,
+     40
+    ],
+    "#export-gn": [
+     990,
+     133,
+     170,
+     40
+    ],
+    "#tab-write details:nth-of-type(3)": [
+     37,
+     1413,
+     306,
+     511
+    ]
+   }
+  },
+  "file": "Handschrift-202612051745-1.goodnotes",
+  "check": {
+   "pages": 1,
+   "strokes": 84
+  },
+  "png": "seite.png"
+ },
+ "text": "Fotosynthese: Pflanzen machen aus Licht, Wasser und Kohlendioxid Zucker und Sauerstoff."
+}
