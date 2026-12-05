@@ -149,8 +149,21 @@ export function layoutText(text, font, o) {
   let page = pages[0];
   let lineIdx = 0;
   let lineCount = 0;
+  const rows = [];
+  // Optional: feste Schreibzeilen (z. B. Linien auf einem Arbeitsblatt), jede mit eigener Grundlinie und
+  // eigenem linken/rechten Rand. Danach geht es mit `spacing` unter der letzten Zeile weiter.
+  const slots = o.geo.slots && o.geo.slots.length ? o.geo.slots : null;
+  // calm < 1: weniger Schräglauf und springende Wörter (auf vorgedruckten Linien schreibt man gerader)
+  const calm = o.calm ?? 1;
 
-  const baselineY = () => o.geo.firstBaseline + lineIdx * o.geo.spacing;
+  const baselineY = () => {
+    if (!slots) return o.geo.firstBaseline + lineIdx * o.geo.spacing;
+    if (lineIdx < slots.length) return slots[lineIdx].y;
+    return slots[slots.length - 1].y + (lineIdx - slots.length + 1) * o.geo.spacing;
+  };
+  const slotOf = () => (slots ? slots[Math.min(lineIdx, slots.length - 1)] : null);
+  const leftEdge = () => (slots ? slotOf().left : o.geo.left);
+  const rightEdge = () => (slots ? slotOf().right : o.geo.right);
   const newLine = () => {
     lineIdx++;
     if (baselineY() > o.geo.bottom) {
@@ -243,11 +256,11 @@ export function layoutText(text, font, o) {
   const spaceWidth = () => cap * 0.5 * (o.wordSpacing ?? 1) * (1 + (rng() - 0.5) * 0.35 * m);
   // Every line starts a little left or right of the margin – a ruler along the
   // line starts would give away that it's generated.
-  const lineStart = () => o.geo.left + (rng() - 0.4) * cap * 0.55 * vary;
+  const lineStart = () => leftEdge() + (rng() - 0.4) * cap * 0.55 * vary * (slots ? 0.5 : 1);
   // Words sit slightly higher or lower; now and then one jumps a bit more.
   const wordShift = () => {
     let d = (rng() - 0.5) * 2 * 0.045 * cap;
-    if (rng() < 0.22) d += (rng() < 0.5 ? -1 : 1) * (0.05 + 0.05 * rng()) * cap;
+    if (rng() < 0.22) d += (rng() < 0.5 ? -1 : 1) * (0.05 + 0.05 * rng()) * cap * calm;
     return d * vary;
   };
 
@@ -287,23 +300,25 @@ export function layoutText(text, font, o) {
   let lineItems = [];
   function flushLine() {
     if (!lineItems.length) return;
-    const slope = (rng() - 0.5) * 2 * 0.012 * m;
-    const waveAmp = cap * 0.045 * m;
+    const slope = (rng() - 0.5) * 2 * 0.012 * m * calm;
+    const waveAmp = cap * 0.045 * m * calm;
     const waveLen = 60 + rng() * 80;
     const phase = rng() * 6.283;
     const by = baselineY();
+    const left = leftEdge();
     let shift = 0;
     if (o.align === 'center' || o.align === 'right') {
       const x1 = Math.max(...lineItems.map((it) => it.x1));
-      const free = o.geo.right - x1;
-      if (free > 0) shift = o.align === 'center' ? free / 2 - (lineItems[0].x0 - o.geo.left) / 2 : free;
+      const free = rightEdge() - x1;
+      if (free > 0) shift = o.align === 'center' ? free / 2 - (lineItems[0].x0 - left) / 2 : free;
     }
+    rows.push({ y: by, x0: Math.min(...lineItems.map((it) => it.x0)) + shift, x1: Math.max(...lineItems.map((it) => it.x1)) + shift, page: pages.length - 1 });
     for (const it of lineItems) {
       for (const st of it.strokes) {
         const out = new Array(st.length);
         for (let i = 0; i < st.length; i += 3) {
           const x = st[i] + it.x + shift;
-          const rel = x - o.geo.left;
+          const rel = x - left;
           out[i] = x;
           out[i + 1] = st[i + 1] + it.dy + by + slope * rel + waveAmp * Math.sin((rel / waveLen) * 6.283 + phase);
           out[i + 2] = st[i + 2];
@@ -326,7 +341,7 @@ export function layoutText(text, font, o) {
       const w = buildWord(word);
       const dy = wordShift();
       const gap = first ? 0 : spaceWidth();
-      if (!first && x + gap + w.width > o.geo.right) {
+      if (!first && x + gap + w.width > rightEdge()) {
         flushLine();
         newLine();
         lineCount++;
@@ -338,11 +353,11 @@ export function layoutText(text, font, o) {
       let broke = false; // a letter-wise line break cuts the join to the next letter
       for (const it of w.items) {
         const gx = x + it.shift;
-        if (gx + it.g.x1 > o.geo.right && it !== w.items[0] && gx > o.geo.left + cap) {
+        if (gx + it.g.x1 > rightEdge() && it !== w.items[0] && gx > leftEdge() + cap) {
           flushLine();
           newLine();
           lineCount++;
-          x = o.geo.left - it.shift - it.g.x0;
+          x = leftEdge() - it.shift - it.g.x0;
           broke = true;
         }
         if (it.join && !broke) {
@@ -360,5 +375,5 @@ export function layoutText(text, font, o) {
     flushLine();
   });
 
-  return { pages, missing, lines: lineCount };
+  return { pages, missing, lines: lineCount, rows };
 }
