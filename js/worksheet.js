@@ -94,6 +94,16 @@ function xAtOffset(line, off) {
   return span.x0 + ((x1 - span.x0) * Math.min(len, off - span.at)) / Math.max(1, len);
 }
 
+// relative Zeichenbreiten (Helvetica/Arial, 1000 = 1 em); Rest = 556
+const CW = {};
+const widths = [
+  [222, 'il'], [278, 'fjt .,:;/\\!|\u00b7[]I'], [333, '()-`r\u201e\u201c\u201d'], [355, '"'],
+  [500, 'cksvxyzJ'], [556, 'abdeghnopqu0123456789#$?_\u00e4\u00f6\u00fc\u2013L'], [584, '+='], [611, 'FTZ\u00df'],
+  [667, 'ABEKPSVXY&'], [722, 'CDHNRUw\u00c4\u00dc'], [778, 'GOQ\u00d6'], [833, 'mM'], [889, '%'], [944, 'W'], [1000, '\u2014\u2026'], [1015, '@'],
+];
+for (const [w, chars] of widths) for (const c of chars) CW[c] = w;
+const charWidth = (c) => CW[c] ?? (c.charCodeAt(0) > 0x2000 ? 1000 : 556);
+
 /** Zeichen der Zeile mit geschätzter x-Mitte: [{ ch, x }] */
 function charsOf(line) {
   const out = [];
@@ -101,8 +111,17 @@ function charsOf(line) {
   for (const p of line.parts || [{ str: line.raw, x0: line.x0, x1: line.x1 }]) {
     // Abstand zwischen zwei Stücken = Leerzeichen (wie in makeLine)
     if (prev && p.x0 - prev.x1 > 0.18 * line.h && out.length && out[out.length - 1].ch !== ' ' && !/^\s/.test(p.str)) out.push({ ch: ' ', x: (prev.x1 + p.x0) / 2 });
+    // Zeichenmitte nach Schriftbreite (Helvetica-Verhältnisse) statt gleichmäßig: Unterstriche, „i“, „l“, „m“ …
+    // sind sehr verschieden breit – gleichmäßig verteilt säße eine Lücke mitten in einem Wort
     const n = p.str.length;
-    for (let i = 0; i < n; i++) out.push({ ch: p.str[i], x: p.x0 + ((p.x1 - p.x0) * (i + 0.5)) / Math.max(1, n) });
+    let tot = 0;
+    for (let i = 0; i < n; i++) tot += charWidth(p.str[i]);
+    let acc = 0;
+    for (let i = 0; i < n; i++) {
+      const w = charWidth(p.str[i]);
+      out.push({ ch: p.str[i], x: p.x0 + ((p.x1 - p.x0) * (acc + w / 2)) / Math.max(1, tot) });
+      acc += w;
+    }
     prev = p;
   }
   return out;
@@ -312,13 +331,15 @@ function writeSegments(page) {
   // Liegen Buchstaben auf der „Linie“, ist es ein Stück Schrift (z. B. die Unterkanten runder Buchstaben)
   const throughText = (s) =>
     page.lines.some((l) => s.y > l.y0 - 1 && s.y < l.y1 + 1 && l.x1 > s.x0 && l.x0 < s.x1 && charsOf(l).filter((c) => c.x > s.x0 + 2 && c.x < s.x1 - 2 && !/[\s_.…·\-–—]/.test(c.ch)).length >= 2);
+  const scanSegs = [];
   if (scan) {
     for (const s of scan.hsegs) {
       if (s.x1 - s.x0 < 20 || s.above > 0.35 || border(s) || throughText(s)) continue;
-      out.push({ x0: s.x0, x1: s.x1, y: s.y, src: 'scan' });
+      scanSegs.push({ x0: s.x0, x1: s.x1, y: s.y, src: 'scan' });
     }
   }
   // Unterstriche/Punkte im Text („_____“, „Antwort: ______“, „im Jahr ____ begann“)
+  const textSegs = [];
   for (const l of page.lines) {
     const ch = charsOf(l);
     let s = -1;
@@ -329,11 +350,19 @@ function writeSegments(page) {
         if (i - s >= 4) {
           const x0 = ch[s].x - 2, x1 = ch[i - 1].x + 2;
           const y = /_/.test(ch[s].ch) ? l.y1 - 0.12 * l.h : l.y1 - 0.24 * l.h;
-          if (x1 - x0 >= 16 && !out.some((o) => Math.abs(o.y - y) < 4 && Math.min(o.x1, x1) - Math.max(o.x0, x0) > 0.5 * (x1 - x0))) out.push({ x0, x1, y, src: 'text' });
+          if (x1 - x0 >= 16) textSegs.push({ x0, x1, y, src: 'text' });
         }
         s = -1;
       }
     }
+  }
+  // Das Bild verbindet Unterstriche über das Leerzeichen hinweg („____ ____“ = zwei Lücken): dann gelten die Lücken aus dem Text
+  for (const s of scanSegs) {
+    const inside = textSegs.filter((t) => Math.abs(t.y - s.y) < 4 && t.x0 > s.x0 - 3 && t.x1 < s.x1 + 3);
+    if (inside.length < 2) out.push(s);
+  }
+  for (const t of textSegs) {
+    if (!out.some((o) => Math.abs(o.y - t.y) < 4 && Math.min(o.x1, t.x1) - Math.max(o.x0, t.x0) > 0.5 * (t.x1 - t.x0))) out.push(t);
   }
   // Lesereihenfolge: gleiche Zeile (±3 pt) von links nach rechts
   return out.sort((a, b) => (Math.abs(a.y - b.y) < 3 ? a.x0 - b.x0 : a.y - b.y));
@@ -515,7 +544,7 @@ export function computeRegions(page, anchors) {
       }
       blanks.sort((a, b) => (Math.abs(a.y - b.y) < 3 ? a.x0 - b.x0 : a.y - b.y));
       const bl = blanks.map((s) => ({ x0: s.x0, x1: s.x1, y: s.y, left: textBefore(s.line, s.x0), right: textAfter(s.line, s.x1), room: roomAbove(page, s.x0, s.x1, s.y, 30), line: s.line.text }));
-      regions.push(region({ ...base, kind: 'cloze', blanks: bl }, bl.map((b) => ({ x0: b.x0, x1: b.x1, y0: b.y - 14, y1: b.y + 3 }))));
+      regions.push(region({ ...base, kind: 'cloze', blanks: bl, table: blankGridTable(page, bl) }, bl.map((b) => ({ x0: b.x0, x1: b.x1, y0: b.y - 14, y1: b.y + 3 }))));
       continue;
     }
     // b) Ankreuzkästchen mit Beschriftung daneben
@@ -589,6 +618,53 @@ export function computeRegions(page, anchors) {
     regions.push({ ...base, kind: 'free', y0: qBottom, y1: Math.max(qBottom, zone.y1), rects: [{ x0: x, x1: right, y0: qBottom, y1: Math.max(qBottom + 20, zone.y1) }], baselines: null, spacing: null });
   }
   return regions;
+}
+
+/**
+ * Lücken, die wie eine Tabelle angeordnet sind (gepunktete Felder in Zeilen und Spalten, links die Zeilen-,
+ * oben die Spaltenbeschriftung) → Tabellenmodell für fillTable, sonst null.
+ */
+function blankGridTable(page, bl) {
+  if (bl.length < 4) return null;
+  const rows = [];
+  bl.forEach((b, i) => {
+    const r = rows.find((q) => Math.abs(q.y - b.y) < 6);
+    if (r) r.items.push({ b, i });
+    else rows.push({ y: b.y, items: [{ b, i }] });
+  });
+  rows.sort((a, b) => a.y - b.y);
+  const cols = [];
+  for (const b of bl) {
+    const c = cols.find((q) => Math.abs(q.x0 - b.x0) < 14);
+    if (c) (c.n++, (c.x1 = Math.max(c.x1, b.x1)));
+    else cols.push({ x0: b.x0, x1: b.x1, n: 1 });
+  }
+  cols.sort((a, b) => a.x0 - b.x0);
+  if (rows.length < 2 || cols.length < 2 || cols.length > 8 || bl.length < rows.length * cols.length * 0.8) return null;
+  const left = cols[0].x0;
+  const lines = page.lines;
+  // Zeilenbeschriftung: Text links vor der ersten Spalte, knapp über der Lücke
+  const labelOf = (y) => lines.filter((l) => l.x1 <= left + 6 && (l.y0 + l.y1) / 2 > y - 36 && (l.y0 + l.y1) / 2 < y + 3).map((l) => l.text).join(' ').trim();
+  const labels = rows.map((r) => labelOf(r.y));
+  if (labels.filter(Boolean).length < Math.ceil(rows.length * 0.6)) return null;
+  // Spaltenköpfe: nächste Textzeile über der ersten Zeile, über der Spalte
+  const top = rows[0].y - 14;
+  const heads = cols.map((c) => {
+    const cand = lines.filter((l) => l.y1 <= top + 2 && l.y1 > top - 70 && l.x0 < c.x1 && l.x1 > c.x0 + 4 && l.x0 >= c.x0 - 40).sort((a, b) => b.y1 - a.y1)[0];
+    return cand ? cand.text : '';
+  });
+  const mk = (x0, x1, y0, y1, empty, text, blankIdx) => ({ x0, x1, y0, y1, w: x1 - x0, h: y1 - y0, empty, text, blankIdx });
+  const table = [];
+  if (heads.every(Boolean)) table.push({ y0: top - 20, cells: [mk(left - 120, left - 4, top - 20, top - 2, false, ''), ...cols.map((c, ci) => mk(c.x0, c.x1, top - 20, top - 2, false, heads[ci]))] });
+  rows.forEach((r, ri) => {
+    const cells = [mk(left - 120, left - 4, r.y - 14, r.y + 3, false, labels[ri])];
+    for (const c of cols) {
+      const it = r.items.find((q) => Math.abs(q.b.x0 - c.x0) < 14);
+      cells.push(it ? mk(it.b.x0, it.b.x1, it.b.y - 14, it.b.y + 3, true, '', it.i) : mk(c.x0, c.x1, r.y - 14, r.y + 3, false, ''));
+    }
+    table.push({ y0: r.y - 14, cells });
+  });
+  return table;
 }
 
 function region(r, rects) {
@@ -931,7 +1007,17 @@ function layoutFree(region, text, o0, cap0) {
 
 // Lückentext: jede Lücke bekommt ihr Stück der Antwort
 function layoutCloze(region, text, o0, cap0) {
-  const parts = splitCloze(o0.raw || text, text, region.blanks);
+  let parts = null;
+  if (region.table) {
+    // Lücken in einer Tabelle: Antwort nach Spalten-/Zeilenbeschriftung einsetzen
+    const fills = fillTable(o0.raw || text, region.table, { sequential: false }).filter((f) => f.cell.blankIdx != null);
+    if (fills.length >= Math.ceil(region.blanks.length / 2)) {
+      const items = region.blanks.map(() => '');
+      fills.forEach((f) => (items[f.cell.blankIdx] = f.value));
+      parts = { items, filled: fills.length };
+    }
+  }
+  if (!parts) parts = splitCloze(o0.raw || text, text, region.blanks, region.question);
   const strokes = [];
   const rows = [];
   const pieces = [];
@@ -977,7 +1063,7 @@ function layoutCloze(region, text, o0, cap0) {
  * Liste (eine Zeile je Lücke) → **fett** markierte Wörter → ganze Sätze mit der Satzvorlage vergleichen →
  * Komma/Semikolon → eine Lücke = ganze Antwort.
  */
-export function splitCloze(raw, text, blanks) {
+export function splitCloze(raw, text, blanks, question = '') {
   const n = blanks.length;
   const done = (items) => ({ items, filled: items.filter((s) => s && s.trim()).length });
   const lines = text.split('\n').map((l) => l.replace(/^\s*(?:[-*•]|\d{1,2}[.)]|\(?[a-z]\))\s+/, '').trim()).filter(Boolean);
@@ -986,6 +1072,9 @@ export function splitCloze(raw, text, blanks) {
   if (bold.length === n) return done(bold.map(stripEnd));
   // Satzvorlage: „… im Jahr ___ .“ ↔ „… im Jahr 1789.“
   const flat = normalizeText(text, { stripMd: true }).replace(/\s+/g, ' ');
+  // ganzer gedruckter Satz als Vorlage (auch Lücken direkt hintereinander und am Satzanfang)
+  const whole = matchWholeTemplate(flat, question, blanks);
+  if (whole) return done(whole.map(stripEnd));
   const found = blanks.map((b) => matchTemplate(flat, b.left, b.right));
   if (found.every(Boolean)) return done(found.map(stripEnd));
   const sep = flat.split(/\s*[;,]\s*|\s+\/\s+/).map((s) => s.trim()).filter(Boolean);
@@ -996,6 +1085,70 @@ export function splitCloze(raw, text, blanks) {
   return done((lines.length >= sep.length ? lines : sep).map(stripEnd));
 }
 const stripEnd = (s) => String(s).trim().replace(/^["„“']|["“”']$/g, '').replace(/[.;,]$/, (m) => (/\d\.$|[IVX]\.$/.test(s.trim()) ? m : '')).trim();
+
+/**
+ * Gedruckter Satz („____ ist ja verrückt, ____ wir uns …“) gegen die Antwort („Das ist ja verrückt, dass wir uns …“):
+ * Der Text zwischen den Lücken ist fest, was an den Lücken steht, ist die Füllung. Mehrere Lücken direkt
+ * hintereinander („____ ____ Auto“) teilen sich das Stück Wort für Wort.
+ */
+function matchWholeTemplate(flat, question, blanks) {
+  const n = blanks.length;
+  if (!question || !n) return null;
+  const MARK = '\u0001';
+  // erst die Lücken ersetzen (sonst hält die Markdown-Bereinigung „____ ____“ für Fettschrift), dann säubern
+  const tpl = normalizeText(String(question).replace(/[_…]{3,}|\.{4,}|[_.…]{2,}/g, MARK), { stripMd: true }).replace(/\s+/g, ' ').trim();
+  if ((tpl.match(/\u0001/g) || []).length !== n) return null;
+  const quote = (s) => s.replace(/[„“”‚‘’»«]/g, '"').replace(/[–—]/g, '-');
+  const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // Zwischentexte: Wörter, Satzzeichen und Leerraum werden locker verglichen
+  const lit = (t) => {
+    // Wörter ohne Buchstaben/Ziffern (☺, Pfeile, Aufzählungszeichen) stehen nicht in der Antwort
+    const w = quote(t).split(/\s+/).map((x) => x.replace(/^[^\wÄÖÜäöüß]+|[^\wÄÖÜäöüß]+$/g, '')).filter(Boolean).map(esc);
+    return w.length ? w.join('[\\s"\',;:()-]*') : '';
+  };
+  const chunks = tpl.split(MARK).map((c) => c.trim());
+  // Text vor der ersten Lücke: nur der letzte Satzteil zählt (davor steht oft die Arbeitsanweisung)
+  const first = chunks[0].split(/(?<=[.!?:])\s+/).pop();
+  const head = /[.!?:]$/.test(chunks[0]) ? '' : first;
+  const sep = '[\\s"\',;:()-]*';
+  let re = head ? `${lit(head)}${sep}` : '(?:^|[.!?:]\\s+)';
+  const groups = [];
+  for (let i = 0; i < n; i++) {
+    // aufeinanderfolgende Lücken (nur Leerraum dazwischen) = eine Gruppe
+    if (i > 0 && chunks[i] === '') groups[groups.length - 1].push(i);
+    else {
+      groups.push([i]);
+      re += '(.+?)';
+    }
+    const next = i + 1 < n ? chunks[i + 1] : chunks[n].split(/(?<=[.!?])\s+/)[0];
+    const l = next ? lit(next) : '';
+    if (l) re += sep + l + sep;
+    else if (next) re += '[\\s"\',;:()-]+'; // nur Satzzeichen zwischen zwei Lücken („“, “)
+  }
+  if (!lit(chunks[n].split(/(?<=[.!?])\s+/)[0])) re += '\\s*(?:[.!?;,]|$)';
+  let m;
+  try { m = quote(flat).match(new RegExp(re, 'i')); } catch { return null; }
+  if (!m) return null;
+  const out = new Array(n).fill('');
+  groups.forEach((g, gi) => {
+    const piece = (m[gi + 1] || '').trim();
+    if (g.length === 1) { out[g[0]] = piece; return; }
+    // mehrere Lücken: ein Wort je Lücke; sonst nach Breite der Lücken verteilen
+    const words = piece.split(/\s+/).filter(Boolean);
+    if (words.length === g.length) g.forEach((b, k) => (out[b] = words[k]));
+    else {
+      const wid = g.map((b) => Math.max(1, blanks[b].x1 - blanks[b].x0));
+      const tot = wid.reduce((a, b) => a + b, 0);
+      let wi = 0;
+      g.forEach((b, k) => {
+        const take = k === g.length - 1 ? words.length - wi : Math.max(1, Math.round((words.length * wid[k]) / tot));
+        out[b] = words.slice(wi, wi + take).join(' ');
+        wi += take;
+      });
+    }
+  });
+  return out.every((x) => x) ? out : null;
+}
 
 function matchTemplate(flat, left, right) {
   const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -1070,7 +1223,13 @@ function layoutCells(region, text, o0, cap0) {
   const missing = new Set();
   let cap = cap0, overflow = !fills.length;
   fills.forEach(({ cell, value }, i) => {
-    const r = layoutFree({ id: `${region.id}#${i}`, kind: 'cell', rects: [{ x0: cell.x0 + 5, x1: cell.x1 - 4, y0: cell.y0 + 2, y1: cell.y1 - 1.5 }] }, value, o0, cap0);
+    const r = layoutFree({ id: `${region.id}#${i}`, kind: 'cell', rects: [{ x0: cell.x0 + 4, x1: cell.x1 - 3, y0: cell.y0 + 2, y1: cell.y1 - 1.5 }] }, value, o0, cap0);
+    // in hohen Zellen mittig statt oben: wie von Hand in ein Tabellenfeld geschrieben
+    const bb = bbox(r.strokes);
+    if (bb) {
+      const dy = (mm(cell.y0 + cell.y1) - (bb.y0 + bb.y1)) / 2;
+      if (dy > 0.6) r.strokes = r.strokes.map((s) => s.map((v, k) => (k % 3 === 1 ? v + dy : v)));
+    }
     strokes.push(...r.strokes);
     rows.push(...r.rows);
     r.missing.forEach((ch) => missing.add(ch));
@@ -1080,11 +1239,121 @@ function layoutCells(region, text, o0, cap0) {
   return { strokes, cap, rows, lines: rows.length, overflow, missing };
 }
 
-export function fillTable(raw, table) {
-  const norm = (s) => normalizeText(s || '', { stripMd: true }).toLowerCase().replace(/[^a-zäöüß0-9]+/g, '');
+/** Tabelle als Raster: Spalten nach x geordnet, Kopfzeile (alle Zellen beschriftet) und Zeilenbeschriftung (1. Zelle) */
+function tableModel(table) {
+  const cells = table.flatMap((r) => r.cells);
+  const xs = [];
+  for (const c of [...cells].sort((a, b) => a.x0 - b.x0)) {
+    const col = xs.find((q) => Math.abs(q.x0 - c.x0) < 5);
+    if (col) col.n++;
+    else xs.push({ x0: c.x0, n: 1 });
+  }
+  xs.sort((a, b) => a.x0 - b.x0);
+  const colOf = (c) => xs.findIndex((q) => Math.abs(q.x0 - c.x0) < 5);
+  const grid = table.map((r) => r.cells.map((c) => ({ c, col: colOf(c) })));
+  const hasEmpty = (r) => r.cells.some((c) => c.empty);
+  // Kopfzeile: oben, alle Zellen beschriftet, darunter mindestens eine Zeile mit leeren Zellen
+  const head = table.length > 1 && table[0].cells.length > 1 && table[0].cells.every((c) => !c.empty) && table.slice(1).some(hasEmpty) ? table[0] : null;
+  return { grid, head, nCols: xs.length };
+}
+
+const normT = (s) => normalizeText(s || '', { stripMd: true }).toLowerCase().replace(/[^a-zäöüß0-9]+/g, '');
+// „Einheit Volt (V)“ ~ „Einheit (Wort und Abkürzung)“, „Großschreibung“ ~ „Großschreibung:“
+function looseEq(a, b) {
+  const na = normT(a), nb = normT(b);
+  if (!na || !nb) return false;
+  if (na === nb) return true;
+  if (Math.min(na.length, nb.length) >= 5 && (na.includes(nb) || nb.includes(na))) return true;
+  const wa = normalizeText(a, { stripMd: true }).toLowerCase().split(/[^a-zäöüß]+/).filter((w) => w.length >= 4);
+  const wb = new Set(normalizeText(b, { stripMd: true }).toLowerCase().split(/[^a-zäöüß]+/).filter((w) => w.length >= 4));
+  return wa.length > 0 && wb.size > 0 && wa.filter((w) => wb.has(w)).length >= Math.min(wa.length, wb.size) * 0.99 && wa.filter((w) => wb.has(w)).length >= 1;
+}
+
+// Antwort ohne Tabellenstrich: „Kopf: a, b, c“-Zeilen und lose Listen
+function plainAnswer(raw) {
+  const entries = [];
+  const loose = [];
+  for (const l0 of String(raw).split('\n')) {
+    const l = normalizeText(l0.replace(/^\s*(?:[-*•]|\d{1,2}[.)])\s*/, ''), { stripMd: true }).trim();
+    if (!l) continue;
+    const m = l.match(/^([^:=→]{2,60}?)\s*(?::|=|→|->)\s*(.+)$/);
+    const split = (t) => (/[,;]/.test(t) ? t.split(/\s*[,;]\s*/) : [t]).map((x) => x.trim()).filter(Boolean);
+    if (m) entries.push({ label: m[1].trim(), values: split(m[2]) });
+    else loose.push(...split(l));
+  }
+  return { entries, loose };
+}
+
+const wordsOf = (s) => normalizeText(s || '', { stripMd: true }).toLowerCase().split(/[^a-zäöüß]+/).filter((w) => w.length >= 4);
+function labelScore(value, label) {
+  let best = 0;
+  for (const a of wordsOf(value).slice(0, 3)) {
+    for (const b of wordsOf(label)) {
+      let i = 0;
+      while (i < a.length && i < b.length && a[i] === b[i]) i++;
+      best = Math.max(best, i);
+    }
+  }
+  return best;
+}
+
+/** Spalten- oder Zeilenbeschriftung der Tabelle ↔ „Kopf: a, b, c“ in der Antwort */
+function fillByHeaders(model, entries) {
+  const out = [];
+  const used = new Set();
+  const take = (cell, value) => {
+    if (cell.empty && value && !used.has(cell)) (used.add(cell), out.push({ cell, value }));
+  };
+  const nBody = model.grid.length;
+  for (const e of entries) {
+    if (!e.values.length) continue;
+    // Spaltenkopf?
+    let done = false;
+    if (model.head) {
+      const hc = model.head.cells.find((c) => looseEq(c.text, e.label));
+      if (hc) {
+        const col = model.grid[0].find((g) => g.c === hc).col;
+        const cells = model.grid.slice(1).map((r) => ({ ...r.find((g) => g.col === col), label: (r.find((g) => !g.c.empty && g.col === 0) || { c: { text: '' } }).c.text })).filter((g) => g.c && g.c.empty);
+        // Zeilenbeschriftung der Tabelle ↔ Anfang der Antwort („Einheit Volt (V)“ → Zeile „Einheit …“)
+        const pairs = [];
+        e.values.forEach((v, vi) => cells.forEach((g, ci) => { const sc = labelScore(v, g.label); if (sc >= 5) pairs.push({ vi, ci, sc }); }));
+        pairs.sort((a, b) => b.sc - a.sc);
+        const vu = new Set(), cu = new Set(), pick = new Map();
+        for (const p of pairs) if (!vu.has(p.vi) && !cu.has(p.ci)) (vu.add(p.vi), cu.add(p.ci), pick.set(p.vi, p.ci));
+        if (pick.size === e.values.length) pick.forEach((ci, vi) => take(cells[ci].c, e.values[vi]));
+        else cells.forEach((g, i) => take(g.c, e.values[i]));
+        done = cells.length > 0;
+      }
+    }
+    if (done) continue;
+    // Zeilenbeschriftung?
+    const row = model.grid.find((r, ri) => (!model.head || ri > 0) && r.some((g) => !g.c.empty && g.col === 0 && looseEq(g.c.text, e.label)) && r.some((g) => g.c.empty));
+    if (row) {
+      const cells = row.filter((g) => g.c.empty);
+      cells.forEach((g, i) => take(g.c, e.values[i]));
+    }
+  }
+  return out;
+}
+
+/** Lose Liste („loved, stopped, …“) der Reihe nach in die leeren Zellen (zeilenweise) */
+function fillSequential(model, items) {
+  const empties = model.grid.flatMap((r) => r.filter((g) => g.c.empty)).map((g) => g.c);
+  if (items.length < 2 || items.length > empties.length) return [];
+  return items.map((value, i) => ({ cell: empties[i], value }));
+}
+
+export function fillTable(raw, table, { sequential = true } = {}) {
+  const norm = normT;
   let rows = String(raw).split('\n').filter((l) => /\|/.test(l)).map((l) => l.replace(/^\s*\|/, '').replace(/\|\s*$/, '').split('|').map((c) => normalizeText(c, { stripMd: true }).trim()));
   rows = rows.filter((r) => !r.every((c) => /^:?-{2,}:?$/.test(c) || !c));
   const isMd = rows.length > 0;
+  const model = tableModel(table);
+  if (!isMd) {
+    const pa = plainAnswer(raw);
+    const byHead = fillByHeaders(model, pa.entries);
+    if (byHead.length) return byHead;
+  }
   if (!rows.length) {
     // „Forelle: Fisch, Kiemen“, „der Hund – the dog“, „Hund = dog“, „Hund → dog“
     rows = String(raw).split('\n').map((l) => normalizeText(l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, ''), { stripMd: true }))
@@ -1095,8 +1364,8 @@ export function fillTable(raw, table) {
   const out = [];
   const used = new Set();
   const sheetRows = table.filter((r) => r.cells.some((c) => c.empty));
-  // keine Tabelle in der Antwort und keine beschrifteten Zeilen auf dem Blatt → nichts zuordnen
-  if (!isMd && !sheetRows.some((r) => r.cells.some((c) => !c.empty))) return [];
+  // keine Tabelle in der Antwort und keine beschrifteten Zeilen auf dem Blatt → Liste der Reihe nach einsetzen
+  if (!isMd && !sheetRows.some((r) => r.cells.some((c) => !c.empty))) return !sequential ? [] : fillSequential(model, plainAnswer(raw).loose.concat(plainAnswer(raw).entries.flatMap((e) => [e.label, ...e.values])));
   sheetRows.forEach((sr, k) => {
     const key = norm((sr.cells.find((c) => !c.empty) || {}).text);
     let ai = key ? rows.findIndex((r, i) => !used.has(i) && r.some((c) => norm(c) === key)) : -1;
@@ -1113,6 +1382,7 @@ export function fillTable(raw, table) {
       if (v && v.trim()) out.push({ cell: c, value: v });
     });
   });
+  if (!out.length && !isMd && sequential) return fillSequential(model, plainAnswer(raw).loose.concat(plainAnswer(raw).entries.flatMap((e) => [e.label, ...e.values])));
   return out;
 }
 
@@ -1173,7 +1443,7 @@ function fieldBlocks(pages) {
     const blanks = F.segs.filter((s) => s.kind === 'blank');
     if (blanks.length) {
       const bl = blanks.map((s) => ({ x0: s.x0, x1: s.x1, y: s.y, left: textBefore(s.line, s.x0), right: textAfter(s.line, s.x1), room: roomAbove(page, s.x0, s.x1, s.y, 30), line: s.line.text }));
-      rs.push(region({ id: '', kind: 'cloze', blanks: bl, anchor: null, x: Math.min(...bl.map((b) => b.x0)), right: F.right, qBottom: bl[0].y - 14, question: '', zone }, bl.map((b) => ({ x0: b.x0, x1: b.x1, y0: b.y - 14, y1: b.y + 3 }))));
+      rs.push(region({ id: '', kind: 'cloze', blanks: bl, table: blankGridTable(page, bl), anchor: null, x: Math.min(...bl.map((b) => b.x0)), right: F.right, qBottom: bl[0].y - 14, question: '', zone }, bl.map((b) => ({ x0: b.x0, x1: b.x1, y0: b.y - 14, y1: b.y + 3 }))));
     }
     // Schreiblinien zu Blöcken: zwischen zwei Blöcken steht Text (eine Frage) oder ein großer Abstand
     const ls = F.segs.filter((s) => s.kind === 'line' && !(s.label && HEADER_LABEL.test(s.label))).sort((a, b) => a.y - b.y);
