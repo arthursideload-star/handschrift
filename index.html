@@ -169,12 +169,20 @@
           <div class="preview-bar">
             <span id="ws-page-info" class="muted"></span>
             <div class="export">
-              <button type="button" id="ws-move" class="btn" aria-pressed="false" title="Antworten mit dem Finger oder der Maus verschieben">✋ Verschieben</button>
-              <button type="button" id="ws-reset-pos" class="btn ghost" title="Verschobene Antworten zurücksetzen">Zurücksetzen</button>
+              <button type="button" id="ws-move" class="btn" aria-pressed="false" title="Antworten sofort ziehen, ohne sie vorher anzutippen (sonst: erst antippen, dann ziehen)">✋ Verschieben</button>
+              <button type="button" id="ws-reset-pos" class="btn ghost" title="Alle Korrekturen an den Antworten zurücksetzen">Zurücksetzen</button>
               <button type="button" id="ws-export-png" class="btn">Bild</button>
               <button type="button" id="ws-export-pdf" class="btn">PDF</button>
               <button type="button" id="ws-export-gn" class="btn primary" title="Als GoodNotes-Datei – das Blatt ist der Hintergrund, jeder Strich radierbar">GoodNotes <small>radierbar</small></button>
             </div>
+          </div>
+          <div id="ws-sel-bar" class="sel-bar" hidden role="toolbar" aria-label="Ausgewählte Antwort korrigieren">
+            <span class="sel-hint">Antwort ziehen zum Verschieben, Punkte ziehen zum Anpassen</span>
+            <span class="sel-group" role="group" aria-label="Größe"><button type="button" class="btn small" data-act="smaller" title="Kleiner (−)">Kleiner</button><button type="button" class="btn small" data-act="bigger" title="Größer (+)">Größer</button></span>
+            <span class="sel-group" role="group" aria-label="Breite"><button type="button" class="btn small" data-act="narrower" title="Enger ([)">Enger</button><button type="button" class="btn small" data-act="wider" title="Breiter (])">Breiter</button></span>
+            <span class="sel-group" role="group" aria-label="Position"><button type="button" class="btn small" data-act="left" title="Nach links (←)" aria-label="Nach links">←</button><button type="button" class="btn small" data-act="up" title="Nach oben (↑)" aria-label="Nach oben">↑</button><button type="button" class="btn small" data-act="down" title="Nach unten (↓)" aria-label="Nach unten">↓</button><button type="button" class="btn small" data-act="right" title="Nach rechts (→)" aria-label="Nach rechts">→</button></span>
+            <button type="button" class="btn small ghost" data-act="reset" title="Diese Antwort zurück an die erkannte Stelle">Zurück</button>
+            <button type="button" class="btn small primary" data-act="done">Fertig</button>
           </div>
           <div id="ws-notice" class="notice" hidden></div>
           <div id="ws-missing" class="notice" hidden></div>

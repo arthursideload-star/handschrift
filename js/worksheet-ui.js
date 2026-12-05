@@ -1,5 +1,6 @@
 // Arbeitsblatt-Reiter: Blatt (PDF/Foto) laden, ChatGPT-Lösung einfügen, Antworten werden mit der
-// eigenen Handschrift unter die passenden Aufgaben gesetzt. Vorschau mit Verschieben, Export als
+// eigenen Handschrift unter die passenden Aufgaben gesetzt. Vorschau mit Antwort-Korrektur (antippen,
+// verschieben, größer/kleiner, enger/breiter wie ein Textfeld in GoodNotes), Export als
 // Bild, PDF und radierbare GoodNotes-Datei (das Blatt ist dann der Hintergrund).
 import { analyzeSheet, fillSheet, PT_MM } from './worksheet.js';
 import { loadWorksheet } from './pdfimport.js';
@@ -7,6 +8,7 @@ import { drawStrokes } from './render.js';
 import { buildPdf, pageContent } from './pdf.js';
 import { buildGoodnotes } from './goodnotes.js';
 import { deliverFiles, toast } from './util.js';
+import { applyTransform, boxOf, fromBox, resizeBox, hitHandle, handlePos, HANDLES, scaleAbout, nudge, pickAt, norm } from './ws-transform.js';
 
 const TEXT_KEY = 'handschrift.ws.text';
 const $ = (id) => document.getElementById(id);
@@ -18,7 +20,9 @@ const ws = {
   anchors: [], // über alle Seiten
   regions: [], // pro Seite: [{...region}]
   layouts: new Map(), // id → { page, ...layoutAnswer }
-  offsets: new Map(), // id → { dx, dy } (mm), vom Nutzer verschoben
+  xf: new Map(), // id → { dx, dy, sx, sy } (mm), vom Nutzer korrigiert
+  sel: null, // id der gerade angetippten Antwort
+  cssW: 600, // Anzeigebreite der Seiten in CSS-Pixeln
   notes: [],
   moveMode: false,
   api: null,
@@ -70,9 +74,10 @@ export function initWorksheet(api) {
     $('ws-pages').classList.toggle('moving', ws.moveMode);
   };
   $('ws-reset-pos').onclick = () => {
-    ws.offsets.clear();
+    ws.xf.clear();
     draw();
   };
+  initSelectionBar();
   $('ws-export-png').onclick = () => run(exportPng);
   $('ws-export-pdf').onclick = () => run(exportPdf);
   $('ws-export-gn').onclick = () => run(exportGoodnotes);
@@ -99,7 +104,8 @@ async function openFile(file) {
       info.textContent = `${status}${progress ? ` … ${Math.round(progress * 100)} %` : ' …'}`;
     });
     ws.sheet = sheet;
-    ws.offsets.clear();
+    ws.xf.clear();
+    ws.sel = null;
     ws.analysis = analyzeSheet(sheet);
     ws.anchors = ws.analysis.anchors;
     ws.regions = ws.analysis.regions;
@@ -138,11 +144,18 @@ export function layoutAll() {
   ws.layouts = res.layouts;
   ws.notes = res.notes;
   ws.regions = res.regions;
+  if (ws.sel && !ws.layouts.get(ws.sel)?.bb) {
+    ws.sel = null;
+    syncSelection();
+  }
   return { missing: res.missing };
 }
 
 // ------------------------------------------------------------------ Zeichnen
-const offOf = (id) => ws.offsets.get(id) || { dx: 0, dy: 0 };
+const xfOf = (id) => norm(ws.xf.get(id));
+const boxFor = (lay) => (lay?.bb ? boxOf(lay.bb, xfOf(lay.id)) : null);
+const strokesOf = (lay) => (lay.bb ? applyTransform(lay.strokes, lay.bb, xfOf(lay.id)) : lay.strokes);
+const mmPerCss = (pi) => (ws.sheet.pages[pi].wPt / PT_MM) / (ws.cssW || 600);
 
 function drawPage(canvas, pi, pxPerMm, { overlay = true, withBg = true } = {}) {
   const pg = ws.sheet.pages[pi];
@@ -156,19 +169,50 @@ function drawPage(canvas, pi, pxPerMm, { overlay = true, withBg = true } = {}) {
   const pen = penOf();
   for (const lay of ws.layouts.values()) {
     if (lay.page !== pi) continue;
-    const { dx, dy } = offOf(lay.id);
     ctx.save();
-    ctx.translate(dx * pxPerMm, dy * pxPerMm);
-    drawStrokes(ctx, lay.strokes, pen, pxPerMm);
-    if (overlay && lay.overflow && lay.bb) {
+    drawStrokes(ctx, strokesOf(lay), pen, pxPerMm);
+    const b = boxFor(lay);
+    if (overlay && lay.overflow && b && ws.sel !== lay.id) {
       ctx.strokeStyle = 'rgba(224,130,30,.9)';
       ctx.setLineDash([6, 4]);
       ctx.lineWidth = 2;
-      ctx.strokeRect((lay.bb.x0 - 1.5) * pxPerMm, (lay.bb.y0 - 1.5) * pxPerMm, (lay.bb.x1 - lay.bb.x0 + 3) * pxPerMm, (lay.bb.y1 - lay.bb.y0 + 3) * pxPerMm);
+      ctx.strokeRect((b.x0 - 1.5) * pxPerMm, (b.y0 - 1.5) * pxPerMm, (b.x1 - b.x0 + 3) * pxPerMm, (b.y1 - b.y0 + 3) * pxPerMm);
     }
     ctx.restore();
   }
+  if (overlay && ws.sel) {
+    const lay = ws.layouts.get(ws.sel);
+    if (lay && lay.page === pi) drawSelection(ctx, lay, pxPerMm, mmPerCss(pi));
+  }
   if (overlay && $('ws-debug').checked) drawFields(ctx, pi, pxPerMm);
+}
+
+// Auswahlrahmen mit acht Griffen (Ecken: größer/kleiner, Seitenmitten: enger/breiter bzw. niedriger/höher)
+function drawSelection(ctx, lay, pxPerMm, k) {
+  const b = boxFor(lay);
+  if (!b) return;
+  const pad = 1.2;
+  const x = (b.x0 - pad) * pxPerMm, y = (b.y0 - pad) * pxPerMm, w = (b.x1 - b.x0 + 2 * pad) * pxPerMm, h = (b.y1 - b.y0 + 2 * pad) * pxPerMm;
+  const cssPx = pxPerMm * k; // Canvas-Pixel pro CSS-Pixel
+  ctx.save();
+  ctx.fillStyle = 'rgba(43,74,203,.06)';
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = 'rgba(43,74,203,.95)';
+  ctx.lineWidth = 1.5 * cssPx;
+  ctx.strokeRect(x, y, w, h);
+  const r = 6 * cssPx;
+  for (const hd of HANDLES) {
+    const q = handlePos({ x0: b.x0 - pad, y0: b.y0 - pad, x1: b.x1 + pad, y1: b.y1 + pad }, hd);
+    ctx.beginPath();
+    if (hd.hx && hd.hy) ctx.arc(q.x * pxPerMm, q.y * pxPerMm, r, 0, Math.PI * 2);
+    else ctx.roundRect(q.x * pxPerMm - r * (hd.hx ? 0.6 : 1.1), q.y * pxPerMm - r * (hd.hy ? 0.6 : 1.1), r * (hd.hx ? 1.2 : 2.2), r * (hd.hy ? 1.2 : 2.2), r * 0.5);
+    ctx.fillStyle = '#fff';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(43,74,203,.95)';
+    ctx.lineWidth = 1.8 * cssPx;
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 // „Erkannte Aufgaben und Felder anzeigen“: Feld je Aufgabe, Linien/Lücken grün, Kästchen und Zellen blau
@@ -219,6 +263,7 @@ function draw() {
     return;
   }
   const width = Math.max(240, wrap.clientWidth - 2);
+  ws.cssW = width;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const canvases = [...wrap.querySelectorAll('canvas')];
   ws.sheet.pages.forEach((pg, i) => {
@@ -236,36 +281,172 @@ function draw() {
   canvases.slice(ws.sheet.pages.length).forEach((c) => c.remove());
 }
 
+const CURSORS = { nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: 'nesw-resize', n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize' };
+
+function select(id) {
+  ws.sel = id;
+  syncSelection();
+  draw();
+}
+
+function syncSelection() {
+  const bar = $('ws-sel-bar');
+  if (bar) bar.hidden = !ws.sel;
+  $('ws-pages').classList.toggle('editing', !!ws.sel);
+}
+
 function attachDrag(c) {
   let drag = null;
+  let tap = null; // Finger: erst beim Loslassen auswählen, damit Scrollen nicht ständig etwas markiert
+  const page = () => +c.dataset.page;
   const mmAt = (e) => {
-    const r = c.getBoundingClientRect(), pg = ws.sheet.pages[+c.dataset.page];
+    const r = c.getBoundingClientRect(), pg = ws.sheet.pages[page()];
     const k = (pg.wPt / PT_MM) / r.width;
-    return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k };
+    return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k, k };
   };
+  const items = (pi) => [...ws.layouts.values()].filter((l) => l.page === pi && l.bb).map((l) => ({ id: l.id, box: boxFor(l) }));
+  const selLay = () => {
+    const l = ws.sel && ws.layouts.get(ws.sel);
+    return l && l.page === page() && l.bb ? l : null;
+  };
+  const start = (kind, lay, p, h) => {
+    drag = { kind, id: lay.id, h, start: p, from: xfOf(lay.id), r0: boxFor(lay), moved: false };
+  };
+
   c.addEventListener('pointerdown', (e) => {
-    if (!ws.moveMode) return;
+    if (!ws.sheet) return;
     const p = mmAt(e);
-    const pi = +c.dataset.page;
-    const hit = [...ws.layouts.values()].reverse().find((l) => {
-      if (l.page !== pi || !l.bb) return false;
-      const o = offOf(l.id);
-      return p.x >= l.bb.x0 + o.dx - 3 && p.x <= l.bb.x1 + o.dx + 3 && p.y >= l.bb.y0 + o.dy - 3 && p.y <= l.bb.y1 + o.dy + 3;
-    });
-    if (!hit) return;
-    drag = { id: hit.id, start: p, from: { ...offOf(hit.id) } };
+    const pi = page();
+    const touch = e.pointerType === 'touch';
+    const sel = selLay();
+    // 1) Griffe / Inneres der ausgewählten Antwort
+    if (sel) {
+      const b = boxFor(sel);
+      const h = hitHandle({ x0: b.x0 - 1.2, y0: b.y0 - 1.2, x1: b.x1 + 1.2, y1: b.y1 + 1.2 }, p, (touch ? 13 : 9) * p.k);
+      if (h) {
+        start('resize', sel, p, h);
+        c.setPointerCapture(e.pointerId);
+        e.preventDefault();
+        return;
+      }
+      if (p.x >= b.x0 - 2 && p.x <= b.x1 + 2 && p.y >= b.y0 - 2 && p.y <= b.y1 + 2) {
+        start('move', sel, p);
+        c.setPointerCapture(e.pointerId);
+        e.preventDefault();
+        return;
+      }
+    }
+    // 2) andere Antwort antippen
+    const hit = pickAt(items(pi), p);
+    if (!hit && !ws.moveMode && !ws.sel) return;
+    if (touch && !ws.moveMode && !ws.sel) {
+      tap = { id: hit ? hit.id : null, x: e.clientX, y: e.clientY };
+      return;
+    }
+    if (!hit) {
+      if (ws.sel) select(null);
+      return;
+    }
+    if (ws.sel !== hit.id) select(hit.id);
+    start('move', ws.layouts.get(hit.id), p);
     c.setPointerCapture(e.pointerId);
     e.preventDefault();
   });
+
   c.addEventListener('pointermove', (e) => {
-    if (!drag) return;
+    if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 8) tap = null;
+    if (!drag) {
+      if (e.pointerType === 'touch') return;
+      const sel = selLay();
+      if (!sel || !ws.sheet) return (c.style.cursor = '');
+      const p = mmAt(e), b = boxFor(sel);
+      const h = hitHandle({ x0: b.x0 - 1.2, y0: b.y0 - 1.2, x1: b.x1 + 1.2, y1: b.y1 + 1.2 }, p, 9 * p.k);
+      const inside = p.x >= b.x0 - 2 && p.x <= b.x1 + 2 && p.y >= b.y0 - 2 && p.y <= b.y1 + 2;
+      c.style.cursor = h ? CURSORS[h.id] : inside ? 'move' : '';
+      return;
+    }
     const p = mmAt(e);
-    ws.offsets.set(drag.id, { dx: drag.from.dx + p.x - drag.start.x, dy: drag.from.dy + p.y - drag.start.y });
+    const lay = ws.layouts.get(drag.id);
+    if (!lay) return;
+    drag.moved = true;
+    if (drag.kind === 'move') {
+      ws.xf.set(drag.id, { ...drag.from, dx: drag.from.dx + p.x - drag.start.x, dy: drag.from.dy + p.y - drag.start.y });
+    } else {
+      const r = resizeBox(drag.r0, drag.h, p, { lockRatio: !e.shiftKey });
+      ws.xf.set(drag.id, fromBox(lay.bb, r));
+    }
     draw();
   });
-  const end = () => (drag = null);
+
+  const end = (e) => {
+    if (tap && e.type === 'pointerup') {
+      const hit = tap.id;
+      tap = null;
+      if (hit) select(hit);
+      else if (ws.sel) select(null);
+    }
+    tap = null;
+    drag = null;
+  };
   c.addEventListener('pointerup', end);
   c.addEventListener('pointercancel', end);
+}
+
+// Leiste für die ausgewählte Antwort: Knöpfe als Alternative zu den Griffen (Finger!) und zur Tastatur.
+function initSelectionBar() {
+  const bar = $('ws-sel-bar');
+  if (!bar) return;
+  const change = (fn) => {
+    const lay = ws.sel && ws.layouts.get(ws.sel);
+    if (!lay || !lay.bb) return;
+    ws.xf.set(lay.id, fn(lay, xfOf(lay.id)));
+    draw();
+  };
+  const ACTIONS = {
+    smaller: (l, t) => scaleAbout(l.bb, t, 0.92, 0.92),
+    bigger: (l, t) => scaleAbout(l.bb, t, 1.09, 1.09),
+    narrower: (l, t) => scaleAbout(l.bb, t, 0.92, 1),
+    wider: (l, t) => scaleAbout(l.bb, t, 1.09, 1),
+    left: (l, t) => nudge(t, -1, 0),
+    right: (l, t) => nudge(t, 1, 0),
+    up: (l, t) => nudge(t, 0, -1),
+    down: (l, t) => nudge(t, 0, 1),
+  };
+  bar.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-act]');
+    if (!b) return;
+    const a = b.dataset.act;
+    if (a === 'done') return select(null);
+    if (a === 'reset') {
+      ws.xf.delete(ws.sel);
+      return draw();
+    }
+    if (ACTIONS[a]) change(ACTIONS[a]);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (!ws.sel || $('ws-pages').offsetParent === null) return;
+    if (e.target.closest?.('input, textarea, select, [contenteditable="true"]') || e.ctrlKey || e.metaKey || e.altKey) return;
+    const step = e.shiftKey ? 3 : 1;
+    const k = e.key;
+    let fn = null;
+    if (k === 'Escape') return select(null);
+    if (k === 'ArrowLeft') fn = (l, t) => nudge(t, -step, 0);
+    else if (k === 'ArrowRight') fn = (l, t) => nudge(t, step, 0);
+    else if (k === 'ArrowUp') fn = (l, t) => nudge(t, 0, -step);
+    else if (k === 'ArrowDown') fn = (l, t) => nudge(t, 0, step);
+    else if (k === '+' || k === '=') fn = ACTIONS.bigger;
+    else if (k === '-') fn = ACTIONS.smaller;
+    else if (k === '[') fn = ACTIONS.narrower;
+    else if (k === ']') fn = ACTIONS.wider;
+    else if (k === 'Delete' || k === 'Backspace') {
+      ws.xf.delete(ws.sel);
+      e.preventDefault();
+      return draw();
+    }
+    if (!fn) return;
+    e.preventDefault();
+    change(fn);
+  });
 }
 
 /** Wird von main.render() aufgerufen, wenn der Reiter aktiv ist. */
@@ -298,10 +479,7 @@ function ensureReady() {
 const pageStrokes = (pi) =>
   [...ws.layouts.values()]
     .filter((l) => l.page === pi)
-    .flatMap((l) => {
-      const { dx, dy } = offOf(l.id);
-      return l.strokes.map((s) => s.map((v, i) => (i % 3 === 0 ? v + dx : i % 3 === 1 ? v + dy : v)));
-    });
+    .flatMap((l) => strokesOf(l));
 
 const toBlob = (c, type, q) => new Promise((r) => c.toBlob(r, type, q));
 const jpegOf = async (canvas, q = 0.9) => new Uint8Array(await (await toBlob(canvas, 'image/jpeg', q)).arrayBuffer());
