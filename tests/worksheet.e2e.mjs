@@ -114,6 +114,58 @@ try {
   await page.waitForTimeout(300);
   await page.screenshot({ path: join(shots, 'ws-vorschau.png'), fullPage: true });
 
+  step('Antwort antippen, verschieben, vergrößern, enger machen');
+  {
+  const geo = () => page.evaluate(async () => {
+    const m = await import('/js/worksheet-ui.js');
+    const ws = m.worksheetState;
+    const lay = [...ws.layouts.values()].find((l) => l.bb);
+    const c = document.querySelector('#ws-pages canvas');
+    const r = c.getBoundingClientRect(), pg = ws.sheet.pages[0];
+    return { id: lay.id, bb: lay.bb, r: { x: r.left, y: r.top, w: r.width }, k: r.width / (pg.wPt / (72 / 25.4)), sel: ws.sel, xf: ws.xf.get(lay.id) || null };
+  });
+  let g = await geo();
+  await page.evaluate(() => document.querySelector('#ws-pages canvas').scrollIntoView({ block: 'start' }));
+  g = await geo();
+  const X = (mm) => g.r.x + mm * g.k, Y = (mm) => g.r.y + mm * g.k;
+  await page.mouse.click(X((g.bb.x0 + g.bb.x1) / 2), Y((g.bb.y0 + g.bb.y1) / 2));
+  g = await geo();
+  assert.equal(g.sel, g.id, 'Antippen wählt die Antwort');
+  assert.equal(await page.isVisible('#ws-sel-bar'), true);
+  await page.screenshot({ path: join(shots, 'ws-auswahl.png') });
+  // verschieben
+  await page.mouse.move(X((g.bb.x0 + g.bb.x1) / 2), Y((g.bb.y0 + g.bb.y1) / 2));
+  await page.mouse.down();
+  await page.mouse.move(X((g.bb.x0 + g.bb.x1) / 2) + 40, Y((g.bb.y0 + g.bb.y1) / 2) + 20, { steps: 4 });
+  await page.mouse.up();
+  let t = (await geo()).xf;
+  assert.ok(t && t.dx > 5 && t.dy > 2, `verschoben: ${JSON.stringify(t)}`);
+  // Eckgriff unten rechts ziehen → größer
+  const bx = { x1: g.bb.x1 + t.dx, y1: g.bb.y1 + t.dy };
+  await page.mouse.move(X(bx.x1 + 1.2), Y(bx.y1 + 1.2));
+  await page.mouse.down();
+  await page.mouse.move(X(bx.x1 + 1.2) + 60, Y(bx.y1 + 1.2) + 30, { steps: 5 });
+  await page.mouse.up();
+  t = (await geo()).xf;
+  assert.ok(t.sx > 1.1 && Math.abs(t.sx - t.sy) < 1e-6, `gleichmäßig größer: ${JSON.stringify(t)}`);
+  await page.click('#ws-sel-bar [data-act="narrower"]');
+  const t2 = (await geo()).xf;
+  assert.ok(t2.sx < t.sx && Math.abs(t2.sy - t.sy) < 1e-6, `enger: ${JSON.stringify(t2)}`);
+  await page.screenshot({ path: join(shots, 'ws-korrigiert.png') });
+  await page.click('#ws-sel-bar [data-act="reset"]');
+  assert.equal((await geo()).xf, null, 'Zurück setzt die Antwort zurück');
+  await page.click('#ws-sel-bar [data-act="done"]');
+  assert.equal((await geo()).sel, null);
+  assert.equal(await page.isVisible('#ws-sel-bar'), false);
+  // Korrektur bleibt beim Export erhalten: erneut verschieben, dann Bild exportieren
+  await page.evaluate(async () => {
+    const m = await import('/js/worksheet-ui.js');
+    const lay = [...m.worksheetState.layouts.values()].find((l) => l.bb);
+    m.worksheetState.xf.set(lay.id, { dx: 10, dy: 0, sx: 1, sy: 1 });
+  });
+
+  }
+
   const download = async (sel) => {
     const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click(sel)]);
     const p = join(dir, dl.suggestedFilename());
