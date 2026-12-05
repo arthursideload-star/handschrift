@@ -1,0 +1,14 @@
+Himmelsrichtungen:
+N: Norden
+O: Osten
+S: Süden
+W: Westen
+NO: Nordosten
+SO: Südosten
+SW: Südwesten
+NW: Nordwesten
+
+Lückentext:
+Asien, Osten, Afrika, Indischen, Atlantischen, Osten, Indischen, Afrika
+
+Etwa 3/10 der Erdoberfläche sind Landflächen, etwa 7/10 sind Wasserflächen. Auf der Nordhalbkugel ist mehr Landfläche als auf der Südhalbkugel.

@@ -1,0 +1,23 @@
+1. Wasserkreislauf: Pumpe, Wasserturbine, Hahn, Röhren, Wasserteilchen. Im Stromkreis entsprechen dem die Stromquelle, das Lämpchen, der Schalter, die Leitungen und die Elektronen.
+Der Stromkreis besteht aus Stromquelle, Leitungen, Lämpchen, Schalter und Elektronen.
+Im Leiter befinden sich Elektronen. Diese werden durch die Stromquelle in Bewegung gesetzt und bringen die Lampe zum Leuchten.
+Auslöser des elektrischen Stromes ist die Stromquelle. Sie bestimmt auch, in welche Richtung die Elektronen im Kreislauf fliessen.
+Mit dem Schalter kann dieser Fluss unterbrochen werden.
+So wie die Wasserteilchen beim Wasserkreislauf, sind auch die Elektronen von Anfang an vorhanden.
+
+Tabelle:
+Energiequelle: Pumpe / Batterie
+Energieträger: Wasser / Elektronen
+Leitet den Energieträger: Rohr / Kabel
+Unterbricht, setzt in Gang: Hahn / Schalter
+Wird angetrieben: Turbine / Lampe
+
+2. a) Skizze: Batterie und Lämpchen in einem geschlossenen Kreis
+b) Skizze: Batterie, Schalter und Lämpchen hintereinander
+c) Skizze: Batterie und zwei Lämpchen hintereinander
+d) Skizze: Batterie, zwei Lämpchen und ein Schalter in Reihe
+e) Skizze: zwei Lämpchen parallel mit je einem eigenen Schalter
+f) Skizze: Umschalter mit zwei Lämpchen
+
+4. Spannung: Einheit Volt (V); Symbol U; Messgerät Voltmeter; Schaltung parallel.
+Stromstärke: Einheit Ampere (A); Symbol I; Messgerät Amperemeter; Schaltung in Reihe.
