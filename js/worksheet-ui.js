@@ -5,7 +5,7 @@ import { analyzeSheet, fillSheet, PT_MM } from './worksheet.js';
 import { loadWorksheet } from './pdfimport.js';
 import { drawStrokes } from './render.js';
 import { buildPdf, pageContent } from './pdf.js';
-import { buildGoodnotes } from './goodnotes.js';
+import { buildGoodnotes, goodnotesPenHint } from './goodnotes.js';
 import { deliverFiles, toast } from './util.js';
 
 const TEXT_KEY = 'handschrift.ws.text';
@@ -22,6 +22,8 @@ const ws = {
   notes: [],
   moveMode: false,
   api: null,
+  loadToken: 0, // zählt Ladevorgänge: ein langsamerer, älterer darf einen neueren nicht überschreiben
+  abort: null,
 };
 export const worksheetState = ws;
 
@@ -33,7 +35,9 @@ export function initWorksheet(api) {
     localStorage.setItem(TEXT_KEY, ta.value);
     api.scheduleRender();
   });
-  $('ws-load').onclick = () => $('ws-file').click();
+  ws.loadLabel = $('ws-load').textContent;
+  $('ws-load').onclick = () => (ws.abort ? ws.abort.abort() : $('ws-file').click());
+  setExportEnabled(false);
   $('ws-file').addEventListener('change', (e) => {
     const f = e.target.files[0];
     e.target.value = '';
@@ -48,6 +52,14 @@ export function initWorksheet(api) {
     }
   };
   $('ws-clear').onclick = () => {
+    if (!ta.value && ws.sheet) {
+      // zweiter Klick bei leerem Textfeld: auch das geladene Blatt entfernen
+      ws.sheet = null;
+      ws.anchors = [];
+      ws.regions = [];
+      ws.offsets.clear();
+      $('ws-info').textContent = 'PDF oder Foto vom Arbeitsblatt. Bei einem Foto: gerade von oben, gutes Licht.';
+    }
     ta.value = '';
     ta.dispatchEvent(new Event('input'));
   };
@@ -89,15 +101,26 @@ export function initWorksheet(api) {
 
 const run = (fn) => fn().catch(ws.api.fail);
 
+function setExportEnabled(on) {
+  for (const id of ['ws-export-png', 'ws-export-pdf', 'ws-export-gn']) {
+    const b = $(id);
+    if (b) b.disabled = !on;
+  }
+}
+
 async function openFile(file) {
+  if (ws.abort) ws.abort.abort(); // ein älterer, noch laufender Ladevorgang wird abgebrochen
+  const token = ++ws.loadToken;
   const btn = $('ws-load');
-  const label = btn.textContent;
-  btn.disabled = true;
+  const abort = new AbortController();
+  ws.abort = abort;
+  btn.textContent = 'Abbrechen';
   const info = $('ws-info');
   try {
     const sheet = await loadWorksheet(file, ({ status, progress }) => {
-      info.textContent = `${status}${progress ? ` … ${Math.round(progress * 100)} %` : ' …'}`;
-    });
+      if (token === ws.loadToken) info.textContent = `${status}${progress ? ` … ${Math.round(progress * 100)} %` : ' …'}`;
+    }, { signal: abort.signal });
+    if (token !== ws.loadToken) return;
     ws.sheet = sheet;
     ws.offsets.clear();
     ws.analysis = analyzeSheet(sheet);
@@ -115,11 +138,22 @@ async function openFile(file) {
     $('ws-drop').hidden = true;
     ws.api.render();
     if (!$('ws-text').value.trim()) $('ws-text').focus();
+  } catch (e) {
+    if (token === ws.loadToken) {
+      info.textContent = ws.sheet ? `Das Blatt „${ws.sheet.name}“ ist weiter geladen. ${e && e.message ? e.message : 'Laden fehlgeschlagen.'}` : (e && e.message) || 'Laden fehlgeschlagen.';
+    }
+    if (token !== ws.loadToken) return; // überholter Ladevorgang: Fehler still verwerfen
+    throw e;
   } finally {
-    btn.disabled = false;
-    btn.textContent = label;
+    if (token === ws.loadToken) {
+      ws.abort = null;
+      btn.textContent = ws.loadLabel;
+    }
   }
 }
+
+/** „1@2“ → „1 (Seite 2)“ */
+const labelOf = (id) => String(id).replace(/@(\d+)$/, ' (Seite $1)');
 
 // ------------------------------------------------------------------ Layout
 function penOf() {
@@ -268,6 +302,13 @@ function attachDrag(c) {
   c.addEventListener('pointercancel', end);
 }
 
+/** Fragt vor dem Export nach, wenn eine Antwort nicht auf das Blatt passt. → false = abbrechen */
+function confirmOverflow() {
+  const over = [...ws.layouts.values()].filter((l) => l.overflow).map((l) => labelOf(l.id));
+  if (!over.length) return true;
+  return window.confirm(`Antwort zu Aufgabe ${over.join(', ')} passt nicht – trotzdem exportieren?`);
+}
+
 /** Wird von main.render() aufgerufen, wenn der Reiter aktiv ist. */
 export function renderWorksheet() {
   const { state } = ws.api;
@@ -282,6 +323,7 @@ export function renderWorksheet() {
   notice.hidden = !msgs.length;
   notice.innerHTML = msgs.map(esc).join('<br>');
   $('ws-drop').hidden = !!ws.sheet;
+  setExportEnabled(!!ws.sheet);
   $('ws-page-info').textContent = ws.sheet ? `${ws.sheet.pages.length} Seite${ws.sheet.pages.length === 1 ? '' : 'n'} · ${ws.layouts.size} Antwort${ws.layouts.size === 1 ? '' : 'en'}` : '';
   draw();
   ws.api.showMissing($('ws-missing'), { missing: res.missing, cursive: state.settings.script === 'cursive', text: $('ws-text').value });
@@ -303,12 +345,16 @@ const pageStrokes = (pi) =>
       return l.strokes.map((s) => s.map((v, i) => (i % 3 === 0 ? v + dx : i % 3 === 1 ? v + dy : v)));
     });
 
-const toBlob = (c, type, q) => new Promise((r) => c.toBlob(r, type, q));
+const toBlob = (c, type, q) =>
+  new Promise((resolve, reject) =>
+    c.toBlob((b) => (b ? resolve(b) : reject(new Error('Das Bild konnte nicht erzeugt werden (zu wenig Speicher?). Versuch es mit weniger Seiten oder lade die Seite neu.'))), type, q),
+  );
 const jpegOf = async (canvas, q = 0.9) => new Uint8Array(await (await toBlob(canvas, 'image/jpeg', q)).arrayBuffer());
 const baseName = () => (ws.sheet.name || 'Arbeitsblatt').replace(/\.[A-Za-z0-9]+$/, '').replace(/[^\wÄÖÜäöüß\- ]+/g, '').trim().slice(0, 40) || 'Arbeitsblatt';
 
 async function exportPng() {
   ensureReady();
+  if (!confirmOverflow()) return;
   const files = [];
   for (let i = 0; i < ws.sheet.pages.length; i++) {
     const pg = ws.sheet.pages[i];
@@ -321,6 +367,7 @@ async function exportPng() {
 
 async function exportPdf() {
   ensureReady();
+  if (!confirmOverflow()) return;
   const pen = penOf();
   const pages = [];
   for (let i = 0; i < ws.sheet.pages.length; i++) {
@@ -343,9 +390,12 @@ async function exportGoodnotes() {
     return;
   }
   ensureReady();
+  if (!confirmOverflow()) return;
   const item = api.pickTemplate(tpls, api.PAPERS.leer, 'auto');
   const tpl = item.tpl;
   const pen = penOf();
+  const penHint = goodnotesPenHint(pen);
+  if (penHint) toast(penHint);
   const files = [];
   for (let i = 0; i < ws.sheet.pages.length; i++) {
     const pg = ws.sheet.pages[i];

@@ -16,7 +16,7 @@ import { readZip } from '../js/zip.js';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
-const PORT = 4311;
+const PORT = Number(process.env.E2E_PORT) || 4311;
 const BASE = `http://localhost:${PORT}/`;
 const shots = process.argv[2] || (await mkdtemp(join(tmpdir(), 'hs-shots-')));
 await mkdir(shots, { recursive: true });
@@ -192,6 +192,7 @@ try {
   await page.click('[data-tab="gn"]');
   await page.check('#set-keep-bg');
   await page.click('[data-tab="write"]');
+  await page.selectOption('#set-format', 'vorlage'); // write on the template's own page (the export itself no longer switches the format)
   for (const [key, srcName, kind] of [
     ['kariert', 'Notizbuch.goodnotes', 'grid'],
     ['liniert', 'Liniert.goodnotes', 'lines'],
@@ -222,6 +223,16 @@ try {
     await writeFile(join(shots, `31-pdf-${key}.pdf`), pdf);
   }
 
+  step('GoodNotes export keeps the user\'s paper format; Hoch/Quer stay usable');
+  await page.click('[data-tab="write"]');
+  await page.selectOption('#set-format', 'a4');
+  await download('#export-gn');
+  assert.equal(await page.$eval('#set-format', (e) => e.value), 'a4', 'format restored after GoodNotes export');
+  assert.equal(await page.$$eval('#set-orient button', (bs) => bs.some((b) => b.disabled)), false, 'orientation buttons enabled');
+  await page.click('#set-orient button[data-v="quer"]');
+  assert.equal(await page.$eval('#set-orient button[data-v="quer"]', (b) => b.classList.contains('on')), true);
+  await page.click('#set-orient button[data-v="hoch"]');
+
   step('diagrams: template select in Zeitstrahl, Mindmap, Tabelle');
   for (const kind of ['timeline', 'mindmap', 'table']) {
     await page.click(`[data-tab="${kind}"]`);
@@ -245,6 +256,42 @@ try {
   await page.click('[data-tab="write"]');
   assert.equal(await page.isVisible('[data-gn-pick="write"]'), false);
   assert.equal(await page.$eval('#export-gn', (b) => b.classList.contains('needs-setup')), true);
+
+  step('only Schreibschrift drawn: export works');
+  const base = makeFont();
+  await idb(`st.put(a, 'font');`, { version: 1, glyphs: {}, cursive: { glyphs: base.glyphs } });
+  await page.reload();
+  await page.waitForSelector('#app-version');
+  await page.click('[data-tab="write"]');
+  await page.click('#tab-write [data-script] button[data-v="cursive"]');
+  await page.fill('#text', 'Hallo Welt');
+  await page.waitForTimeout(300);
+  const cursivePng = await download('#export-png');
+  assert.equal(Buffer.from(cursivePng.subarray(1, 4)).toString(), 'PNG', 'cursive-only PNG export');
+  await page.click('#tab-write [data-script] button[data-v="print"]');
+  await page.waitForTimeout(200);
+  assert.match(await page.textContent('#missing'), /nur Schreibschrift/i, 'hint when print style has no letters');
+
+  step('300 pages of text: only a few preview canvases, none of them huge in number');
+  await idb(`st.put(a, 'font');`, makeFont());
+  await page.reload();
+  await page.waitForSelector('#app-version');
+  await page.click('[data-tab="write"]');
+  await page.click('#tab-write [data-script] button[data-v="print"]');
+  await page.evaluate(() => {
+    // (page.fill with 70 KB of text is very slow in Playwright – set the value directly)
+    const t = document.getElementById('text');
+    t.value = 'Hallo\n'.repeat(12000);
+    t.dispatchEvent(new Event('input'));
+  });
+  await page.waitForFunction(() => /\d{3} Seiten/.test(document.querySelector('#page-info').textContent), null, { timeout: 60000 });
+  const info = await page.textContent('#page-info');
+  assert.match(info, /Vorschau zeigt die ersten \d+ von \d{3} Seiten/);
+  const nCanvas = await page.$$eval('#pages canvas', (c) => c.length);
+  assert.ok(nCanvas <= 40, `preview canvases: ${nCanvas}`);
+  await page.waitForTimeout(300);
+  const painted = await page.$$eval('#pages canvas', (c) => c.filter((x) => x.width > 0).length);
+  assert.ok(painted >= 1 && painted <= 10, `painted preview canvases: ${painted}`);
 
   assert.deepEqual(errors, [], 'no console errors');
   console.log(`\nAlles ok. Screenshots: ${shots}`);

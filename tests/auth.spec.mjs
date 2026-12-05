@@ -16,7 +16,7 @@ const root = join(here, '..');
 const PORT = Number(process.env.PORT || 4317);
 const BASE = `http://localhost:${PORT}/`;
 const SHOTS = join(here, 'screenshots');
-const CDN = /cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js/;
+const CDN = /(cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js|\/js\/vendor\/supabase\.js)/;
 const fakeSrc = await readFile(join(here, 'fake-supabase.js'), 'utf8');
 
 // ------------------------------------------------------------------ tiny runner
@@ -93,11 +93,14 @@ async function shot(page, name) {
   await page.screenshot({ path: join(SHOTS, `${name}.png`) });
 }
 
-async function fillSignup(page, email, pw, pw2 = pw) {
+async function fillSignup(page, email, pw, pw2 = pw, consent = true) {
   await page.getByRole('tab', { name: 'Konto erstellen' }).click();
   await page.getByLabel('E-Mail').fill(email);
   await page.getByLabel('Passwort', { exact: true }).fill(pw);
   await page.getByLabel('Passwort wiederholen').fill(pw2);
+  if (consent) {
+    await page.getByLabel(/Datenschutzerklärung.*gelesen/).check();
+  }
 }
 
 async function fillLogin(page, email, pw) {
@@ -214,14 +217,13 @@ test('Mail-Versand schlägt fehl → Check-Mail mit Hinweis, „Schon bestätigt
   await context.close();
 });
 
-test('Konto existiert schon → Wechsel zu Anmelden', async () => {
+test('Konto existiert schon → dieselbe neutrale „Check deine E-Mails“-Seite (keine Konten-Abfrage)', async () => {
   const { page, errors, context } = await open({ fake: { signUp: 'exists' } });
   await page.goto(BASE);
   await fillSignup(page, 'da@example.com', 'geheim123');
   await page.keyboard.press('Enter');
-  await page.getByText('Für diese E-Mail gibt es schon ein Konto').waitFor();
-  assert((await page.getByRole('tab', { name: 'Anmelden' }).getAttribute('aria-selected')) === 'true', 'login tab');
-  assert((await page.getByLabel('E-Mail').inputValue()) === 'da@example.com', 'email kept');
+  await page.getByRole('heading', { name: 'Check deine E-Mails' }).waitFor();
+  assert((await page.getByText('Für diese E-Mail gibt es schon ein Konto').count()) === 0, 'must not reveal that the account exists');
   assert(!errors.length, errors.join('\n'));
   await context.close();
 });
@@ -245,7 +247,7 @@ test('Login: falsches Passwort → deutsche Fehlermeldung; nicht bestätigt → 
   await page.getByRole('heading', { name: 'Check deine E-Mails' }).waitFor();
   await page.getByText('noch nicht bestätigt').first().waitFor();
   await page.getByRole('button', { name: 'Schon bestätigt? Weiter' }).click();
-  await page.getByText('Noch nicht bestätigt – tipp zuerst auf den Link').waitFor();
+  await page.getByText('Das hat noch nicht geklappt – tipp zuerst auf den Link').waitFor();
   assert(!errors.length, errors.join('\n'));
   await context.close();
 });
@@ -351,8 +353,8 @@ test('Lokale Buchstaben ohne Konto → Hinweis auf dem Gate, nach Login hochgela
   await fillLogin(page, 'l@example.com', 'richtig123');
   await page.keyboard.press('Enter');
   await expectUnlocked(page);
-  await page.waitForFunction(() => (window.__sbCalls || []).some((c) => c[0] === 'upsert'));
-  const up = (await calls(page)).find((c) => c[0] === 'upsert');
+  await page.waitForFunction(() => (window.__sbCalls || []).some((c) => c[0] === 'insert' || c[0] === 'update'));
+  const up = (await calls(page)).find((c) => c[0] === 'insert' || c[0] === 'update');
   assert(up[1].includes('font'), 'local font uploaded');
   const row = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('fake.db')))[0]);
   assert(Object.keys(row.font.glyphs).length === 2, 'cloud row has the 2 local letters');
@@ -402,6 +404,336 @@ test('Abgelaufener Link (#error_code=otp_expired) → Hinweis auf dem Gate', asy
   await page.getByText('Der Link aus der Mail ist abgelaufen').waitFor();
   assert(!(await page.evaluate(() => location.hash)), 'hash cleaned');
   assert(!errors.length, errors.join('\n'));
+  await context.close();
+});
+
+// ------------------------------------------------------------------ sync safety (shared device, compare-and-swap, errors)
+const G = (n) => Object.fromEntries(n.split('').map((c) => [c, [{ s: [[0, 0, 0.5, 0.5, 0, 0.5]] }]]));
+const putIdb = (page, key, value) =>
+  page.evaluate(
+    ([key, value]) =>
+      new Promise((res) => {
+        const r = indexedDB.open('handschrift', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('kv');
+        r.onsuccess = () => {
+          const tx = r.result.transaction('kv', 'readwrite');
+          tx.objectStore('kv').put(value, key);
+          tx.oncomplete = () => (r.result.close(), res());
+        };
+      }),
+    [key, value],
+  );
+const getIdb = (page, key) =>
+  page.evaluate(
+    (key) =>
+      new Promise((res) => {
+        const r = indexedDB.open('handschrift', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('kv');
+        r.onsuccess = () => {
+          const q = r.result.transaction('kv').objectStore('kv').get(key);
+          q.onsuccess = () => (r.result.close(), res(q.result ?? null));
+        };
+      }),
+    key,
+  );
+const dbRow = (page, id) => page.evaluate((id) => JSON.parse(localStorage.getItem('fake.db') || '{}')[id] || null, id);
+const signOutViaDialog = async (page) => {
+  await page.locator('#account-btn').click();
+  await page.getByRole('button', { name: 'Abmelden' }).click();
+  await page.getByRole('heading', { name: 'Willkommen zurück!' }).waitFor();
+};
+const fontCount = (f) => Object.keys((f && f.glyphs) || {}).length + Object.keys((f && f.cursive && f.cursive.glyphs) || {}).length;
+const loginAs = async (page, email) => {
+  await fillLogin(page, email, 'richtig123');
+  await page.keyboard.press('Enter');
+};
+
+test('Geteiltes Gerät: Konto B sieht/übernimmt NICHTS von Konto A (Schrift + Text), A bekommt seine Daten zurück', async () => {
+  const fake = { users: { 'a@example.com': { password: 'richtig123' }, 'b@example.com': { password: 'richtig123' } } };
+  const { page, errors, context } = await open({ fake, local: { 'handschrift.tourDone': '1' } });
+  await page.goto(BASE);
+  // A draws before the very first login (no owner yet) → adopted by A (README feature)
+  await putIdb(page, 'font', { version: 1, glyphs: G('ab') });
+  await page.evaluate(() => localStorage.setItem('handschrift.text', 'GEHEIMER TEXT VON A'));
+  await page.reload();
+  await loginAs(page, 'a@example.com');
+  await expectUnlocked(page);
+  await page.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem('fake.db') || '{}')).length > 0);
+  assert(Object.keys((await dbRow(page, 'u-a@example.com')).font.glyphs).length === 2, 'A has her letters in the cloud');
+  assert((await page.evaluate(() => localStorage.getItem('handschrift.owner'))) === 'u-a@example.com', 'owner = A');
+  await signOutViaDialog(page);
+  // B signs in on the same device
+  await loginAs(page, 'b@example.com');
+  await page.waitForFunction(() => document.body.dataset.auth === 'unlocked' && localStorage.getItem('handschrift.owner') === 'u-b@example.com');
+  await expectUnlocked(page);
+  assert((await getIdb(page, 'font')) === null, "B must not get A's letters locally");
+  const text = await page.evaluate(() => ({ ls: localStorage.getItem('handschrift.text'), ta: document.getElementById('text').value }));
+  assert(!`${text.ls}${text.ta}`.includes('GEHEIMER TEXT'), "B must not see A's text");
+  await page.waitForTimeout(2500); // a leak would be uploaded after the push delay
+  const rowB = await dbRow(page, 'u-b@example.com');
+  assert(!rowB || fontCount(rowB.font) === 0, `A's letters must not be uploaded into B's account: ${JSON.stringify(rowB && rowB.font)}`);
+  // A comes back: her letters are in her cloud row and come back from there
+  await signOutViaDialog(page);
+  await loginAs(page, 'a@example.com');
+  await page.waitForFunction(() => document.body.dataset.auth === 'unlocked' && localStorage.getItem('handschrift.owner') === 'u-a@example.com');
+  await expectUnlocked(page);
+  await page.waitForFunction(
+    () =>
+      new Promise((res) => {
+        const r = indexedDB.open('handschrift', 1);
+        r.onsuccess = () => {
+          const q = r.result.transaction('kv').objectStore('kv').get('font');
+          q.onsuccess = () => res(!!q.result && Object.keys(q.result.glyphs).length === 2);
+        };
+      }),
+    null,
+    { timeout: 10000 },
+  );
+  assert(!errors.length, errors.join('\n'));
+  await context.close();
+});
+
+test('Registrierung: Datenschutz-Häkchen ist Pflicht und landet als Zeitstempel in den Metadaten', async () => {
+  const { page, errors, context } = await open();
+  await page.goto(BASE);
+  await fillSignup(page, 'kind@example.com', 'geheim123', 'geheim123', false);
+  await page.keyboard.press('Enter');
+  await page.getByText('Datenschutzerklärung gelesen hast').waitFor();
+  assert((await calls(page)).filter((x) => x[0] === 'signUp').length === 0, 'no signUp without consent');
+  assert(await page.locator('#gate-panel a[href="/datenschutz.html"]').getAttribute('target') === '_blank', 'privacy link opens in a new tab');
+  await page.getByLabel(/Datenschutzerklärung.*gelesen/).check();
+  await page.keyboard.press('Enter');
+  await page.getByRole('heading', { name: 'Check deine E-Mails' }).waitFor();
+  const su = (await calls(page)).find((x) => x[0] === 'signUp');
+  assert(su && !Number.isNaN(Date.parse(su[2].data.consent_at)) && !('age_16' in su[2].data), `signUp metadata: ${JSON.stringify(su && su[2])}`);
+  assert(!errors.length, errors.join('\n'));
+  await context.close();
+});
+
+test('Lost update: Änderung eines anderen Geräts wird nicht überschrieben → Abgleich-Dialog, danach Zusammenführen', async () => {
+  const fake = { users: { 'a@example.com': { password: 'richtig123' } } };
+  const { page, errors, context } = await open({ fake });
+  await page.goto(BASE);
+  await putIdb(page, 'font', { version: 1, glyphs: G('ab') });
+  await page.reload();
+  await loginAs(page, 'a@example.com');
+  await expectUnlocked(page);
+  await page.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem('fake.db') || '{}')).length > 0);
+  await page.waitForFunction(() => document.getElementById('sync-status').textContent.includes('gespeichert ✓'));
+  // another device uploads the letter z (new updated_at)
+  await page.evaluate(() => {
+    const d = JSON.parse(localStorage.getItem('fake.db'));
+    const row = Object.values(d)[0];
+    row.font = { version: 1, glyphs: { ...row.font.glyphs, z: [{ s: [[0, 0, 1, 1, 0, 1]] }] } };
+    row.updated_at = new Date(Date.now() + 5000).toISOString().replace('Z', '000+00:00');
+    localStorage.setItem('fake.db', JSON.stringify(d));
+  });
+  // this device draws c (store change → upload attempt with compare-and-swap)
+  await page.evaluate(async () => {
+    const s = await import('/js/store.js');
+    const f = await s.get('font');
+    await s.set('font', { ...f, glyphs: { ...f.glyphs, c: [{ s: [[0, 0, 0.2, 0.2, 0, 0.2]] }] } });
+  });
+  await page.getByRole('heading', { name: 'Zwei Versionen deiner Schrift' }).waitFor({ timeout: 8000 });
+  const row = await dbRow(page, 'u-a@example.com');
+  assert(row.font.glyphs.z && !row.font.glyphs.c, 'cloud row of the other device was not overwritten');
+  const upd = (await calls(page)).filter((c) => c[0] === 'update');
+  assert(upd.length >= 1 && upd[0][2], 'upload was a compare-and-swap on updated_at');
+  assert(!(await page.locator('#sync-status').textContent()).includes('gespeichert ✓'), 'must not claim "gespeichert"');
+  await page.getByRole('button', { name: /Zusammenführen/ }).click();
+  await page.waitForFunction(
+    () => {
+      const row = Object.values(JSON.parse(localStorage.getItem('fake.db')))[0];
+      return ['a', 'b', 'c', 'z'].every((k) => row.font.glyphs[k]);
+    },
+    null,
+    { timeout: 10000 },
+  );
+  assert(!errors.length, errors.join('\n'));
+  await context.close();
+});
+
+test('Zu große Vorlage blockiert Schrift/Einstellungen nicht; Fehler ist sichtbar', async () => {
+  const fake = { users: { 'a@example.com': { password: 'richtig123' } } };
+  const { page, errors, context } = await open({ fake });
+  await page.goto(BASE);
+  await loginAs(page, 'a@example.com');
+  await expectUnlocked(page);
+  const rejected = await page.evaluate(async () => {
+    const s = await import('/js/store.js');
+    const big = { version: 2, items: [{ id: 'x', name: 'Groß', kind: '', isDefault: true, buffer: new ArrayBuffer(6 * 1024 * 1024) }] };
+    let msg = '';
+    try {
+      await s.set('gnTemplate', big); // saving is refused with a German message
+    } catch (err) {
+      msg = err.message;
+    }
+    // a template that got in anyway (older version): written quietly, marked for upload
+    await s.set('gnTemplate', big, { quiet: true });
+    const meta = (await s.get('cloudMeta')) || { dirty: {}, seq: 0 };
+    meta.dirty = { ...meta.dirty, gnTemplate: 99 };
+    await s.set('cloudMeta', meta, { quiet: true });
+    await s.set('font', { version: 1, glyphs: { a: [{ s: [[0, 0, 0.5, 0.5, 0, 0.5]] }] } });
+    return msg;
+  });
+  assert(/zu groß/.test(rejected), `German size error when saving: "${rejected}"`);
+  await page.waitForFunction(() => Object.values(JSON.parse(localStorage.getItem('fake.db') || '{}'))[0]?.font?.glyphs?.a, null, { timeout: 8000 });
+  await page.waitForFunction(() => /zu groß/.test(document.getElementById('sync-status').textContent));
+  const row = await dbRow(page, 'u-a@example.com');
+  assert(!row.template, 'oversized template was not uploaded');
+  assert((await page.locator('#toast.show').count()) === 1, 'toast shown');
+  assert(!errors.length, errors.join('\n'));
+  await context.close();
+});
+
+test('Abgelaufene Sitzung (401) → Gate „Bitte melde dich neu an“, lokale Daten bleiben, kein Dauer-Retry', async () => {
+  const fake = { users: { 'a@example.com': { password: 'richtig123' } } };
+  const { page, errors, context } = await open({ fake });
+  await page.goto(BASE);
+  await putIdb(page, 'font', { version: 1, glyphs: G('ab') });
+  await page.reload();
+  await loginAs(page, 'a@example.com');
+  await expectUnlocked(page);
+  await page.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem('fake.db') || '{}')).length > 0);
+  await page.evaluate(() => (window.__FAKE.dbStatus = 401));
+  await page.evaluate(async () => {
+    const s = await import('/js/store.js');
+    const f = await s.get('font');
+    await s.set('font', { ...f, glyphs: { ...f.glyphs, c: [{ s: [[0, 0, 0.2, 0.2, 0, 0.2]] }] } });
+  });
+  await page.getByText('Bitte melde dich neu an – deine Änderungen auf diesem Gerät bleiben erhalten.').waitFor({ timeout: 8000 });
+  await gate(page).waitFor({ state: 'visible' });
+  assert(await page.evaluate(() => document.body.classList.contains('auth-locked') && document.querySelector('main').inert), 'app locked again');
+  assert(Object.keys((await getIdb(page, 'font')).glyphs).length === 3, 'local letters kept');
+  assert(!(await page.evaluate(() => localStorage.getItem('handschrift.auth'))), 'session removed');
+  const n = (await calls(page)).length;
+  await page.waitForTimeout(2500);
+  assert((await calls(page)).length === n, 'no retries with the dead session');
+  assert(!errors.length, errors.join('\n'));
+  await context.close();
+});
+
+test('Passwort vergessen: zweite Mail erst nach 60 s Wartezeit', async () => {
+  const { page, errors, context } = await open({ fake: { users: { 'r@example.com': { password: 'x' } } } });
+  await page.goto(BASE);
+  await page.getByRole('tab', { name: 'Anmelden' }).click();
+  await page.getByLabel('E-Mail').fill('r@example.com');
+  await page.getByRole('button', { name: 'Passwort vergessen?' }).click();
+  await page.keyboard.press('Enter');
+  await page.getByText('Mail ist unterwegs!').waitFor();
+  const btn = page.locator('[data-form="forgot"] [type="submit"]');
+  await page.waitForFunction(() => document.querySelector('[data-form="forgot"] [type="submit"]').disabled);
+  assert(/\(\d+ s\)/.test(await btn.textContent()), 'countdown on the button');
+  await page.locator('#gate-email').press('Enter'); // submit anyway
+  await page.waitForTimeout(300);
+  assert((await calls(page)).filter((c) => c[0] === 'reset').length === 1, 'only one reset mail requested');
+  assert(!errors.length, errors.join('\n'));
+  await context.close();
+});
+
+test('Token aus dem Link wird aus der Adresszeile entfernt', async () => {
+  const { page, errors, context } = await open({ fake: { keepHash: true } });
+  await page.goto(`${BASE}#access_token=abc&type=signup&email=link@example.com`);
+  await expectUnlocked(page);
+  await page.waitForFunction(() => !location.hash);
+  assert(!(await page.evaluate(() => location.href.includes('access_token'))), 'token removed from the URL');
+  assert(!errors.length, errors.join('\n'));
+  await context.close();
+});
+
+test('Impressum / Datenschutz: Links im Gate und in der App, Seiten laden', async () => {
+  const { page, errors, context } = await open({ fake: { users: { 'a@example.com': { password: 'richtig123' } } } });
+  await page.goto(BASE);
+  await gate(page).waitFor({ state: 'visible' });
+  assert(await gate(page).locator('.gate-legal a[href="/impressum.html"]').isVisible() && await gate(page).locator('.gate-legal a[href="/datenschutz.html"]').isVisible(), 'legal links on the gate');
+  await fillLogin(page, 'a@example.com', 'richtig123');
+  await page.keyboard.press('Enter');
+  await expectUnlocked(page);
+  assert(await page.locator('footer.site-footer a[href="/impressum.html"]').count() === 1, 'footer link Impressum');
+  for (const [path, h1] of [['impressum.html', 'Impressum'], ['datenschutz.html', 'Datenschutzerklärung']]) {
+    const res = await page.goto(BASE + path);
+    assert(res.status() === 200, `${path} 200`);
+    await page.getByRole('heading', { level: 1, name: h1 }).waitFor();
+    assert((await page.locator('mark').count()) > 3, 'placeholders marked');
+  }
+  assert(!errors.length, errors.join('\n'));
+  await context.close();
+});
+
+test('Offline-Entsperren braucht auch die gespeicherte Sitzung (Marker allein reicht nicht)', async () => {
+  const local = { 'handschrift.lastUser': JSON.stringify({ id: 'u-a@example.com', email: 'a@example.com' }) };
+  const { page, errors, context } = await open({ cdn: 'fail', local });
+  await page.goto(BASE);
+  await page.getByText('Du brauchst einmal Internet zum Anmelden').waitFor();
+  await expectLocked(page);
+  assert(!errors.length, errors.join('\n'));
+  await context.close();
+});
+
+async function loginViaGate(page) {
+  await page.goto(BASE);
+  await fillLogin(page, 'a@example.com', 'richtig123');
+  await page.keyboard.press('Enter');
+  await expectUnlocked(page);
+}
+
+test('Konto löschen: doppelte Bestätigung, Edge Function, lokale Daten weg, Gate mit Hinweis', async () => {
+  const { page, errors, context } = await open({ fake: { users: { 'a@example.com': { password: 'richtig123' } } } });
+  await loginViaGate(page);
+  await page.evaluate(() => { localStorage.setItem('handschrift.ws.text', 'Geheim'); localStorage.setItem('handschrift.text', 'Hallo'); });
+  await page.locator('#account-btn').click();
+  await page.getByRole('button', { name: 'Konto löschen' }).click();
+  const go = page.getByRole('button', { name: 'Endgültig löschen' });
+  assert(await go.isDisabled(), 'delete disabled before typing');
+  await page.getByLabel(/LÖSCHEN/).fill('loeschen');
+  assert(await go.isDisabled(), 'still disabled for a wrong word');
+  await page.getByLabel(/LÖSCHEN/).fill('LÖSCHEN');
+  assert(await go.isEnabled(), 'enabled after LÖSCHEN');
+  await go.click();
+  await gate(page).waitFor({ state: 'visible' });
+  await page.getByText('Dein Konto und alle Daten wurden gelöscht.').waitFor();
+  const s = await page.evaluate(() => ({ keys: Object.keys(localStorage).filter((k) => k.startsWith('handschrift.')), inert: document.querySelector('main').inert }));
+  assert(s.keys.length === 0 && s.inert, `local data wiped: ${s.keys}`);
+  assert(await page.evaluate(() => !localStorage.getItem('fake.db') || !JSON.parse(localStorage.getItem('fake.db'))['u-a@example.com']), 'row removed');
+  assert(!errors.length, errors.join('\n'));
+  await context.close();
+});
+
+test('Konto löschen: Fehler vom Server → Meldung, Konto und Daten bleiben', async () => {
+  const { page, errors, context } = await open({ fake: { deleteFails: true, users: { 'a@example.com': { password: 'richtig123' } } } });
+  await loginViaGate(page);
+  await page.locator('#account-btn').click();
+  await page.getByRole('button', { name: 'Konto löschen' }).click();
+  await page.getByLabel(/LÖSCHEN/).fill('LÖSCHEN');
+  await page.getByRole('button', { name: 'Endgültig löschen' }).click();
+  await page.getByText('Das Konto konnte nicht gelöscht werden').waitFor();
+  assert(await page.evaluate(() => !!localStorage.getItem('handschrift.auth')), 'session kept');
+  assert(await gate(page).isHidden(), 'still in the app');
+  assert(!errors.length, errors.join('\n'));
+  await context.close();
+});
+
+test('Meine Daten herunterladen: JSON mit E-Mail, created_at, Schrift, Einstellungen, Vorlagen', async () => {
+  const { page, errors, context } = await open({ fake: { users: { 'a@example.com': { password: 'richtig123' } } } });
+  await loginViaGate(page);
+  await page.evaluate(() => new Promise((res, rej) => {
+    const r = indexedDB.open('handschrift', 1);
+    r.onsuccess = () => {
+      const tx = r.result.transaction('kv', 'readwrite');
+      tx.objectStore('kv').put({ version: 1, glyphs: { a: [[[{ x: 1, y: 2 }]]] } }, 'font');
+      tx.objectStore('kv').put({ size: 42 }, 'settings');
+      tx.oncomplete = res;
+      tx.onerror = () => rej(tx.error);
+    };
+  }));
+  await page.locator('#account-btn').click();
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Meine Daten herunterladen' }).click()]);
+  assert(/^handschrift-daten-\d{4}-\d{2}-\d{2}\.json$/.test(dl.suggestedFilename()), dl.suggestedFilename());
+  const data = JSON.parse(await readFile(await dl.path(), 'utf8'));
+  assert(data.konto.email === 'a@example.com' && data.konto.created_at === '2026-01-02T03:04:05Z', 'account block');
+  assert(data.font && data.font.glyphs.a && data.settings.size === 42 && 'templates' in data && 'cursive' in data, 'data blocks');
+  const bad = errors.filter((e) => !/_download/.test(e)); // the download goes through the /_download route
+  assert(!bad.length, bad.join('\n'));
   await context.close();
 });
 

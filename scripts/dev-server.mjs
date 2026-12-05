@@ -19,6 +19,9 @@ const types = {
   '.ico': 'image/x-icon',
 };
 
+// Only what the real worker ships (scripts/build-worker.mjs SITE list) – never .git, tests, supabase/ …
+const ALLOWED = /^\/(index\.html|impressum\.html|datenschutz\.html|sw\.js|manifest\.webmanifest|robots\.txt|icon\.svg|icon-180\.png|icon-512\.png|(css|js|dashboard)\/.+)$/;
+
 http
   .createServer(async (req, res) => {
     try {
@@ -32,8 +35,9 @@ http
       }
       let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
       if (path.endsWith('/')) path += 'index.html';
+      if (path.split('/').some((seg) => seg.startsWith('.')) || !ALLOWED.test(path)) throw new Error('not shipped');
       const file = normalize(join(root, path));
-      if (!file.startsWith(root)) throw new Error('outside');
+      if (!file.startsWith(root + '/')) throw new Error('outside');
       const s = await stat(file);
       if (!s.isFile()) throw new Error('not a file');
       res.writeHead(200, { 'content-type': types[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
@@ -43,4 +47,4 @@ http
       res.end('not found');
     }
   })
-  .listen(port, () => console.log(`handschrift dev server on http://localhost:${port}`));
+  .listen(port, '127.0.0.1', () => console.log(`handschrift dev server on http://localhost:${port}`));

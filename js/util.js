@@ -44,6 +44,27 @@ export function debounce(fn, ms) {
   };
 }
 
+/** canvas.toBlob as a promise; a missing blob (out of memory) becomes a readable error. */
+export function canvasBlob(canvas, type = 'image/png', quality) {
+  return new Promise((resolve, reject) => {
+    try {
+      canvas.toBlob(
+        (b) => (b ? resolve(b) : reject(new Error('Das Bild konnte nicht erzeugt werden (zu wenig Speicher?). Versuch es mit weniger Seiten.'))),
+        type,
+        quality,
+      );
+    } catch (err) {
+      reject(new Error('Das Bild konnte nicht erzeugt werden (zu wenig Speicher?). Versuch es mit weniger Seiten.'));
+    }
+  });
+}
+
+/** Free a canvas' pixel memory right away (iPad Safari keeps big canvases around otherwise). */
+export function releaseCanvas(canvas) {
+  canvas.width = 0;
+  canvas.height = 0;
+}
+
 // Offer files to the user: on iPad use the share sheet (→ "In GoodNotes öffnen"),
 // otherwise trigger normal downloads.
 export async function deliverFiles(files) {
@@ -73,7 +94,13 @@ function shareOnTap(files) {
     'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;padding:14px 22px;border:0;border-radius:14px;background:#0a84ff;color:#fff;font:600 16px system-ui;box-shadow:0 6px 24px rgba(0,0,0,.25)';
   document.body.appendChild(btn);
   return new Promise((resolve) => {
+    // Nobody tapped: give up after a minute, so the export buttons are not blocked forever.
+    const giveUp = setTimeout(() => {
+      btn.remove();
+      resolve('aborted');
+    }, 60000);
     btn.onclick = async () => {
+      clearTimeout(giveUp);
       btn.remove();
       try {
         await navigator.share({ files });
@@ -190,6 +217,11 @@ async function downloadFiles(files) {
 
 // After a download (no share sheet): a bar that stays, so the file can be fetched or shared again.
 function showResultBar(files) {
+  let held = files; // dropped on close/timeout so the big blobs can be garbage-collected
+  if (!files || !files.length) {
+    toast('Nichts zu exportieren – keines der Zeichen ist in deiner Schrift vorhanden.');
+    return;
+  }
   document.getElementById('result-bar')?.remove();
   const bar = document.createElement('div');
   bar.id = 'result-bar';
@@ -207,22 +239,24 @@ function showResultBar(files) {
     b.onclick = fn;
     bar.appendChild(b);
   };
-  mk('Nochmal laden', () => downloadFiles(files));
-  if (navigator.canShare && navigator.share && navigator.canShare({ files })) {
+  mk('Nochmal laden', () => held && downloadFiles(held));
+  if (navigator.canShare && navigator.share && navigator.canShare({ files: held })) {
     mk('Teilen', async () => {
       try {
-        await navigator.share({ files });
+        if (held) await navigator.share({ files: held });
       } catch (_) {}
     });
   }
-  mk('Schließen', () => bar.remove());
-  document.body.appendChild(bar);
-  const away = (e) => e.target.closest && e.target.closest('[data-tab]') && bar.remove(); // Reiterwechsel räumt auf
-  document.addEventListener('click', away, true);
-  setTimeout(() => {
-    bar.isConnected && bar.remove();
+  const cleanup = () => {
+    held = null;
+    bar.remove();
     document.removeEventListener('click', away, true);
-  }, 25000);
+  };
+  mk('Schließen', cleanup);
+  document.body.appendChild(bar);
+  const away = (e) => e.target.closest && e.target.closest('[data-tab]') && cleanup(); // Reiterwechsel räumt auf
+  document.addEventListener('click', away, true);
+  setTimeout(cleanup, 25000);
 }
 
 export function toast(msg, kind = 'info', ms = 3800) {

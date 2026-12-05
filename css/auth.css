@@ -131,3 +131,11 @@ body.auth-locked > main { visibility: hidden; }
   .gate-main { padding: 22px; min-height: 0; }
   .gate-main h2 { font-size: 21px; }
 }
+
+/* ---- signup: privacy + age */
+.gate-consent { display: flex; flex-direction: column; gap: 8px; margin-top: 2px; }
+.gate-check { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 1.4; min-height: 28px; cursor: pointer; }
+.gate-check input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--accent); }
+.gate-check a { color: var(--accent); }
+.gate-legal { grid-column: 1 / -1; margin: 0; padding: 12px 20px; text-align: center; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); }
+.gate-legal a { color: var(--accent); }

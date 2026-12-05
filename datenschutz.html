@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Datenschutzerklärung – Handschrift</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#f4f2ec">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/legal.css">
+</head>
+<body>
+  <main class="legal">
+    <div class="legal-top"><a href="/">← Zurück zu Handschrift</a><a href="/impressum.html">Impressum</a></div>
+    <p class="legal-note">Vorlage – bitte Platzhalter ausfüllen und rechtlich prüfen lassen.</p>
+    <h1>Datenschutzerklärung</h1>
+    <p>Hier steht, welche Daten die App „Handschrift“ (deinehandschrift.com) verarbeitet, warum, wie lange und welche Rechte du hast. Wir versuchen, es so einfach wie möglich zu schreiben.</p>
+
+    <h2>1. Verantwortlicher</h2>
+    <p>
+      <mark>[NAME / ORGANISATION]</mark><br>
+      <mark>[ANSCHRIFT]</mark><br>
+      E-Mail: <mark>[E-MAIL]</mark>
+    </p>
+    <p>Datenschutzbeauftragte/r (falls benannt): <mark>[NAME, KONTAKT – oder „nicht benannt“]</mark></p>
+
+    <h2>2. Kurz gesagt</h2>
+    <ul>
+      <li>Du brauchst ein Konto (E-Mail + Passwort). Deine gezeichnete Schrift, die Einstellungen und deine GoodNotes-Vorlagen werden in deinem Konto gespeichert, damit du sie auf mehreren Geräten nutzen kannst.</li>
+      <li>Es gibt keine Werbung, kein Tracking und keine Analyse-Dienste. Wir setzen keine Cookies zu Werbe- oder Analysezwecken.</li>
+      <li>Fotos und PDFs, die du für die Texterkennung (OCR) auswählst, werden nur auf deinem Gerät verarbeitet und nicht hochgeladen.</li>
+      <li>Du kannst deine Daten jederzeit herunterladen und dein Konto selbst löschen (Menü „Konto“).</li>
+    </ul>
+
+    <h2>3. Welche Daten wir verarbeiten</h2>
+    <table>
+      <thead><tr><th>Daten</th><th>Wo gespeichert</th><th>Wozu</th></tr></thead>
+      <tbody>
+        <tr><td>E-Mail-Adresse, Passwort (nur als Hash, nie im Klartext), Zeitpunkt der Registrierung und der Anmeldungen, Zeitpunkt der Bestätigung der Datenschutzerklärung</td><td>Supabase (Konto-Verwaltung)</td><td>Anmeldung, Konto, Nachweis der Einwilligung</td></tr>
+        <tr><td>Deine Handschrift (gezeichnete Striche der Buchstaben), Einstellungen, GoodNotes-Vorlagen (Dateiname und Inhalt der Vorlage)</td><td>Supabase (Tabelle „fonts“, nur für dich lesbar) und lokal auf deinem Gerät</td><td>Kernfunktion der App, Abgleich zwischen Geräten</td></tr>
+        <tr><td>Deine Handschrift, Einstellungen, Vorlagen, E-Mail-Adresse des zuletzt angemeldeten Kontos, Login-Sitzung, zuletzt getippte Texte (Schreiben, Zeitstrahl, Mindmap, Arbeitsblatt-Lösung), Hinweis „Rundgang gesehen“</td><td>Nur auf deinem Gerät (IndexedDB und lokaler Speicher des Browsers)</td><td>Die App funktioniert so auch ohne Internet; technisch erforderlich</td></tr>
+        <tr><td>IP-Adresse, Zeitpunkt und Art des Abrufs, Browser-Angaben (Server-Logfiles)</td><td>Cloudflare (Auslieferung der Website), Supabase (Anmeldung und Datenabgleich), jsDelivr (Bibliotheken, siehe Abschnitt 5)</td><td>Auslieferung, Sicherheit und Fehlersuche</td></tr>
+        <tr><td>Exportierte Dateien (Bild, PDF, GoodNotes-Datei)</td><td>Werden auf deinem Gerät erzeugt. Für den Download laufen sie kurz durch unseren Server (Cloudflare Worker) und werden dort <b>nicht gespeichert</b>.</td><td>Damit die Datei mit richtigem Namen heruntergeladen werden kann</td></tr>
+      </tbody>
+    </table>
+    <p>Wir erstellen keine Nutzerprofile, werten dein Verhalten nicht aus und geben keine Daten zu Werbezwecken weiter. Eine automatisierte Entscheidungsfindung findet nicht statt.</p>
+
+    <h2>4. Zwecke und Rechtsgrundlagen</h2>
+    <ul>
+      <li><b>Konto, Anmeldung und Speicherung deiner Schrift</b> – Art. 6 Abs. 1 lit. b DSGVO (Nutzungsvertrag über die App).</li>
+      <li><b>Sicherheit und Stabilität</b> (Logfiles, Schutz vor Missbrauch, Fehlersuche) – Art. 6 Abs. 1 lit. f DSGVO. Unser berechtigtes Interesse ist der sichere und stabile Betrieb der App.</li>
+      <li><b>Einwilligung / Altersangabe bei der Registrierung</b> – Art. 6 Abs. 1 lit. a und Art. 8 DSGVO (siehe Abschnitt 8). Die Einwilligung kannst du jederzeit mit Wirkung für die Zukunft widerrufen, indem du dein Konto löschst.</li>
+      <li><b>Lokaler Speicher auf deinem Gerät</b> – technisch erforderlich, damit die App funktioniert (§ 25 Abs. 2 Nr. 2 TDDDG); die weitere Verarbeitung beruht auf Art. 6 Abs. 1 lit. b DSGVO.</li>
+    </ul>
+
+    <h2>5. Dienstleister (Auftragsverarbeiter) und Drittländer</h2>
+    <h3>Supabase (Konto und Datenbank)</h3>
+    <p>Anmeldung und Speicherung deiner Daten erfolgen bei Supabase Inc. (Auftragsverarbeiter, Vertrag zur Auftragsverarbeitung nach Art. 28 DSGVO). Hosting-Region der Datenbank: <mark>[REGION – im Supabase-Dashboard prüfen]</mark>. Erfolgt eine Übermittlung in ein Land außerhalb der EU/des EWR, stützt sie sich auf <mark>[Angemessenheitsbeschluss / Standardvertragsklauseln – prüfen]</mark>. Die Bestätigungs-E-Mails werden über <mark>[E-Mail-Dienst, z. B. Supabase-Standard oder eigener SMTP-Anbieter – prüfen]</mark> verschickt.</p>
+    <h3>Cloudflare (Auslieferung der Website)</h3>
+    <p>Die Website wird über Cloudflare, Inc. (Cloudflare Workers) ausgeliefert. Dabei verarbeitet Cloudflare technisch bedingt deine IP-Adresse und Verbindungsdaten und führt Logs. Es besteht ein Vertrag zur Auftragsverarbeitung; für Übermittlungen in die USA gilt <mark>[EU-US Data Privacy Framework / Standardvertragsklauseln – prüfen]</mark>.</p>
+    <h3>jsDelivr (Programmbibliotheken)</h3>
+    <p>Einige Programmbibliotheken werden von dem Content-Delivery-Netzwerk jsDelivr (cdn.jsdelivr.net) geladen: die Anmelde-Bibliothek von Supabase (beim Start der App), außerdem bei Bedarf die Texterkennung Tesseract samt Sprachdaten und der PDF-Leser pdf.js (erst wenn du ein Foto oder PDF zur Texterkennung benutzt). Dabei erfährt jsDelivr deine IP-Adresse und Browser-Angaben. Deine Inhalte erhält jsDelivr nicht. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (technische Bereitstellung der App). <mark>[Prüfen: Bibliotheken ggf. selbst hosten.]</mark></p>
+    <p>Weitere Empfänger gibt es nicht. Wir verkaufen keine Daten.</p>
+
+    <h2>6. Cookies und lokaler Speicher</h2>
+    <p>Wir verwenden keine Tracking- oder Werbe-Cookies. Die App speichert auf deinem Gerät (lokaler Speicher und IndexedDB des Browsers) nur, was für den Betrieb nötig ist: deine Schrift und Einstellungen, die Login-Sitzung, die zuletzt benutzte E-Mail-Adresse (für den Offline-Start), zuletzt getippte Texte sowie den Hinweis, dass du den Rundgang gesehen hast. Beim Abmelden bleiben deine Schrift und Texte auf dem Gerät, die Login-Sitzung wird entfernt. Beim Löschen des Kontos werden alle diese lokalen Daten ebenfalls entfernt. Du kannst sie auch in den Browser-Einstellungen löschen.</p>
+
+    <h2>7. Fotos und Texterkennung (OCR)</h2>
+    <p>Wenn du ein Foto oder ein PDF auswählst, um Text zu erkennen, bleibt die Datei auf deinem Gerät. Die Erkennung läuft im Browser. Es wird nichts an uns oder einen Dritten hochgeladen; geladen werden nur die Programmbibliothek und die Sprachdaten (siehe jsDelivr).</p>
+
+    <h2>8. Kinder und Jugendliche (Art. 8 DSGVO)</h2>
+    <p>Die App wird auch von Schülerinnen und Schülern genutzt. Eltern und Erziehungsberechtigte können sich bei Fragen jederzeit an uns wenden und die Löschung des Kontos verlangen. Wenn du die App im Rahmen der Schule nutzt, kläre bitte mit deiner Lehrkraft, ob die Schule die Nutzung freigegeben hat. <mark>[Hinweis zur Schulnutzung prüfen]</mark></p>
+
+    <h2>9. Speicherdauer</h2>
+    <ul>
+      <li>Kontodaten und gespeicherte Schrift: bis du dein Konto löschst.</li>
+      <li>Inaktive Konten: <mark>[Regel festlegen, z. B. „werden nach 12 Monaten ohne Anmeldung nach vorheriger Benachrichtigung gelöscht“]</mark>.</li>
+      <li>Server-Logfiles bei Cloudflare, Supabase und jsDelivr: nach den dortigen kurzen Standardfristen <mark>[prüfen]</mark>.</li>
+      <li>Daten auf deinem Gerät: bis du sie selbst löschst, dich abmeldest bzw. das Konto löschst (siehe Abschnitt 6).</li>
+    </ul>
+
+    <h2>10. Deine Rechte</h2>
+    <p>Du hast nach der DSGVO das Recht auf</p>
+    <ul>
+      <li>Auskunft (Art. 15),</li>
+      <li>Berichtigung (Art. 16),</li>
+      <li>Löschung (Art. 17),</li>
+      <li>Einschränkung der Verarbeitung (Art. 18),</li>
+      <li>Datenübertragbarkeit (Art. 20),</li>
+      <li>Widerspruch gegen Verarbeitungen auf Grundlage berechtigter Interessen (Art. 21),</li>
+      <li>Widerruf einer erteilten Einwilligung mit Wirkung für die Zukunft (Art. 7 Abs. 3).</li>
+    </ul>
+    <p><b>So geht es:</b> Öffne in der App oben das Menü <b>„Konto“</b>. Dort kannst du mit <b>„Meine Daten herunterladen“</b> alle zu dir gespeicherten Daten als Datei (JSON) erhalten (Auskunft und Übertragbarkeit) und mit <b>„Konto löschen“</b> dein Konto samt aller Daten sofort und endgültig löschen. Für alle anderen Anliegen schreib uns an <mark>[E-MAIL]</mark>.</p>
+
+    <h2>11. Beschwerderecht</h2>
+    <p>Du kannst dich bei einer Datenschutz-Aufsichtsbehörde beschweren, zum Beispiel bei der für uns zuständigen Behörde: <mark>[AUFSICHTSBEHÖRDE, ANSCHRIFT – z. B. Landesbeauftragte/r für den Datenschutz des Bundeslandes des Verantwortlichen]</mark>.</p>
+
+    <h2>12. Sicherheit</h2>
+    <p>Die Verbindung zur App und zu Supabase ist per HTTPS verschlüsselt. Passwörter werden nur als Hash gespeichert. Die Datenbank ist so eingestellt, dass jede Person nur ihre eigene Zeile lesen und ändern kann. Auf geteilten Geräten (z. B. Schul-iPads) bitte nach dem Benutzen abmelden.</p>
+
+    <h2>13. Änderungen</h2>
+    <p>Wir passen diese Erklärung an, wenn sich die App oder die Rechtslage ändert. Es gilt die jeweils hier veröffentlichte Fassung.</p>
+
+    <p class="legal-foot">Stand: <mark>[DATUM]</mark> · <a href="/impressum.html">Impressum</a></p>
+  </main>
+</body>
+</html>

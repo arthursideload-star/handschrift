@@ -80,4 +80,4 @@ node scripts/build-worker.mjs   # packt alle Seiten-Dateien in dist/worker.js
 npx wrangler deploy             # lädt den Worker hoch (wrangler.jsonc)
 ```
 
-Vorher `APP_VERSION` in `js/main.js` und `VERSION` in `sw.js` gemeinsam erhöhen.
+Die Version des Service Workers (`sw.js`) wird beim Build automatisch aus einem Hash aller Dateien gesetzt – nur `APP_VERSION` in `js/main.js` (Anzeige) bei Bedarf erhöhen. Der Worker setzt CSP und weitere Sicherheits-Header; `js/vendor/supabase.js` ist ein gebündeltes `@supabase/supabase-js@2.119.1` (esbuild).

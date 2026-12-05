@@ -1,12 +1,12 @@
 import * as store from './store.js';
 import { normalizeText, ALL_CHARS } from './charset.js';
-import { PAPERS, PAPER_COLORS, PAGE_SIZES, LEGACY_PAPERS, DEFAULT_MARGIN, paperGeometry, paperOps } from './paper.js';
+import { PAPERS, PAPER_COLORS, PAGE_SIZES, LEGACY_PAPERS, DEFAULT_MARGIN, paperGeometry, paperOps, effectiveLineSpacing } from './paper.js';
 import { layoutText } from './layout.js';
 import { parseTimeline, parseMindmap, parseTable, layoutTimeline, layoutMindmap, layoutTable } from './diagrams.js';
 import { renderPage, drawStrokes } from './render.js';
 import { bbox } from './geom.js';
 import { buildPdf, pageContent, PT_PER_MM } from './pdf.js';
-import { analyzeTemplate, buildGoodnotes, diagnosticFiles } from './goodnotes.js';
+import { analyzeTemplate, buildGoodnotes, diagnosticFiles, goodnotesPenHint } from './goodnotes.js';
 import { describeGeo } from './gn-paper.js';
 import {
   TEMPLATE_KINDS, TEMPLATE_LIMIT_BYTES, normalizeStored, toStored, totalBytes, detectKind, suggestName, pickTemplate, fixDefault,
@@ -17,7 +17,7 @@ import { cleanFont } from './fontcheck.js';
 import { recognizeImage } from './ocr.js';
 import { initWorksheet, renderWorksheet } from './worksheet-ui.js';
 import './tour.js'; // first-visit tour, starts on 'handschrift:authed'
-import { debounce, randomSeed, deliverFiles, toast, uuidUpper } from './util.js';
+import { debounce, randomSeed, deliverFiles, toast, uuidUpper, canvasBlob, releaseCanvas } from './util.js';
 
 const DEFAULTS = {
   paper: 'liniert',
@@ -138,7 +138,8 @@ const $ = (id) => document.getElementById(id);
 // Read font, settings and templates from the local store into `state`.
 async function loadStored() {
   const [font, settings, storedTemplates] = await Promise.all([store.get('font'), store.get('settings'), store.get('gnTemplate')]);
-  const checked = cleanFont(font);
+  let checked = { valid: false, dropped: 0 };
+  try { checked = cleanFont(font); } catch (err) { console.warn('Gespeicherte Schrift unbrauchbar', err); }
   if (checked.valid) state.font = checked.font;
   if (checked.dropped) console.warn(`Schrift: ${checked.dropped} beschädigte Varianten übersprungen`);
   if (settings) state.settings = { ...DEFAULTS, ...settings };
@@ -208,11 +209,11 @@ async function init() {
       toast('Einfügen nicht erlaubt – halte ins Textfeld gedrückt und wähle „Einsetzen“.');
     }
   };
-  $('photo-btn').onclick = () => $('photo-file').click();
+  $('photo-btn').onclick = () => (photoJob ? photoJob.abort() : $('photo-file').click());
   $('photo-file').addEventListener('change', (e) => {
     const f = e.target.files[0];
     e.target.value = '';
-    if (f) photoToText(f).catch(fail);
+    if (f) photoToText(f).catch((err) => (err && err.message === 'Abgebrochen.' ? toast('Abgebrochen.') : fail(err)));
   });
   $('clear-text').onclick = () => {
     $('text').value = '';
@@ -223,10 +224,10 @@ async function init() {
     saveSettings();
     render();
   };
-  $('export-png').onclick = () => exportPng(compute, 'Handschrift').catch(fail);
-  $('export-pdf').onclick = () => exportPdf(compute, 'Handschrift').catch(fail);
-  $('export-cut').onclick = () => exportCutout(compute, 'Handschrift').catch(fail);
-  $('export-gn').onclick = () => exportGoodnotes(writeForTemplate, 'Handschrift').catch(fail);
+  $('export-png').onclick = guarded(() => exportPng(compute, 'Handschrift'));
+  $('export-pdf').onclick = guarded(() => exportPdf(compute, 'Handschrift'));
+  $('export-cut').onclick = guarded(() => exportCutout(compute, 'Handschrift'));
+  $('export-gn').onclick = guarded(() => exportGoodnotes(writeForTemplate, 'Handschrift'));
   $('gn-template').addEventListener('change', (e) => addTemplates([...e.target.files]).catch(fail));
   initTemplateList();
   initWorksheet({
@@ -234,9 +235,17 @@ async function init() {
     usableTemplates, pickTemplate, PAPERS,
   });
   $('gn-diag').onclick = () => exportDiagnostics().catch(fail);
-  $('font-export').onclick = exportFont;
+  initPageDrop();
+  $('font-export').onclick = () => exportFont().catch(fail);
   $('font-import').addEventListener('change', (e) => importFont(e.target.files[0]).catch(fail));
-  $('font-reset').onclick = resetFont;
+  $('font-reset').onclick = () => resetFont().catch(fail);
+  // "#text=…" link opened/pasted while the app is already running
+  window.addEventListener('hashchange', () => {
+    if (!location.hash.startsWith('#text=')) return;
+    readIncomingText();
+    $('text').dispatchEvent(new Event('input'));
+    showTab('write');
+  });
 
   const onResize = debounce(render, 150);
   new ResizeObserver(onResize).observe($('pages'));
@@ -247,14 +256,25 @@ async function init() {
 }
 
 // Foto von Tafel/Heft → erkannter Text im Textfeld (zum Prüfen), danach läuft alles wie gewohnt.
+let photoJob = null; // AbortController of the running recognition
 async function photoToText(file) {
   const btn = $('photo-btn');
-  const label = btn.textContent;
-  btn.disabled = true;
+  const label = btn.textContent; // remembered before the job starts
+  const ctl = new AbortController();
+  photoJob = ctl;
+  btn.textContent = 'Abbrechen';
   try {
-    const r = await recognizeImage(file, ({ status, progress }) => {
-      btn.textContent = progress ? `Erkenne … ${Math.round(progress * 100)} %` : `${status} …`;
-    });
+    const r = await recognizeImage(
+      file,
+      ({ status, progress }) => {
+        if (ctl.signal.aborted) return;
+        const st = String(status || '');
+        if (/recogniz|erkenn/i.test(st) && progress > 0) btn.textContent = `Abbrechen · Erkenne … ${Math.round(progress * 100)} %`;
+        else if (/load|initializ|geladen/i.test(st)) btn.textContent = 'Abbrechen · Lade Texterkennung …';
+        else btn.textContent = `Abbrechen · ${st} …`;
+      },
+      { signal: ctl.signal },
+    );
     if (!r.text) throw new Error('Auf dem Foto konnte kein Text erkannt werden. Versuch es mit mehr Licht oder näher dran.');
     const ta = $('text');
     const cur = ta.value.trim();
@@ -264,7 +284,7 @@ async function photoToText(file) {
     ta.focus();
     toast(`Text erkannt${r.inverted ? ' (Tafelbild)' : ''}. Lies ihn kurz durch und korrigiere Fehler direkt im Textfeld.`, 'ok', 7000);
   } finally {
-    btn.disabled = false;
+    if (photoJob === ctl) photoJob = null;
     btn.textContent = label;
   }
 }
@@ -277,23 +297,47 @@ function setFontMode(m) {
   state.editor.setMode(fontMode);
 }
 
+// Errors the user can cause (no text yet, file too big, …) carry a German message and are
+// not bugs: they are shown in a toast but not logged as console errors.
+const userError = (msg) => Object.assign(new Error(msg), { user: true });
+
 function fail(err) {
-  console.error(err);
+  const expected = err && (err.user === true || err.constructor === Error);
+  (expected ? console.warn : console.error)(err);
   toast(err && err.message ? err.message : String(err), 'error', 6000);
+}
+
+// ---- export buttons: one export at a time (double taps would start two)
+let exporting = false;
+const EXPORT_BUTTONS = '#export-png, #export-cut, #export-pdf, #export-gn, [data-export]';
+function guarded(fn) {
+  return async () => {
+    if (exporting) return;
+    exporting = true;
+    document.querySelectorAll(EXPORT_BUTTONS).forEach((b) => (b.disabled = true));
+    try {
+      await fn();
+    } catch (err) {
+      fail(err);
+    } finally {
+      exporting = false;
+      document.querySelectorAll(EXPORT_BUTTONS).forEach((b) => (b.disabled = false));
+    }
+  };
 }
 
 function showTab(name) {
   document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.id === `tab-${name}`));
   if (name === 'font') state.editor.show();
-  if (name === 'write' || name === 'worksheet' || DIAGRAM_KINDS.includes(name)) render();
+  if (name === 'write' || name === 'worksheet' || DIAGRAM_KINDS.includes(name)) renderIfStale(name);
 }
 
 function readIncomingText() {
   let incoming = null;
   const h = location.hash;
   if (h.startsWith('#text=')) {
-    const raw = h.slice(6).replace(/\+/g, ' ');
+    const raw = h.slice(6); // the fragment is not form-encoded: a "+" stays a plus
     try {
       incoming = decodeURIComponent(raw);
     } catch (_) {
@@ -363,7 +407,7 @@ function buildSettingsUi() {
   fmtSel.onchange = (e) => update({ pageFormat: e.target.value });
   $('set-orient').onclick = (e) => {
     const b = e.target.closest('button');
-    if (b) update({ orientation: b.dataset.v });
+    if (b) update(withFormatFree({ orientation: b.dataset.v }));
   };
 
   $('set-width-presets').innerHTML = PEN_WIDTHS.map((w) => `<button type="button" data-v="${w}" title="${fmtMm(w)}">${String(w).replace('.', ',')}</button>`).join('');
@@ -383,7 +427,7 @@ function buildSettingsUi() {
     ['set-slant', 'slant', (v) => `${v}°`],
     ['set-letter', 'letterSpacing', (v) => `${v} %`],
     ['set-word', 'wordSpacing', (v) => `${v} %`],
-    ['set-line', 'lineSpacing', (v) => (v ? `${String(v).replace('.', ',')} mm` : 'Auto')],
+    ['set-line', 'lineSpacing', (v) => (v ? `${String(effectiveLineSpacing(state.settings.paper, v)).replace('.', ',')} mm` : 'Auto')],
     ['set-margin', 'margin', (v) => `${v} mm`],
   ];
   for (const [id, key, fmt] of ranges) {
@@ -423,13 +467,15 @@ function syncSettingsUi() {
   fmt.value = s.pageFormat;
   document.querySelectorAll('#set-orient button').forEach((b) => {
     b.classList.toggle('on', b.dataset.v === s.orientation);
-    b.disabled = s.pageFormat === 'vorlage';
+    b.disabled = false;
+    b.title = s.pageFormat === 'vorlage' ? 'Die GoodNotes-Vorlage bestimmt das Format – ein Tipp stellt auf A4 um.' : '';
   });
   document.querySelectorAll('[data-script] button').forEach((b) => b.classList.toggle('on', b.dataset.v === s.script));
   for (const k of DIAGRAM_KINDS) {
     document.querySelectorAll(`#${k}-orient button`).forEach((b) => {
       b.classList.toggle('on', b.dataset.v === s[`${k}Orient`]);
-      b.disabled = s.pageFormat === 'vorlage';
+      b.disabled = false;
+      b.title = s.pageFormat === 'vorlage' ? 'Die GoodNotes-Vorlage bestimmt das Format – ein Tipp stellt auf A4 um.' : '';
     });
     $(`${k}-paper`).value = s[`${k}Paper`];
     $(`${k}-color`).checked = !!s[`${k}Color`];
@@ -439,34 +485,63 @@ function syncSettingsUi() {
   syncTemplatePicks();
 }
 
-const saveSettings = debounce(() => store.set('settings', state.settings).catch(() => {}), 300);
+// Hoch/Quer only makes sense with a fixed paper format. When the format follows the
+// GoodNotes template, choosing an orientation switches back to the default format.
+function withFormatFree(patch) {
+  if (state.settings.pageFormat !== 'vorlage') return patch;
+  toast('Seitenformat auf A4 gestellt – bei „Wie meine GoodNotes-Vorlage“ bestimmt die Vorlage die Ausrichtung.');
+  return { ...patch, pageFormat: DEFAULTS.pageFormat };
+}
 
+// Settings are written 300 ms after the last change – and right away when the page is
+// hidden or closed, so the last tap is not lost.
+let settingsTimer = 0;
+let settingsDirty = false;
+function flushSettings() {
+  clearTimeout(settingsTimer);
+  if (!settingsDirty) return;
+  settingsDirty = false;
+  store.set('settings', state.settings).catch((err) => console.warn('Einstellungen nicht gespeichert', err));
+}
+function saveSettings() {
+  settingsDirty = true;
+  clearTimeout(settingsTimer);
+  settingsTimer = setTimeout(flushSettings, 300);
+}
+window.addEventListener('pagehide', flushSettings);
+document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flushSettings());
+
+// fast = slider drag: the slider shows its own value, so only save (debounced) and
+// schedule one coalesced render; the full UI sync happens for discrete controls only.
 function update(patch, fast = false) {
   Object.assign(state.settings, patch);
-  syncSettingsUi();
   saveSettings();
-  if (fast) scheduleRender();
-  else render();
+  if (fast) return scheduleRender();
+  syncSettingsUi();
+  render();
 }
 
 // ------------------------------------------------------------------ layout + preview
-function pageSize(item) {
-  if (state.settings.pageFormat === 'vorlage' && item) return item.tpl.pageMm;
+function pageSize(item, forTemplate) {
+  if ((forTemplate || state.settings.pageFormat === 'vorlage') && item) return item.tpl.pageMm;
   const sz = PAGE_SIZES[state.settings.pageFormat] || PAGE_SIZES.a4;
   return state.settings.orientation === 'quer' ? { w: sz.h, h: sz.w } : { w: sz.w, h: sz.h };
 }
 
-function compute() {
+// forTemplate: lay the text out on the GoodNotes template's page without touching the
+// user's own paper format setting (used by the radierbar export).
+function compute(forTemplate = false, preview = false) {
   const s = state.settings;
   const item = templateFor('write');
-  const page = pageSize(item);
-  const onTpl = !!item && s.pageFormat === 'vorlage';
+  const page = pageSize(item, forTemplate);
+  const onTpl = !!item && (forTemplate || s.pageFormat === 'vorlage');
   const paper = paperFor('write', item, onTpl);
   showPaperSource(paper, item);
   const geo = paperGeometry(paper, page, s.lineSpacing || 0, s.margin);
-  const text = normalizeText($('text').value, { stripMd: s.stripMd });
+  // endless runs of empty lines would only produce blank pages: at most 3 in a row
+  const text = normalizeText($('text').value, { stripMd: s.stripMd }).replace(/\n{5,}/g, '\n\n\n\n');
   const capHeight = geo.spacing * 0.62 * (s.size / 100);
-  const res = layoutText(text, state.font, {
+  const lo = {
     page,
     geo,
     capHeight,
@@ -476,7 +551,8 @@ function compute() {
     wordSpacing: s.wordSpacing / 100,
     seed: s.seed,
     cursive: s.script === 'cursive',
-  });
+  };
+  const res = preview ? layoutPreview(text, lo) : layoutText(text, state.font, lo);
   res.cursive = s.script === 'cursive';
   res.page = page;
   res.paper = paperOps(paper, s.paperColor, page, s.lineSpacing || 0, s.margin);
@@ -486,69 +562,223 @@ function compute() {
   return res;
 }
 
-const scheduleRender = debounce(() => render(), 90);
+// The preview only draws PREVIEW_MAX_PAGES pages, and a page never depends on the text
+// after it (the layout runs front to back). So a long text is laid out only as far as
+// those pages reach (cut at a space); the real page count follows lazily (scheduleCount).
+// Exports always lay out the whole text with compute().
+const PREVIEW_MAX_PAGES = 30;
+let charsPerPage = 1800; // learned from the last layout, to guess how much text is enough
+function layoutPreview(text, o) {
+  const need = PREVIEW_MAX_PAGES + 1; // page 31 existing proves the first 30 are complete
+  let k = Math.ceil(charsPerPage * need * 1.1);
+  while (k < text.length) {
+    const rel = text.slice(k).search(/\s/);
+    if (rel < 0) break;
+    const res = layoutText(text.slice(0, k + rel), state.font, o);
+    charsPerPage = Math.max(200, (k + rel) / Math.max(1, res.pages.length));
+    if (res.pages.length >= need) {
+      res.pages.length = PREVIEW_MAX_PAGES;
+      res.partial = true;
+      return res;
+    }
+    k = Math.ceil(k * Math.min(4, (need / Math.max(1, res.pages.length)) * 1.15));
+  }
+  const res = layoutText(text, state.font, o);
+  charsPerPage = Math.max(200, text.length / Math.max(1, res.pages.length));
+  return res;
+}
+
+// Debounce adapts to what a render costs, so slow devices / long texts never queue
+// renders faster than they can be drawn (a new render is only started after the quiet time).
+let lastRenderMs = 0;
+let renderTimer = 0;
+let dirtySeq = 0; // bumped by every change that may alter a preview
+const rendered = {}; // tab -> { seq, width }
+function scheduleRender() {
+  dirtySeq++;
+  clearTimeout(renderTimer);
+  renderTimer = setTimeout(() => {
+    renderTimer = 0;
+    render();
+  }, Math.max(90, Math.min(700, Math.round(lastRenderMs * 1.5))));
+}
+
+function activeRenderTab() {
+  if ($('tab-write').classList.contains('active')) return 'write';
+  if ($('tab-worksheet').classList.contains('active')) return 'worksheet';
+  return DIAGRAM_KINDS.find((k) => section(k).classList.contains('active')) || null;
+}
+const previewWrap = (tab) => (tab === 'write' ? $('pages') : DIAGRAM_KINDS.includes(tab) ? section(tab).querySelector('.pages') : null);
 
 function render() {
+  dirtySeq++;
+  clearTimeout(renderTimer);
+  renderTimer = 0;
+  doRender();
+}
+
+function doRender() {
+  const tab = activeRenderTab();
+  if (!tab) return;
+  const t0 = performance.now();
   try {
-    if ($('tab-write').classList.contains('active')) return renderWrite();
-    if ($('tab-worksheet').classList.contains('active')) return renderWorksheet();
-    for (const k of DIAGRAM_KINDS) if (section(k).classList.contains('active')) return renderDiagram(k);
+    if (tab === 'write') renderWrite();
+    else if (tab === 'worksheet') renderWorksheet();
+    else renderDiagram(tab);
+    const wrap = previewWrap(tab);
+    rendered[tab] = { seq: dirtySeq, width: wrap ? wrap.clientWidth : 0 };
   } catch (err) {
     console.error('Vorschau fehlgeschlagen', err);
     toast('Die Vorschau konnte nicht gezeichnet werden. Prüf deine Buchstaben unter „Meine Schrift“.', 'error', 6000);
   }
+  lastRenderMs = performance.now() - t0;
+}
+
+// Tab switch: only draw again when something changed (or the preview width did).
+function renderIfStale(tab) {
+  const r = rendered[tab];
+  const wrap = previewWrap(tab);
+  if (r && r.seq === dirtySeq && (!wrap || r.width === wrap.clientWidth) && tab !== 'worksheet') return;
+  doRender();
+}
+
+let countTimer = 0;
+// Real page count (and missing letters) of a long text, computed when typing pauses.
+function scheduleCount(res) {
+  clearTimeout(countTimer);
+  if (!res.partial) return;
+  countTimer = setTimeout(() => {
+    if (state.result !== res) return;
+    const full = compute();
+    if (state.result !== res) return;
+    res.totalPages = full.pages.length;
+    res.missing = full.missing;
+    $('page-info').textContent = [pagesInfo(res), ...(res.notes || [])].join(' · ');
+    showMissing($('missing'), res);
+  }, 500);
 }
 
 function renderWrite() {
-  const res = compute();
+  const res = compute(false, true);
   state.result = res;
   showPages($('pages'), res);
-  $('page-info').textContent = `${res.pages.length} Seite${res.pages.length === 1 ? '' : 'n'}`;
+  $('page-info').textContent = [pagesInfo(res), ...(res.notes || [])].join(' · ');
   showMissing($('missing'), res);
+  scheduleCount(res);
+}
+
+// ---- preview: only pages near the viewport own a bitmap
+// A long text can mean hundreds of pages; a full-resolution canvas for each one makes
+// iPad Safari run out of memory. So: at most PREVIEW_MAX_PAGES placeholders (correct
+// aspect ratio), painted when they scroll into view and released again when they leave.
+const previews = new WeakMap(); // wrap -> { io, res, pxPerMm, visible: Set<canvas> }
+
+function pagesInfo(res) {
+  if (res.partial && res.totalPages == null) return `mehr als ${PREVIEW_MAX_PAGES} Seiten · Vorschau zeigt die ersten ${PREVIEW_MAX_PAGES} · zähle …`;
+  const n = res.totalPages ?? res.pages.length;
+  const info = `${n} Seite${n === 1 ? '' : 'n'}`;
+  return n > PREVIEW_MAX_PAGES ? `${info} · Vorschau zeigt die ersten ${PREVIEW_MAX_PAGES} von ${n} Seiten` : info;
+}
+
+function paintPreview(st, c) {
+  const p = st.res.pages[Number(c.dataset.idx)];
+  if (p) renderPage(c, p, st.res.paper, st.res.pen, st.res.page, st.pxPerMm);
+}
+
+function previewState(wrap) {
+  let st = previews.get(wrap);
+  if (st) return st;
+  st = { io: null, res: null, pxPerMm: 1, visible: new Set() };
+  if (typeof IntersectionObserver === 'function') {
+    st.io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          const c = e.target;
+          if (e.isIntersecting) {
+            st.visible.add(c);
+            paintPreview(st, c);
+          } else {
+            st.visible.delete(c);
+            releaseCanvas(c);
+          }
+        }
+      },
+      { rootMargin: '500px 0px' },
+    );
+  }
+  previews.set(wrap, st);
+  return st;
 }
 
 function showPages(wrap, res) {
   const width = Math.max(240, wrap.clientWidth - 2);
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const pxPerMm = (width * dpr) / res.page.w;
+  const st = previewState(wrap);
+  st.res = res;
+  st.pxPerMm = (width * dpr) / res.page.w;
+  const height = (width * res.page.h) / res.page.w;
   const canvases = [...wrap.querySelectorAll('canvas')];
-  res.pages.forEach((p, i) => {
+  const count = Math.min(res.pages.length, PREVIEW_MAX_PAGES);
+  for (let i = 0; i < count; i++) {
     let c = canvases[i];
     if (!c) {
       c = document.createElement('canvas');
       c.className = 'page';
+      c.dataset.idx = String(i);
       wrap.append(c);
+      if (st.io) st.io.observe(c);
     }
-    renderPage(c, p, res.paper, res.pen, res.page, pxPerMm);
     c.style.width = `${width}px`;
+    c.style.height = `${height}px`; // placeholder keeps the scroll height right while unpainted
+    c.style.flex = 'none';
+    if (!st.io || st.visible.has(c)) paintPreview(st, c);
+  }
+  canvases.slice(count).forEach((c) => {
+    if (st.io) st.io.unobserve(c);
+    st.visible.delete(c);
+    c.remove();
   });
-  canvases.slice(res.pages.length).forEach((c) => c.remove());
 }
 
+const printCount = () => Object.keys(state.font.glyphs).length;
+// Is there anything to write with in the chosen style? (Schreibschrift needs only its own
+// letters; digits and punctuation missing there are reported separately.)
+const hasGlyphsFor = (cursive) => (cursive ? hasCursive() || printCount() > 0 : printCount() > 0);
+// Characters that really vanish from the result (Schreibschrift falls back to Druckschrift).
+const droppedChars = (res) =>
+  [...res.missing]
+    .filter((c) => !(state.font.glyphs[c] || []).length)
+    .sort((a, b) => ALL_CHARS.indexOf(a) - ALL_CHARS.indexOf(b));
+
 function showMissing(miss, res) {
-  const glyphCount = Object.keys(state.font.glyphs).length;
   const mode = res.cursive ? 'cursive' : 'print';
-  if (!glyphCount) {
+  if (!hasGlyphsFor(res.cursive) && !hasCursive()) {
     miss.hidden = false;
     miss.innerHTML = `Du hast noch keine Buchstaben gezeichnet. <button type="button" class="link" data-go="font">Jetzt deine Schrift anlegen →</button>`;
+  } else if (!res.cursive && !printCount()) {
+    miss.hidden = false;
+    miss.innerHTML = `Du hast nur Schreibschrift gezeichnet. <button type="button" class="link" data-use-cursive>Schreibschrift verwenden →</button>`;
   } else if (res.cursive && !hasCursive()) {
     miss.hidden = false;
     miss.innerHTML = `Du hast noch keine Schreibschrift gezeichnet – bis dahin siehst du deine Druckschrift. <button type="button" class="link" data-go="font">Schreibschrift anlegen →</button>`;
   } else if (res.missing.size) {
     miss.hidden = false;
     const chars = [...res.missing].sort((a, b) => ALL_CHARS.indexOf(a) - ALL_CHARS.indexOf(b));
+    // digits and punctuation are only drawn in the Druckschrift editor
+    const chip = (c) => `<button type="button" class="chip" data-char="${encodeURIComponent(c)}" data-mode="${res.cursive && /\p{L}/u.test(c) ? 'cursive' : 'print'}">${escapeHtml(c)}</button>`;
     miss.innerHTML =
       (res.cursive ? 'Diese Buchstaben fehlen noch in deiner Schreibschrift (solange nimmt die App die Druckschrift): ' : 'Diese Zeichen fehlen noch in deiner Schrift: ') +
-      chars.map((c) => `<button type="button" class="chip" data-char="${encodeURIComponent(c)}">${escapeHtml(c)}</button>`).join(' ');
+      chars.map(chip).join(' ');
   } else {
     miss.hidden = true;
   }
   miss.onclick = (e) => {
+    if (e.target.closest('[data-use-cursive]')) return update({ script: 'cursive' });
     const go = e.target.closest('[data-go]');
     const ch = e.target.closest('[data-char]');
     if (go || ch) {
       showTab('font');
-      setFontMode(mode);
+      setFontMode(ch ? ch.dataset.mode : mode);
     }
     if (ch) state.editor.select(decodeURIComponent(ch.dataset.char));
   };
@@ -559,20 +789,64 @@ function escapeHtml(s) {
 }
 
 function ensureContent(res) {
-  if (!Object.keys(state.font.glyphs).length) throw new Error('Leg zuerst unter „Meine Schrift“ deine Buchstaben an.');
-  if (!res.text.trim()) throw new Error('Gib zuerst einen Text ein.');
+  if (!hasGlyphsFor(res.cursive) && !hasCursive()) throw userError('Leg zuerst unter „Meine Schrift“ deine Buchstaben an.');
+  if (!res.cursive && !printCount()) throw userError('Du hast nur Schreibschrift gezeichnet – stell die Schriftart auf „Schreibschrift“.');
+  if (!res.text.trim()) throw userError('Gib zuerst einen Text ein.');
+}
+
+const EXPORT_CONFIRM_PAGES = 50;
+
+// Last checks before building files: missing letters would silently vanish from the
+// result, and hundreds of pages can run a tablet out of memory. false = user said no.
+function confirmExport(res, filesPerPage = false) {
+  const dropped = droppedChars(res);
+  if (dropped.length) {
+    const list = dropped.slice(0, 20).join(', ') + (dropped.length > 20 ? ' …' : '');
+    if (!confirm(`Diese Zeichen fehlen in deiner Schrift: ${list} – trotzdem exportieren?`)) return false;
+  }
+  const n = res.pages.length;
+  if (n > EXPORT_CONFIRM_PAGES && !confirm(`Das sind ${n} Seiten${filesPerPage ? ` (${n} Dateien)` : ''} – das dauert lange und braucht viel Speicher. Trotzdem exportieren?`)) return false;
+  return true;
 }
 
 // ------------------------------------------------------------------ exports
 const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
 
+// Long exports: give the event loop a turn now and then (UI stays alive, toast repaints)
+// and show "Seite 37 von 194 …". Progress is only shown for more than one page.
+const tick = () => new Promise((r) => setTimeout(r));
+function makeProgress(label, total) {
+  let last = performance.now();
+  let lastToast = 0;
+  return async (i) => {
+    const now = performance.now();
+    if (total > 1 && now - lastToast > 120) {
+      toast(`${label} Seite ${i} von ${total} …`, 'info', 60000);
+      lastToast = now;
+      await tick();
+      last = performance.now();
+    } else if (now - last > 40) {
+      await tick();
+      last = performance.now();
+    }
+  };
+}
+
 async function exportPng(computeFn, name) {
   const res = computeFn();
   ensureContent(res);
+  if (!confirmExport(res, true)) return;
   const files = [];
+  const progress = makeProgress('PNG:', res.pages.length);
   for (let i = 0; i < res.pages.length; i++) {
+    await progress(i + 1);
     const c = renderPage(document.createElement('canvas'), res.pages[i], res.paper, res.pen, res.page, 8);
-    const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+    let blob;
+    try {
+      blob = await canvasBlob(c, 'image/png');
+    } finally {
+      releaseCanvas(c);
+    }
     files.push(new File([blob], `${name}-${stamp()}-${i + 1}.png`, { type: 'image/png' }));
   }
   await deliverFiles(files);
@@ -583,9 +857,12 @@ async function exportPng(computeFn, name) {
 async function exportCutout(computeFn, name) {
   const res = computeFn();
   ensureContent(res);
+  if (!confirmExport(res, true)) return;
   const files = [];
   const px = 10; // px per mm
+  const progress = makeProgress('Schrift-PNG:', res.pages.length);
   for (let i = 0; i < res.pages.length; i++) {
+    await progress(i + 1);
     const strokes = res.pages[i].strokes;
     const bb = bbox(strokes);
     if (!bb) continue;
@@ -596,7 +873,12 @@ async function exportCutout(computeFn, name) {
     const ctx = c.getContext('2d');
     ctx.translate((pad - bb.x0) * px, (pad - bb.y0) * px);
     drawStrokes(ctx, strokes, res.pen, px);
-    const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+    let blob;
+    try {
+      blob = await canvasBlob(c, 'image/png');
+    } finally {
+      releaseCanvas(c);
+    }
     files.push(new File([blob], `${name}-Schrift-${stamp()}-${i + 1}.png`, { type: 'image/png' }));
   }
   await deliverFiles(files);
@@ -605,22 +887,26 @@ async function exportCutout(computeFn, name) {
 async function exportPdf(computeFn, name) {
   const res = computeFn();
   ensureContent(res);
-  const pages = res.pages.map((p) => ({
-    wPt: res.page.w * PT_PER_MM,
-    hPt: res.page.h * PT_PER_MM,
-    content: pageContent({ pageMm: res.page, paper: res.paper, strokes: p.strokes, pen: res.pen }),
-  }));
-  const bytes = await buildPdf(pages);
+  if (!confirmExport(res)) return;
+  const pages = [];
+  const progress = makeProgress('PDF:', res.pages.length);
+  for (let i = 0; i < res.pages.length; i++) {
+    await progress(i + 1);
+    pages.push({
+      wPt: res.page.w * PT_PER_MM,
+      hPt: res.page.h * PT_PER_MM,
+      content: pageContent({ pageMm: res.page, paper: res.paper, strokes: res.pages[i].strokes, pen: res.pen }),
+    });
+  }
+  const packProgress = makeProgress('PDF wird gepackt:', pages.length);
+  const bytes = await buildPdf(pages, packProgress);
   await deliverFiles([new File([bytes], `${name}-${stamp()}.pdf`, { type: 'application/pdf' })]);
 }
 
 // "Schreiben" for GoodNotes: the page must have the template's size.
+// The user's own paper format stays as it is; only this export uses the template's page.
 function writeForTemplate() {
-  if (state.settings.pageFormat !== 'vorlage') {
-    update({ pageFormat: 'vorlage' });
-    toast('Seitenformat an deine GoodNotes-Vorlage angepasst – für Bild/PDF kannst du es links wieder umstellen.');
-  }
-  return compute();
+  return compute(true);
 }
 
 async function exportGoodnotes(computeFn, name) {
@@ -631,10 +917,15 @@ async function exportGoodnotes(computeFn, name) {
   }
   const res = computeFn();
   ensureContent(res);
-  if (!res.template) throw new Error('Keine passende GoodNotes-Vorlage gefunden.');
+  if (!res.template) throw userError('Keine passende GoodNotes-Vorlage gefunden.');
+  if (!confirmExport(res, true)) return;
   const tpl = res.template.tpl;
+  const penHint = goodnotesPenHint(res.pen);
+  if (penHint) toast(penHint);
   const files = [];
+  const progress = makeProgress('GoodNotes:', res.pages.length);
   for (let i = 0; i < res.pages.length; i++) {
+    await progress(i + 1);
     let bg = null;
     if (!state.settings.keepGnBackground) {
       bg = await buildPdf([
@@ -646,7 +937,12 @@ async function exportGoodnotes(computeFn, name) {
       ]);
     }
     const thumbCanvas = renderPage(document.createElement('canvas'), res.pages[i], res.paper, res.pen, res.page, 1.6);
-    const thumb = new Uint8Array(await (await new Promise((r) => thumbCanvas.toBlob(r, 'image/jpeg', 0.8))).arrayBuffer());
+    let thumb;
+    try {
+      thumb = new Uint8Array(await (await canvasBlob(thumbCanvas, 'image/jpeg', 0.8)).arrayBuffer());
+    } finally {
+      releaseCanvas(thumbCanvas);
+    }
     const blob = buildGoodnotes(tpl, res.pages[i].strokes, res.pen, bg, thumb);
     files.push(new File([blob], `${name}-${stamp()}-${i + 1}.goodnotes`, { type: 'application/octet-stream' }));
   }
@@ -672,7 +968,8 @@ async function exportDiagnostics() {
     { wPt: tpl.ptSize.w, hPt: tpl.ptSize.h, content: pageContent({ pageMm: res.page, paper: res.paper, strokes: [], pen: res.pen, includeInk: false }) },
   ]);
   const thumbCanvas = renderPage(document.createElement('canvas'), { strokes }, res.paper, res.pen, res.page, 1.6);
-  const thumb = new Uint8Array(await (await new Promise((r) => thumbCanvas.toBlob(r, 'image/jpeg', 0.8))).arrayBuffer());
+  const thumb = new Uint8Array(await (await canvasBlob(thumbCanvas, 'image/jpeg', 0.8)).arrayBuffer());
+  releaseCanvas(thumbCanvas);
   const files = diagnosticFiles(tpl, strokes, res.pen, bg, thumb).map(
     ([name, blob]) => new File([blob], `Test-${name}.goodnotes`, { type: 'application/octet-stream' }),
   );
@@ -726,7 +1023,7 @@ function initDiagramTab(kind) {
   paper.onchange = () => update({ [`${kind}Paper`]: paper.value });
   $(`${kind}-orient`).onclick = (e) => {
     const b = e.target.closest('button');
-    if (b && !b.disabled) update({ [`${kind}Orient`]: b.dataset.v });
+    if (b) update(withFormatFree({ [`${kind}Orient`]: b.dataset.v }));
   };
   if (kind === 'timeline') {
     $('timeline-dir').onclick = (e) => {
@@ -751,10 +1048,10 @@ function initDiagramTab(kind) {
   };
 
   const name = DIAGRAM_NAMES[kind];
-  sec.querySelector('[data-export="png"]').onclick = () => exportPng(() => computeDiagram(kind), name).catch(fail);
-  sec.querySelector('[data-export="pdf"]').onclick = () => exportPdf(() => computeDiagram(kind), name).catch(fail);
-  sec.querySelector('[data-export="cut"]').onclick = () => exportCutout(() => computeDiagram(kind), name).catch(fail);
-  sec.querySelector('[data-export="gn"]').onclick = () => exportGoodnotes(() => computeDiagram(kind, true), name).catch(fail);
+  sec.querySelector('[data-export="png"]').onclick = guarded(() => exportPng(() => computeDiagram(kind), name));
+  sec.querySelector('[data-export="pdf"]').onclick = guarded(() => exportPdf(() => computeDiagram(kind), name));
+  sec.querySelector('[data-export="cut"]').onclick = guarded(() => exportCutout(() => computeDiagram(kind), name));
+  sec.querySelector('[data-export="gn"]').onclick = guarded(() => exportGoodnotes(() => computeDiagram(kind, true), name));
 }
 
 function diagramPage(kind, item, forTemplate) {
@@ -808,8 +1105,9 @@ function renderDiagram(kind) {
   const sec = section(kind);
   const res = computeDiagram(kind);
   showPages(sec.querySelector('.pages'), res);
-  const info = [`${res.pages.length} Seite${res.pages.length === 1 ? '' : 'n'}`];
-  if (res.shrunk) info.push('Schrift verkleinert, damit alles draufpasst');
+  const info = [pagesInfo(res)];
+  if (res.notes && res.notes.length) info.push(...res.notes);
+  else if (res.shrunk) info.push('Schrift verkleinert, damit alles draufpasst');
   sec.querySelector('.page-info').textContent = info.join(' · ');
   showMissing(sec.querySelector('.missing'), res);
 }
@@ -876,17 +1174,34 @@ async function saveTemplates() {
     if (value) await store.set('gnTemplate', value);
     else await store.del('gnTemplate');
   } catch (err) {
-    fail(new Error('Die Vorlagen konnten auf diesem Gerät nicht gespeichert werden.'));
+    fail(new Error(err?.message && /zu groß/i.test(err.message) ? err.message : 'Die Vorlagen konnten auf diesem Gerät nicht gespeichert werden.'));
   }
+}
+
+function sameBytes(a, b) {
+  if (!a || !b || a.byteLength !== b.byteLength) return false;
+  const x = new Uint8Array(a);
+  const y = new Uint8Array(b);
+  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
+  return true;
 }
 
 async function addTemplates(files) {
   const added = [];
   for (const file of files) {
     try {
+      // check the size first: reading a huge file into memory is what we want to avoid
+      if (totalBytes(state.templates) + file.size > TEMPLATE_LIMIT_BYTES) {
+        toast(`„${file.name}“ passt nicht mehr: Alle Vorlagen zusammen dürfen höchstens 5,5 MB groß sein (Grenze für die Cloud). Lösch eine Vorlage, die du nicht brauchst.`, 'error', 8000);
+        continue;
+      }
       const buffer = await file.arrayBuffer();
       if (totalBytes(state.templates) + buffer.byteLength > TEMPLATE_LIMIT_BYTES) {
         toast(`„${file.name}“ passt nicht mehr: Alle Vorlagen zusammen dürfen höchstens 5,5 MB groß sein (Grenze für die Cloud). Lösch eine Vorlage, die du nicht brauchst.`, 'error', 8000);
+        continue;
+      }
+      if (state.templates.some((t) => sameBytes(t.buffer, buffer)) || added.some((t) => sameBytes(t.buffer, buffer))) {
+        toast('Diese Vorlage ist schon da.');
         continue;
       }
       const tpl = await analyzeTemplate(buffer);
@@ -910,9 +1225,15 @@ async function addTemplates(files) {
   if (!added.length) return;
   await saveTemplates();
   renderTemplateList();
-  if (state.settings.pageFormat !== 'vorlage') update({ pageFormat: 'vorlage' });
+  const switched = state.settings.pageFormat !== 'vorlage';
+  if (switched) update({ pageFormat: 'vorlage' });
   else update({});
-  toast(added.length === 1 ? `Vorlage „${added[0].name}“ gespeichert.` : `${added.length} Vorlagen gespeichert.`, 'ok');
+  toast(
+    (added.length === 1 ? `Vorlage „${added[0].name}“ gespeichert.` : `${added.length} Vorlagen gespeichert.`) +
+      (switched ? ' Seitenformat auf „Vorlage“ gestellt.' : ''),
+    'ok',
+    switched ? 6000 : undefined,
+  );
 }
 
 function initTemplateList() {
@@ -1015,42 +1336,105 @@ function syncTemplatePicks() {
 }
 
 // ------------------------------------------------------------------ font backup
-function exportFont() {
+const MAX_FONT_FILE_BYTES = 5 * 1024 * 1024;
+const MAX_VARIANTS_PER_CHAR = 10; // when merging: more than this is clutter, not variety
+const sameVariant = (a, b) => JSON.stringify(a.s) === JSON.stringify(b.s);
+
+// New glyph map = base + the variants of `add` that are not in there yet (identical ones
+// are skipped, so importing the same file twice changes nothing).
+function mergeGlyphs(base, add) {
+  const out = {};
+  for (const [ch, list] of Object.entries(base || {})) out[ch] = [...list];
+  for (const [ch, list] of Object.entries(add || {})) {
+    if ([...ch].length !== 1) continue; // glyph keys are single characters
+    const target = out[ch] || [];
+    for (const v of list) {
+      if (target.length >= MAX_VARIANTS_PER_CHAR) break;
+      if (!target.some((t) => sameVariant(t, v))) target.push(v);
+    }
+    if (target.length) out[ch] = target;
+  }
+  return out;
+}
+
+function singleCharGlyphs(g) {
+  const out = {};
+  for (const [ch, list] of Object.entries(g || {})) if ([...ch].length === 1 && list && list.length) out[ch] = list;
+  return out;
+}
+const countLetters = (f) =>
+  Object.keys(singleCharGlyphs(f && f.glyphs)).length + Object.keys(singleCharGlyphs(f && f.cursive && f.cursive.glyphs)).length;
+
+// Dropping a file anywhere on the page must never make the browser open/leave it.
+function initPageDrop() {
+  document.addEventListener('dragover', (e) => {
+    if (e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files')) e.preventDefault();
+  });
+  document.addEventListener('drop', (e) => {
+    if (!e.dataTransfer || ![...(e.dataTransfer.types || [])].includes('Files')) return;
+    const handled = e.defaultPrevented; // the worksheet drop zone already took it
+    e.preventDefault();
+    if (handled) return;
+    const files = [...e.dataTransfer.files];
+    if (!files.length) return;
+    const json = files.find((f) => /\.json$/i.test(f.name));
+    const tpls = files.filter((f) => /\.goodnotes$/i.test(f.name));
+    if (json) importFont(json).catch(fail);
+    else if (tpls.length) addTemplates(tpls).catch(fail);
+    else toast('Datei hier nicht unterstützt');
+  });
+}
+
+async function exportFont() {
   const json = JSON.stringify(state.font);
-  deliverFiles([new File([json], `meine-handschrift-${stamp()}.json`, { type: 'application/json' })]);
+  await deliverFiles([new File([json], `meine-handschrift-${stamp()}.json`, { type: 'application/json' })]);
+}
+
+// Store first, then switch the in-memory font: a failed write must not leave the screen
+// showing letters that are not saved.
+async function commitFont(next, failMsg) {
+  try {
+    await store.set('font', next);
+  } catch (err) {
+    console.warn(err);
+    throw userError(failMsg);
+  }
+  state.font = next;
+  state.editor.refresh();
+  scheduleRender();
 }
 
 async function importFont(file) {
   if (!file) return;
   $('font-import').value = '';
+  if (file.size > MAX_FONT_FILE_BYTES) throw userError('Die Datei ist zu groß (über 5 MB) – das ist keine Handschrift-Datei.');
   let data;
   try {
     data = JSON.parse(await file.text());
   } catch (_) {
-    throw new Error('Das ist keine Handschrift-Datei.');
+    throw userError('Das ist keine Handschrift-Datei.');
   }
-  const { font, kept, dropped, valid } = cleanFont(data);
-  if (!valid) throw new Error('Das ist keine Handschrift-Datei.');
-  if (!kept) throw new Error('In der Datei sind keine brauchbaren Buchstaben.');
-  const replace = confirm('Vorhandene Buchstaben ersetzen? (Abbrechen = zusammenführen)');
-  // Keep the previous letters once, in case the file was not what the user expected.
-  await store.set('fontBackup', state.font, { quiet: true }).catch(() => {});
-  if (replace) {
-    state.font = font;
-  } else {
-    for (const [ch, list] of Object.entries(font.glyphs)) (state.font.glyphs[ch] ||= []).push(...list);
-    for (const [ch, list] of Object.entries((font.cursive && font.cursive.glyphs) || {})) ((state.font.cursive ||= { glyphs: {} }).glyphs[ch] ||= []).push(...list);
+  const { font: cleaned, kept, dropped, valid } = cleanFont(data);
+  if (!valid) throw userError('Das ist keine Handschrift-Datei.');
+  // Only keys of exactly one character are letters (the check in fontcheck.js keeps longer
+  // keys); replacing and merging must both work on the same set.
+  const font = { version: 1, glyphs: singleCharGlyphs(cleaned.glyphs) };
+  if (cleaned.cursive) font.cursive = { glyphs: singleCharGlyphs(cleaned.cursive.glyphs) };
+  if (!kept || !countLetters(font)) throw userError('Diese Datei enthält keine brauchbaren Buchstaben.');
+  // Nothing there yet: nothing to replace, so do not ask.
+  const replace = countLetters(state.font) === 0 || confirm('Vorhandene Buchstaben ersetzen? (Abbrechen = zusammenführen)');
+  let next = font;
+  if (!replace) {
+    next = { version: 1, glyphs: mergeGlyphs(state.font.glyphs, font.glyphs) };
+    if (state.font.cursive || font.cursive) next.cursive = { glyphs: mergeGlyphs(state.font.cursive && state.font.cursive.glyphs, font.cursive && font.cursive.glyphs) };
   }
-  await store.set('font', state.font);
-  state.editor.refresh();
+  await commitFont(next, 'Die Schrift konnte auf diesem Gerät nicht gespeichert werden (privater Modus?). Es wurde nichts verändert.');
   toast(dropped ? `Schrift geladen – ${dropped} beschädigte Varianten übersprungen.` : 'Schrift geladen.', 'ok');
 }
 
 async function resetFont() {
   if (!confirm('Wirklich alle gezeichneten Buchstaben löschen? Das kann man nicht rückgängig machen – sichere sie vorher als Datei.')) return;
-  state.font = { version: 1, glyphs: {} };
-  await store.set('font', state.font);
-  state.editor.refresh();
+  await commitFont({ version: 1, glyphs: {} }, 'Die Schrift konnte auf diesem Gerät nicht gelöscht werden. Es wurde nichts verändert.');
 }
 
 // Cloud data replaced the local copy while the store only lives in memory (IndexedDB
@@ -1073,15 +1457,7 @@ document.addEventListener('handschrift:data-replaced', async () => {
 startAuthGate(init);
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  // A new version took over (e.g. the old cache-first worker was replaced): reload once
-  // so the page shows the new version right away instead of on the next visit.
-  const hadController = !!navigator.serviceWorker.controller;
-  let reloaded = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || reloaded) return;
-    reloaded = true;
-    location.reload();
-  });
+  // Neue Versionen meldet sw.js per postMessage; js/update-banner.js zeigt dann „Neu laden“.
   navigator.serviceWorker
     .register('sw.js', { updateViaCache: 'none' })
     .then((reg) => {

@@ -148,3 +148,108 @@ test('Foto: falsch gelesene Ziffer in der Anker-Spalte wird mit der fehlenden Nu
   const b = detectAnchors([{ wPt: 595, lines: groupLines([item('1. A', 60, 100), item('2. B', 60, 300), item('7. Quelle: Buch', 60, 500)]) }]);
   assert.deepEqual(b.map((x) => x.id), ['1', '2']);
 });
+
+// ---------------------------------------------------------------- Fehlerbehebungen
+const pageOf = (strs, y = 100) => ({ wPt: 595, hPt: 842, lines: groupLines(strs.map((s, i) => item(s, 60, y + i * 100))) });
+
+test('Nummerierte Liste in einer Antwort bleibt in dieser Antwort', { todo: 'Regel der alten Arbeitsblatt-Engine, noch nicht in die neue Engine (Version 17) übernommen' }, () => {
+  const known = new Set(['1', '2', '3']);
+  const a = parseAnswers('1. Das Jahr 1789.\n2. Ursachen:\n1. Steuern\n2. Hunger\n3. Adel\n3. Ende', { known });
+  assert.deepEqual(a.map((x) => x.id), ['1', '2', '3']);
+  assert.match(a[1].text, /1\. Steuern\n2\. Hunger\n3\. Adel/);
+});
+
+test('Unbekannte Antwort-Nummer bekommt einen eigenen Block statt angeklebt zu werden', { todo: 'Regel der alten Arbeitsblatt-Engine, noch nicht in die neue Engine (Version 17) übernommen' }, () => {
+  const a = parseAnswers('1. eins\n2. zwei\n3. drei', { known: new Set(['1', '2']) });
+  assert.deepEqual(a.map((x) => x.id), ['1', '2', '3']);
+  const { placed, unmatched } = matchAnswers(a, ['1', '2']);
+  assert.equal(placed.get('2'), 'zwei');
+  assert.equal(unmatched.length, 1);
+  assert.equal(unmatched[0].after, '2');
+});
+
+test('Nicht passender Text kommt unter die vorherige zugeordnete Aufgabe', { todo: 'Regel der alten Arbeitsblatt-Engine, noch nicht in die neue Engine (Version 17) übernommen' }, () => {
+  const { unmatched } = matchAnswers([{ id: '1', text: 'a' }, { id: '7', text: 'x' }, { id: '2', text: 'b' }], ['1', '2']);
+  assert.equal(unmatched[0].after, '1');
+});
+
+test('Datum „3. Mai 1789“ ist keine Aufgabe (Blatt und Antwort)', { todo: 'Regel der alten Arbeitsblatt-Engine, noch nicht in die neue Engine (Version 17) übernommen' }, () => {
+  const p = pageOf(['1. Erste Frage', '3. Mai 1789 begann etwas', '2. Zweite Frage']);
+  assert.deepEqual(detectAnchors([p]).map((x) => x.id), ['1', '2']);
+  for (const mo of ['Januar', 'Februar', 'März', 'April', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember']) {
+    assert.deepEqual(detectAnchors([pageOf(['1. Frage', `2. ${mo} war kalt`, '2. Echte'])]).map((x) => x.id), ['1', '2'], mo);
+  }
+  const a = parseAnswers('1. eins\n3. Mai 1789 war es.\n2. zwei', { known: new Set(['1', '2', '3']) });
+  assert.deepEqual(a.map((x) => x.id), ['1', '2']);
+});
+
+test('Wörter wie „Es.“ werden nicht als fehlende Aufgabennummer ergänzt', { todo: 'Regel der alten Arbeitsblatt-Engine, noch nicht in die neue Engine (Version 17) übernommen' }, () => {
+  const p = pageOf(['1. Frage eins', 'Es. war einmal', '3. Frage drei']);
+  assert.deepEqual(detectAnchors([p]).map((x) => x.id), ['1', '3']);
+  const q = pageOf(['1. Frage eins', 'l. Frage zwei', '3. Frage drei']);
+  assert.deepEqual(detectAnchors([q]).map((x) => x.id), ['1', '2', '3']);
+});
+
+test('Römische Ziffern I.–XX. werden erkannt', { todo: 'Regel der alten Arbeitsblatt-Engine, noch nicht in die neue Engine (Version 17) übernommen' }, () => {
+  const p = pageOf(['I. Erste', 'II. Zweite', 'III. Dritte', 'IV. Vierte']);
+  assert.deepEqual(detectAnchors([p]).map((x) => x.id), ['1', '2', '3', '4']);
+  const a = parseAnswers('I. eins\nII. zwei', { known: new Set(['1', '2']) });
+  assert.deepEqual(a.map((x) => x.id), ['1', '2']);
+});
+
+test('Nummerierung beginnt auf Seite 2 neu: eigener Namensraum', { todo: 'Regel der alten Arbeitsblatt-Engine, noch nicht in die neue Engine (Version 17) übernommen' }, () => {
+  const a = detectAnchors([pageOf(['1. A', '2. B']), pageOf(['1. C', '2. D'])]);
+  assert.deepEqual(a.map((x) => x.id), ['1', '2', '1@2', '2@2']);
+  const ans = parseAnswers('1. a\n2. b\n1. c\n2. d', { known: new Set(['1', '2']), cycleEnd: 2 });
+  assert.deepEqual(ans.map((x) => x.id), ['1', '2', '1', '2']);
+  const { placed } = matchAnswers(ans, a.map((x) => x.id));
+  assert.equal(placed.get('1@2'), 'c');
+  assert.equal(placed.get('2@2'), 'd');
+  assert.equal(placed.get('1'), 'a');
+});
+
+import { looksLikeBoard, HEIC_MESSAGE } from '../js/ocr.js';
+const histOf = (parts) => {
+  const h = new Uint32Array(256);
+  for (const [v, n] of parts) h[v] += n;
+  return { hist: h, total: parts.reduce((a, [, n]) => a + n, 0) };
+};
+
+test('Tafel-Erkennung: dunkler Grund + helle Kreide ja, weißes Blatt auf dunklem Tisch nein', () => {
+  const board = histOf([[30, 9000], [220, 400]]);
+  const edgeDark = histOf([[30, 1000]]);
+  assert.equal(looksLikeBoard({ ...board, border: edgeDark.hist, borderTotal: edgeDark.total }), true);
+  // Blatt auf dunklem Tisch: Rand dunkel, aber Median hell
+  const paper = histOf([[235, 6000], [30, 3000], [40, 500]]);
+  assert.equal(looksLikeBoard({ ...paper, border: edgeDark.hist, borderTotal: edgeDark.total }), false);
+  // dunkles Foto ohne helle Pixel
+  const dark = histOf([[20, 9000], [40, 400]]);
+  assert.equal(looksLikeBoard({ ...dark, border: edgeDark.hist, borderTotal: edgeDark.total }), false);
+  assert.match(HEIC_MESSAGE, /JPG/);
+});
+
+test('Teilantworten 2a)/2b) bei Anker nur „2“ gehören zu Aufgabe 2', { todo: 'Regel der alten Arbeitsblatt-Engine, noch nicht in die neue Engine (Version 17) übernommen' }, () => {
+  const known = new Set(['1', '2']);
+  assert.deepEqual(parseAnswers('1. Berlin\n2a) 7\n2b) 15', { known }).map((x) => x.id), ['1', '2']);
+  const b = parseAnswers('1. Berlin\n2a) 12 b) 15', { known });
+  assert.deepEqual(b.map((x) => x.id), ['1', '2']);
+  assert.match(b[1].text, /12 b\) 15/);
+  assert.equal(parseAnswers('1. Berlin\n2a) 7\n2b) 15', { known })[0].text, 'Berlin');
+});
+
+test('Neustart-Regel: Liste nach „:“ bleibt in der Antwort, echter Neustart wird erkannt', { todo: 'Regel der alten Arbeitsblatt-Engine, noch nicht in die neue Engine (Version 17) übernommen' }, () => {
+  const opt = { known: new Set(['1', '2', '3']), cycleEnd: 3, cycleCount: 2 };
+  const list = parseAnswers('1. A\n2. B\n3. Drei Schritte:\n1. Steuern\n2. Hunger\n3. Schulden', opt);
+  assert.deepEqual(list.map((x) => x.id), ['1', '2', '3']);
+  assert.ok(list.hints.some((h) => h.type === 'list'));
+  const lang = parseAnswers('1. A\n2. B\n3. Drei Schritte\n1. Steuern\n2. Hunger\n3. Schulden', opt);
+  assert.deepEqual(lang.map((x) => x.id), ['1', '2', '3']);
+  const neu = parseAnswers('1. A\n2. B\n3. C\n1. D\n2. E', opt);
+  assert.deepEqual(neu.map((x) => x.id), ['1', '2', '3', '1', '2']);
+  assert.ok(neu.hints.some((h) => h.type === 'restart'));
+});
+
+test('stripMd:false behält Markdown-Zeichen im Antworttext', { todo: 'Regel der alten Arbeitsblatt-Engine, noch nicht in die neue Engine (Version 17) übernommen' }, () => {
+  assert.equal(parseAnswers('1. a **b** __c__ `d`', { stripMd: false })[0].text, 'a **b** __c__ `d`');
+  assert.equal(parseAnswers('1. a **b** __c__ `d`')[0].text, 'a b c d');
+});

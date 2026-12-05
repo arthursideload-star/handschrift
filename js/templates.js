@@ -36,10 +36,11 @@ export function kindFromText(text) {
   const t = String(text || '').toLowerCase();
   if (!t) return '';
   if (/cornell/.test(t)) return 'cornell';
+  if (/unlinier|unkarier|unkaria|ohne\s+lini/.test(t)) return 'leer';
   if (/punkt|dot(s|ted)?\b|bullet/.test(t)) return 'gepunktet';
   if (/karier|kästchen|kaestchen|karo|grid|squared|square|mathe/.test(t)) return 'kariert';
   if (/linie|lineatur|lined|ruled|college|narrow|zeilen/.test(t)) return 'liniert';
-  if (/\bleer|blank|blanko|plain|empty|unliniert/.test(t)) return 'leer';
+  if (/\bleer|blank|blanko|plain|empty|unlinier|unkarier/.test(t)) return 'leer';
   return '';
 }
 
@@ -99,15 +100,18 @@ export function fixDefault(items) {
 export function normalizeStored(value) {
   if (!value) return { items: [], migrated: false };
   if (Array.isArray(value.items)) {
-    const items = value.items
-      .filter((t) => t && t.buffer && byteLen(t.buffer))
-      .map((t, i) => ({
-        id: String(t.id || `t${i}`),
-        name: String(t.name || 'Vorlage'),
-        kind: t.kind in TEMPLATE_KINDS ? t.kind : null,
-        isDefault: !!t.isDefault,
-        buffer: t.buffer,
-      }));
+    const items = uniqueItems(
+      value.items
+        .filter((t) => t && t.buffer && byteLen(t.buffer))
+        .map((t, i) => ({
+          id: t.id ? String(t.id) : '',
+          name: String(t.name || 'Vorlage'),
+          kind: t.kind in TEMPLATE_KINDS ? t.kind : null,
+          isDefault: !!t.isDefault,
+          buffer: t.buffer,
+          _i: i,
+        })),
+    );
     return { items: fixDefault(items), migrated: false };
   }
   if (value.buffer && byteLen(value.buffer)) {
@@ -118,6 +122,30 @@ export function normalizeStored(value) {
     };
   }
   return { items: [], migrated: false };
+}
+
+/**
+ * Every item gets a unique id (missing ids → deterministic `t<index>`, so the same data
+ * always yields the same ids and local/cloud copies still compare equal). Exact duplicates
+ * (same id, name and size) are dropped; a different template that reuses an id gets a new one.
+ */
+function uniqueItems(list) {
+  const out = [];
+  const seen = new Map(); // id → item
+  for (const t of list) {
+    let id = t.id || `t${t._i}`;
+    const prev = seen.get(id);
+    if (prev) {
+      if (prev.name === t.name && byteLen(prev.buffer) === byteLen(t.buffer)) continue; // duplicate
+      let n = 2;
+      while (seen.has(`${id}-${n}`)) n++;
+      id = `${id}-${n}`;
+    }
+    const item = { id, name: t.name, kind: t.kind, isDefault: t.isDefault, buffer: t.buffer };
+    seen.set(id, item);
+    out.push(item);
+  }
+  return out;
 }
 
 /** List → value for IndexedDB (only the fields worth keeping). */
@@ -171,15 +199,18 @@ export function templatesToColumn(value) {
 export function templatesFromColumn(value) {
   if (!value) return null;
   if (Array.isArray(value.items)) {
-    const items = value.items
-      .filter((t) => t && t.b64)
-      .map((t, i) => ({
-        id: String(t.id || `t${i}`),
-        name: String(t.name || 'Vorlage'),
-        kind: t.kind in TEMPLATE_KINDS ? t.kind : '',
-        isDefault: !!t.isDefault,
-        buffer: fromBase64(t.b64),
-      }));
+    const items = uniqueItems(
+      value.items
+        .filter((t) => t && t.b64)
+        .map((t, i) => ({
+          id: t.id ? String(t.id) : '',
+          name: String(t.name || 'Vorlage'),
+          kind: t.kind in TEMPLATE_KINDS ? t.kind : '',
+          isDefault: !!t.isDefault,
+          buffer: fromBase64(t.b64),
+          _i: i,
+        })),
+    );
     return items.length ? toStored(fixDefault(items)) : null;
   }
   if (value.b64) {
@@ -187,6 +218,41 @@ export function templatesFromColumn(value) {
     return toStored(items);
   }
   return null;
+}
+
+// ------------------------------------------------------------------ size + merge
+/**
+ * Throws a German error when the templates together would not fit into the cloud column.
+ * Call it before saving (main.js shows the message); cloud.js also uses it to keep a
+ * too-large template from blocking the sync of font and settings.
+ */
+export function checkTemplateSize(value) {
+  const { items } = normalizeStored(value);
+  if (totalBytes(items) > TEMPLATE_LIMIT_BYTES) {
+    throw new Error('Deine GoodNotes-Vorlagen sind zusammen zu groß für die Cloud (höchstens 5,5 MB). Lösch eine Vorlage, die du nicht brauchst.');
+  }
+  return true;
+}
+
+/**
+ * Union of two stored template values by id (used when the user merges local and cloud).
+ * Entries of `primary` win on equal ids; exact duplicates under another id (same name,
+ * size and kind) are dropped. Returns a stored value (version 2) or null.
+ */
+export function mergeTemplates(primary, secondary) {
+  const a = normalizeStored(primary).items;
+  const b = normalizeStored(secondary).items;
+  const items = a.map((t) => ({ ...t }));
+  const ids = new Set(items.map((t) => t.id));
+  const sig = (t) => `${t.name}|${byteLen(t.buffer)}|${t.kind || ''}`;
+  const sigs = new Set(items.map(sig));
+  for (const t of b) {
+    if (ids.has(t.id) || sigs.has(sig(t))) continue;
+    ids.add(t.id);
+    sigs.add(sig(t));
+    items.push({ ...t, isDefault: false });
+  }
+  return toStored(fixDefault(items));
 }
 
 // ------------------------------------------------------------------ choosing a template

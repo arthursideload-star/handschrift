@@ -21,7 +21,8 @@ import { toast } from './util.js';
 const LAST_USER_KEY = 'handschrift.lastUser'; // { id, email } of the last signed-in user (offline entry)
 const CODE_LENGTH = 6; // must match "Email OTP Length" in the Supabase dashboard
 const PW_MIN = 8;
-const RESEND_COOLDOWN = 60; // s
+const RESEND_COOLDOWN = 60; // s (also between two "Passwort vergessen" mails)
+const EXPIRED_MSG = 'Bitte melde dich neu an – deine Änderungen auf diesem Gerät bleiben erhalten.';
 const START_TIMEOUT = 6000; // ms until a returning user gets in offline when Supabase does not load
 const SYNC_WAIT = 12000; // ms to wait for the first sync after a fresh login
 
@@ -38,7 +39,9 @@ const st = {
   fromLink: '', // 'signup' when the page was opened from the confirmation link
   linkError: '',
   resendAt: 0,
+  forgotAt: 0,
   localGlyphs: 0,
+  deletedMsg: '', // shown once on the login screen after "Konto löschen"
 };
 
 let root = null;
@@ -58,6 +61,13 @@ export function startAuthGate(init) {
   render('loading');
   countLocalGlyphs();
   if (st.recovery) cloud.holdSync(true);
+  try {
+    st.deletedMsg = sessionStorage.getItem(cloud.DELETED_KEY) || '';
+    sessionStorage.removeItem(cloud.DELETED_KEY);
+  } catch (_) {
+    /* no sessionStorage */
+  }
+  if (st.deletedMsg) st.tab = 'login';
   cloud.initCloud(onCloudEvent);
   setTimeout(() => {
     if (!st.unlocked && st.view === 'loading') onSlowStart();
@@ -85,6 +95,9 @@ function readUrl() {
 }
 
 async function countLocalGlyphs() {
+  // Letters of a previous account are not taken over by the next one (they get removed), so
+  // the "will be taken into your account" note only makes sense for data without an owner.
+  if (cloud.getOwner()) return;
   try {
     const font = await store.get('font');
     const n = (f) => (f && f.glyphs ? Object.keys(f.glyphs).length : 0);
@@ -105,12 +118,14 @@ function lastUser() {
 }
 const saveLastUser = (u) => localStorage.setItem(LAST_USER_KEY, JSON.stringify({ id: u.id, email: u.email || '' }));
 const clearLastUser = () => localStorage.removeItem(LAST_USER_KEY);
+// Offline entry needs BOTH the marker and the stored login session (the marker alone is just text).
+const canEnterOffline = () => !!lastUser() && !!localStorage.getItem(cloud.AUTH_STORAGE_KEY);
 
 // ------------------------------------------------------------------ cloud events
 function onCloudEvent(type, payload) {
   if (type === 'unavailable') {
     if (st.unlocked) return;
-    if (lastUser()) unlock({ offline: true });
+    if (canEnterOffline()) unlock({ offline: true });
     else render('offline');
     return;
   }
@@ -122,7 +137,7 @@ function onCloudEvent(type, payload) {
 }
 
 function onSlowStart() {
-  if (lastUser()) unlock({ offline: true });
+  if (canEnterOffline()) unlock({ offline: true });
   else render('offline');
 }
 
@@ -137,8 +152,11 @@ async function handleAuth(event, user) {
   }
 
   if (user) {
+    // Local data of another account is removed here, BEFORE the app reads it (reloads if it already did).
+    if ((await cloud.claimLocalData(user)) === 'reload') return;
     saveLastUser(user);
     st.offline = false;
+    st.linkError = '';
     hideBanner();
     if (st.unlocked) return;
     if (st.fromLink === 'signup') {
@@ -165,6 +183,9 @@ async function handleAuth(event, user) {
   }
   if (event === 'SIGNED_OUT' || !stored) clearLastUser();
   const wasUnlocked = st.unlocked;
+  // Somebody was signed in here and the session is gone without them signing out
+  // (cloud.signOut removes the marker first): expired / revoked login.
+  if (had && !st.recovery) st.linkError = EXPIRED_MSG;
   lock();
   if (wasUnlocked || ['loading', 'offline', 'syncing', 'newpw'].includes(st.view)) {
     if (had || wasUnlocked) st.tab = 'login';
@@ -207,6 +228,7 @@ async function unlock({ offline }) {
     } catch (err) {
       console.error(err);
     }
+    cloud.setAppReady(); // from now on cloud data that replaces the local copy needs a reload
   }
   const u = cloud.getUser() || lastUser();
   document.dispatchEvent(
@@ -271,9 +293,16 @@ function mount() {
         <p class="gate-why">Mit deinem Konto ist deine Schrift auf jedem iPad da – du zeichnest sie nur einmal.</p>
       </section>
       <section class="gate-main" aria-live="polite"></section>
+      <p class="gate-legal"><a href="/impressum.html" target="_blank" rel="noopener">Impressum</a> · <a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutz</a></p>
     </div>`;
   document.body.append(root);
 }
+
+// Signup only: privacy policy.
+const CONSENT = `
+      <div class="gate-consent">
+        <label class="gate-check"><input type="checkbox" name="privacy" id="gate-privacy"> <span>Ich habe die <a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a> gelesen.</span></label>
+      </div>`;
 
 const EYE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path class="eye-off" d="M4 4l16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
 const SPINNER = `<span class="gate-spinner" aria-hidden="true"></span>`;
@@ -331,7 +360,8 @@ const views = {
           login
             ? pwField({ id: 'gate-pw', label: 'Passwort', autocomplete: 'current-password' })
             : pwField({ id: 'gate-pw', label: 'Passwort', autocomplete: 'new-password', hint: `Mindestens ${PW_MIN} Zeichen.` }) +
-              pwField({ id: 'gate-pw2', label: 'Passwort wiederholen', autocomplete: 'new-password', toggle: false })
+              pwField({ id: 'gate-pw2', label: 'Passwort wiederholen', autocomplete: 'new-password', toggle: false }) +
+              CONSENT
         }
         <p class="gate-msg" data-msg role="alert"></p>
         <button type="submit" class="btn primary gate-submit">${login ? 'Anmelden' : 'Konto erstellen'}</button>
@@ -383,6 +413,11 @@ const views = {
 };
 
 function render(view, { msg = '', kind = 'error', notice = '', focus = false } = {}) {
+  if (view === 'auth' && st.deletedMsg && !msg) {
+    msg = st.deletedMsg;
+    kind = 'ok';
+    st.deletedMsg = '';
+  }
   st.view = view;
   clearInterval(tick);
   const main = root.querySelector('.gate-main');
@@ -396,6 +431,7 @@ function render(view, { msg = '', kind = 'error', notice = '', focus = false } =
     updateNetNote();
   }
   if (view === 'check') startResendTicker();
+  if (view === 'forgot' && st.forgotAt > Date.now()) startForgotTicker();
   if (focus) {
     const inputs = [...main.querySelectorAll('input:not([hidden])')];
     const target = inputs.find((i) => !i.value) || inputs[0] || main.querySelector('h2');
@@ -432,6 +468,22 @@ function startResendTicker() {
     if (!b.isConnected) return clearInterval(tick);
     b.disabled = left > 0;
     b.textContent = left > 0 ? `Mail erneut senden (${left} s)` : 'Mail erneut senden';
+    if (left <= 0) clearInterval(tick);
+  };
+  upd();
+  tick = setInterval(upd, 1000);
+}
+
+// "Link schicken" waits RESEND_COOLDOWN seconds after a mail went out (like "Mail erneut senden").
+function startForgotTicker() {
+  const b = root.querySelector('[data-form="forgot"] [type="submit"]');
+  if (!b) return;
+  clearInterval(tick);
+  const upd = () => {
+    const left = Math.ceil((st.forgotAt - Date.now()) / 1000);
+    if (!b.isConnected) return clearInterval(tick);
+    b.disabled = left > 0;
+    b.textContent = left > 0 ? `Link schicken (${left} s)` : 'Link schicken';
     if (left <= 0) clearInterval(tick);
   };
   upd();
@@ -580,9 +632,10 @@ const actions = {
     } catch (err) {
       st.interactive = false;
       done();
+      // Unconfirmed new account and "wrong password for an existing account" read the same here.
       say(
-        err.code === 'email_not_confirmed' || /not confirmed/i.test(err.raw)
-          ? 'Noch nicht bestätigt – tipp zuerst auf den Link in der Mail oder gib den Code ein.'
+        err.code === 'email_not_confirmed' || err.code === 'invalid_credentials' || /not confirmed|invalid login/i.test(err.raw || '')
+          ? 'Das hat noch nicht geklappt – tipp zuerst auf den Link in der Mail oder gib den Code ein.'
           : err.message,
         'error',
       );
@@ -622,19 +675,15 @@ const submits = {
     if (!validEmail(email)) return invalid(form.email, 'Gib eine gültige E-Mail-Adresse ein.');
     if (pw.length < PW_MIN) return invalid(form['gate-pw'], `Das Passwort braucht mindestens ${PW_MIN} Zeichen.`);
     if (pw !== pw2) return invalid(form['gate-pw2'], 'Die beiden Passwörter sind nicht gleich.');
+    if (!form.privacy.checked) return invalid(form.privacy, 'Bitte bestätige, dass du die Datenschutzerklärung gelesen hast.');
     st.email = email;
     const done = busy(form, 'Konto wird erstellt …');
     say('');
     st.interactive = true;
     try {
-      const r = await cloud.signUp(email, pw);
-      if (r.exists) {
-        st.interactive = false;
-        st.tab = 'login';
-        render('auth', { msg: 'Für diese E-Mail gibt es schon ein Konto – melde dich an.', kind: 'error' });
-        root.querySelector('#gate-pw').focus();
-        return;
-      }
+      // Same neutral "Check deine E-Mails" screen whether or not the address already has an
+      // account (r.exists) – otherwise anybody could probe which e-mails are registered.
+      const r = await cloud.signUp(email, pw, { consent_at: new Date().toISOString() });
       if (r.session) {
         // Server confirmed right away (auto-confirm): straight into the app.
         if (!st.unlocked) render('syncing');
@@ -678,12 +727,18 @@ const submits = {
     const email = form.email.value.trim();
     if (!validEmail(email)) return invalid(form.email, 'Gib eine gültige E-Mail-Adresse ein.');
     st.email = email;
+    const left = Math.ceil((st.forgotAt - Date.now()) / 1000);
+    if (left > 0) return say(`Bitte warte noch ${left} Sekunden, bevor du noch eine Mail anforderst.`, 'error');
     const done = busy(form, 'Wird gesendet …');
     try {
       await cloud.sendPasswordReset(email);
+      st.forgotAt = Date.now() + RESEND_COOLDOWN * 1000;
       done();
       say('Mail ist unterwegs! Öffne den Link darin – am besten auf diesem Gerät.', 'ok');
+      startForgotTicker();
     } catch (err) {
+      const wait = String(err.raw || '').match(/after (\d+) seconds?/i);
+      if (wait) st.forgotAt = Date.now() + Number(wait[1]) * 1000;
       done();
       say(err.message, 'error');
     }

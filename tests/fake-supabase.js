@@ -3,6 +3,7 @@
 //   signUp: 'confirm' (default: no session, mail sent) | 'session' (auto-confirm) | 'exists' | 'mailfail'
 //   users: { 'a@b.de': { password: '…', unconfirmed?: true } }
 //   code: '123456'  (valid signup code)
+//   keepHash: true  (do not strip #access_token… from the URL – the app has to do it)
 //   refreshFails: true  (INITIAL_SESSION null but the stored session is kept – token refresh failed offline)
 // Every call is recorded in window.__sbCalls; the "database" lives in localStorage 'fake.db'.
 
@@ -15,7 +16,7 @@ export function createClient(_url, _key, opts) {
   const load = () => JSON.parse(localStorage.getItem(storageKey) || 'null');
   const save = (s) => (s ? localStorage.setItem(storageKey, JSON.stringify(s)) : localStorage.removeItem(storageKey));
   const emit = (ev, s) => subs.forEach((cb) => cb(ev, s));
-  const session = (email) => ({ access_token: 'fake', user: { id: `u-${email}`, email, identities: [{ provider: 'email' }] } });
+  const session = (email) => ({ access_token: 'fake', user: { id: `u-${email}`, email, created_at: '2026-01-02T03:04:05Z', identities: [{ provider: 'email' }] } });
   const fail = (message, code) => ({ data: { user: null, session: null }, error: { message, code, status: 400 } });
 
   // Links from mails (#access_token=…&type=signup|recovery)
@@ -24,7 +25,7 @@ export function createClient(_url, _key, opts) {
   if (hash.get('access_token')) {
     save(session(hash.get('email') || 'link@example.com'));
     recovery = hash.get('type') === 'recovery';
-    history.replaceState(null, '', location.pathname);
+    if (!cfg().keepHash) history.replaceState(null, '', location.pathname); // keepHash: like a client that leaves the hash in the URL
   }
 
   const auth = {
@@ -91,27 +92,72 @@ export function createClient(_url, _key, opts) {
     },
   };
 
+  // Fake table 'fonts' (rows by user_id in localStorage 'fake.db'). updated_at behaves like the
+  // server trigger: set on every insert/update, strictly increasing. update().eq('updated_at', x)
+  // only matches when the row still has that value (compare-and-swap).
+  //   window.__FAKE.dbStatus = 401  → every request fails like an expired JWT
+  //   window.__FAKE.dbError = 'msg' → every request fails with that message
   const db = () => JSON.parse(localStorage.getItem('fake.db') || '{}');
+  const saveDb = (d) => localStorage.setItem('fake.db', JSON.stringify(d));
+  const stamp = () => {
+    const t = Math.max(Date.now(), Number(localStorage.getItem('fake.clock') || 0) + 1);
+    localStorage.setItem('fake.clock', String(t));
+    return new Date(t).toISOString().replace('Z', '000+00:00');
+  };
   function from() {
     const f = {};
+    let op = 'select';
+    let payload = null;
+    let one = false;
+    const run = () => {
+      const c = cfg();
+      if (c.dbStatus === 401) return { data: null, error: { status: 401, code: 'PGRST301', message: 'JWT expired' } };
+      if (c.dbError) return { data: null, error: { message: c.dbError } };
+      const d = db();
+      const row = d[f.user_id] || null;
+      if (op === 'select') {
+        calls.push(['select']);
+        return { data: one ? row : row ? [row] : [], error: null };
+      }
+      if (op === 'insert') {
+        calls.push(['insert', Object.keys(payload).sort()]);
+        if (d[payload.user_id]) return { data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint' } };
+        d[payload.user_id] = { ...payload, updated_at: stamp() };
+        saveDb(d);
+        return { data: one ? { updated_at: d[payload.user_id].updated_at } : [{ updated_at: d[payload.user_id].updated_at }], error: null };
+      }
+      // update
+      calls.push(['update', Object.keys(payload).sort(), f.updated_at]);
+      if (!row || (f.updated_at !== undefined && row.updated_at !== f.updated_at)) return { data: [], error: null };
+      d[f.user_id] = { ...row, ...payload, updated_at: stamp() };
+      saveDb(d);
+      return { data: [{ updated_at: d[f.user_id].updated_at }], error: null };
+    };
     const q = {
       select: () => q,
       eq: (k, v) => ((f[k] = v), q),
-      async maybeSingle() {
-        calls.push(['select']);
-        return { data: db()[f.user_id] || null, error: null };
-      },
-      upsert(payload) {
-        calls.push(['upsert', Object.keys(payload).sort()]);
-        const d = db();
-        const row = { ...(d[payload.user_id] || {}), ...payload, updated_at: new Date().toISOString() };
-        d[payload.user_id] = row;
-        localStorage.setItem('fake.db', JSON.stringify(d));
-        return { select: () => ({ single: async () => ({ data: { updated_at: row.updated_at }, error: null }) }) };
-      },
+      update: (p) => ((op = 'update'), (payload = p), q),
+      insert: (p) => ((op = 'insert'), (payload = p), q),
+      maybeSingle: () => ((one = true), Promise.resolve(run())),
+      single: () => ((one = true), Promise.resolve(run())),
+      then: (res, rej) => Promise.resolve(run()).then(res, rej),
     };
     return q;
   }
 
-  return { auth, from };
+  // functions.invoke: 'delete-account' removes the user's row; cfg().deleteFails makes it fail.
+  const functions = {
+    async invoke(name, opts) {
+      calls.push(['invoke', name, opts && opts.method]);
+      if (cfg().deleteFails) return { data: null, error: { message: 'Edge Function returned a non-2xx status code' } };
+      const s = load();
+      if (!s) return { data: null, error: { message: 'Not signed in' } };
+      const d = db();
+      delete d[s.user.id];
+      localStorage.setItem('fake.db', JSON.stringify(d));
+      return { data: { ok: true }, error: null };
+    },
+  };
+
+  return { auth, from, functions };
 }

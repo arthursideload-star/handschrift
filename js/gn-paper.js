@@ -53,38 +53,45 @@ function readLiteral(s, p) {
 const NUM_RE = /^[+-]?(\d+\.?\d*|\.\d+)$/;
 
 /** Parse one PDF value at p → [value, p]. Names are '/Name' strings, refs { ref }. */
-function parseValue(s, p) {
+const MAX_NEST = 40; // deepest array/dict nesting we follow
+const MAX_ITEMS = 200000; // entries per array/dict
+
+function parseValue(s, p, depth = 0) {
   p = skipWs(s, p);
   const c = s[p];
+  if (depth > MAX_NEST) return [null, s.length]; // absurd nesting: give up on this object
   if (c === '<' && s[p + 1] === '<') {
-    const d = {};
+    const d = Object.create(null);
     p += 2;
-    for (;;) {
+    for (let n = 0; n < MAX_ITEMS; n++) {
       p = skipWs(s, p);
       if (p >= s.length) return [d, p];
       if (s[p] === '>' && s[p + 1] === '>') return [d, p + 2];
       if (s[p] !== '/') { p++; continue; } // garbage, skip
       const [k, p2] = readToken(s, p + 1);
-      const [v, p3] = parseValue(s, p2);
-      d[k] = v;
-      p = p3;
+      const [v, p3] = parseValue(s, p2, depth + 1);
+      if (k !== '__proto__') d[k] = v;
+      p = Math.max(p3, p + 1); // always move forward
     }
+    return [d, s.length];
   }
   if (c === '<') {
     const e = s.indexOf('>', p);
+    if (e < 0) return [{ str: s.slice(p + 1) }, s.length]; // no closing '>': take the rest
     return [{ str: s.slice(p + 1, e) }, e + 1];
   }
   if (c === '[') {
     const a = [];
     p++;
-    for (;;) {
+    for (let n = 0; n < MAX_ITEMS; n++) {
       p = skipWs(s, p);
       if (p >= s.length || s[p] === ']') return [a, p + 1];
-      const [v, p2] = parseValue(s, p);
-      if (p2 === p) return [a, p + 1];
+      const [v, p2] = parseValue(s, p, depth + 1);
+      if (p2 <= p) return [a, p + 1];
       a.push(v);
       p = p2;
     }
+    return [a, s.length];
   }
   if (c === '(') return readLiteral(s, p);
   if (c === '/') {
@@ -101,7 +108,7 @@ function parseValue(s, p) {
   if (t === 'true') return [true, p2];
   if (t === 'false') return [false, p2];
   if (t === 'null') return [null, p2];
-  return [t, p2 + (t ? 0 : 1)];
+  return [t, p2 > p ? p2 : p + 1];
 }
 
 function openPdf(bytes) {
@@ -110,7 +117,7 @@ function openPdf(bytes) {
   const re = /(\d+)\s+(\d+)\s+obj\b/g;
   let m;
   while ((m = re.exec(s))) offsets.set(Number(m[1]), m.index + m[0].length);
-  return { s, bytes, offsets, cache: new Map() };
+  return { s, bytes, offsets, cache: new Map(), streams: new Map(), budget: { bytes: 0, forms: 0, ops: 0 }, tiles: new Map(), texts: new Map() };
 }
 
 function getObj(pdf, num) {
@@ -141,30 +148,58 @@ function resolve(pdf, v, depth = 0) {
 
 const dictOf = (o) => (o && o.dict ? o.dict : o);
 
-async function inflate(bytes, format) {
+const MAX_STREAM_BYTES = 128 * 1024 * 1024; // per decoded stream
+const MAX_TOTAL_BYTES = 256 * 1024 * 1024; // per PDF
+const TOO_BIG = 'Die Vorlage ist entpackt zu groß (möglicherweise eine Dekompressionsbombe).';
+
+async function inflate(bytes, format, budget) {
   const ds = new DecompressionStream(format);
-  const stream = new Blob([bytes]).stream().pipeThrough(ds);
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+  const reader = new Blob([bytes]).stream().pipeThrough(ds).getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    budget.bytes += value.length;
+    if (total > MAX_STREAM_BYTES || budget.bytes > MAX_TOTAL_BYTES) {
+      reader.cancel().catch(() => {});
+      const e = new Error(TOO_BIG);
+      e.tooBig = true;
+      throw e;
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let o = 0;
+  for (const c of chunks) { out.set(c, o); o += c.length; }
+  return out;
 }
 
 async function streamBytes(pdf, obj) {
   if (!obj || !obj.raw) return null;
+  if (pdf.streams.has(obj)) return pdf.streams.get(obj);
   let filters = resolve(pdf, obj.dict.Filter);
-  if (!filters) return obj.raw;
-  if (!Array.isArray(filters)) filters = [filters];
   let data = obj.raw;
-  for (const f of filters) {
-    if (f !== '/FlateDecode' && f !== '/Fl') return null;
-    try {
-      data = await inflate(data, 'deflate');
-    } catch (_) {
+  if (filters) {
+    if (!Array.isArray(filters)) filters = [filters];
+    for (const f of filters) {
+      if (f !== '/FlateDecode' && f !== '/Fl') { data = null; break; }
       try {
-        data = await inflate(data.subarray(2), 'deflate-raw');
-      } catch (__) {
-        return null;
+        data = await inflate(data, 'deflate', pdf.budget);
+      } catch (e) {
+        if (e && e.tooBig) throw e;
+        try {
+          data = await inflate(data.subarray(2), 'deflate-raw', pdf.budget);
+        } catch (e2) {
+          if (e2 && e2.tooBig) throw e2;
+          data = null;
+          break;
+        }
       }
     }
   }
+  pdf.streams.set(obj, data);
   return data;
 }
 
@@ -213,6 +248,8 @@ function* contentTokens(s) {
 }
 
 const MAX_PRIMS = 60000;
+const MAX_FORMS = 400; // Form XObject invocations per page (shared across recursion)
+const MAX_OPS = 3000000; // content tokens per page
 
 class Collector {
   constructor() {
@@ -231,6 +268,13 @@ const DOT_MAX = 2.2 * PT; // dots are smaller than this (pt)
 const THIN = 0.9 * PT; // filled rectangles thinner than this are lines
 
 const text = (bytes) => (bytes ? latin.decode(bytes) : '');
+// decoded stream → string, once per object
+async function streamText(pdf, obj) {
+  if (pdf.texts.has(obj)) return pdf.texts.get(obj);
+  const t = text(await streamBytes(pdf, obj));
+  pdf.texts.set(obj, t);
+  return t;
+}
 
 async function runContent(pdf, s, resources, ctm, out, depth) {
   if (!s || depth > 6) return;
@@ -267,6 +311,7 @@ async function runContent(pdf, s, resources, ctm, out, depth) {
 
   const paint = async (fill, stroke) => {
     for (const s of path) {
+      if (out.full) break;
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (const [x, y] of s.pts) {
         if (x < x0) x0 = x;
@@ -298,8 +343,12 @@ async function runContent(pdf, s, resources, ctm, out, depth) {
     if (!pobj || !pobj.raw || pd.PatternType !== 1) return out.unknown++;
     const xs = Math.abs(Number(pd.XStep)), ys = Math.abs(Number(pd.YStep));
     if (!(xs > 0.01 && ys > 0.01)) return out.unknown++;
-    const tile = new Collector();
-    await runContent(pdf, text(await streamBytes(pdf, pobj)), pd.Resources || res, IDENT, tile, depth + 1);
+    let tile = pdf.tiles.get(pobj);
+    if (!tile) {
+      tile = new Collector();
+      pdf.tiles.set(pobj, tile);
+      await runContent(pdf, await streamText(pdf, pobj), pd.Resources || res, IDENT, tile, depth + 1);
+    }
     const pm = mul(Array.isArray(pd.Matrix) ? pd.Matrix.map(Number) : IDENT, st.patBase || ctm);
     const inv = invert(pm);
     if (!inv) return;
@@ -311,7 +360,7 @@ async function runContent(pdf, s, resources, ctm, out, depth) {
     const j0 = Math.floor(minY / ys) - 1, j1 = Math.ceil(maxY / ys) + 1;
     const n = tile.segs.length + tile.dots.length;
     if (!n) return;
-    if ((i1 - i0) * (j1 - j0) * n > MAX_PRIMS) return out.unknown++;
+    if (!Number.isFinite(i0 + i1 + j0 + j1) || (i1 - i0 + 1) * (j1 - j0 + 1) * n > MAX_PRIMS) return out.unknown++;
     const inBox = (x, y) => x >= box[0] - 0.5 && x <= box[2] + 0.5 && y >= box[1] - 0.5 && y <= box[3] + 0.5;
     // Clip a straight line to the filled area; null if it lies outside.
     const clampSeg = (a, b) => {
@@ -323,6 +372,7 @@ async function runContent(pdf, s, resources, ctm, out, depth) {
     };
     for (let i = i0; i <= i1; i++) {
       for (let j = j0; j <= j1; j++) {
+        if (out.full) return;
         const ox = i * xs, oy = j * ys;
         for (const [x, y] of tile.dots) {
           const p = apply(pm, x + ox, y + oy);
@@ -338,7 +388,7 @@ async function runContent(pdf, s, resources, ctm, out, depth) {
   };
 
   for (const tk of contentTokens(s)) {
-    if (out.full) return;
+    if (out.full || ++pdf.budget.ops > MAX_OPS) return;
     if (!('op' in tk)) {
       ops.push(tk.v);
       continue;
@@ -387,9 +437,10 @@ async function runContent(pdf, s, resources, ctm, out, depth) {
         if (!xd) break;
         if (xd.Subtype === '/Image') out.images++;
         else if (xd.Subtype === '/Form' && xo.raw) {
+          if (++pdf.budget.forms > MAX_FORMS) { out.unknown++; break; }
           const m = Array.isArray(xd.Matrix) ? xd.Matrix.map(Number) : IDENT;
           const fm = mul(m, st.ctm);
-          await runContent(pdf, text(await streamBytes(pdf, xo)), xd.Resources || res, fm, out, depth + 1);
+          await runContent(pdf, await streamText(pdf, xo), xd.Resources || res, fm, out, depth + 1);
         }
         break;
       }
@@ -516,6 +567,18 @@ export async function detectPaperFromPdf(bytes, pageMm) {
     const [bx0, by0, bx1, by1] = mb.map((v) => Number(resolve(pdf, v)));
     const bw = Math.abs(bx1 - bx0), bh = Math.abs(by1 - by0);
     if (!(bw > 10 && bh > 10)) return null;
+    // /Rotate (may be inherited): the page is shown turned, so swap/flip the geometry
+    let rot = resolve(pdf, page.Rotate);
+    if (rot == null || !Number.isFinite(Number(rot))) {
+      let parent = dictOf(resolve(pdf, page.Parent));
+      for (let i = 0; parent && (rot == null || !Number.isFinite(Number(rot))) && i < 8; i++) {
+        rot = resolve(pdf, parent.Rotate);
+        parent = dictOf(resolve(pdf, parent.Parent));
+      }
+    }
+    rot = Number.isFinite(Number(rot)) && rot !== null && rot !== undefined ? ((Math.round(Number(rot) / 90) * 90) % 360 + 360) % 360 : 0;
+    const swap = rot === 90 || rot === 270;
+    const dw = swap ? bh : bw, dh = swap ? bw : bh; // displayed size in pt
     let resources = page.Resources;
     if (!resources) {
       let parent = dictOf(resolve(pdf, page.Parent));
@@ -534,9 +597,13 @@ export async function detectPaperFromPdf(bytes, pageMm) {
     const out = new Collector();
     // a content array is one stream split into pieces: run them joined
     await runContent(pdf, parts.join('\n'), resources, IDENT, out, 0);
-    const sx = (pageMm ? pageMm.w : bw / PT) / (bw / PT), sy = (pageMm ? pageMm.h : bh / PT) / (bh / PT);
-    const left = Math.min(bx0, bx1), top = Math.max(by0, by1);
-    const toMm = (x, y) => [((x - left) / PT) * sx, ((top - y) / PT) * sy];
+    const sx = (pageMm ? pageMm.w : dw / PT) / (dw / PT), sy = (pageMm ? pageMm.h : dh / PT) / (dh / PT);
+    const left = Math.min(bx0, bx1), bottom = Math.min(by0, by1);
+    const toMm = (x, y) => {
+      const u = x - left, v = y - bottom;
+      const [X, Y] = rot === 90 ? [v, u] : rot === 180 ? [bw - u, v] : rot === 270 ? [bh - v, bw - u] : [u, bh - v];
+      return [(X / PT) * sx, (Y / PT) * sy];
+    };
     const prims = {
       segs: out.segs.map(([x1, y1, x2, y2]) => [...toMm(x1, y1), ...toMm(x2, y2)]),
       dots: out.dots.map(([x, y]) => toMm(x, y)),
@@ -544,7 +611,7 @@ export async function detectPaperFromPdf(bytes, pageMm) {
       images: out.images,
       unknown: out.unknown,
     };
-    return classifyPaper(prims, pageMm || { w: bw / PT, h: bh / PT });
+    return classifyPaper(prims, pageMm || { w: dw / PT, h: dh / PT });
   } catch (err) {
     console.warn('Papier der Vorlage nicht erkannt', err);
     return null;

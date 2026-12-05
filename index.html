@@ -414,7 +414,7 @@
           <div class="progress" id="font-progress"></div>
           <div id="charset"></div>
           <div class="row wrap">
-            <button type="button" id="font-export" class="btn small">Schrift sichern</button>
+            <button type="button" id="font-export" class="btn small" title="Sichert nur deine gezeichneten Buchstaben (.json) – nicht Papier, Vorlagen oder Einstellungen">Buchstaben sichern (.json)</button>
             <label class="btn small">Schrift laden<input type="file" id="font-import" accept=".json,application/json" hidden></label>
             <button type="button" id="font-reset" class="btn small danger">Alles löschen</button>
           </div>
@@ -460,12 +460,11 @@
     </section>
   </main>
 
-  <footer class="site-footer"><a href="#" data-tour-start>Rundgang starten</a></footer>
+  <footer class="site-footer"><a href="#" data-tour-start>Rundgang starten</a> · <a href="/impressum.html">Impressum</a> · <a href="/datenschutz.html">Datenschutz</a></footer>
 
   <div id="toast" role="status" aria-live="polite"></div>
-  <script>
-    document.getElementById('share-link-example').textContent = location.origin + location.pathname + '#text=Dein%20Text';
-  </script>
+  <script type="module" src="js/share-example.js"></script>
+  <script type="module" src="js/update-banner.js"></script>
   <script type="module" src="js/main.js"></script>
   <script type="module" src="js/sheet-ui.js"></script>
 </body>

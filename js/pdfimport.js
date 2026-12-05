@@ -2,7 +2,7 @@
 // pdf.js wird erst bei Bedarf vom CDN geladen.
 import { groupLines, dropOcrNoise, PT_MM } from './worksheet.js';
 import { normalizeBackground, binarize, estimateSkew, scanPage, paperBlocks, findSheetQuad, warpPerspective } from './ws-scan.js';
-import { prepareImage, recognizeCanvas } from './ocr.js';
+import { prepareImage, recognizeCanvas, guard, LOAD_TIMEOUT_MS, MAX_PIXELS, ABORT_MESSAGE } from './ocr.js';
 
 const PDFJS = '3.11.174';
 const CDN = 'https://cdn.jsdelivr.net/npm';
@@ -13,7 +13,7 @@ export const PDF_URLS = {
 export const MAX_PAGES = 8; // jede Seite ist ein großes Bild im Speicher (iPad!)
 
 let libPromise = null;
-async function getPdfjs() {
+async function getPdfjs(signal) {
   if (!libPromise) {
     libPromise = (async () => {
       if (!window.pdfjsLib) {
@@ -21,20 +21,32 @@ async function getPdfjs() {
           const s = document.createElement('script');
           s.src = PDF_URLS.lib;
           s.onload = resolve;
-          s.onerror = () => reject(new Error('Der PDF-Leser konnte nicht geladen werden. Prüf deine Internetverbindung.'));
+          s.onerror = () => {
+            s.remove();
+            reject(new Error('Der PDF-Leser konnte nicht geladen werden. Prüf deine Internetverbindung.'));
+          };
           document.head.appendChild(s);
         });
       }
       // Ein Worker darf nicht direkt von einer anderen Adresse starten: Code holen und lokal starten.
-      const code = await (await fetch(PDF_URLS.worker)).text();
+      const res = await fetch(PDF_URLS.worker);
+      if (!res.ok) throw new Error('Der PDF-Leser konnte nicht geladen werden (Fehler ' + res.status + '). Versuch es später noch einmal.');
+      const code = await res.text();
       window.pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
       return window.pdfjsLib;
-    })().catch((e) => {
-      libPromise = null;
-      throw e;
-    });
+    })();
+    libPromise.catch(() => (libPromise = null));
   }
-  return libPromise;
+  return guard(libPromise, { ms: LOAD_TIMEOUT_MS, signal, message: 'Der PDF-Leser wird zu langsam geladen. Prüf deine Internetverbindung und versuch es noch einmal.', onTimeout: () => (libPromise = null) });
+}
+
+/** pdf.js-Fehler → deutsche Meldung */
+export function pdfErrorMessage(e) {
+  const name = (e && (e.name || '')) + '';
+  if (/PasswordException/i.test(name)) return 'Dieses PDF ist passwortgeschützt. Speichere es ohne Passwort und lade es dann noch einmal.';
+  if (/InvalidPDFException|FormatError/i.test(name)) return 'Diese Datei ist kein gültiges PDF oder sie ist beschädigt.';
+  if (/MissingPDFException/i.test(name)) return 'Das PDF wurde nicht gefunden.';
+  return null;
 }
 
 // Graustufen eines Canvas (höchstens maxW Bildpunkte breit)
@@ -164,66 +176,86 @@ function straighten(canvas, extra = []) {
 }
 
 /** → { name, kind, pages: [{ wPt, hPt, canvas, lines, rules }] } */
-export async function loadWorksheet(file, onProgress = () => {}) {
+export async function loadWorksheet(file, onProgress = () => {}, { signal = null } = {}) {
   const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
-  return isPdf ? loadPdf(file, onProgress) : loadPhoto(file, onProgress);
+  return isPdf ? loadPdf(file, onProgress, signal) : loadPhoto(file, onProgress, signal);
 }
 
-async function loadPdf(file, onProgress) {
+const checkAbort = (signal) => {
+  if (signal && signal.aborted) throw new Error(ABORT_MESSAGE);
+};
+
+async function loadPdf(file, onProgress, signal) {
   onProgress({ status: 'PDF wird gelesen', progress: 0 });
-  const pdfjs = await getPdfjs();
-  const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
-  const n = Math.min(doc.numPages, MAX_PAGES);
-  const pages = [];
-  for (let i = 1; i <= n; i++) {
-    onProgress({ status: `Seite ${i} von ${n}`, progress: (i - 1) / n });
-    const page = await doc.getPage(i);
-    const v1 = page.getViewport({ scale: 1 });
-    const wPt = v1.width, hPt = v1.height;
-    const scale = Math.min(3, Math.max(1.3, 1500 / wPt));
-    const vp = page.getViewport({ scale });
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(vp.width);
-    canvas.height = Math.round(vp.height);
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    await page.render({ canvasContext: ctx, viewport: vp }).promise;
-    const tc = await page.getTextContent();
-    const items = [];
-    for (const it of tc.items) {
-      if (!it.str || !it.str.trim()) continue;
-      const tx = it.transform;
-      const fh = Math.hypot(tx[2], tx[3]) || it.height || 10;
-      const [x0, by] = v1.convertToViewportPoint(tx[4], tx[5]);
-      const [x1] = v1.convertToViewportPoint(tx[4] + it.width, tx[5]);
-      items.push({ str: it.str, x0: Math.min(x0, x1), x1: Math.max(x0, x1), y0: by - fh * 0.8, y1: by + fh * 0.22 });
-    }
-    let lines = groupLines(items);
-    let usedOcr = false;
-    let bg = canvas, skew = 0;
-    if (lines.reduce((a, l) => a + l.text.length, 0) < 15) {
-      // gescanntes PDF ohne Text: gerade drehen, dann Texterkennung auf dem Seitenbild
-      onProgress({ status: `Seite ${i}: Texterkennung`, progress: (i - 1) / n });
-      const st = straighten(canvas);
-      (bg = st.canvas), (skew = st.angle);
-      const scan0 = scanOf(bg, wPt, true);
-      const r = await recognizeCanvas(withoutLines(bg, scan0, wPt), (p) => onProgress({ status: p.status, progress: ((i - 1) + (p.progress || 0)) / n }));
-      lines = dropOcrNoise(groupLines(ocrItems(r.lines, wPt / bg.width)), scan0);
-      usedOcr = true;
-      pages.push({ wPt, hPt, canvas: bg, lines, scan: scan0, rules: scan0.hsegs.map((s) => s.y), ocr: true, deskew: skew });
-      continue;
-    }
-    const scan = scanOf(bg, wPt, false);
-    pages.push({ wPt, hPt, canvas: bg, lines, scan, rules: scan.hsegs.map((s) => s.y), ocr: usedOcr, deskew: skew });
+  const pdfjs = await getPdfjs(signal);
+  const task = pdfjs.getDocument({ data: await file.arrayBuffer() });
+  let doc;
+  try {
+    doc = await guard(task.promise, { ms: LOAD_TIMEOUT_MS, signal, message: 'Das PDF konnte nicht rechtzeitig gelesen werden.', onTimeout: () => task.destroy && task.destroy() });
+  } catch (e) {
+    Promise.resolve(task.destroy && task.destroy()).catch(() => {});
+    throw pdfErrorMessage(e) ? new Error(pdfErrorMessage(e)) : e;
   }
-  onProgress({ status: 'Fertig', progress: 1 });
-  return { name: file.name, kind: 'pdf', pages, truncated: doc.numPages > n };
+  try {
+    const n = Math.min(doc.numPages, MAX_PAGES);
+    const pages = [];
+    for (let i = 1; i <= n; i++) {
+      checkAbort(signal);
+      onProgress({ status: `Seite ${i} von ${n}`, progress: (i - 1) / n });
+      const page = await doc.getPage(i);
+      const v1 = page.getViewport({ scale: 1 });
+      const wPt = v1.width, hPt = v1.height;
+      // Maximal ca. 16 Megapixel (iOS-Canvas-Grenze) und höchstens Faktor 3
+      const scale = Math.min(3, Math.max(1.3, 1500 / wPt), Math.sqrt(MAX_PIXELS / (wPt * hPt)));
+      const vp = page.getViewport({ scale });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(vp.width));
+      canvas.height = Math.max(1, Math.round(vp.height));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Die Seite ist für diesen Browser zu groß.');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      const tc = await page.getTextContent();
+      const items = [];
+      for (const it of tc.items) {
+        if (!it.str || !it.str.trim()) continue;
+        const tx = it.transform;
+        const fh = Math.hypot(tx[2], tx[3]) || it.height || 10;
+        const [x0, by] = v1.convertToViewportPoint(tx[4], tx[5]);
+        const [x1] = v1.convertToViewportPoint(tx[4] + it.width, tx[5]);
+        items.push({ str: it.str, x0: Math.min(x0, x1), x1: Math.max(x0, x1), y0: by - fh * 0.8, y1: by + fh * 0.22 });
+      }
+      let lines = groupLines(items);
+      if (lines.reduce((a, l) => a + l.text.length, 0) < 15) {
+        // gescanntes PDF ohne Text: gerade drehen, dann Texterkennung auf dem Seitenbild
+        onProgress({ status: `Seite ${i}: Texterkennung`, progress: (i - 1) / n });
+        const st = straighten(canvas);
+        const bg = st.canvas;
+        const scan0 = scanOf(bg, wPt, true);
+        const r = await recognizeCanvas(withoutLines(bg, scan0, wPt), (p, phase) => onProgress({ status: p.status, phase: phase || p.phase, progress: ((i - 1) + (p.progress || 0)) / n }), { signal });
+        lines = dropOcrNoise(groupLines(ocrItems(r.lines, wPt / bg.width)), scan0);
+        pages.push({ wPt, hPt, canvas: bg, lines, scan: scan0, rules: scan0.hsegs.map((s) => s.y), ocr: true, deskew: st.angle });
+      } else {
+        const scan = scanOf(canvas, wPt, false);
+        pages.push({ wPt, hPt, canvas, lines, scan, rules: scan.hsegs.map((s) => s.y), ocr: false, deskew: 0 });
+      }
+      page.cleanup && page.cleanup();
+    }
+    onProgress({ status: 'Fertig', progress: 1 });
+    return { name: file.name, kind: 'pdf', pages, truncated: doc.numPages > n };
+  } catch (e) {
+    const msg = pdfErrorMessage(e);
+    throw msg ? new Error(msg) : e;
+  } finally {
+    Promise.resolve(doc.destroy && doc.destroy()).catch(() => {});
+  }
 }
 
-async function loadPhoto(file, onProgress) {
+async function loadPhoto(file, onProgress, signal) {
   onProgress({ status: 'Foto wird vorbereitet', progress: 0 });
   const prep = await prepareImage(file, { maxSide: 2400, minSide: 1600 });
+  checkAbort(signal);
   // schräg fotografiert? Erst gerade drehen – dann liegen Zeilen und Linien waagerecht
   onProgress({ status: 'Blatt wird entzerrt', progress: 0 });
   const uw = unwarp(prep.color, [prep.canvas]);
@@ -235,7 +267,7 @@ async function loadPhoto(file, onProgress) {
   // erst Linien/Rahmen finden und für die Texterkennung wegradieren (Tesseract liest sonst Tabellen
   // schlecht und macht aus Schreiblinien „Wörter“)
   const scan = scanOf(color, wPt, true);
-  const r = await recognizeCanvas(withoutLines(ocrCanvas, scan, wPt), onProgress);
+  const r = await recognizeCanvas(withoutLines(ocrCanvas, scan, wPt), onProgress, { signal });
   const lines = dropOcrNoise(groupLines(ocrItems(r.lines, k)), scan);
   const mmW = wPt / PT_MM;
   return {
