@@ -1538,6 +1538,9 @@ function fieldBlocks(pages) {
     }
     for (const g of groups) {
       if (g.segs.length === 1 && g.segs[0].x1 - g.segs[0].x0 < 80) continue; // kurze Einzellinie: Beschriftung an einer Abbildung
+      // Schreibkästchen mit mehreren engen Linien (Grundschul-Lineatur): eine Antwortzeile auf der zweitletzten Linie
+      const narrow = g.segs.length >= 3 && g.segs.length <= 5 && (pitchOf(g.segs.map((q) => q.y)) || 99) <= 16 && Math.max(...g.segs.map((q) => q.x1 - q.x0)) < 0.55 * (page.wPt || 595);
+      if (narrow) g.segs = [g.segs[g.segs.length - 2]];
       const slots = lineSlots(g.segs, F.right * 0.1, F.right);
       const ys = slots.map((s) => s.y), pitch = pitchOf(ys);
       rs.push(region({ id: '', kind: 'lines', slots, pitch: pitch && pitch >= 10 && pitch <= 60 ? pitch : null, room: roomAbove(page, slots[0].x0, slots[0].x1, slots[0].y, 40), baselines: ys, anchor: null, x: slots[0].x0, right: slots[0].x1, qBottom: ys[0] - 20, question: '', zone }, slots.map((s) => ({ x0: s.x0, x1: s.x1, y0: s.y - 20, y1: s.y + 3 }))));
