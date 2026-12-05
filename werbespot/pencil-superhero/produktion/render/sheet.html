@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: Bangers; src: url(fonts/bangers-latin-400-normal.woff2); }
+@font-face { font-family: Luckiest; src: url(fonts/luckiest-guy-latin-400-normal.woff2); }
+html,body{margin:0;background:#000}
+canvas{display:block}
+</style></head>
+<body><canvas id="c" width="2400" height="1500"></canvas>
+<script type="module">
+import { drawPencil, POSE } from './pencil.js';
+import { C, INK, halftone, comicText, rrect, fillStroke } from './lib.js';
+await document.fonts.load('80px Bangers'); await document.fonts.load('40px Luckiest');
+const c = document.getElementById('c'), ctx = c.getContext('2d');
+ctx.fillStyle = C.paper; ctx.fillRect(0, 0, c.width, c.height);
+ctx.fillStyle = halftone(ctx, 'rgba(43,74,203,0.10)', 20, 3); ctx.fillRect(0, 0, c.width, c.height);
+comicText(ctx, 'THE EPIC PENCIL', 60, 90, { size: 120, align: 'left', fill: C.yellow, lw: 14, shadow: 8 });
+ctx.font = '34px Luckiest'; ctx.fillStyle = INK; ctx.fillText('Referenzblatt · deinehandschrift.com · Version 1 (verbindlich für alle Szenen)', 64, 190);
+// big hero
+ctx.save(); ctx.fillStyle = 'rgba(43,74,203,0.12)'; ctx.beginPath(); ctx.arc(420, 820, 420, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+drawPencil(ctx, { x: 420, y: 830, s: 1.15, ...POSE.hero, capePhase: 0.4, mouth: 0, smile: 0.8, aura: 0.35, emblemGlow: 0.2 });
+ctx.font = '30px Luckiest'; ctx.fillStyle = INK; ctx.fillText('HELDEN-POSE (Front)', 280, 1440);
+// poses
+const poses = [
+  ['FLUG', { ...POSE.fly, rot: -0.9, capeLift: 1, wind: 0.6, tailDir: -1, look: [1, -0.4] }],
+  ['ZEIGEN', { ...POSE.pointR, look: [1, 0] }],
+  ['DAUMEN HOCH', { ...POSE.thumbs, brow: 'happy', smile: 1 }],
+  ['JUBEL', { ...POSE.cheer, brow: 'happy', mouth: 0.8, smile: 1 }],
+];
+poses.forEach(([n, p], i) => {
+  const x = 1000 + i * 340, y = 560;
+  drawPencil(ctx, { x, y, s: 0.5, capePhase: i * 0.7, smile: 0.7, ...p });
+  ctx.font = '26px Luckiest'; ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.fillText(n, x, 820); ctx.textAlign = 'left';
+});
+// expressions (head crops)
+const ex = [['ENTSCHLOSSEN', {}], ['FROH', { brow: 'happy', smile: 1 }], ['ÜBERRASCHT', { brow: 'surprised', mouth: 0.5, smile: 0 }], ['SPRICHT', { mouth: 0.9 }], ['BLINZELN', { blink: 1, brow: 'happy' }]];
+ex.forEach(([n, p], i) => {
+  const x = 1010 + i * 250, y = 1290;
+  ctx.save(); rrect(ctx, x - 105, y - 245, 210, 260, 18); ctx.fillStyle = '#fff'; ctx.fill(); ctx.clip();
+  drawPencil(ctx, { x, y: y + 60, s: 0.9, cape: false, ...p });
+  ctx.restore(); rrect(ctx, x - 105, y - 245, 210, 260, 18); fillStroke(ctx, null, 6);
+  ctx.font = '22px Luckiest'; ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.fillText(n, x, y + 48); ctx.textAlign = 'left';
+});
+// palette
+const pal = [['Körper', '#ffffff'], ['Schatten', '#d4dbe6'], ['Kontur', INK], ['Umhang/Maske', C.blue], ['Umhang innen', C.blueDark], ['Blitz/Schließen', C.yellow], ['Spitze', '#868d99']];
+pal.forEach(([n, col], i) => {
+  const x = 1000 + i * 190, y = 1355;
+  ctx.beginPath(); ctx.arc(x + 30, y + 30, 30, 0, Math.PI * 2); fillStroke(ctx, col, 5);
+  ctx.font = '18px Luckiest'; ctx.fillStyle = INK; ctx.fillText(n, x - 8, y + 90); ctx.fillText(col, x - 8, y + 114);
+});
+ctx.font = '22px Luckiest'; ctx.fillStyle = INK;
+ctx.fillText('Kein Apple-Logo, keine Marke: eigenes Blitz-Emblem. Weißer, glatter Stift mit runder Kappe, schmalem Ring und matter Spitze.', 1000, 900);
+ctx.fillText('Maske + Umhang in Markenblau #2b4acb, Kontur 9 px, Cel-Shading rechts, Glanzstreifen links. Proportionen fix.', 1000, 936);
+window.done = true;
+</script></body></html>

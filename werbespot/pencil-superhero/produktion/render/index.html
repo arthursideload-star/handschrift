@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: Bangers; src: url(fonts/bangers-latin-400-normal.woff2); }
+@font-face { font-family: Luckiest; src: url(fonts/luckiest-guy-latin-400-normal.woff2); }
+html,body{margin:0;background:#000;overflow:hidden}
+canvas{display:block}
+</style></head>
+<body><canvas id="c" width="1080" height="1920"></canvas>
+<script type="module">
+import { init, renderFrame } from './scenes.js';
+const load = (src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error(src)); i.src = src; });
+const U = 'assets/ui/';
+const ctrlNames = ['01_base', '02_groesse', '03_neigung', '04_stift', '05_papier', '06_dunkel', '07_schreibschrift'];
+const tips = await (await fetch(U + 'draw/tips.json')).json();
+const vo = await (await fetch('data/vo.json')).json();
+const A = {
+  writeFull: await load(U + 'write_full.png'),
+  textarea: await load(U + 'write_textarea.png'),
+  page01: await load(U + 'ctrl/01_base_page.png'),
+  exportBar: await load(U + 'export_bar.png'),
+  exportBild: await load(U + 'export_bild.png'),
+  mindText: await load(U + 'mindmap_text.png'),
+  mindPage: await load(U + 'mindmap_page.png'),
+  timelinePage: await load(U + 'timeline_page.png'),
+  tablePage: await load(U + 'table_page.png'),
+  pages: await Promise.all(ctrlNames.map((n) => load(U + `ctrl/${n}_page.png`))),
+  ctrl: await Promise.all(ctrlNames.map((n) => load(U + `ctrl/${n}_ctrl.png`))),
+  draw: await Promise.all(tips.tips.map((_, i) => load(U + `draw/f${String(i).padStart(3, '0')}.png`))),
+  tips,
+};
+await Promise.all(['80px Bangers', '40px Luckiest', '900 50px Inter', '800 30px Inter', '700 30px Inter', '600 26px Inter', '500 22px Inter'].map((f) => document.fonts.load(f)));
+init(A, vo);
+const c = document.getElementById('c'), ctx = c.getContext('2d');
+window.frame = (t, q = 0.95) => { renderFrame(ctx, t); return q ? c.toDataURL('image/jpeg', q) : null; };
+window.draw = (t) => { renderFrame(ctx, t); };
+window.done = true;
+const p = new URLSearchParams(location.search);
+if (p.has('t')) renderFrame(ctx, +p.get('t'));
+</script></body></html>
