@@ -201,3 +201,9 @@ test('parseAnswers: „V1:“/„Versuch 2“ (Chemie/Physik) sind Aufgabenköpf
   const a = parseAnswers('V1: Beobachtung A\nV2: Beobachtung B\nVersuch 3 – Beobachtung C', { known: new Set(['1', '2', '3']) });
   assert.deepEqual(a.map((x) => x.id), ['1', '2', '3']);
 });
+
+test('splitCloze: angehängte Erklärungen („(simple past – last night)“) werden nicht geschrieben', () => {
+  const blanks = [{ left: 'I', right: 'a book' }, { left: 'She', right: 'home' }];
+  const r = splitCloze('read (simple past - yesterday)\nwent (Präteritum)', 'read (simple past - yesterday)\nwent (Präteritum)', blanks, '');
+  assert.deepEqual(r.items, ['read', 'went']);
+});
