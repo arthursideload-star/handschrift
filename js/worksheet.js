@@ -1313,7 +1313,9 @@ export function splitCloze(raw, text, blanks, question = '') {
   if (lines.length > n && lines.length && n > 1) return done(lines.slice(0, n).map(stripEnd));
   return done((lines.length >= sep.length ? lines : sep).map(stripEnd));
 }
-const stripEnd = (s) => String(s).trim().replace(/^["„“']|["“”']$/g, '').replace(/[.;,]$/, (m) => (/\d\.$|[IVX]\.$/.test(s.trim()) ? m : '')).trim();
+// ChatGPT hängt gern Erklärungen an: „was (simple past – last night)“, „den Hund (Akkusativ)“ → nur die Antwort
+const GRAM_NOTE = /\s*[(\[][^)\]]*\b(?:simple|present|past|future|perfect|progressive|signal\w*|zeitform|zeit|akkusativ|dativ|nominativ|genitiv|plural|singular|präteritum|perfekt|präsens|futur|grundform|steigerung|komparativ|superlativ)\b[^)\]]*[)\]]\s*$/i;
+const stripEnd = (s) => String(s).trim().replace(GRAM_NOTE, '').replace(/^["„“']|["“”']$/g, '').replace(/[.;,]$/, (m) => (/\d\.$|[IVX]\.$/.test(s.trim()) ? m : '')).trim();
 
 /**
  * Gedruckter Satz („____ ist ja verrückt, ____ wir uns …“) gegen die Antwort („Das ist ja verrückt, dass wir uns …“):
