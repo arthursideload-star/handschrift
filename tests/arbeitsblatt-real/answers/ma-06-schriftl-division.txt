@@ -1,0 +1,20 @@
+**Aufgabe 1**
+a) 936 : 4 = 234
+b) 25396 : 7 = 3628
+c) 21612 : 6 = 3602
+d) 22545 : 5 = 4509
+e) 5472 : 12 = 456
+f) 13780 : 20 = 689
+g) 3120 : 6 = 520
+h) 4860 : 9 = 540
+
+**Aufgabe 2**
+Frage: Wie viel Geld bekommt jedes Kind?
+Rechnung: 1249 : 4 = 312,25
+Antwort: Jedes Kind bekommt 312,25 Euro.
+
+**Aufgabe 3**
+5218 : 8 = 652 Rest 2 (also 652,25)
+
+**Aufgabe 4**
+Lara teilt zuerst 23 durch 4 (5, Rest 3), holt dann die 5 herunter und teilt 35 durch 4 (8, Rest 3), holt die 6 herunter und teilt 36 durch 4 (9). Es bleibt kein Rest.

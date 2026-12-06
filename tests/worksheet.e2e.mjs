@@ -114,56 +114,69 @@ try {
   await page.waitForTimeout(300);
   await page.screenshot({ path: join(shots, 'ws-vorschau.png'), fullPage: true });
 
-  step('Antwort antippen, verschieben, vergrößern, enger machen');
+  step('Antwort antippen, verschieben, Breite ziehen (Umbruch), Schrift skalieren');
   {
-  const geo = () => page.evaluate(async () => {
-    const m = await import('/js/worksheet-ui.js');
-    const ws = m.worksheetState;
-    const lay = [...ws.layouts.values()].find((l) => l.bb);
-    const c = document.querySelector('#ws-pages canvas');
-    const r = c.getBoundingClientRect(), pg = ws.sheet.pages[0];
-    return { id: lay.id, bb: lay.bb, r: { x: r.left, y: r.top, w: r.width }, k: r.width / (pg.wPt / (72 / 25.4)), sel: ws.sel, xf: ws.xf.get(lay.id) || null };
-  });
-  let g = await geo();
-  await page.evaluate(() => document.querySelector('#ws-pages canvas').scrollIntoView({ block: 'start' }));
-  g = await geo();
-  const X = (mm) => g.r.x + mm * g.k, Y = (mm) => g.r.y + mm * g.k;
-  await page.mouse.click(X((g.bb.x0 + g.bb.x1) / 2), Y((g.bb.y0 + g.bb.y1) / 2));
-  g = await geo();
-  assert.equal(g.sel, g.id, 'Antippen wählt die Antwort');
-  assert.equal(await page.isVisible('#ws-sel-bar'), true);
-  await page.screenshot({ path: join(shots, 'ws-auswahl.png') });
-  // verschieben
-  await page.mouse.move(X((g.bb.x0 + g.bb.x1) / 2), Y((g.bb.y0 + g.bb.y1) / 2));
-  await page.mouse.down();
-  await page.mouse.move(X((g.bb.x0 + g.bb.x1) / 2) + 40, Y((g.bb.y0 + g.bb.y1) / 2) + 20, { steps: 4 });
-  await page.mouse.up();
-  let t = (await geo()).xf;
-  assert.ok(t && t.dx > 5 && t.dy > 2, `verschoben: ${JSON.stringify(t)}`);
-  // Eckgriff unten rechts ziehen → größer
-  const bx = { x1: g.bb.x1 + t.dx, y1: g.bb.y1 + t.dy };
-  await page.mouse.move(X(bx.x1 + 1.2), Y(bx.y1 + 1.2));
-  await page.mouse.down();
-  await page.mouse.move(X(bx.x1 + 1.2) + 60, Y(bx.y1 + 1.2) + 30, { steps: 5 });
-  await page.mouse.up();
-  t = (await geo()).xf;
-  assert.ok(t.sx > 1.1 && Math.abs(t.sx - t.sy) < 1e-6, `gleichmäßig größer: ${JSON.stringify(t)}`);
-  await page.click('#ws-sel-bar [data-act="narrower"]');
-  const t2 = (await geo()).xf;
-  assert.ok(t2.sx < t.sx && Math.abs(t2.sy - t.sy) < 1e-6, `enger: ${JSON.stringify(t2)}`);
-  await page.screenshot({ path: join(shots, 'ws-korrigiert.png') });
-  await page.click('#ws-sel-bar [data-act="reset"]');
-  assert.equal((await geo()).xf, null, 'Zurück setzt die Antwort zurück');
-  await page.click('#ws-sel-bar [data-act="done"]');
-  assert.equal((await geo()).sel, null);
-  assert.equal(await page.isVisible('#ws-sel-bar'), false);
-  // Korrektur bleibt beim Export erhalten: erneut verschieben, dann Bild exportieren
-  await page.evaluate(async () => {
-    const m = await import('/js/worksheet-ui.js');
-    const lay = [...m.worksheetState.layouts.values()].find((l) => l.bb);
-    m.worksheetState.xf.set(lay.id, { dx: 10, dy: 0, sx: 1, sy: 1 });
-  });
-
+    // Textfeld-Verhalten: die längste Antwort (mehrere Wörter), damit der Umbruch sichtbar wird
+    const geo = () => page.evaluate(async () => {
+      const m = await import('/js/worksheet-ui.js');
+      const ws = m.worksheetState;
+      const lay = [...ws.layouts.values()].filter((l) => l.bb && l.rows?.length).sort((a, b) => b.text.length - a.text.length)[0];
+      const c = document.querySelector('#ws-pages canvas');
+      const r = c.getBoundingClientRect(), pg = ws.sheet.pages[0];
+      const ov = ws.box.get(lay.id) || null;
+      return { id: lay.id, bb: lay.bb, lines: lay.lines, cap: lay.cap, rows: lay.rows, ov, r: { x: r.left, y: r.top }, k: r.width / (pg.wPt / (72 / 25.4)), sel: ws.sel, xf: ws.xf.get(lay.id) || null };
+    });
+    await page.evaluate(() => document.querySelector('#ws-pages canvas').scrollIntoView({ block: 'start' }));
+    let g = await geo();
+    const X = (mm) => g.r.x + mm * g.k, Y = (mm) => g.r.y + mm * g.k;
+    await page.mouse.click(X((g.bb.x0 + g.bb.x1) / 2), Y((g.bb.y0 + g.bb.y1) / 2));
+    g = await geo();
+    assert.equal(g.sel, g.id, 'Antippen wählt die Antwort');
+    assert.equal(await page.isVisible('#ws-sel-bar'), true);
+    await page.screenshot({ path: join(shots, 'ws-auswahl.png') });
+    // verschieben
+    const mx = (g.bb.x0 + g.bb.x1) / 2, my = (g.bb.y0 + g.bb.y1) / 2;
+    await page.mouse.move(X(mx), Y(my));
+    await page.mouse.down();
+    await page.mouse.move(X(mx) + 40, Y(my) + 20, { steps: 4 });
+    await page.mouse.up();
+    let n = await geo();
+    assert.ok(n.ov && n.bb.x0 > g.bb.x0 + 5, `verschoben: ${JSON.stringify(n.ov)}`);
+    // rechten Seitenpunkt nach links ziehen → schmaler → mehr Zeilen, Schrift gleich groß
+    const before = n;
+    const fr = { x1: n.ov.x + n.ov.w, ym: (n.ov.y + n.bb.y1) / 2 };
+    await page.mouse.move(X(fr.x1 + 1.2), Y(fr.ym));
+    await page.mouse.down();
+    await page.mouse.move(X(fr.x1 + 1.2) - (before.ov.w * before.k) * 0.6, Y(fr.ym), { steps: 6 });
+    await page.mouse.up();
+    n = await geo();
+    assert.ok(n.ov.w < before.ov.w * 0.6, `schmaler: ${before.ov.w} → ${n.ov.w}`);
+    assert.ok(n.lines > before.lines, `bricht in mehr Zeilen um: ${before.lines} → ${n.lines}`);
+    assert.ok(Math.abs(n.cap - before.cap) < 1e-9, 'Schriftgröße bleibt');
+    await page.screenshot({ path: join(shots, 'ws-umbruch.png') });
+    // Knopf „Breiter“ → weniger Zeilen
+    for (let i = 0; i < 6; i++) await page.click('#ws-sel-bar [data-act="wider"]');
+    const w2 = await geo();
+    assert.ok(w2.lines < n.lines, `breiter: ${n.lines} → ${w2.lines}`);
+    // Schrift größer per Knopf
+    await page.click('#ws-sel-bar [data-act="bigger"]');
+    const b2 = await geo();
+    assert.ok(b2.cap > w2.cap * 1.05 && b2.ov.k > 1.05, `größer: k=${b2.ov.k}`);
+    await page.screenshot({ path: join(shots, 'ws-korrigiert.png') });
+    await page.click('#ws-sel-bar [data-act="reset"]');
+    const r0 = await geo();
+    assert.equal(r0.ov, null, 'Zurück setzt die Antwort zurück');
+    assert.equal(r0.lines, g.lines);
+    await page.click('#ws-sel-bar [data-act="done"]');
+    assert.equal((await geo()).sel, null);
+    assert.equal(await page.isVisible('#ws-sel-bar'), false);
+    // Korrektur bleibt beim Export erhalten: erneut verschieben
+    await page.evaluate(async () => {
+      const m = await import('/js/worksheet-ui.js');
+      const ws = m.worksheetState;
+      const lay = [...ws.layouts.values()].find((l) => l.bb && l.rows?.length);
+      ws.box.set(lay.id, { x: lay.bb.x0 + 10, y: lay.bb.y0 - 2, w: 60, k: 1 });
+    });
   }
 
   const download = async (sel) => {

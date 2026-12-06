@@ -10,7 +10,8 @@ import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { SHEETS } from './sheets.mjs';
+import { SHEETS as BASE_SHEETS } from './sheets.mjs';
+import { readdirSync } from 'node:fs';
 import { makeFont } from '../fixtures.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -27,7 +28,11 @@ const FONT = argVal('--font');
 const outDir = argVal('--out') || join(tmpdir(), 'arbeitsblatt-real');
 mkdirSync(outDir, { recursive: true });
 if (!existsSync(join(NM, 'pdfjs-dist'))) { console.log('OCR_LIB nicht gefunden (npm i tesseract.js@5.1.1 tesseract.js-core@5.1.0 @tesseract.js-data/deu@1.0.0 pdfjs-dist@3.11.174)'); process.exit(1); }
-const PORT = 4331, BASE = `http://localhost:${PORT}/`;
+const PORT = Number(process.env.WS_PORT) || 4331, BASE = `http://localhost:${PORT}/`;
+
+// Weitere Blätter: manifests/*.json = [{ name, fach, src (PDF in pdfs/), pages, kind }], Antworten in answers/<name>.txt
+const MAN = join(HERE, 'manifests');
+const SHEETS = [...BASE_SHEETS, ...(existsSync(MAN) ? readdirSync(MAN).filter((f) => f.endsWith('.json')).sort().flatMap((f) => JSON.parse(readFileSync(join(MAN, f), 'utf8'))) : [])];
 
 const harness = `<!doctype html><meta charset="utf-8"><body><script type="module">
 import { loadWorksheet } from '/js/pdfimport.js';
@@ -120,7 +125,7 @@ try {
   await app.goto(`${BASE}__bench.html`);
   await app.waitForFunction(() => window.benchReady);
   for (const sh of SHEETS) {
-    if (filter && !sh.name.includes(filter)) continue;
+    if (filter && !filter.split(',').some((f) => sh.name.includes(f))) continue;
     const src = join(SRC, sh.src);
     if (!existsSync(src)) { console.log(`\n== ${sh.name}: Quelle fehlt (${sh.src}) – erst fetch.mjs`); continue; }
     const pdf = join(outDir, `${sh.name}.pdf`);

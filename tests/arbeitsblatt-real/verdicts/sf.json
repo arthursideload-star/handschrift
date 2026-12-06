@@ -1,0 +1,422 @@
+[
+ {
+  "sheet": "sf-01-versuchsprotokoll",
+  "answer": "Name",
+  "verdict": "unnumbered",
+  "reason": "Antwort ohne Nummer: alles als ein Block unter Nr.1 über gedruckte Zeile '2. Geräte' (on-print); Kopf-Felder Name/Klasse/Datum (____) und '....' im Fliesstext nicht als Felder erkannt"
+ },
+ {
+  "sheet": "sf-01-versuchsprotokoll",
+  "answer": "Klasse",
+  "verdict": "unnumbered",
+  "reason": "Antwort ohne Nummer: alles als ein Block unter Nr.1 über gedruckte Zeile '2. Geräte' (on-print); Kopf-Felder Name/Klasse/Datum (____) und '....' im Fliesstext nicht als Felder erkannt"
+ },
+ {
+  "sheet": "sf-01-versuchsprotokoll",
+  "answer": "Datum",
+  "verdict": "unnumbered",
+  "reason": "Antwort ohne Nummer: alles als ein Block unter Nr.1 über gedruckte Zeile '2. Geräte' (on-print); Kopf-Felder Name/Klasse/Datum (____) und '....' im Fliesstext nicht als Felder erkannt"
+ },
+ {
+  "sheet": "sf-01-versuchsprotokoll",
+  "answer": "pH-Wert",
+  "verdict": "unnumbered",
+  "reason": "Antwort ohne Nummer: alles als ein Block unter Nr.1 über gedruckte Zeile '2. Geräte' (on-print); Kopf-Felder Name/Klasse/Datum (____) und '....' im Fliesstext nicht als Felder erkannt"
+ },
+ {
+  "sheet": "sf-02-aromastoffe",
+  "answer": "V1-Tabelle",
+  "verdict": "missing",
+  "reason": "Markdown-Tabelle für unnummerierte Tabelle 6x2 (leere Zellen) nirgends gesetzt: Text vor erster Nummer wird verworfen, Tabelle nicht als Feld erkannt"
+ },
+ {
+  "sheet": "sf-02-aromastoffe",
+  "answer": "V2a Beobachtung",
+  "verdict": "missing",
+  "reason": "Beobachtung:____ in Versuch 2 nicht als Aufgabe/Feld erkannt, Antwort nicht platziert"
+ },
+ {
+  "sheet": "sf-02-aromastoffe",
+  "answer": "V2b Beobachtung",
+  "verdict": "missing",
+  "reason": "wie V2a"
+ },
+ {
+  "sheet": "sf-02-aromastoffe",
+  "answer": "Auswertung 1",
+  "verdict": "on-print",
+  "reason": "Auswertungsfragen ohne Antwortplatz: Antwort liegt auf dem gedruckten Fragetext (und um eine Zeile verschoben), 40-50% Überdeckung"
+ },
+ {
+  "sheet": "sf-02-aromastoffe",
+  "answer": "Auswertung 2",
+  "verdict": "on-print",
+  "reason": "Auswertungsfragen ohne Antwortplatz: Antwort liegt auf dem gedruckten Fragetext (und um eine Zeile verschoben), 40-50% Überdeckung"
+ },
+ {
+  "sheet": "sf-02-aromastoffe",
+  "answer": "Auswertung 3",
+  "verdict": "on-print",
+  "reason": "Auswertungsfragen ohne Antwortplatz: Antwort liegt auf dem gedruckten Fragetext (und um eine Zeile verschoben), 40-50% Überdeckung"
+ },
+ {
+  "sheet": "sf-03-reaktionsgeschw",
+  "answer": "V1 Beobachtung",
+  "verdict": "wrong-place",
+  "reason": "Label 'V1/V2/V4 Beobachtung:____' nicht als Aufgabe erkannt; Text landet über Absatz V5 statt auf V1-Zeilen (Feld 2 = V4-Zeile/ Auswertung)"
+ },
+ {
+  "sheet": "sf-03-reaktionsgeschw",
+  "answer": "V1 Reaktionsgleichung",
+  "verdict": "on-print",
+  "reason": "zusammen mit V1 im selben Block über dem gedruckten V5-Text, Reaktionsgleichung-Zeile nicht getroffen"
+ },
+ {
+  "sheet": "sf-03-reaktionsgeschw",
+  "answer": "V2 Beobachtung",
+  "verdict": "wrong-place",
+  "reason": "in die V5-Messwerttabelle geschrieben statt auf Zeile hinter 'Beobachtung:' bei V2"
+ },
+ {
+  "sheet": "sf-03-reaktionsgeschw",
+  "answer": "V4 Beobachtung",
+  "verdict": "wrong-place",
+  "reason": "in die untere Messwerttabelle statt auf V4-Zeile"
+ },
+ {
+  "sheet": "sf-04-stoffeigenschaften",
+  "answer": "V1 Tabelle",
+  "verdict": "wrong-place",
+  "reason": "3 Markdown-Tabellen + Titelzeilen als 10 Zellwerte gezählt, nur 4 Felder; Einleitung 'Hier die Tabellen:' im Namensfeld, Titel/Kopfzeile in Zellen, Zeile Eisenplatte enthält 'V1 Magnet'"
+ },
+ {
+  "sheet": "sf-04-stoffeigenschaften",
+  "answer": "V2 Tabelle",
+  "verdict": "wrong-place",
+  "reason": "Zelle Zucker enthält Kopfzeilentext 'Anziehung: ja/nein?'; 3-Spalten-Ankreuztabelle (löslich/schwer/unlöslich) nicht erfasst"
+ },
+ {
+  "sheet": "sf-04-stoffeigenschaften",
+  "answer": "V3 Tabelle",
+  "verdict": "wrong-place",
+  "reason": "Werte verrutscht (Holz=ja, Eisendraht=nein, Bleistiftmine=nein statt nein/ja/ja/nein/ja), da Reihenfolge der Antwortliste nicht den Zeilenbeschriftungen zugeordnet wird"
+ },
+ {
+  "sheet": "sf-05-schmelzpunkte",
+  "answer": "Aufgabe 1 (Boxen)",
+  "verdict": "on-print",
+  "reason": "Beschriftungsboxen im Bild nicht erkannt; Antwort als Zeile über gedruckten Satz von Aufgabe 2"
+ },
+ {
+  "sheet": "sf-05-schmelzpunkte",
+  "answer": "Aufgabe 2 (Lückentext)",
+  "verdict": "overflow",
+  "reason": "nur 1. Lücke 'Schmelz' korrekt; ganzer Satz 'Schmelztemperatur der Erstarrungstemperatur' in die 2. Lücke gequetscht, Folge-Lücken leer; Ergänzungssätze statt Einzelwörter nicht aufgeteilt"
+ },
+ {
+  "sheet": "sf-05-schmelzpunkte",
+  "answer": "Aufgabe 3 (Lückentext)",
+  "verdict": "overflow",
+  "reason": "1. Lücke 'flüssigen' ok, restlicher Volltext zweimal über die gedruckten Zeilen darunter (on-print); weitere 7 Lücken leer"
+ },
+ {
+  "sheet": "sf-05-schmelzpunkte",
+  "answer": "Merke",
+  "verdict": "missing",
+  "reason": "'Schmelz' in 1. Lücke ok, 2. Lücke ('Siede') fehlt"
+ },
+ {
+  "sheet": "sf-06-lernstationen",
+  "answer": "V1",
+  "verdict": "merged",
+  "reason": "V1..V7 sind keine Aufgabennummern, '•'-Liste ohne 1./2.: alles unter Aufgabe 1 (='1. Beobachtung' bei V7), ein Block von 17 Zeilen läuft über Arbeitsaufträge und unten aus der Seite; Beobachtungs-Linien V1/V5/V6 und Tabelle V4 leer"
+ },
+ {
+  "sheet": "sf-06-lernstationen",
+  "answer": "V5",
+  "verdict": "merged",
+  "reason": "V1..V7 sind keine Aufgabennummern, '•'-Liste ohne 1./2.: alles unter Aufgabe 1 (='1. Beobachtung' bei V7), ein Block von 17 Zeilen läuft über Arbeitsaufträge und unten aus der Seite; Beobachtungs-Linien V1/V5/V6 und Tabelle V4 leer"
+ },
+ {
+  "sheet": "sf-06-lernstationen",
+  "answer": "V6",
+  "verdict": "merged",
+  "reason": "V1..V7 sind keine Aufgabennummern, '•'-Liste ohne 1./2.: alles unter Aufgabe 1 (='1. Beobachtung' bei V7), ein Block von 17 Zeilen läuft über Arbeitsaufträge und unten aus der Seite; Beobachtungs-Linien V1/V5/V6 und Tabelle V4 leer"
+ },
+ {
+  "sheet": "sf-06-lernstationen",
+  "answer": "V7-1",
+  "verdict": "merged",
+  "reason": "V1..V7 sind keine Aufgabennummern, '•'-Liste ohne 1./2.: alles unter Aufgabe 1 (='1. Beobachtung' bei V7), ein Block von 17 Zeilen läuft über Arbeitsaufträge und unten aus der Seite; Beobachtungs-Linien V1/V5/V6 und Tabelle V4 leer"
+ },
+ {
+  "sheet": "sf-06-lernstationen",
+  "answer": "V7-2",
+  "verdict": "merged",
+  "reason": "V1..V7 sind keine Aufgabennummern, '•'-Liste ohne 1./2.: alles unter Aufgabe 1 (='1. Beobachtung' bei V7), ein Block von 17 Zeilen läuft über Arbeitsaufträge und unten aus der Seite; Beobachtungs-Linien V1/V5/V6 und Tabelle V4 leer"
+ },
+ {
+  "sheet": "sf-06-lernstationen",
+  "answer": "V7-3",
+  "verdict": "merged",
+  "reason": "V1..V7 sind keine Aufgabennummern, '•'-Liste ohne 1./2.: alles unter Aufgabe 1 (='1. Beobachtung' bei V7), ein Block von 17 Zeilen läuft über Arbeitsaufträge und unten aus der Seite; Beobachtungs-Linien V1/V5/V6 und Tabelle V4 leer"
+ },
+ {
+  "sheet": "sf-06-lernstationen",
+  "answer": "Tabelle V4",
+  "verdict": "merged",
+  "reason": "V1..V7 sind keine Aufgabennummern, '•'-Liste ohne 1./2.: alles unter Aufgabe 1 (='1. Beobachtung' bei V7), ein Block von 17 Zeilen läuft über Arbeitsaufträge und unten aus der Seite; Beobachtungs-Linien V1/V5/V6 und Tabelle V4 leer"
+ },
+ {
+  "sheet": "sf-06-lernstationen",
+  "answer": "Arbeitsauftrag 2",
+  "verdict": "merged",
+  "reason": "V1..V7 sind keine Aufgabennummern, '•'-Liste ohne 1./2.: alles unter Aufgabe 1 (='1. Beobachtung' bei V7), ein Block von 17 Zeilen läuft über Arbeitsaufträge und unten aus der Seite; Beobachtungs-Linien V1/V5/V6 und Tabelle V4 leer"
+ },
+ {
+  "sheet": "sf-06-lernstationen",
+  "answer": "Arbeitsauftrag 3",
+  "verdict": "merged",
+  "reason": "V1..V7 sind keine Aufgabennummern, '•'-Liste ohne 1./2.: alles unter Aufgabe 1 (='1. Beobachtung' bei V7), ein Block von 17 Zeilen läuft über Arbeitsaufträge und unten aus der Seite; Beobachtungs-Linien V1/V5/V6 und Tabelle V4 leer"
+ },
+ {
+  "sheet": "sf-07-stromkreis",
+  "answer": "Lückentext Seite1 (8 Lücken)",
+  "verdict": "missing",
+  "reason": "Seite ohne gedruckte Aufgabennummer, meine Antwort ohne '1.' beginnt mit Text vor erster Nummer -> komplett verworfen, Auslassungspunkte-Lücken (……) nie gefüllt"
+ },
+ {
+  "sheet": "sf-07-stromkreis",
+  "answer": "Tabelle Wasserkreislauf/Stromkreis (5x2 Zellen)",
+  "verdict": "missing",
+  "reason": "wie oben: keine Nummer -> nicht platziert"
+ },
+ {
+  "sheet": "sf-07-stromkreis",
+  "answer": "4. Tabelle Spannung/Stromstärke",
+  "verdict": "ok",
+  "reason": "Zellen mit ....... Punktzeilen sauber getroffen, Zeilenzuordnung korrekt"
+ },
+ {
+  "sheet": "sf-08-klimadaten",
+  "answer": "1 kältester Monat",
+  "verdict": "merged",
+  "reason": "Bullet-Liste in einer Gap-Zeile zusammengezogen, überlaufend am rechten Rand (3 Fragen mit Punktzeilen rechts als 3 Lücken erkannt, aber Antwort nicht aufgeteilt)"
+ },
+ {
+  "sheet": "sf-08-klimadaten",
+  "answer": "1 niederschlagsärmster Monat",
+  "verdict": "merged",
+  "reason": "steht in derselben Zeile wie 'kältester'"
+ },
+ {
+  "sheet": "sf-08-klimadaten",
+  "answer": "1 Zahl 9",
+  "verdict": "wrong-place",
+  "reason": "Zeile enthält 'im Juli fallen 160 mm Niederschlag' (Rest von Sommerwetter) statt '9 °C'"
+ },
+ {
+  "sheet": "sf-08-klimadaten",
+  "answer": "1 Sommerwetter",
+  "verdict": "wrong-place",
+  "reason": "freie Punktzeilen unter 'Beschreibe...' bleiben leer, Text landet in den Fragezeilen rechts"
+ },
+ {
+  "sheet": "sf-08-klimadaten",
+  "answer": "2 Tabelle Klimadaten (12 Zeilen)",
+  "verdict": "ok",
+  "reason": "alle 12 Zeilen korrekt in rechte Spalte geschrieben (Key:Wert-Format)"
+ },
+ {
+  "sheet": "sf-08-klimadaten",
+  "answer": "3 Kopf Diagramm (Ort/Höhe/Lage)",
+  "verdict": "ok",
+  "reason": "in den Punktzeilen, aber Label wird wiederholt ('Klimadiagramm von: Luzern', 'Höhe ü. NN: 498 m') weil Antwort Label enthält"
+ },
+ {
+  "sheet": "sf-08-klimadaten",
+  "answer": "3 Jahresmittel/Niederschlag",
+  "verdict": "overflow",
+  "reason": "Zeile '9 °C ... 1159 mm' links in die gedruckten Wörter 'Jahresmitteltemperatur' gequetscht (on-print)"
+ },
+ {
+  "sheet": "sf-09-goldene-regel",
+  "answer": "1",
+  "verdict": "ok",
+  "reason": ""
+ },
+ {
+  "sheet": "sf-09-goldene-regel",
+  "answer": "2 Lückentext",
+  "verdict": "wrong-place",
+  "reason": "Volltext statt Wortliste: nur 3 von 7 Lücken korrekt (anwenden, überlegt, selbst), 'überlegt und rational' doppelt hinter der Zeile, tun/ärgern/Menschen/bestraft fehlen"
+ },
+ {
+  "sheet": "sf-09-goldene-regel",
+  "answer": "3a",
+  "verdict": "ok",
+  "reason": "Lead-in wird wiederholt, Zeile getroffen"
+ },
+ {
+  "sheet": "sf-09-goldene-regel",
+  "answer": "3b",
+  "verdict": "ok",
+  "reason": "Lead-in wird wiederholt"
+ },
+ {
+  "sheet": "sf-09-goldene-regel",
+  "answer": "4",
+  "verdict": "ok",
+  "reason": ""
+ },
+ {
+  "sheet": "sf-09-goldene-regel",
+  "answer": "5",
+  "verdict": "ok",
+  "reason": ""
+ },
+ {
+  "sheet": "sf-09-goldene-regel",
+  "answer": "6",
+  "verdict": "ok",
+  "reason": ""
+ },
+ {
+  "sheet": "sf-10-wald-baum-pilz",
+  "answer": "5 Baum beschriften (6 Wörter)",
+  "verdict": "merged",
+  "reason": "Kreise '5'/'13' nicht als Aufgaben erkannt (Aufgaben 0); alle 6 Wörter als eine kleine Zeile oben, Beschriftungsboxen am Bild leer"
+ },
+ {
+  "sheet": "sf-10-wald-baum-pilz",
+  "answer": "13 Pilz beschriften (6 Wörter)",
+  "verdict": "wrong-place",
+  "reason": "Antwort auf die BAUM-Seite (Feld 2 auf Krone) statt Pilz-Seite; Pilz-Seite leer"
+ },
+ {
+  "sheet": "sf-11-kloster-luecken",
+  "answer": "8 Missionierung",
+  "verdict": "overflow",
+  "reason": "Feld 1 Zeichen breit -> Text läuft senkrecht Buchstabe für Buchstabe durch Aufgabe 8/9 (50 Zeilen), nicht auf den gedruckten Linien"
+ },
+ {
+  "sheet": "sf-11-kloster-luecken",
+  "answer": "9 Lückentext (9 Lücken)",
+  "verdict": "wrong-place",
+  "reason": "Lücken (Tab-Leerstellen, 7 gefunden) der Aufgabe 7 zugeordnet statt 9; 9 bekommt 2 Lücken; alle 9 Wörter als eine Zeile unten über gedrucktem Text"
+ },
+ {
+  "sheet": "sf-12-pest-fragen",
+  "answer": "2a",
+  "verdict": "overflow",
+  "reason": "Fragen a)-c) mit langer Zeile rechts: Antwort in ~3cm schmalem Feld links, Text senkrecht gestapelt, liegt über a)/b)/c), 3 läuft unten aus der Seite (99 Zeilen)"
+ },
+ {
+  "sheet": "sf-12-pest-fragen",
+  "answer": "2b",
+  "verdict": "overflow",
+  "reason": "Fragen a)-c) mit langer Zeile rechts: Antwort in ~3cm schmalem Feld links, Text senkrecht gestapelt, liegt über a)/b)/c), 3 läuft unten aus der Seite (99 Zeilen)"
+ },
+ {
+  "sheet": "sf-12-pest-fragen",
+  "answer": "2c",
+  "verdict": "overflow",
+  "reason": "Fragen a)-c) mit langer Zeile rechts: Antwort in ~3cm schmalem Feld links, Text senkrecht gestapelt, liegt über a)/b)/c), 3 läuft unten aus der Seite (99 Zeilen)"
+ },
+ {
+  "sheet": "sf-12-pest-fragen",
+  "answer": "3",
+  "verdict": "overflow",
+  "reason": "Fragen a)-c) mit langer Zeile rechts: Antwort in ~3cm schmalem Feld links, Text senkrecht gestapelt, liegt über a)/b)/c), 3 läuft unten aus der Seite (99 Zeilen)"
+ },
+ {
+  "sheet": "sf-13-lehnswesen-kreuzwort",
+  "answer": "2a",
+  "verdict": "overflow",
+  "reason": "Kreuzworträtsel: 'Kreuzworträtsel:' über das Gitter geschrieben, a)-j) als Block unten am Seitenrand/über Fusszeile aus der Seite (Buchstabenkästchen nicht erkannt)"
+ },
+ {
+  "sheet": "sf-13-lehnswesen-kreuzwort",
+  "answer": "2b",
+  "verdict": "overflow",
+  "reason": "Kreuzworträtsel: 'Kreuzworträtsel:' über das Gitter geschrieben, a)-j) als Block unten am Seitenrand/über Fusszeile aus der Seite (Buchstabenkästchen nicht erkannt)"
+ },
+ {
+  "sheet": "sf-13-lehnswesen-kreuzwort",
+  "answer": "2c",
+  "verdict": "overflow",
+  "reason": "Kreuzworträtsel: 'Kreuzworträtsel:' über das Gitter geschrieben, a)-j) als Block unten am Seitenrand/über Fusszeile aus der Seite (Buchstabenkästchen nicht erkannt)"
+ },
+ {
+  "sheet": "sf-13-lehnswesen-kreuzwort",
+  "answer": "2d",
+  "verdict": "overflow",
+  "reason": "Kreuzworträtsel: 'Kreuzworträtsel:' über das Gitter geschrieben, a)-j) als Block unten am Seitenrand/über Fusszeile aus der Seite (Buchstabenkästchen nicht erkannt)"
+ },
+ {
+  "sheet": "sf-13-lehnswesen-kreuzwort",
+  "answer": "2e",
+  "verdict": "overflow",
+  "reason": "Kreuzworträtsel: 'Kreuzworträtsel:' über das Gitter geschrieben, a)-j) als Block unten am Seitenrand/über Fusszeile aus der Seite (Buchstabenkästchen nicht erkannt)"
+ },
+ {
+  "sheet": "sf-13-lehnswesen-kreuzwort",
+  "answer": "2f",
+  "verdict": "overflow",
+  "reason": "Kreuzworträtsel: 'Kreuzworträtsel:' über das Gitter geschrieben, a)-j) als Block unten am Seitenrand/über Fusszeile aus der Seite (Buchstabenkästchen nicht erkannt)"
+ },
+ {
+  "sheet": "sf-13-lehnswesen-kreuzwort",
+  "answer": "2g",
+  "verdict": "overflow",
+  "reason": "Kreuzworträtsel: 'Kreuzworträtsel:' über das Gitter geschrieben, a)-j) als Block unten am Seitenrand/über Fusszeile aus der Seite (Buchstabenkästchen nicht erkannt)"
+ },
+ {
+  "sheet": "sf-13-lehnswesen-kreuzwort",
+  "answer": "2h",
+  "verdict": "overflow",
+  "reason": "Kreuzworträtsel: 'Kreuzworträtsel:' über das Gitter geschrieben, a)-j) als Block unten am Seitenrand/über Fusszeile aus der Seite (Buchstabenkästchen nicht erkannt)"
+ },
+ {
+  "sheet": "sf-13-lehnswesen-kreuzwort",
+  "answer": "2i",
+  "verdict": "overflow",
+  "reason": "Kreuzworträtsel: 'Kreuzworträtsel:' über das Gitter geschrieben, a)-j) als Block unten am Seitenrand/über Fusszeile aus der Seite (Buchstabenkästchen nicht erkannt)"
+ },
+ {
+  "sheet": "sf-13-lehnswesen-kreuzwort",
+  "answer": "2j",
+  "verdict": "overflow",
+  "reason": "Kreuzworträtsel: 'Kreuzworträtsel:' über das Gitter geschrieben, a)-j) als Block unten am Seitenrand/über Fusszeile aus der Seite (Buchstabenkästchen nicht erkannt)"
+ },
+ {
+  "sheet": "sf-14-donator-akzeptor",
+  "answer": "2",
+  "verdict": "on-print",
+  "reason": "kein Antwortplatz auf dem Blatt: Antwort liegt direkt auf dem gedruckten Aufgabentext 2-6 (Überdeckung 22-43%)"
+ },
+ {
+  "sheet": "sf-14-donator-akzeptor",
+  "answer": "3",
+  "verdict": "on-print",
+  "reason": "kein Antwortplatz auf dem Blatt: Antwort liegt direkt auf dem gedruckten Aufgabentext 2-6 (Überdeckung 22-43%)"
+ },
+ {
+  "sheet": "sf-14-donator-akzeptor",
+  "answer": "4",
+  "verdict": "on-print",
+  "reason": "kein Antwortplatz auf dem Blatt: Antwort liegt direkt auf dem gedruckten Aufgabentext 2-6 (Überdeckung 22-43%)"
+ },
+ {
+  "sheet": "sf-14-donator-akzeptor",
+  "answer": "5",
+  "verdict": "on-print",
+  "reason": "kein Antwortplatz auf dem Blatt: Antwort liegt direkt auf dem gedruckten Aufgabentext 2-6 (Überdeckung 22-43%)"
+ },
+ {
+  "sheet": "sf-14-donator-akzeptor",
+  "answer": "6",
+  "verdict": "ok",
+  "reason": "freier Platz unter dem Text unterhalb der letzten Aufgabe"
+ }
+]

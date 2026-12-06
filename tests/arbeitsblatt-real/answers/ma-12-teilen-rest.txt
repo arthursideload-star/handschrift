@@ -1,0 +1,23 @@
+Hier sind die Aufgaben mit Rest gelöst:
+
+• 7 : 4 = 1 Rest 3
+• 8 : 6 = 1 Rest 2
+• 9 : 8 = 1 Rest 1
+• 13 : 10 = 1 Rest 3
+• 19 : 4 = 4 Rest 3
+• 16 : 7 = 2 Rest 2
+• 15 : 2 = 7 Rest 1
+• 13 : 3 = 4 Rest 1
+• 47 : 5 = 9 Rest 2
+• 37 : 9 = 4 Rest 1
+
+• 13 : 5 = 2 Rest 3
+• 34 : 4 = 8 Rest 2
+• 25 : 3 = 8 Rest 1
+• 31 : 5 = 6 Rest 1
+• 29 : 4 = 7 Rest 1
+• 58 : 8 = 7 Rest 2
+• 45 : 6 = 7 Rest 3
+• 37 : 7 = 5 Rest 2
+• 29 : 9 = 3 Rest 2
+• 23 : 3 = 7 Rest 2

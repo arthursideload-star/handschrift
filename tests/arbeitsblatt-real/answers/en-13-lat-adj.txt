@@ -1,0 +1,12 @@
+**Übersetze ins Lateinische und bilde dann den Plural:**
+
+1. der freie Seemann: nauta liber – Plural: nautae liberi
+2. die gute Großmutter: avia bona – Plural: aviae bonae
+3. die neue Stadt: urbs nova – Plural: urbes novae
+
+**Vorsicht, Formenschlange!**
+
+| | Gen. Pl. f. | Dat. Sg. m. | Akk. Pl. n. |
+|---|---|---|---|
+| miser | miserarum | misero | misera |
+| pulcher | pulchrarum | pulchro | pulchra |

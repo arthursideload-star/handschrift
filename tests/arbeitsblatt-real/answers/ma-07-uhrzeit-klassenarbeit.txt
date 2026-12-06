@@ -1,0 +1,19 @@
+Aufgabe 3:
+- 8.44 Uhr + 42 min = 9.26 Uhr; dazwischen: + 16 min bis 9 Uhr, dann + 26 min
+- 14.35 Uhr + 54 min = 15.29 Uhr; dazwischen: + 25 min bis 15 Uhr, dann + 29 min
+- 17.38 Uhr + 51 min = 18.29 Uhr; dazwischen: + 22 min bis 18 Uhr, dann + 29 min
+
+Aufgabe 4 (Fahrplan):
+| Abfahrt | 6.45 Uhr | 7.15 Uhr | 9.28 Uhr |
+| Ankunft | 7.15 Uhr | 8.37 Uhr | 11.16 Uhr |
+| Fahrtzeit | 30 min | 1 h 22 min | 1 h 48 min |
+
+Aufgabe 5:
+| Abfahrt | 6.33 Uhr | 7.31 Uhr | 10.45 Uhr |
+| Fahrtzeit | 25 min | 45 min | 57 min |
+| Ankunft | 6.58 Uhr | 8.16 Uhr | 11.42 Uhr |
+
+Aufgabe 6:
+| Abfahrt | 8.20 Uhr | 9.55 Uhr | 10.46 Uhr | 12.36 Uhr |
+| Fahrtzeit | 25 min | 40 min | 55 min | 37 min |
+| Ankunft | 8.45 Uhr | 10.35 Uhr | 11.41 Uhr | 13.13 Uhr |

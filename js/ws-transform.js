@@ -94,3 +94,64 @@ export function pickAt(items, p, pad = 3) {
   }
   return best;
 }
+
+// ---------------------------------------------------------------- Textfeld-Modus (Umbruch)
+// Für Antworten, die als Text in einem Rahmen stehen: ein Rahmen { x, y (Oberkante), w, k } in mm.
+// Seitenpunkte ändern nur die Breite (der Text bricht neu um, Schriftgröße bleibt), Eckpunkte skalieren
+// Schrift und Breite zusammen, Ziehen im Rahmen verschiebt – wie bei einem Textfeld in GoodNotes.
+export const TEXT_HANDLES = HANDLES.filter((h) => h.hx !== 0); // keine Griffe oben/unten: die Höhe ergibt sich aus dem Text
+export const K_MIN = 0.35, K_MAX = 3.5;
+const clampK = (k) => Math.min(K_MAX, Math.max(K_MIN, k));
+
+/** Sichtbarer Rahmen eines Textfelds; `bottom` = unterste Strichkante des gesetzten Textes. */
+export const textFrame = (ov, bottom) => ({ x0: ov.x, x1: ov.x + ov.w, y0: ov.y, y1: Math.max(ov.y + 2, bottom) });
+
+export function hitTextHandle(frame, p, rad) {
+  let best = null, bd = rad * rad;
+  for (const h of TEXT_HANDLES) {
+    const q = handlePos(frame, h);
+    const d = (q.x - p.x) ** 2 + (q.y - p.y) ** 2;
+    if (d <= bd) { best = h; bd = d; }
+  }
+  return best;
+}
+
+/** Neuer Rahmen beim Ziehen von Griff h auf p. frame0/ov0 = Zustand beim Anfassen, capMm = Zeilenhöhe-Maß für die Mindestbreite. */
+export function resizeText(ov0, frame0, h, p, capMm = 4) {
+  const minW = Math.max(6, capMm * 2.2);
+  const w0 = ov0.w, hh0 = frame0.y1 - frame0.y0;
+  if (h.hy === 0) {
+    // Seite: nur Breite; gegenüberliegende Kante bleibt
+    const w = Math.max(minW, h.hx > 0 ? p.x - ov0.x : ov0.x + w0 - p.x);
+    return { ...ov0, w, x: h.hx > 0 ? ov0.x : ov0.x + w0 - w };
+  }
+  // Ecke: Schrift und Breite gemeinsam
+  const wn = h.hx > 0 ? p.x - ov0.x : ov0.x + w0 - p.x;
+  const hn = h.hy > 0 ? p.y - ov0.y : frame0.y1 - p.y;
+  const fx = wn / w0, fy = hn / Math.max(1, hh0);
+  const f = Math.abs(fx - 1) >= Math.abs(fy - 1) ? fx : fy;
+  const k = clampK(ov0.k * f), fe = k / ov0.k;
+  const w = w0 * fe;
+  return { ...ov0, k, w, x: h.hx > 0 ? ov0.x : ov0.x + w0 - w, y: h.hy > 0 ? ov0.y : frame0.y1 - hh0 * fe };
+}
+
+/** Knopf-/Tastaturschritte. */
+export function textOp(ov, op) {
+  if (op.scale) {
+    const k = clampK(ov.k * op.scale), f = k / ov.k;
+    return { ...ov, k, w: ov.w * f };
+  }
+  if (op.width) return { ...ov, w: Math.max(6, ov.w * op.width) };
+  if (op.move) return { ...ov, x: ov.x + op.move[0], y: ov.y + op.move[1] };
+  return ov;
+}
+
+/** Y-Verschiebung, damit die erste Grundlinie auf einer gedruckten Linie landet (sonst 0). */
+export function snapBaseline(baseline, lines, tol = 1.4) {
+  let best = 0, bd = tol;
+  for (const y of lines) {
+    const d = Math.abs(y - baseline);
+    if (d <= bd) { bd = d; best = y - baseline; }
+  }
+  return best;
+}

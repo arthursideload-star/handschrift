@@ -1,0 +1,32 @@
+Gerne! Hier sind die Lösungen zu Arbeitsblatt 1:
+
+**1 Berechne.**
+a) W = 48 g (320 g · 0,15)
+b) p % = 5 % (30 : 600)
+c) W = 144 € (2400 € · 0,06)
+d) G = 300 € (24 € : 0,08)
+
+**2 Überschlag**
+a) ungefähr richtig
+b) genau richtig
+c) völlig falsch (20 % von 80 kg sind 16 kg)
+d) völlig falsch (75 % von 400 m² sind 300 m²)
+e) ungefähr richtig
+f) ungefähr richtig
+g) genau richtig
+
+**3**
+a) Gegeben: G = 242 Mio. t; p % = 21 %
+   Gesucht: W
+   Rechnung: 242 · 0,21 = 50,82
+   Antwort: In Deutschland fielen etwa 50,82 Millionen Tonnen Abfall an.
+
+b) Gegeben: W = 206,830 kg; p % = 43 %
+   Gesucht: G
+   Rechnung: 206,830 : 0,43 = 481
+   Antwort: Jeder EU-Bürger erzeugte 481 kg Abfall.
+
+c) Gegeben: G = 527 kg; neuer Wert = 481 kg
+   Gesucht: p %
+   Rechnung: (527 − 481) : 527 ≈ 0,087
+   Antwort: Das Müllaufkommen ging um etwa 8,7 % zurück.

@@ -1,0 +1,24 @@
+Hier sind die Lösungen zu den Versuchen zu Aromastoffen:
+
+**Versuch 1 – Auswertung**
+
+| Säure/Alkohol | Beobachtungen | Geruch |
+|---|---|---|
+| Ameisensäure/Ethanol | farblose Tröpfchen auf dem Wasser | rumartig |
+| Essigsäure/1-Butanol | ölige Tröpfchen schwimmen oben | nach Birne |
+| Essigsäure/1-Pentanol | ölige Schicht auf dem Wasser | nach Banane |
+| Buttersäure/Ethanol | klare ölige Phase | nach Ananas |
+| Salicylsäure/Methanol | farblose Tröpfchen | nach Wintergrün (Pfefferminz) |
+| Benzoesäure/Ethanol | trübe Flüssigkeit | fruchtig, süßlich |
+
+**Versuch 2**
+
+a) Beobachtung: Auf dem Wasser schwimmt eine farblose, ölige Schicht (der Ester). Sie riecht fruchtig, nach Nagellackentferner.
+
+b) Beobachtung: Es haben sich zwei Phasen gebildet: oben die Esterphase, unten die wässrige Phase mit deutlicher Phasengrenze.
+
+**Auswertung**
+
+1. Die Hydroxy-Gruppe des Alkohols und die Carboxy-Gruppe der Säure sind vermutlich nicht mehr vorhanden, deshalb ist der Ester schlecht wasserlöslich. Der Geruch erinnert an Früchte.
+2. Die Schwefelsäure liegt in der wässrigen Phase vor (gelöst).
+3. Die Rückflussapparatur kondensiert die verdampfenden Stoffe wieder, so kann man lange sieden, ohne dass Stoff verloren geht.

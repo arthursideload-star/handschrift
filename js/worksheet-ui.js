@@ -2,13 +2,13 @@
 // eigenen Handschrift unter die passenden Aufgaben gesetzt. Vorschau mit Antwort-Korrektur (antippen,
 // verschieben, größer/kleiner, enger/breiter wie ein Textfeld in GoodNotes), Export als
 // Bild, PDF und radierbare GoodNotes-Datei (das Blatt ist dann der Hintergrund).
-import { analyzeSheet, fillSheet, PT_MM } from './worksheet.js';
+import { analyzeSheet, fillSheet, layoutBox, initialBox, isTextBlock, PT_MM } from './worksheet.js';
 import { loadWorksheet } from './pdfimport.js';
 import { drawStrokes } from './render.js';
 import { buildPdf, pageContent } from './pdf.js';
 import { buildGoodnotes } from './goodnotes.js';
 import { deliverFiles, toast } from './util.js';
-import { applyTransform, boxOf, fromBox, resizeBox, hitHandle, handlePos, HANDLES, scaleAbout, nudge, pickAt, norm } from './ws-transform.js';
+import { applyTransform, boxOf, fromBox, resizeBox, hitHandle, handlePos, HANDLES, scaleAbout, nudge, pickAt, norm, TEXT_HANDLES, textFrame, hitTextHandle, resizeText, textOp, snapBaseline } from './ws-transform.js';
 
 const TEXT_KEY = 'handschrift.ws.text';
 const $ = (id) => document.getElementById(id);
@@ -20,7 +20,9 @@ const ws = {
   anchors: [], // über alle Seiten
   regions: [], // pro Seite: [{...region}]
   layouts: new Map(), // id → { page, ...layoutAnswer }
-  xf: new Map(), // id → { dx, dy, sx, sy } (mm), vom Nutzer korrigiert
+  xf: new Map(), // id → { dx, dy, sx, sy } (mm): Verschieben/Strecken für Antworten aus mehreren Teilen (Lücken, Tabelle)
+  box: new Map(), // id → { x, y, w, k } (mm): Textfeld-Rahmen für Antworten aus einem Textblock (bricht beim Ziehen um)
+  pageOpts: null,
   sel: null, // id der gerade angetippten Antwort
   cssW: 600, // Anzeigebreite der Seiten in CSS-Pixeln
   notes: [],
@@ -75,9 +77,12 @@ export function initWorksheet(api) {
   };
   $('ws-reset-pos').onclick = () => {
     ws.xf.clear();
+    ws.box.clear();
+    layoutAll();
     draw();
   };
   initSelectionBar();
+  initOverlay();
   $('ws-export-png').onclick = () => run(exportPng);
   $('ws-export-pdf').onclick = () => run(exportPdf);
   $('ws-export-gn').onclick = () => run(exportGoodnotes);
@@ -105,6 +110,7 @@ async function openFile(file) {
     });
     ws.sheet = sheet;
     ws.xf.clear();
+    ws.box.clear();
     ws.sel = null;
     ws.analysis = analyzeSheet(sheet);
     ws.anchors = ws.analysis.anchors;
@@ -144,6 +150,13 @@ export function layoutAll() {
   ws.layouts = res.layouts;
   ws.notes = res.notes;
   ws.regions = res.regions;
+  ws.pageOpts = res.pageOpts;
+  for (const l of ws.layouts.values()) l.cap0 = l.cap;
+  for (const [id, ov] of [...ws.box]) {
+    const l = ws.layouts.get(id);
+    if (l && isText(l)) reflow(id, ov);
+    else ws.box.delete(id);
+  }
   if (ws.sel && !ws.layouts.get(ws.sel)?.bb) {
     ws.sel = null;
     syncSelection();
@@ -153,8 +166,46 @@ export function layoutAll() {
 
 // ------------------------------------------------------------------ Zeichnen
 const xfOf = (id) => norm(ws.xf.get(id));
-const boxFor = (lay) => (lay?.bb ? boxOf(lay.bb, xfOf(lay.id)) : null);
-const strokesOf = (lay) => (lay.bb ? applyTransform(lay.strokes, lay.bb, xfOf(lay.id)) : lay.strokes);
+const isText = (lay) => isTextBlock(lay);
+/** Rahmen der Antwort: bei Textblöcken das Textfeld (Breite wählbar), sonst der gestreckte Strich-Rahmen. */
+const boxFor = (lay) => {
+  if (!lay?.bb) return null;
+  if (isText(lay)) return textFrame(ws.box.get(lay.id) || initialBox(lay), lay.bb.y1 + 0.8);
+  return boxOf(lay.bb, xfOf(lay.id));
+};
+const strokesOf = (lay) => (!lay.bb || isText(lay) ? lay.strokes : applyTransform(lay.strokes, lay.bb, xfOf(lay.id)));
+const handlesOf = (lay) => (isText(lay) ? TEXT_HANDLES : HANDLES);
+const PAD = 1.2; // Abstand des Auswahlrahmens um den Text (mm)
+const MIN_FRAME_H = 8; // mm: flache Antworten bekommen einen höheren Rahmen, damit Griffe und „Verschieben“ sich nicht überlagern
+/** Rahmen, wie er gezeichnet und getroffen wird: mit Rand und Mindesthöhe. */
+function selFrame(lay) {
+  const b = boxFor(lay);
+  if (!b) return null;
+  let { x0, y0, x1, y1 } = { x0: b.x0 - PAD, y0: b.y0 - PAD, x1: b.x1 + PAD, y1: b.y1 + PAD };
+  // mindestens 42 CSS-px hoch: oben/unten liegende Griffe (Trefferradius 13 px) lassen die Mitte zum Verschieben frei
+  const lack = Math.max(MIN_FRAME_H, 42 * mmPerCss(lay.page)) - (y1 - y0);
+  if (lack > 0) (y0 -= lack / 2), (y1 += lack / 2);
+  return { x0, y0, x1, y1 };
+}
+/** Neu setzen einer Textfeld-Antwort in ihren Rahmen. */
+function reflow(id, ov) {
+  const base = ws.layouts.get(id);
+  if (!base || !ws.pageOpts) return null;
+  const lay = layoutBox(base, ov, ws.pageOpts(base.page));
+  ws.layouts.set(id, lay);
+  ws.box.set(id, ov);
+  return lay;
+}
+/** Grundlinien der gedruckten Linien einer Seite (mm), auf die das Textfeld einrasten kann. */
+function pageBaselines(pi) {
+  const ys = [];
+  for (const r of ws.regions[pi] || []) {
+    for (const sl of r.slots || []) ys.push(sl.y);
+    for (const y of r.baselines || []) ys.push(y);
+    for (const b of r.blanks || []) ys.push(b.y);
+  }
+  return ys.map((y) => y / PT_MM - 0.45);
+}
 const mmPerCss = (pi) => (ws.sheet.pages[pi].wPt / PT_MM) / (ws.cssW || 600);
 
 function drawPage(canvas, pi, pxPerMm, { overlay = true, withBg = true } = {}) {
@@ -189,10 +240,9 @@ function drawPage(canvas, pi, pxPerMm, { overlay = true, withBg = true } = {}) {
 
 // Auswahlrahmen mit acht Griffen (Ecken: größer/kleiner, Seitenmitten: enger/breiter bzw. niedriger/höher)
 function drawSelection(ctx, lay, pxPerMm, k) {
-  const b = boxFor(lay);
+  const b = selFrame(lay);
   if (!b) return;
-  const pad = 1.2;
-  const x = (b.x0 - pad) * pxPerMm, y = (b.y0 - pad) * pxPerMm, w = (b.x1 - b.x0 + 2 * pad) * pxPerMm, h = (b.y1 - b.y0 + 2 * pad) * pxPerMm;
+  const x = b.x0 * pxPerMm, y = b.y0 * pxPerMm, w = (b.x1 - b.x0) * pxPerMm, h = (b.y1 - b.y0) * pxPerMm;
   const cssPx = pxPerMm * k; // Canvas-Pixel pro CSS-Pixel
   ctx.save();
   ctx.fillStyle = 'rgba(43,74,203,.06)';
@@ -201,12 +251,13 @@ function drawSelection(ctx, lay, pxPerMm, k) {
   ctx.lineWidth = 1.5 * cssPx;
   ctx.strokeRect(x, y, w, h);
   const r = 6 * cssPx;
-  for (const hd of HANDLES) {
-    const q = handlePos({ x0: b.x0 - pad, y0: b.y0 - pad, x1: b.x1 + pad, y1: b.y1 + pad }, hd);
+  for (const hd of handlesOf(lay)) {
+    const q = handlePos(b, hd);
     ctx.beginPath();
     if (hd.hx && hd.hy) ctx.arc(q.x * pxPerMm, q.y * pxPerMm, r, 0, Math.PI * 2);
-    else ctx.roundRect(q.x * pxPerMm - r * (hd.hx ? 0.6 : 1.1), q.y * pxPerMm - r * (hd.hy ? 0.6 : 1.1), r * (hd.hx ? 1.2 : 2.2), r * (hd.hy ? 1.2 : 2.2), r * 0.5);
-    ctx.fillStyle = '#fff';
+    else if (hd.hy === 0) ctx.roundRect(q.x * pxPerMm - r * 0.6, q.y * pxPerMm - r * 1.5, r * 1.2, r * 3, r * 0.5); // Seite: Breite
+    else ctx.roundRect(q.x * pxPerMm - r * 1.5, q.y * pxPerMm - r * 0.6, r * 3, r * 1.2, r * 0.5);
+    ctx.fillStyle = hd.hx && hd.hy ? '#fff' : 'rgba(43,74,203,.95)';
     ctx.fill();
     ctx.strokeStyle = 'rgba(43,74,203,.95)';
     ctx.lineWidth = 1.8 * cssPx;
@@ -259,7 +310,8 @@ function drawFields(ctx, pi, pxPerMm) {
 function draw() {
   const wrap = $('ws-pages');
   if (!ws.sheet) {
-    wrap.innerHTML = '';
+    wrap.querySelectorAll('canvas').forEach((c) => c.remove());
+    positionOverlay();
     return;
   }
   const width = Math.max(240, wrap.clientWidth - 2);
@@ -279,9 +331,11 @@ function draw() {
     c.style.width = `${width}px`;
   });
   canvases.slice(ws.sheet.pages.length).forEach((c) => c.remove());
+  positionOverlay();
 }
 
 const CURSORS = { nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: 'nesw-resize', n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize' };
+const OVERLAY_M = 14; // CSS-px: Rand der Ziehfläche um den Auswahlrahmen
 
 function select(id) {
   ws.sel = id;
@@ -291,56 +345,128 @@ function select(id) {
 
 function syncSelection() {
   const bar = $('ws-sel-bar');
-  if (bar) bar.hidden = !ws.sel;
-  $('ws-pages').classList.toggle('editing', !!ws.sel);
+  const lay = ws.sel && ws.layouts.get(ws.sel);
+  if (bar) bar.hidden = !lay;
+  const hint = $('ws-sel-hint');
+  if (hint && lay) {
+    hint.textContent = isText(lay)
+      ? 'Ziehen verschiebt · Punkte an der Seite: Breite (Text bricht um) · Eckpunkte: Schriftgröße'
+      : 'Ziehen verschiebt · Punkte ziehen: strecken oder stauchen';
+  }
+}
+
+// Gemeinsamer Zustand für Zeiger auf Blatt und Ziehfläche
+let drag = null; // { kind, id, h, start, grab, ov0, fr0, from, canvas, pid }
+let tap = null; // Finger: erst beim Loslassen auswählen, damit Scrollen/Zoomen nichts markiert
+const pageOf = (c) => +c.dataset.page;
+const mmAt = (e, c) => {
+  const r = c.getBoundingClientRect(), pg = ws.sheet.pages[pageOf(c)];
+  const k = (pg.wPt / PT_MM) / r.width;
+  return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k, k };
+};
+const handleAt = (lay, p, rad) => {
+  const fr = selFrame(lay);
+  return isText(lay) ? hitTextHandle(fr, p, rad) : hitHandle(fr, p, rad);
+};
+const insideSel = (lay, p) => {
+  const b = selFrame(lay);
+  return p.x >= b.x0 - 2 && p.x <= b.x1 + 2 && p.y >= b.y0 - 2 && p.y <= b.y1 + 2;
+};
+const canvasOf = (pi) => $('ws-pages').querySelectorAll('canvas')[pi];
+
+function startDrag(kind, lay, p, h, c, e) {
+  const fr0 = boxFor(lay);
+  // Abstand zwischen angefasstem Punkt und Griffposition: der Griff springt nicht
+  const grab = kind === 'resize' && h ? { x: handlePos(fr0, h).x - p.x, y: handlePos(fr0, h).y - p.y } : { x: 0, y: 0 };
+  drag = { kind, id: lay.id, h, start: p, grab, from: xfOf(lay.id), ov0: ws.box.get(lay.id) || (isText(lay) ? initialBox(lay) : null), fr0, canvas: c, pid: e.pointerId };
+}
+
+function moveDrag(e) {
+  const c = drag.canvas;
+  const p = mmAt(e, c);
+  const lay = ws.layouts.get(drag.id);
+  if (!lay) return;
+  const pp = { x: p.x + drag.grab.x, y: p.y + drag.grab.y };
+  if (drag.ov0) {
+    // Textfeld: verschieben / Breite / Schriftgröße, danach neu umbrechen
+    let ov;
+    if (drag.kind === 'move') {
+      ov = { ...drag.ov0, x: drag.ov0.x + p.x - drag.start.x, y: drag.ov0.y + p.y - drag.start.y };
+      if (lay.kind === 'lines' && !e.altKey) ov.y += snapBaseline(ov.y + lay.cap * 1.05, pageBaselines(lay.page));
+    } else {
+      ov = resizeText(drag.ov0, drag.fr0, drag.h, pp, lay.cap0 || lay.cap);
+    }
+    const nl = reflow(drag.id, ov);
+    if (nl && drag.kind === 'resize' && drag.h.hy < 0) {
+      // obere Ecke: die untere Kante bleibt stehen
+      reflow(drag.id, { ...ov, y: ov.y + (drag.fr0.y1 - (nl.bb.y1 + 0.8)) });
+    }
+  } else if (drag.kind === 'move') {
+    ws.xf.set(drag.id, { ...drag.from, dx: drag.from.dx + p.x - drag.start.x, dy: drag.from.dy + p.y - drag.start.y });
+  } else {
+    ws.xf.set(drag.id, fromBox(lay.bb, resizeBox(drag.fr0, drag.h, pp, { lockRatio: !e.shiftKey })));
+  }
+  draw();
+}
+
+/** Ziehfläche über der ausgewählten Antwort: nur hier ist touch-action „none“, der Rest des Blattes scrollt und zoomt weiter. */
+function positionOverlay() {
+  const ov = $('ws-sel-hit');
+  if (!ov) return;
+  const lay = ws.sel && ws.layouts.get(ws.sel);
+  const c = lay && lay.bb && canvasOf(lay.page);
+  if (!c) return void (ov.hidden = true);
+  const fr = selFrame(lay), k = mmPerCss(lay.page);
+  ov.hidden = false;
+  ov.dataset.page = String(lay.page);
+  ov.style.left = `${c.offsetLeft + fr.x0 / k - OVERLAY_M}px`;
+  ov.style.top = `${c.offsetTop + fr.y0 / k - OVERLAY_M}px`;
+  ov.style.width = `${(fr.x1 - fr.x0) / k + 2 * OVERLAY_M}px`;
+  ov.style.height = `${(fr.y1 - fr.y0) / k + 2 * OVERLAY_M}px`;
+}
+
+function initOverlay() {
+  const ov = $('ws-sel-hit');
+  if (!ov) return;
+  const canvas = () => canvasOf(+ov.dataset.page);
+  ov.addEventListener('pointerdown', (e) => {
+    const lay = ws.sel && ws.layouts.get(ws.sel);
+    const c = canvas();
+    if (!lay || !c || drag) return; // zweiter Finger: ignorieren
+    const p = mmAt(e, c);
+    const h = handleAt(lay, p, ((e.pointerType === 'mouse' ? 9 : 13)) * p.k);
+    startDrag(h ? 'resize' : 'move', lay, p, h, c, e);
+    ov.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  ov.addEventListener('pointermove', (e) => {
+    if (drag) return drag.pid === e.pointerId ? moveDrag(e) : undefined;
+    if (e.pointerType === 'touch') return;
+    const lay = ws.sel && ws.layouts.get(ws.sel), c = canvas();
+    if (!lay || !c) return;
+    const p = mmAt(e, c);
+    const h = handleAt(lay, p, 9 * p.k);
+    ov.style.cursor = h ? CURSORS[h.id] : 'move';
+  });
+  const end = (e) => {
+    if (drag && drag.pid === e.pointerId) drag = null;
+  };
+  ov.addEventListener('pointerup', end);
+  ov.addEventListener('pointercancel', end);
 }
 
 function attachDrag(c) {
-  let drag = null;
-  let tap = null; // Finger: erst beim Loslassen auswählen, damit Scrollen nicht ständig etwas markiert
-  const page = () => +c.dataset.page;
-  const mmAt = (e) => {
-    const r = c.getBoundingClientRect(), pg = ws.sheet.pages[page()];
-    const k = (pg.wPt / PT_MM) / r.width;
-    return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k, k };
-  };
   const items = (pi) => [...ws.layouts.values()].filter((l) => l.page === pi && l.bb).map((l) => ({ id: l.id, box: boxFor(l) }));
-  const selLay = () => {
-    const l = ws.sel && ws.layouts.get(ws.sel);
-    return l && l.page === page() && l.bb ? l : null;
-  };
-  const start = (kind, lay, p, h) => {
-    drag = { kind, id: lay.id, h, start: p, from: xfOf(lay.id), r0: boxFor(lay), moved: false };
-  };
 
   c.addEventListener('pointerdown', (e) => {
-    if (!ws.sheet) return;
-    const p = mmAt(e);
-    const pi = page();
+    if (!ws.sheet || drag) return;
+    const p = mmAt(e, c);
     const touch = e.pointerType === 'touch';
-    const sel = selLay();
-    // 1) Griffe / Inneres der ausgewählten Antwort
-    if (sel) {
-      const b = boxFor(sel);
-      const h = hitHandle({ x0: b.x0 - 1.2, y0: b.y0 - 1.2, x1: b.x1 + 1.2, y1: b.y1 + 1.2 }, p, (touch ? 13 : 9) * p.k);
-      if (h) {
-        start('resize', sel, p, h);
-        c.setPointerCapture(e.pointerId);
-        e.preventDefault();
-        return;
-      }
-      if (p.x >= b.x0 - 2 && p.x <= b.x1 + 2 && p.y >= b.y0 - 2 && p.y <= b.y1 + 2) {
-        start('move', sel, p);
-        c.setPointerCapture(e.pointerId);
-        e.preventDefault();
-        return;
-      }
-    }
-    // 2) andere Antwort antippen
-    const hit = pickAt(items(pi), p);
+    const hit = pickAt(items(pageOf(c)), p);
     if (!hit && !ws.moveMode && !ws.sel) return;
-    if (touch && !ws.moveMode && !ws.sel) {
-      tap = { id: hit ? hit.id : null, x: e.clientX, y: e.clientY };
+    // Finger: erst beim Loslassen auswählen/abwählen – so bleiben Scrollen und Zoomen möglich
+    if (touch && !ws.moveMode) {
+      tap = { id: hit ? hit.id : null, x: e.clientX, y: e.clientY, pid: e.pointerId };
       return;
     }
     if (!hit) {
@@ -348,45 +474,24 @@ function attachDrag(c) {
       return;
     }
     if (ws.sel !== hit.id) select(hit.id);
-    start('move', ws.layouts.get(hit.id), p);
+    startDrag('move', ws.layouts.get(hit.id), p, null, c, e);
     c.setPointerCapture(e.pointerId);
     e.preventDefault();
   });
 
   c.addEventListener('pointermove', (e) => {
     if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 8) tap = null;
-    if (!drag) {
-      if (e.pointerType === 'touch') return;
-      const sel = selLay();
-      if (!sel || !ws.sheet) return (c.style.cursor = '');
-      const p = mmAt(e), b = boxFor(sel);
-      const h = hitHandle({ x0: b.x0 - 1.2, y0: b.y0 - 1.2, x1: b.x1 + 1.2, y1: b.y1 + 1.2 }, p, 9 * p.k);
-      const inside = p.x >= b.x0 - 2 && p.x <= b.x1 + 2 && p.y >= b.y0 - 2 && p.y <= b.y1 + 2;
-      c.style.cursor = h ? CURSORS[h.id] : inside ? 'move' : '';
-      return;
-    }
-    const p = mmAt(e);
-    const lay = ws.layouts.get(drag.id);
-    if (!lay) return;
-    drag.moved = true;
-    if (drag.kind === 'move') {
-      ws.xf.set(drag.id, { ...drag.from, dx: drag.from.dx + p.x - drag.start.x, dy: drag.from.dy + p.y - drag.start.y });
-    } else {
-      const r = resizeBox(drag.r0, drag.h, p, { lockRatio: !e.shiftKey });
-      ws.xf.set(drag.id, fromBox(lay.bb, r));
-    }
-    draw();
+    if (drag) return drag.pid === e.pointerId && drag.canvas === c ? moveDrag(e) : undefined;
   });
 
   const end = (e) => {
-    if (tap && e.type === 'pointerup') {
+    if (tap && e.type === 'pointerup' && tap.pid === e.pointerId) {
       const hit = tap.id;
-      tap = null;
-      if (hit) select(hit);
-      else if (ws.sel) select(null);
+      if (hit && hit !== ws.sel) select(hit);
+      else if (!hit && ws.sel) select(null);
     }
     tap = null;
-    drag = null;
+    if (drag && drag.pid === e.pointerId && drag.canvas === c) drag = null;
   };
   c.addEventListener('pointerup', end);
   c.addEventListener('pointercancel', end);
@@ -396,31 +501,42 @@ function attachDrag(c) {
 function initSelectionBar() {
   const bar = $('ws-sel-bar');
   if (!bar) return;
-  const change = (fn) => {
+  // op: { scale } größer/kleiner · { width } enger/breiter · { move: [dx, dy] }
+  const change = (op) => {
     const lay = ws.sel && ws.layouts.get(ws.sel);
     if (!lay || !lay.bb) return;
-    ws.xf.set(lay.id, fn(lay, xfOf(lay.id)));
+    if (isText(lay)) {
+      const ov = textOp(ws.box.get(lay.id) || initialBox(lay), op);
+      if (op.move && lay.kind === 'lines') ov.y += snapBaseline(ov.y + lay.cap * 1.05, pageBaselines(lay.page), 0.6);
+      reflow(lay.id, ov);
+    } else {
+      const t = xfOf(lay.id);
+      ws.xf.set(lay.id, op.scale ? scaleAbout(lay.bb, t, op.scale, op.scale) : op.width ? scaleAbout(lay.bb, t, op.width, 1) : nudge(t, op.move[0], op.move[1]));
+    }
     draw();
   };
   const ACTIONS = {
-    smaller: (l, t) => scaleAbout(l.bb, t, 0.92, 0.92),
-    bigger: (l, t) => scaleAbout(l.bb, t, 1.09, 1.09),
-    narrower: (l, t) => scaleAbout(l.bb, t, 0.92, 1),
-    wider: (l, t) => scaleAbout(l.bb, t, 1.09, 1),
-    left: (l, t) => nudge(t, -1, 0),
-    right: (l, t) => nudge(t, 1, 0),
-    up: (l, t) => nudge(t, 0, -1),
-    down: (l, t) => nudge(t, 0, 1),
+    smaller: { scale: 0.92 },
+    bigger: { scale: 1.09 },
+    narrower: { width: 0.9 },
+    wider: { width: 1.1 },
+    left: { move: [-1, 0] },
+    right: { move: [1, 0] },
+    up: { move: [0, -1] },
+    down: { move: [0, 1] },
+  };
+  const resetSel = () => {
+    ws.xf.delete(ws.sel);
+    ws.box.delete(ws.sel);
+    layoutAll();
+    draw();
   };
   bar.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-act]');
     if (!b) return;
     const a = b.dataset.act;
     if (a === 'done') return select(null);
-    if (a === 'reset') {
-      ws.xf.delete(ws.sel);
-      return draw();
-    }
+    if (a === 'reset') return resetSel();
     if (ACTIONS[a]) change(ACTIONS[a]);
   });
   document.addEventListener('keydown', (e) => {
@@ -428,24 +544,23 @@ function initSelectionBar() {
     if (e.target.closest?.('input, textarea, select, [contenteditable="true"]') || e.ctrlKey || e.metaKey || e.altKey) return;
     const step = e.shiftKey ? 3 : 1;
     const k = e.key;
-    let fn = null;
+    let op = null;
     if (k === 'Escape') return select(null);
-    if (k === 'ArrowLeft') fn = (l, t) => nudge(t, -step, 0);
-    else if (k === 'ArrowRight') fn = (l, t) => nudge(t, step, 0);
-    else if (k === 'ArrowUp') fn = (l, t) => nudge(t, 0, -step);
-    else if (k === 'ArrowDown') fn = (l, t) => nudge(t, 0, step);
-    else if (k === '+' || k === '=') fn = ACTIONS.bigger;
-    else if (k === '-') fn = ACTIONS.smaller;
-    else if (k === '[') fn = ACTIONS.narrower;
-    else if (k === ']') fn = ACTIONS.wider;
+    if (k === 'ArrowLeft') op = { move: [-step, 0] };
+    else if (k === 'ArrowRight') op = { move: [step, 0] };
+    else if (k === 'ArrowUp') op = { move: [0, -step] };
+    else if (k === 'ArrowDown') op = { move: [0, step] };
+    else if (k === '+' || k === '=') op = ACTIONS.bigger;
+    else if (k === '-') op = ACTIONS.smaller;
+    else if (k === '[') op = ACTIONS.narrower;
+    else if (k === ']') op = ACTIONS.wider;
     else if (k === 'Delete' || k === 'Backspace') {
-      ws.xf.delete(ws.sel);
       e.preventDefault();
-      return draw();
+      return resetSel();
     }
-    if (!fn) return;
+    if (!op) return;
     e.preventDefault();
-    change(fn);
+    change(op);
   });
 }
 
@@ -463,7 +578,7 @@ export function renderWorksheet() {
   notice.hidden = !msgs.length;
   notice.innerHTML = msgs.map(esc).join('<br>');
   $('ws-drop').hidden = !!ws.sheet;
-  $('ws-page-info').textContent = ws.sheet ? `${ws.sheet.pages.length} Seite${ws.sheet.pages.length === 1 ? '' : 'n'} · ${ws.layouts.size} Antwort${ws.layouts.size === 1 ? '' : 'en'}` : '';
+  $('ws-page-info').textContent = ws.sheet ? `${ws.sheet.pages.length} Seite${ws.sheet.pages.length === 1 ? '' : 'n'} · ${ws.layouts.size} Antwort${ws.layouts.size === 1 ? '' : 'en'} · Antwort antippen zum Anpassen` : '';
   draw();
   ws.api.showMissing($('ws-missing'), { missing: res.missing, cursive: state.settings.script === 'cursive', text: $('ws-text').value });
 }

@@ -1,0 +1,32 @@
+Hier die Tabellen:
+
+**V1 Magnet**
+
+| Stoffprobe | Anziehung: ja/nein? |
+|---|---|
+| Eisenplatte | ja |
+| Aluminiumplatte | nein |
+| Eisenwolle | ja |
+| Glaswolle | nein |
+| Kohlepulver | nein |
+| Eisenpulver | ja |
+
+**V2 Wasserlöslichkeit**
+
+| Stoff | löslich? | schwer-? | unlöslich? |
+|---|---|---|---|
+| Zucker | x | | |
+| Kalkstein | | x | |
+| Kochsalz | x | | |
+| Soda | x | | |
+| Sand | | | x |
+
+**V3 Leitfähigkeit**
+
+| Stoffprobe | leitend: ja/nein |
+|---|---|
+| Holz | nein |
+| Eisendraht | ja |
+| Kupferdraht | ja |
+| Styropor | nein |
+| Bleistiftmine | ja |

@@ -1,0 +1,27 @@
+**1. a)** Adjektive aus der Wörterschlange: schnell, jung, schwer, hoch, traurig, warm, blind, fein, interessant
+
+**1. b)** Tabelle:
+
+| Positiv | Komparativ | Superlativ |
+|---|---|---|
+| schnell | schneller | am schnellsten |
+| nett | netter | am nettesten |
+| jung | jünger | am jüngsten |
+| schwer | schwerer | am schwersten |
+| hoch | höher | am höchsten |
+| kalt | kälter | am kältesten |
+| traurig | trauriger | am traurigsten |
+| warm | wärmer | am wärmsten |
+| blind | blinder | am blindesten |
+| gut | besser | am besten |
+| lustig | lustiger | am lustigsten |
+| fein | feiner | am feinsten |
+
+**2.** wie / als
+a) als
+b) als
+c) wie
+d) wie
+e) als
+f) wie
+g) als

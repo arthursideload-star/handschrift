@@ -1,0 +1,24 @@
+Seite 1 – Lückentext:
+Der Stromkreis besteht aus Stromquelle, Leitungen, Schalter, Lampe und Verbraucher.
+Im Leiter befinden sich Elektronen. Diese werden durch die Stromquelle in Bewegung gesetzt und bringen die Lampe zum Leuchten.
+Auslöser des elektrischen Stromes ist die Stromquelle. Sie bestimmt auch, in welche Richtung die Elektronen im Kreislauf fliessen.
+Mit dem Schalter kann dieser Fluss unterbrochen werden.
+So wie die Wasserteilchen beim Wasserkreislauf, sind auch die Elektronen von Anfang an vorhanden.
+
+Tabelle (Wasserkreislauf | Stromkreis):
+| | Wasserkreislauf | Stromkreis |
+|---|---|---|
+| Energiequelle | Pumpe | Batterie |
+| Energieträger | Wasser | Elektronen |
+| Leitet den Energieträger | Röhre | Kabel |
+| Unterbricht, setzt in Gang | Hahn | Schalter |
+| Wird angetrieben bzw. erzeugt | Wasserturbine | Lampe |
+
+4. Messen von Stromstärke und Stromspannung
+| | Spannung | Stromstärke |
+|---|---|---|
+| Einheit (Wort und Abkürzung) | Volt (V) | Ampere (A) |
+| Symbolbuchstabe | U | I |
+| Name des Messgerätes | Voltmeter | Amperemeter |
+| Schaltzeichen | Kreis mit V | Kreis mit A |
+| Schaltungsart | parallel | in Reihe |
