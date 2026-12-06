@@ -448,8 +448,8 @@ function writeSegments(page) {
       for (const l of s0.x1 - s0.x0 < 80 ? page.lines : []) {
         if (s.y < l.y0 + 0.6 * l.h || s.y > l.y1 + 0.3 * l.h) continue; // nur Linien auf der Grundlinie dieser Zeile
         for (const p of l.parts || []) {
-          if (p.x1 > s.x0 + 1 && p.x0 < s.x0 + 1 && p.x1 < s.x0 + 16 && p.x1 < s.x1 - 14) (s.x0 = p.x1 + 0.5), (trimmed = true);
-          else if (p.x0 < s.x1 - 1 && p.x1 > s.x1 - 1 && p.x0 > s.x1 - 16 && p.x0 > s.x0 + 14) (s.x1 = p.x0 - 0.5), (trimmed = true);
+          if (p.x1 > s.x0 + 1 && p.x0 < s.x0 + 1 && p.x1 < s.x0 + 30 && p.x1 < s.x1 - 14) (s.x0 = p.x1 + 0.5), (trimmed = true);
+          else if (p.x0 < s.x1 - 1 && p.x1 > s.x1 - 1 && p.x0 > s.x1 - 30 && p.x0 > s.x0 + 14) (s.x1 = p.x0 - 0.5), (trimmed = true);
         }
       }
       if (s.x1 - s.x0 < (trimmed ? 24 : 16) || throughText(s)) continue;

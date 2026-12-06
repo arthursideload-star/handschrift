@@ -332,3 +332,12 @@ export const SHEETS3 = PLAN.flatMap(([name, n], fi) => Array.from({ length: n },
   const s = fam[name](rg);
   return { name: `gen-${name}-${i + 1}`, ...s };
 }));
+
+// Unabhängige Kontrollmenge: andere Zufallsstarts und andere Verteilung (nicht zum Verbessern der App benutzt)
+const PLAN4 = [['frei', 6], ['linien', 6], ['teilaufgaben', 4], ['lueckensaetze', 6], ['matheSpalten', 4], ['gleichungen', 4], ['wortluecken', 4], ['tabelle', 3],
+  ['ohneNummernFrei', 4], ['ohneNummernLinien', 4], ['ohneNummernLuecken', 3], ['versuche', 3], ['textaufgaben', 4], ['kariert', 3], ['kaesten', 3],
+  ['zweiSpalten', 4], ['zweiSeiten', 4], ['englisch', 4], ['frageAntwortTabelle', 3], ['lueckenMitWortliste', 3]];
+export const SHEETS4 = PLAN4.flatMap(([name, n], fi) => Array.from({ length: n }, (_, i) => {
+  const rg = mk(777000 + 1301 * (fi + 1) + 97 * i + 11);
+  return { name: `hold-${name}-${i + 1}`, ...fam[name](rg) };
+}));

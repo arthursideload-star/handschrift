@@ -2,7 +2,7 @@
 // gedruckt (und auf Wunsch als schiefes, ungleich beleuchtetes Foto), durch die App-Logik geschickt und
 // automatisch bewertet: Antwort im richtigen Feld? Auf den Linien? Nichts über Gedrucktem?
 //
-//   node tests/arbeitsblatt-pruefstand/run.mjs [Name-Filter] [--all|--set2|--set3] [--photo|--only-photo] [--hard]
+//   node tests/arbeitsblatt-pruefstand/run.mjs [Name-Filter] [--all|--set2|--set3|--set4] [--photo|--only-photo] [--hard]
 //        [--font datei.json] [--cursive] [--size=1.4] [--mess=0.9] [--dbg] [--out ordner]
 //
 // Bibliotheken (pdf.js, Tesseract) wie bei tests/worksheet.e2e.mjs aus OCR_LIB (Standard /tmp/ocrlib/node_modules).
@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os';
 import { SHEETS, CSS } from './sheets.mjs';
 import { KEYS } from './keys.mjs';
 import { SHEETS2 } from './sheets2.mjs';
-import { SHEETS3 } from './sheets3.mjs';
+import { SHEETS3, SHEETS4 } from './sheets3.mjs';
 import { makeFont } from '../fixtures.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -333,7 +333,7 @@ try {
   await app.goto(`${BASE}__bench.html`);
   await app.waitForFunction(() => window.benchReady);
   if (NOPERSP) await app.evaluate(() => (window.__noPersp = true));
-  const LIST = args.includes('--set3') ? SHEETS3 : args.includes('--set2') ? SHEETS2 : args.includes('--all') ? [...SHEETS, ...SHEETS2, ...SHEETS3] : SHEETS;
+  const LIST = args.includes('--set4') ? SHEETS4 : args.includes('--set3') ? SHEETS3 : args.includes('--set2') ? SHEETS2 : args.includes('--all') ? [...SHEETS, ...SHEETS2, ...SHEETS3] : SHEETS;
   for (const sh of LIST) {
     if (filter && !sh.name.includes(filter)) continue;
     await spage.emulateMedia({ media: 'print' });
