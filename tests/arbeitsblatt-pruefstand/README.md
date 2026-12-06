@@ -7,6 +7,7 @@ Lücken? nichts über Gedrucktem?).
 ```
 node tests/arbeitsblatt-pruefstand/run.mjs --all  --font /tmp/ws-real/font.json --out /tmp/ps   # alle 125 Blätter
 node tests/arbeitsblatt-pruefstand/run.mjs --set3 --font … --out …                                # nur die 86 generierten
+node tests/arbeitsblatt-pruefstand/run.mjs --set4 --font … --out …                                # 79 Kontrollblätter (nicht zum Verbessern benutzt)
 node tests/arbeitsblatt-pruefstand/run.mjs gen-zweiSpalten --set3 --dbg …                         # Filter + Debug-Ausgabe
 ```
 
