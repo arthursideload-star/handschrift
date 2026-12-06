@@ -53,7 +53,10 @@ export function groupLines(items) {
     const groups = [[parts[0]]];
     for (let k = 1; k < parts.length; k++) {
       const prev = groups[groups.length - 1];
-      if (parts[k].x0 - prev[prev.length - 1].x1 > Math.max(5.5 * h, 60)) groups.push([parts[k]]);
+      const gap = parts[k].x0 - prev[prev.length - 1].x1;
+      // zwei Aufgabenspalten nebeneinander: „2. Warum …?   5. Was ist …?“ (Lücke schon ab ca. 2 Zeilenhöhen)
+      const twoCols = gap > 2 * h && /^\d{1,2}\s*[.)]/.test(parts[k].str.trim()) && /^\d{1,2}\s*[.)]/.test(groups[0][0].str.trim());
+      if (gap > Math.max(5.5 * h, 60) || twoCols) groups.push([parts[k]]);
       else prev.push(parts[k]);
     }
     for (const g of groups) lines.push(...splitSubParts(makeLine(g)));
@@ -193,6 +196,7 @@ const RE_DOTNUM = /^(\d{1,2})\.(\d{1,2})\.?(?=\s|$)\s*/;
 const RE_NUM_SUB = /^(\d{1,2})\s*([a-z])\s*[).]\s*/;
 const RE_NUM = /^\(?(\d{1,2})\s*[.)]\s*(?=\S)/;
 const RE_NUM_ONLY = /^\(?(\d{1,2})\s*[.)]?\s*$/;
+const RE_NUM_TEXT = /^(\d{1,2})\s+(?=[A-ZÄÖÜ][a-zäöüß]{2})/;
 const RE_SUB = /^\(?([a-z])\)\s*|^([a-z])\.\s+(?=\S)/;
 const RE_WRITE_LINE = /^[\s_.·…\-–—=]{4,}$/;
 
@@ -214,6 +218,7 @@ function candidateOf(line, pageW, maxX = 0.45) {
   if (p && p.length > 1 && /^\(?\d{1,2}\)?$/.test(p[0].str.trim()) && p[1].x0 - p[0].x1 > 0.5 * line.h) {
     return { main: +p[0].str.replace(/\D/g, ''), dot: null, sub: '', textX: p[1].x0, w: 0.9 };
   }
+  if ((m = t.match(RE_NUM_TEXT))) return { ...c(+m[1], null, '', m[0].length, 0.6), only: true, weak: true }; // „1 Löse die Gleichung.“ ohne Punkt
   return null;
 }
 
@@ -233,6 +238,7 @@ export function detectAnchors(pages) {
     const pageW = pg.wPt || 595;
     pg.lines.forEach((line, li) => {
       const c = candidateOf(line, pageW);
+      // „1 Löse …“ (Zahl ohne Punkt) zählt nur als erste Aufgabe mit mindestens zwei Teilaufgaben a) b) darunter
       if (c && c.main >= 1) cands.push({ ...c, page: pi, line: li, x0: line.x0 });
     });
   });
@@ -256,7 +262,14 @@ export function detectAnchors(pages) {
   const chain = [];
   for (let i = end; i >= 0; i = from[i]) chain.unshift(cands[i]);
   // eine einzelne Zahl ohne Punkt („2“) ist keine Aufgabe
-  if (chain.length === 1 && chain[0].w < 1) chain.length = 0;
+  // (außer darunter stehen a) b) … Teilaufgaben – dann ist es „1 Löse …“ mit Teilaufgaben)
+  // (nur „1 Löse …“ ohne Punkt: erst ab drei Aufgaben in Folge oder als erste Aufgabe mit mindestens zwei Teilaufgaben a) b) darunter)
+  if (chain.length < 3 && chain.length && (chain.length === 1 ? chain[0].w < 1 : chain.every((c) => c.weak))) {
+    const c0 = chain[0], ln0 = pages[c0.page].lines[c0.line];
+    let subs = 0;
+    for (const l of pages[c0.page].lines) if (l.y0 > ln0.y0 && /^\(?[a-d]\)\s/.test(l.text)) subs++;
+    if (chain.length > 1 || c0.main !== 1 || subs < 2) chain.length = 0;
+  }
   // Weitere Spalten: „9. … 10. …“ rechts neben „1. … 8. …“ (gleiche Zeilenhöhe wie ein Anker links, Nummer = letzte + 1)
   if (chain.length >= 3) {
     const far = [];
@@ -427,8 +440,18 @@ function writeSegments(page) {
     page.lines.some((l) => s.y > l.y0 - 1 && s.y < l.y1 + 1 && l.x1 > s.x0 && l.x0 < s.x1 && charsOf(l).filter((c) => c.x > s.x0 + 2 && c.x < s.x1 - 2 && !/[\s_.…·\-–—]/.test(c.ch)).length >= 2);
   const scanSegs = [];
   if (scan) {
-    for (const s of scan.hsegs) {
-      if (s.x1 - s.x0 < 20 || s.above > 0.35 || border(s) || throughText(s)) continue;
+    for (const s0 of scan.hsegs) {
+      if (s0.x1 - s0.x0 < 20 || s0.above > 0.35 || border(s0)) continue;
+      // Buchstaben, die die Linie berühren („Kat____e“: Unterkante von a und t hängt an der Lücke): Enden bis zum Textrand kürzen
+      const s = { x0: s0.x0, x1: s0.x1, y: s0.y };
+      for (const l of page.lines) {
+        if (s.y < l.y0 - 1 || s.y > l.y1 + 0.45 * l.h) continue;
+        for (const p of l.parts || []) {
+          if (p.x1 > s.x0 + 1 && p.x0 < s.x0 + 1 && p.x1 < s.x0 + 16 && p.x1 < s.x1 - 14) s.x0 = p.x1 + 0.5;
+          else if (p.x0 < s.x1 - 1 && p.x1 > s.x1 - 1 && p.x0 > s.x1 - 16 && p.x0 > s.x0 + 14) s.x1 = p.x0 - 0.5;
+        }
+      }
+      if (s.x1 - s.x0 < 16 || throughText(s)) continue;
       scanSegs.push({ x0: s.x0, x1: s.x1, y: s.y, src: 'scan' });
     }
   }
@@ -872,7 +895,7 @@ const OUTRO = /\b(ich hoffe|viel erfolg|viel glück|wenn du (möchtest|magst|wil
 // Zeilen, die nur ChatGPT-Gerede sind: Einleitung („Hier sind die Lösungen:“), Zwischenüberschrift mit Doppelpunkt, Schlussfloskel
 const CHAT_LINE = (l) => {
   const t = String(l).replace(/[*_#>`]/g, '').trim();
-  return !t || OUTRO.test(t) || (/:\s*$/.test(t) && t.length < 110) || (t.split(/\s+/).length >= 3 && /^(hier|klar|gern|gerne|natürlich|okay|ok|super|sicher|alles klar|na klar)\b/i.test(t));
+  return !t || OUTRO.test(t) || (/:\s*$/.test(t) && t.length < 110) || (t.split(/\s+/).length >= 3 && /^(hier|klar|gern|gerne|natürlich|okay|ok|super|sicher|alles klar|na klar)\b/i.test(t)) || /^(gern|gerne|klar|natürlich|okay|ok|super|sicher|bitte|prima|gut|los|sehr gern|na klar|alles klar)\s*[!.]*$/i.test(t);
 };
 /** Markdown-Tabelle (| a | b |) → Zeilen mit Zellen; `header` = erste Zeile ist Kopfzeile (Trennzeile folgt). */
 export function mdTableRows(text) {
@@ -1297,7 +1320,7 @@ export function splitCloze(raw, text, blanks, question = '') {
     if (hits >= n * 0.6) return done(res.map(stripEnd));
   }
   if (lines.length === n && n > 1) return done(lines.map(stripEnd));
-  const bold = [...String(raw).matchAll(/\*\*(.+?)\*\*|__(.+?)__/g)].map((m) => m[1] || m[2]);
+  const bold = [...String(raw).matchAll(/\*\*(.+?)\*\*|__(.+?)__/g)].map((m) => m[1] || m[2]).filter((b) => !/^\s*(?:(?:Aufgabe|Teilaufgabe|Nr\.?)\s*)?\(?\d{1,2}[.):]?[a-z]?\)?[.:]?\s*$/i.test(b));
   if (bold.length === n) return done(bold.map(stripEnd));
   // Satzvorlage: „… im Jahr ___ .“ ↔ „… im Jahr 1789.“
   const flat = normalizeText(text, { stripMd: true }).replace(/\s+/g, ' ');
@@ -1902,7 +1925,13 @@ export function fillSheet(sheet, analysis, raw, base) {
         rest = [...rest, ...(header ? rows.slice(1) : rows).flat().filter(Boolean)];
       }
     }
-    const items = rest.filter((l) => !CHAT_LINE(l) || /\S\s*:\s*\S/.test(l)).map((l) => stripMd(l).replace(/^\s*(?:[-*•]|\d{1,2}[.)]|\(?[a-z]\))\s+/, '').trim()).filter(Boolean);
+    let items = rest.filter((l) => !CHAT_LINE(l) || /\S\s*:\s*\S/.test(l)).map((l) => stripMd(l).replace(/^\s*(?:[-*•]|\d{1,2}[.)]|\(?[a-z]\))\s+/, '').trim()).filter(Boolean);
+    // eine Zeile „Herz, Lunge, Leber, Niere“ (Wortliste): jedes Wort für sich, wenn es zur Zahl der Felder passt
+    if (items.length === 1 && /[,;]/.test(items[0])) {
+      const parts = items[0].replace(/\.$/, '').split(/\s*[,;]\s*|\s+und\s+/).map((x) => x.trim()).filter(Boolean);
+      const t0 = targets.reduce((a, r) => a + cap(r), 0);
+      if (parts.length > 1 && (parts.length === t0 || parts.length === targets.length)) items = parts;
+    }
     if (!items.length) return out.length ? out : null;
     const caps = targets.map(cap);
     const total = caps.reduce((a, b) => a + b, 0);

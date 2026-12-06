@@ -2,7 +2,7 @@
 // gedruckt (und auf Wunsch als schiefes, ungleich beleuchtetes Foto), durch die App-Logik geschickt und
 // automatisch bewertet: Antwort im richtigen Feld? Auf den Linien? Nichts über Gedrucktem?
 //
-//   node tests/arbeitsblatt-pruefstand/run.mjs [Name-Filter] [--all|--set2] [--photo|--only-photo] [--hard]
+//   node tests/arbeitsblatt-pruefstand/run.mjs [Name-Filter] [--all|--set2|--set3] [--photo|--only-photo] [--hard]
 //        [--font datei.json] [--cursive] [--size=1.4] [--mess=0.9] [--dbg] [--out ordner]
 //
 // Bibliotheken (pdf.js, Tesseract) wie bei tests/worksheet.e2e.mjs aus OCR_LIB (Standard /tmp/ocrlib/node_modules).
@@ -17,6 +17,7 @@ import { tmpdir } from 'node:os';
 import { SHEETS, CSS } from './sheets.mjs';
 import { KEYS } from './keys.mjs';
 import { SHEETS2 } from './sheets2.mjs';
+import { SHEETS3 } from './sheets3.mjs';
 import { makeFont } from '../fixtures.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -83,6 +84,7 @@ window.runBench = async (b64, name, type, raw, font, base) => {
     pages: sheet.pages.map((p) => ({ wPt: p.wPt, hPt: p.hPt, rules: p.rules, lines: p.lines.map((l) => ({ text: l.text, x0: l.x0, y0: l.y0, x1: l.x1, y1: l.y1 })), deskew: p.deskew || 0, map: p.map || null })),
     anchors: analysis.anchors.map((a) => ({ id: a.id, page: a.page, line: a.line })),
     notes: res.notes,
+    segsDbg: sheet.pages.map((p) => { try { return W.pageFields(p).segs.map((s) => [s.kind, s.x0 | 0, s.x1 | 0, +s.y.toFixed(1), s.left || '', s.right || '']); } catch (e) { return String(e); } }),
     missing: [...res.missing],
     dbgShort: sheet.pages.map((p) => (p.scan && p.scan._dbg ? { h: p.scan._dbg.h.filter((s) => s.x1 - s.x0 < 18).map((s) => [s.x0|0, s.x1|0, +s.y.toFixed(1)]), v: p.scan._dbg.v.filter((s) => s.y1 - s.y0 < 18).map((s) => [+s.x.toFixed(1), s.y0|0, s.y1|0]) } : null)),
     layouts: [...res.layouts.values()].map((l) => ({ pieces: l.pieces ? l.pieces.map((p) => ({ text: p.text, strokes: p.strokes })) : null, id: l.id, page: l.page, strokes: l.strokes, cap: l.cap, rows: l.rows, overflow: l.overflow, text: l.text, kind: l.kind || null })),
@@ -331,7 +333,7 @@ try {
   await app.goto(`${BASE}__bench.html`);
   await app.waitForFunction(() => window.benchReady);
   if (NOPERSP) await app.evaluate(() => (window.__noPersp = true));
-  const LIST = args.includes('--set2') ? SHEETS2 : args.includes('--all') ? [...SHEETS, ...SHEETS2] : SHEETS;
+  const LIST = args.includes('--set3') ? SHEETS3 : args.includes('--set2') ? SHEETS2 : args.includes('--all') ? [...SHEETS, ...SHEETS2, ...SHEETS3] : SHEETS;
   for (const sh of LIST) {
     if (filter && !sh.name.includes(filter)) continue;
     await spage.emulateMedia({ media: 'print' });
@@ -368,7 +370,7 @@ try {
       if (v.tag === 'foto') writeFileSync(join(outDir, `${sh.name}-foto-input.jpg`), Buffer.from(v.b64, 'base64'));
       for (const r of sc.rows) console.log(`   ${r.ok ? '✓' : '✗'} ${r.id.padEnd(4)} ${String(r.kind).padEnd(8)} ${r.inside != null ? `im Feld ${r.inside}%` : ''} ${r.cap ? `cap ${r.cap}mm` : ''} ${r.rows ? `Zeilen ${r.rows}` : ''} ${r.lineErr != null ? `Linienfehler ${r.lineErr}mm` : ''} ${r.blanks ? `Lücken ${r.blanks}` : ''} ${r.why.join('; ')}`);
       if (out.notes.length) console.log('   Hinweise:', out.notes.join(' | '));
-      if (args.includes('--dbg')) { console.log('   Regionen:', JSON.stringify(out.regionsDbg)); console.log('   hsegs:', JSON.stringify(out.hsegs)); console.log('   cells:', JSON.stringify(out.cells)); console.log('   short:', JSON.stringify(out.dbgShort)); console.log('   layouts:', JSON.stringify(out.layouts.map((l) => [l.id, l.kind, l.text.slice(0, 40), (l.rows || []).map((r) => +r.y.toFixed(1))]))); console.log('   lines:', JSON.stringify(out.pages[0].lines.map((l) => [l.text, l.x0|0, l.x1|0, +l.y0.toFixed(1), +l.y1.toFixed(1)]))); }
+      if (args.includes('--dbg')) { console.log('   Regionen:', JSON.stringify(out.regionsDbg)); console.log('   hsegs:', JSON.stringify(out.hsegs)); console.log('   cells:', JSON.stringify(out.cells)); console.log('   segs:', JSON.stringify(out.segsDbg)); console.log('   short:', JSON.stringify(out.dbgShort)); console.log('   layouts:', JSON.stringify(out.layouts.map((l) => [l.id, l.kind, l.text.slice(0, 40), (l.rows || []).map((r) => +r.y.toFixed(1))]))); console.log('   lines:', JSON.stringify(out.pages[0].lines.map((l) => [l.text, l.x0|0, l.x1|0, +l.y0.toFixed(1), +l.y1.toFixed(1)]))); }
     }
   }
 } finally {
