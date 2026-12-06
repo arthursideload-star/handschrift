@@ -56,9 +56,33 @@ export function groupLines(items) {
       if (parts[k].x0 - prev[prev.length - 1].x1 > Math.max(5.5 * h, 60)) groups.push([parts[k]]);
       else prev.push(parts[k]);
     }
-    for (const g of groups) lines.push(makeLine(g));
+    for (const g of groups) lines.push(...splitSubParts(makeLine(g)));
   }
   return lines.sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0);
+}
+
+/** „a) … b) … c) …“ in einer Zeile (Teilaufgaben nebeneinander): jede Teilaufgabe wird eine eigene Zeile mit eigener Spalte. */
+function splitSubParts(line) {
+  const re = /(^|\s)\(?([a-z])\)(?=\s)/g;
+  const marks = [];
+  let m;
+  while ((m = re.exec(line.raw))) marks.push({ at: m.index + m[1].length, letter: m[2] });
+  if (marks.length < 2 || marks[0].at > 3 || line.raw.slice(0, marks[0].at).trim()) return [line];
+  for (let i = 1; i < marks.length; i++) if (marks[i].letter.charCodeAt(0) !== marks[i - 1].letter.charCodeAt(0) + 1) return [line];
+  const xs = marks.map((q) => xAtOffset(line, q.at));
+  if (xs.some((x, i) => i && x - xs[i - 1] < 30)) return [line];
+  return marks.map((q, i) => {
+    const end = i + 1 < marks.length ? marks[i + 1].at : line.raw.length;
+    const raw = line.raw.slice(q.at, end);
+    const x0 = xs[i], x1 = i + 1 < marks.length ? xs[i + 1] - 2 : line.x1;
+    return {
+      text: raw.replace(/\s+/g, ' ').trim(),
+      raw,
+      spans: [{ at: 0, x0, x1, len: raw.length }],
+      parts: [{ str: raw.trim(), x0, x1, y0: line.y0, y1: line.y1 }],
+      x0, x1, y0: line.y0, y1: line.y1, h: line.h,
+    };
+  });
 }
 
 function makeLine(parts) {
@@ -279,6 +303,39 @@ export function detectAnchors(pages) {
     out.push(a);
     if (/\d$/.test(a.id) && a.sub) return; // 1.1-Stil hat keine Buchstaben darunter
     const stop = sorted[k + 1] ? key(sorted[k + 1]) : Infinity;
+    // „a) … b) … c) …“ in einer Zeile nebeneinander (mehrere Spalten): Reihenfolge Zeile für Zeile, von links nach rechts
+    if (!a.sub) {
+      const cand = [];
+      for (let pi = a.page; pi < pages.length; pi++) {
+        const lines = pages[pi].lines;
+        for (let li = pi === a.page ? a.line + 1 : 0; li < lines.length; li++) {
+          const l = lines[li];
+          if (pi * 1e5 + l.y0 >= stop) break;
+          if (l.x0 < pages[a.page].lines[a.line].x0 - 6 || boxLeftOf(pages[pi], l)) continue;
+          const m = l.text.match(RE_SUB);
+          if (m) cand.push({ pi, li, l, letter: m[1] || m[2], len: m[0].length });
+        }
+      }
+      // Zeilenbänder
+      const bands = [];
+      for (const c of cand.sort((p, q) => p.pi - q.pi || p.l.y0 - q.l.y0 || p.l.x0 - q.l.x0)) {
+        const b = bands[bands.length - 1];
+        if (b && b.pi === c.pi && Math.abs(b.y - c.l.y0) < 0.6 * c.l.h) b.items.push(c);
+        else bands.push({ pi: c.pi, y: c.l.y0, items: [c] });
+      }
+      if (bands.some((b) => b.items.length >= 2)) {
+        const seq = [];
+        let w = 'a';
+        for (const b of bands) for (const c of b.items.sort((p, q) => p.l.x0 - q.l.x0)) if (c.letter === w || (w === 'j' && c.letter === 'k')) (seq.push(c), (w = LETTERS[LETTERS.indexOf(c.letter) + 1]));
+        if (seq.length >= 3 && seq.length >= cand.length * 0.7) {
+          const xs = [];
+          for (const c of seq) if (!xs.some((x) => Math.abs(x - c.l.x0) < 20)) xs.push(c.l.x0);
+          xs.sort((p, q) => p - q);
+          for (const c of seq) out.push({ id: `${a.main}${c.letter}`, main: a.main, sub: c.letter, page: c.pi, line: c.li, textX: lineTextX(c.l, c.len), scol: xs.findIndex((x) => Math.abs(x - c.l.x0) < 20) });
+          return;
+        }
+      }
+    }
     let want = a.sub && !/\d/.test(a.sub) ? LETTERS[LETTERS.indexOf(a.sub) + 1] : 'a';
     const colX = pages[a.page].lines[a.line].x0;
     for (let pi = a.page; pi < pages.length; pi++) {
@@ -476,7 +533,7 @@ function filledBelow(page, s) {
 }
 
 /** Ganze Seite vorbereiten: Linien, Kästen, Ankreuzkästchen */
-function pageFields(page) {
+export function pageFields(page) {
   if (page._fields) return page._fields;
   const lines = page.lines;
   const contentW = (page.wPt || 595) * 0.7;
@@ -486,7 +543,7 @@ function pageFields(page) {
     .map((s) => ({ ...s, ...classifySegment(s, lines, contentW) }))
     .filter((s) => !(s.kind === 'blank' && (POINTS.test(s.right || '') || /(punkte|pkt\.?|p\.)\s*:?\s*$/i.test(s.left || ''))))
     .filter((s) => !(s.kind === 'blank' && s.x1 - s.x0 > 0.6 * (page.wPt || 595))) // Trennlinie unter einer Überschrift
-    .filter((s) => s.src === 'text' || ((s.kind === 'blank' || roomAbove(page, s.x0, s.x1, s.y, 12) >= 7) && !filledBelow(page, s)))
+    .filter((s) => s.src === 'text' || ((s.kind === 'blank' || roomAbove(page, s.x0, s.x1, s.y, 12) >= 7) && (!filledBelow(page, s) || (s.label && /[=:]$/.test(s.label)))))
     // Trennlinie über der Fußzeile („Seite 1 – © …“) ist keine Schreiblinie
     .filter((s) => !(s.kind === 'line' && s.src !== 'text' && s.y > page.hPt * 0.9 && lines.some((l) => l.y0 > s.y && l.y0 < s.y + 30 && hasLetters(l.text))));
   const cells = (page.scan ? page.scan.cells : []).map((c) => {
@@ -545,11 +602,15 @@ export function computeRegions(page, anchors) {
     const a = sorted[k];
     const start = lines[a.line];
     // mehrere Spalten: nächste Aufgabe derselben Spalte, rechts begrenzt durch die nächste Spalte
-    const nextA = a.col != null ? sorted.slice(k + 1).find((b) => b.col === a.col) : sorted[k + 1];
+    // Teilaufgaben in Spalten („a) … b) … c) …“ nebeneinander): Platz bis zur nächsten Zeile derselben Spalte
+    const sc = a.scol != null;
+    const nextA = sc ? sorted.slice(k + 1).find((b) => b.scol == null || b.scol === a.scol) : a.col != null ? sorted.slice(k + 1).find((b) => b.col === a.col) : sorted[k + 1];
     const zoneEnd = nextA ? lines[nextA.line].y0 - 2 : bottomLimit;
-    const colRight = a.col != null ? Math.min(Infinity, ...sorted.filter((b) => b.col > a.col).map((b) => lines[b.line].x0 - 4)) : Infinity;
-    const colLeft = a.col > 0 ? start.x0 - 10 : -Infinity;
-    const inCol = (s) => a.col == null || ((s.x0 + s.x1) / 2 < colRight + 2 && (s.x0 + s.x1) / 2 > colLeft);
+    const colRight = sc
+      ? Math.min(Infinity, ...sorted.filter((b) => b.scol != null && b.scol > a.scol && b.main === a.main).map((b) => lines[b.line].x0 - 4))
+      : a.col != null ? Math.min(Infinity, ...sorted.filter((b) => b.col > a.col).map((b) => lines[b.line].x0 - 4)) : Infinity;
+    const colLeft = sc ? (a.scol > 0 ? start.x0 - 10 : -Infinity) : a.col > 0 ? start.x0 - 10 : -Infinity;
+    const inCol = (s) => (a.col == null && !sc) || ((s.x0 + s.x1) / 2 < colRight + 2 && (s.x0 + s.x1) / 2 > colLeft);
     const zone = { y0: start.y0, y1: zoneEnd };
     const labelRow = (l) => lineSegs.some((s) => s.label != null && s.line === l);
     // Frage: alle dicht folgenden Textzeilen (Schreiblinien und „Antwort: ___“ zählen nicht dazu)
@@ -600,7 +661,7 @@ export function computeRegions(page, anchors) {
     // c) leere Tabellenzellen (Zeile der Aufgabe oder darunter)
     const tcells = F.cells.filter((c) => c.table && !c.check && c.y0 > qBottom - 4 - (c.y1 - c.y0) && c.y1 < zone.y1 + 4 && c.y0 >= zone.y0 - 4);
     // Kästchenraster (Rechenkästchen): wie im Heft auf jeder zweiten Kästchenlinie schreiben
-    const gridR = gridOf(tcells);
+    const gridR = sc ? null : gridOf(tcells);
     if (gridR) {
       const step = gridR.ch < 17 ? 2 : 1;
       const slots = [];
@@ -1191,6 +1252,16 @@ function layoutCloze(region, text, o0, cap0) {
 export function splitCloze(raw, text, blanks, question = '') {
   const n = blanks.length;
   const done = (items) => ({ items, filled: items.filter((s) => s && s.trim()).length });
+  // Nur „x = 6“ und mehrere Lücken (Rechenweg-Gerüst): der Wert gehört in die Lücke hinter „x =“
+  if (n > 1) {
+    const one = String(text).trim();
+    const vm = !/\n/.test(one) && one.match(/(?:^|\s)([a-zA-Z])\s*=\s*([^=→⇒]*\S)\s*$/);
+    if (vm) {
+      let at = -1;
+      blanks.forEach((b, i) => { if (new RegExp(`(^|\\s)${vm[1]}\\s*=\\s*$`, 'i').test(String(b.left || '').trim())) at = i; });
+      if (at >= 0) return done(blanks.map((_, i) => (i === at ? stripEnd(vm[2]) : '')));
+    }
+  }
   // Markdown-Tabelle als Antwort: die Zellen sind die Antworten (Kopfzeile, Zeilenbeschriftung oder eine Spalte weglassen, bis es passt)
   const tbl = mdTableRows(raw);
   if (tbl.rows.length >= 2 && n > 1) {

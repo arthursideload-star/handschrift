@@ -181,3 +181,18 @@ test('splitCloze: Wortliste in Teil-Wort-Lücken wird nach Wortanfang/-ende zuge
   const r = splitCloze(list, list, blanks, '');
   assert.deepEqual(r.items, ['Weizen', 'Netz', 'schnäuzen', 'Heizung']);
 });
+
+test('groupLines: „a) … b) … c) …“ in einer Zeile wird in Teilaufgaben-Spalten getrennt; Anker a–i mit Spalten', () => {
+  const row = (y, parts) => parts.map(([s, x]) => item(s, x, y, s.length * 5.2));
+  const items = [
+    item('1', 60, 100), item('Löse die Gleichung.', 78, 100),
+    ...row(120, [['a) 3x - 2 = x + 10', 60], ['b) 4x + 3 = x + 6', 230], ['c) 3x + 12 = x + 18', 400]]),
+    ...row(200, [['d) 5x + 1 = 2x + 13', 60], ['e) 6x + 2 = 2x + 10', 230], ['f) 7x + 3 = 5x + 13', 400]]),
+    item('2', 60, 300), item('Berechne.', 78, 300),
+  ];
+  const lines = groupLines(items);
+  assert.ok(lines.some((l) => l.text.startsWith('b) 4x') && l.x0 > 200), 'b) ist eine eigene Zeile');
+  const an = detectAnchors([{ wPt: 595, hPt: 842, lines }]);
+  assert.deepEqual(an.map((a) => a.id), ['1', '1a', '1b', '1c', '1d', '1e', '1f', '2']);
+  assert.deepEqual(an.filter((a) => a.sub).map((a) => a.scol), [0, 1, 2, 0, 1, 2]);
+});

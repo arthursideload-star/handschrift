@@ -78,9 +78,12 @@ window.runBench = async (b64, name, type, raw, font, base) => {
   return {
     ms, ink, pngs, notes: res.notes, missing: [...res.missing],
     anchors: analysis.anchors.map((a) => ({ id: a.id, page: a.page })),
-    regions: res.regions.map((rs, pi) => rs.map((r) => ({ id: r.id, kind: r.kind, page: pi, lines: (r.baselines || []).length, blanks: r.blanks ? r.blanks.length : 0, blankDbg: r.blanks ? r.blanks.map((b) => [Math.round(b.x0), Math.round(b.x1), Math.round(b.y), b.left, b.right]) : null, cells: r.cells ? r.cells.flatMap((q) => q.cells).length : 0, cellDbg: r.cells ? r.cells.map((q) => q.cells.map((c) => [Math.round(c.x0), Math.round(c.y0), Math.round(c.x1), Math.round(c.y1), c.empty ? 'leer' : (c.text || '').slice(0, 14)])) : null, checks: r.checks ? r.checks.length : 0, room: r.room }))),
+    regions: res.regions.map((rs, pi) => rs.map((r) => ({ id: r.id, kind: r.kind, page: pi, lines: (r.baselines || []).length, blanks: r.blanks ? r.blanks.length : 0, slotDbg: r.slots ? r.slots.map((q) => [Math.round(q.x0), Math.round(q.x1), Math.round(q.y), q.label || '']) : null, blankDbg: r.blanks ? r.blanks.map((b) => [Math.round(b.x0), Math.round(b.x1), Math.round(b.y), b.left, b.right]) : null, cells: r.cells ? r.cells.flatMap((q) => q.cells).length : 0, cellDbg: r.cells ? r.cells.map((q) => q.cells.map((c) => [Math.round(c.x0), Math.round(c.y0), Math.round(c.x1), Math.round(c.y1), c.empty ? 'leer' : (c.text || '').slice(0, 14)])) : null, checks: r.checks ? r.checks.length : 0, room: r.room }))),
     layouts: [...res.layouts.values()].map((l) => ({ id: l.id, page: l.page, text: l.text, cap: l.cap, rows: l.rows ? l.rows.length : 0, overflow: l.overflow, kind: l.kind || null })),
     cellsDbg: sheet.pages.map((pg) => pg.scan ? pg.scan.cells.map((c) => [Math.round(c.x0), Math.round(c.y0), Math.round(c.x1), Math.round(c.y1)]).slice(0, 60) : null),
+    segDbg: W.pageFields(sheet.pages[0]).segs.map((g) => [g.kind, Math.round(g.x0), Math.round(g.x1), Math.round(g.y), g.label || g.left || '', g.right || '']),
+    anchorsDbg: analysis.anchors.map((a) => [a.id, a.scol, sheet.pages[a.page].lines[a.line].text.slice(0, 40)]),
+    linesDbg: sheet.pages[0].lines.slice(0, 60).map((l) => [Math.round(l.x0), Math.round(l.y0), l.text.slice(0, 50)]),
     freeDbg: analysis.anchors.filter((a) => a.id === (window.__DBG_ID || '1')).map((a) => { const pg = sheet.pages[a.page]; const l = pg.lines[a.line]; return { line: l.parts.map((q) => [q.str, Math.round(q.x0), Math.round(q.x1), Math.round(q.y0), Math.round(q.y1)]), segs: pg.scan ? pg.scan.hsegs.filter((g) => g.y > l.y0 - 8 && g.y < l.y1 + 10).map((g) => [Math.round(g.x0), Math.round(g.x1), Math.round(g.y)]) : [] }; }),
     pages: sheet.pages.map((p) => ({ wPt: p.wPt, hPt: p.hPt, rules: p.rules, nlines: p.lines.length, deskew: p.deskew || 0, quad: !!(p.map && p.map.quad), scan: p.scan ? { h: p.scan.hsegs.length, cells: p.scan.cells.length } : null })),
   };
@@ -167,9 +170,12 @@ try {
     console.log(`\n== ${sh.name} (${sh.fach}: ${sh.kind}) [${tag}]  Aufgaben ${out.anchors.length}  platziert ${out.layouts.length}  über Gedrucktem ${(over * 100).toFixed(1)}%  ${Math.round(out.ms)} ms`);
     console.log('   Felder:', out.regions.flat().map((r) => `${r.id}:${r.kind}${r.lines ? '/' + r.lines + 'L' : ''}${r.blanks ? '/' + r.blanks + 'Lü' : ''}${r.cells ? '/' + r.cells + 'Z' : ''}${r.checks ? '/' + r.checks + 'K' : ''}`).join(' '));
     for (const l of out.layouts) { const o = out.ink.find((i) => i.id === l.id); console.log(`   ${String(l.id).padEnd(5)} S${l.page + 1} ${String(l.kind || '').padEnd(8)} cap ${l.cap ? l.cap.toFixed(1) : '-'}mm  Zeilen ${l.rows}  Druck ${o ? (o.over * 100).toFixed(0) : '-'}%${l.overflow ? '  ÜBERLAUF' : ''}  «${String(l.text).slice(0, 50).replace(/\n/g, ' ')}»`); }
+    if (DBG) console.log('   Segs', JSON.stringify(out.segDbg));
+    if (DBG) console.log('   Anker', JSON.stringify(out.anchorsDbg)), console.log('   Zeilen', JSON.stringify(out.linesDbg));
     if (DBG) console.log('   CellsPage', JSON.stringify(out.cellsDbg));
     if (DBG && out.freeDbg) console.log('   Anker1', JSON.stringify(out.freeDbg));
     if (DBG) for (const r of out.regions.flat()) if (r.cellDbg) console.log('   Zellen', r.id, JSON.stringify(r.cellDbg));
+    if (DBG) for (const r of out.regions.flat()) if (r.slotDbg) console.log('   Slots', r.id, JSON.stringify(r.slotDbg));
     if (DBG) for (const r of out.regions.flat()) if (r.blankDbg) console.log('   Lücken', r.id, JSON.stringify(r.blankDbg));
     if (out.missing.length) console.log('   OHNE Platz:', out.missing.join(', '));
     if (out.notes.length) console.log('   Hinweise:', out.notes.join(' | '));
