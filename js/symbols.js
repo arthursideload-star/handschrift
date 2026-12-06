@@ -14,7 +14,7 @@ const ALIAS = {
   'µ': 'μ', // MICRO SIGN
   'Ω': 'Ω', // OHM SIGN
   '∑': 'Σ',
-  '⟶': '→', '➔': '→', '➜': '→', '⇾': '→', '⟹': '⇒', '⟵': '←', '⟷': '↔', '⟺': '⇔',
+  '⇋': '⇌', '⇆': '⇄', '⟶': '→', '➔': '→', '➜': '→', '⇾': '→', '⟹': '⇒', '⟵': '←', '⟷': '↔', '⟺': '⇔',
   '∙': '·', '⋅': '·', '✕': '×', '⨯': '×',
 };
 export const canonical = (ch) => ALIAS[ch] || ch;
@@ -65,7 +65,20 @@ function rotate(strokes, deg) {
 }
 
 /** Polylinie mit Druck 0.5 (Ersatzformen). */
-const P = (...pts) => pts.flatMap(([x, y]) => [x, y, 0.5]);
+// Linienzug, entlang der Geraden verdichtet: gezeichnet wird mit Kurven durch die Mittelpunkte (geom.toQuads) –
+// mit nur wenigen Punkten würden aus Ecken runde Bögen (Δ sähe aus wie 0, > wie eine Klammer)
+const P = (...pts) => {
+  const o = [];
+  pts.forEach(([x, y], i) => {
+    if (i) {
+      const [px, py] = pts[i - 1];
+      const n = Math.max(1, Math.ceil(Math.hypot(x - px, y - py) / 0.035));
+      for (let k = 1; k < n; k++) o.push(px + ((x - px) * k) / n, py + ((y - py) * k) / n, 0.5);
+    }
+    o.push(x, y, 0.5);
+  });
+  return o;
+};
 const curve = (fx, fy, n = 18) => {
   const o = [];
   for (let i = 0; i <= n; i++) o.push(fx(i / n), fy(i / n), 0.5);
@@ -124,7 +137,7 @@ const FALLBACK = {
 const DOUBLE = { 'ℕ': 'N', 'ℤ': 'Z', 'ℚ': 'Q', 'ℝ': 'R', 'ℂ': 'C' };
 
 /** Zusammengesetzte Zeichen (aus eigenen Glyphen gebaut). */
-const COMPOSED = '→←↔⇒⇐⇔↑↓↗↘×·÷≈≠≤≥±∓' + Object.keys(DOUBLE).join('');
+const COMPOSED = '→←↔⇒⇐⇔⇌⇄↑↓↗↘×·÷≈≠≤≥±∓' + Object.keys(DOUBLE).join('');
 
 /** Kann symbolStrokes dieses Zeichen liefern? */
 export const hasSymbol = (ch) => COMPOSED.includes(canonical(ch)) || canonical(ch) in FALLBACK;
@@ -183,6 +196,10 @@ export function symbolStrokes(ch, get) {
       break;
     case '⇔':
       strokes = [...headL(0, MID - 0.01, 0.42), ...dbl(0.1, 1.04), ...headR(1.14, MID - 0.01, 0.42)];
+      break;
+    case '⇌': // Gleichgewichtspfeil (Chemie): wie meist von Hand – Pfeil nach rechts über Pfeil nach links
+    case '⇄':
+      strokes = [...shaft(0, 0.86, MID - 0.12), ...headR(0.9, MID - 0.12, 0.22), ...headL(0, MID + 0.12, 0.22), ...shaft(0.04, 0.9, MID + 0.12)];
       break;
     case '↑':
     case '↓':

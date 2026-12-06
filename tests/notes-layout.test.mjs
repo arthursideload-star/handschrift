@@ -30,7 +30,7 @@ test('Formelzeichen werden aus den eigenen Glyphen zusammengesetzt', () => {
   assert.equal(arrow.own, true, '→ aus eigenem „-“ und „>“');
   const bb = bbox(arrow.strokes);
   assert.ok(bb.w > 0.6 && bb.h < 0.5, 'Pfeil ist waagerecht und breit');
-  for (const ch of '←↔⇒⇔×≤≥±≠') assert.equal(symbolStrokes(ch, own(font))?.own, true, ch);
+  for (const ch of '←↔⇒⇔⇌⇄×≤≥±≠') assert.equal(symbolStrokes(ch, own(font))?.own, true, ch);
   // ohne „>“ in der Schrift: Ersatzform für die Spitze → nicht mehr ganz eigen
   const noHead = { glyphs: { ...font.glyphs } };
   delete noHead.glyphs['>'];

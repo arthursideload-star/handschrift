@@ -114,12 +114,32 @@ export function findBoardQuad(rgba, w, h) {
     const q = findSheetQuad(toGray(small.data, small.w, small.h), small.w, small.h);
     if (q) return { quad: up(q), ...info, method: 'sheet' };
   }
-  const q = regionQuad(small.data, small.w, small.h, info.color);
+  let q = null;
+  if (info.dark) q = regionQuad(small.data, small.w, small.h, info.color);
+  else {
+    // Whiteboard/helle Fläche vor heller Wand: Helligkeit zählt stärker, kleine Lücken (der Rahmen ist oft nur
+    // wenige Pixel breit und darf nicht überbrückt werden). Von locker nach streng: die erste gültige Fläche
+    // ist die größte plausible – lieber etwas Wand mit im Bild als abgeschnittener Inhalt.
+    // Liegt eine Seite am Bildrand, ist das oft ausgelaufene Wand: dann zählt eine strengere Fläche ohne Randseite,
+    // wenn sie noch mindestens halb so groß ist; sonst die lockerste gültige (Tafel füllt das Foto an einer Seite).
+    const gap = Math.max(3, Math.round(Math.max(small.w, small.h) / 200));
+    let first = null;
+    for (const minT of [26, 18, 12]) {
+      const r = regionQuad(small.data, small.w, small.h, info.color, { lw: 55, minT, gap });
+      if (!r) continue;
+      if (!first) first = r;
+      if (!r.borders) {
+        if (r === first || quadArea(r) >= 0.5 * quadArea(first)) q = r;
+        break;
+      }
+    }
+    q = q || first;
+  }
   return { quad: up(q), ...info, method: q ? 'region' : 'none' };
 }
 
 /** Zusammenhängende Fläche in der Farbe der Bildmitte → Viereck (oder null, wenn sie das Bild füllt). */
-function regionQuad(rgba, w, h, color) {
+function regionQuad(rgba, w, h, color, { lw = 30, minT = 26, gap: gapPx } = {}) {
   const n = w * h;
   // Abstand zur Tafelfarbe: Farbton (Anteile r, g) und Helligkeit getrennt – Schatten ändern vor allem die
   // Helligkeit, darum zählt die nur logarithmisch und schwach
@@ -133,17 +153,17 @@ function regionQuad(rgba, w, h, color) {
   for (let i = 0, j = 0; i < n; i++, j += 4) {
     const c = chroma(rgba[j], rgba[j + 1], rgba[j + 2]);
     const dl = Math.log((lum(rgba[j], rgba[j + 1], rgba[j + 2]) + 10) / L0);
-    dist[i] = Math.hypot((c[0] - c0[0]) * 500, (c[1] - c0[1]) * 500, dl * 30);
+    dist[i] = Math.hypot((c[0] - c0[0]) * 500, (c[1] - c0[1]) * 500, dl * lw);
   }
   // Schwelle aus der Streuung in der Mitte (Kreide/Schrift = Ausreißer, darum ein hohes Quantil)
   const cd = [];
   for (let y = Math.floor(h * 0.3); y < h * 0.7; y += 2) for (let x = Math.floor(w * 0.3); x < w * 0.7; x += 2) cd.push(dist[y * w + x]);
   cd.sort((a, b) => a - b);
-  const T = clamp(cd[Math.floor(cd.length * 0.7)] * 2.2 + 18, 26, 70);
+  const T = clamp(cd[Math.floor(cd.length * 0.7)] * 2.2 + minT - 8, minT, 70);
   // Maske, Lücken (Schrift) schließen: in Zeilen und Spalten kurze Unterbrechungen füllen
   const mask = new Uint8Array(n);
   for (let i = 0; i < n; i++) mask[i] = dist[i] < T ? 1 : 0;
-  const gap = Math.max(4, Math.round(Math.max(w, h) / 30));
+  const gap = gapPx ?? Math.max(4, Math.round(Math.max(w, h) / 30));
   const fillRuns = (get, set, len, count) => {
     for (let a = 0; a < count; a++) {
       let last = -1;
@@ -238,8 +258,12 @@ function regionQuad(rgba, w, h, color) {
   const len = (p, r) => Math.hypot(r[0] - p[0], r[1] - p[1]);
   const [t1, b1, l1, r1] = [len(q[0], q[1]), len(q[3], q[2]), len(q[0], q[3]), len(q[1], q[2])];
   if (Math.min(t1, b1) / Math.max(t1, b1) < 0.55 || Math.min(l1, r1) / Math.max(l1, r1) < 0.55) return null;
-  return q.map(([x, y]) => [clamp(x, 0, w - 1), clamp(y, 0, h - 1)]);
+  const res = q.map(([x, y]) => [clamp(x, 0, w - 1), clamp(y, 0, h - 1)]);
+  res.borders = [L, R, Tp, B].filter((s) => s.border).length; // Seiten, die am Bildrand liegen
+  return res;
 }
+
+const quadArea = (q) => Math.abs(q.reduce((s, p, i) => s + p[0] * q[(i + 1) % 4][1] - q[(i + 1) % 4][0] * p[1], 0)) / 2;
 
 /** Zielgröße des entzerrten Bildes (Seitenverhältnis aus den Kantenlängen). */
 export function warpSize(quad, maxEdge) {
@@ -415,7 +439,28 @@ export function enhanceBoard(rgba, w, h, { dark } = {}) {
 
 /** Graustufen für die Texterkennung auf dem Gerät: immer dunkle Schrift auf hellem Grund. */
 export function ocrGray(enhanced, w, h, dark) {
-  const g = toGray(enhanced, w, h);
+  let g = toGray(enhanced, w, h);
+  if (dark) {
+    // Kreide ist körnig: leicht glätten (3×3), sonst zerfallen Striche für Tesseract in Punkte („ll“ → „il“)
+    const b = new Float32Array(g.length);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        let s = 0, k = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          const yy = y + dy;
+          if (yy < 0 || yy >= h) continue;
+          for (let dx = -1; dx <= 1; dx++) {
+            const xx = x + dx;
+            if (xx < 0 || xx >= w) continue;
+            s += g[yy * w + xx];
+            k++;
+          }
+        }
+        b[y * w + x] = s / k;
+      }
+    }
+    g = b;
+  }
   const out = new Uint8ClampedArray(w * h * 4);
   for (let i = 0; i < g.length; i++) {
     const v = dark ? 255 - (g[i] - 28) * 1.1 : g[i];
