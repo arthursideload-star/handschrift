@@ -174,3 +174,10 @@ test('splitCloze: Aufzählungszeichen und Chat-Zeilen werden nicht als Lücken-A
   const r = splitCloze('- Hund\n- Katze\n- Maus', '- Hund\n- Katze\n- Maus', blanks, '');
   assert.deepEqual(r.items, ['Hund', 'Katze', 'Maus']);
 });
+
+test('splitCloze: Wortliste in Teil-Wort-Lücken wird nach Wortanfang/-ende zugeordnet, nicht nach Reihenfolge', () => {
+  const blanks = [{ left: 'Wei', right: 'en' }, { left: 'Ne', right: '' }, { left: 'schnäu', right: 'en' }, { left: 'Hei', right: 'ung' }];
+  const list = 'Weizen\nschnäuzen\nNetz\nHeizung';
+  const r = splitCloze(list, list, blanks, '');
+  assert.deepEqual(r.items, ['Weizen', 'Netz', 'schnäuzen', 'Heizung']);
+});
