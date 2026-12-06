@@ -1,7 +1,8 @@
 import * as store from './store.js';
-import { normalizeText, ALL_CHARS } from './charset.js';
+import { normalizeText, ALL_CHARS, EXTRA_CHARS } from './charset.js';
 import { PAPERS, PAPER_COLORS, PAGE_SIZES, LEGACY_PAPERS, DEFAULT_MARGIN, paperGeometry, paperOps } from './paper.js';
 import { layoutText } from './layout.js';
+import { layoutNotes } from './notes-layout.js';
 import { parseTimeline, parseMindmap, parseTable, layoutTimeline, layoutMindmap, layoutTable } from './diagrams.js';
 import { renderPage, drawStrokes } from './render.js';
 import { bbox } from './geom.js';
@@ -14,7 +15,7 @@ import {
 import { createEditor } from './editor.js';
 import { startAuthGate } from './auth-gate.js';
 import { cleanFont } from './fontcheck.js';
-import { recognizeImage } from './ocr.js';
+import { initBoard } from './board-ui.js';
 import { initWorksheet, renderWorksheet } from './worksheet-ui.js';
 import './tour.js'; // first-visit tour, starts on 'handschrift:authed'
 import { debounce, randomSeed, deliverFiles, toast, uuidUpper } from './util.js';
@@ -38,6 +39,7 @@ const DEFAULTS = {
   seed: 12345,
   script: 'print', // 'print' = Druckschrift, 'cursive' = Schreibschrift
   stripMd: true,
+  writeMode: 'text', // 'text' = Fließtext, 'notes' = Notizen mit Gliederung (Foto → Handschrift, js/notes-layout.js)
   keepGnBackground: false,
   gnPick: { write: 'auto', timeline: 'auto', mindmap: 'auto', table: 'auto' }, // GoodNotes template per tab
   // Zeitstrahl / Mindmap
@@ -59,7 +61,8 @@ const DEFAULTS = {
 };
 
 // Shown next to the logo so you can see which version is running (keep in sync with sw.js).
-const APP_VERSION = 19;
+const APP_VERSION = 20;
+const SAMPLE_TEXT = 'Hallo! Das hier ist meine eigene Handschrift.';
 
 const DIAGRAM_KINDS = ['timeline', 'mindmap', 'table'];
 const DIAGRAM_NAMES = { timeline: 'Zeitstrahl', mindmap: 'Mindmap', table: 'Tabelle' };
@@ -208,12 +211,29 @@ async function init() {
       toast('Einfügen nicht erlaubt – halte ins Textfeld gedrückt und wähle „Einsetzen“.');
     }
   };
-  $('photo-btn').onclick = () => $('photo-file').click();
-  $('photo-file').addEventListener('change', (e) => {
-    const f = e.target.files[0];
-    e.target.value = '';
-    if (f) photoToText(f).catch(fail);
+  // Foto → Handschrift: Assistent (Foto, Ausschnitt, Erkennen, Prüfen) → Text im Modus „Notizen“
+  const board = initBoard({
+    toast,
+    hasText: () => {
+      const cur = $('text').value.trim();
+      return !!cur && cur !== SAMPLE_TEXT;
+    },
+    onDone: (markup, { append, unsure }) => {
+      const ta = $('text');
+      ta.value = append ? `${ta.value.replace(/\s+$/, '')}\n\n${markup}` : markup;
+      localStorage.setItem('handschrift.text', ta.value);
+      update({ writeMode: 'notes' });
+      showTab('write');
+      const pages = state.result ? state.result.pages.length : 0;
+      toast(
+        `Fertig – ${pages} Seite${pages === 1 ? '' : 'n'} in deiner Handschrift.` + (unsure ? ` ${unsure} unsichere Stelle${unsure === 1 ? ' ist' : 'n sind'} in der Handschrift mit (?) bzw. [?] markiert.` : ''),
+        'ok',
+        7000,
+      );
+    },
   });
+  $('photo-btn').onclick = () => board.open();
+  document.querySelectorAll('#set-writemode button').forEach((b) => (b.onclick = () => update({ writeMode: b.dataset.v })));
   $('clear-text').onclick = () => {
     $('text').value = '';
     $('text').dispatchEvent(new Event('input'));
@@ -244,29 +264,6 @@ async function init() {
   renderTemplateList();
   render();
   store.requestPersistence();
-}
-
-// Foto von Tafel/Heft → erkannter Text im Textfeld (zum Prüfen), danach läuft alles wie gewohnt.
-async function photoToText(file) {
-  const btn = $('photo-btn');
-  const label = btn.textContent;
-  btn.disabled = true;
-  try {
-    const r = await recognizeImage(file, ({ status, progress }) => {
-      btn.textContent = progress ? `Erkenne … ${Math.round(progress * 100)} %` : `${status} …`;
-    });
-    if (!r.text) throw new Error('Auf dem Foto konnte kein Text erkannt werden. Versuch es mit mehr Licht oder näher dran.');
-    const ta = $('text');
-    const cur = ta.value.trim();
-    const isSample = cur === 'Hallo! Das hier ist meine eigene Handschrift.';
-    ta.value = !cur || isSample ? r.text : `${ta.value.replace(/\s+$/, '')}\n\n${r.text}`;
-    ta.dispatchEvent(new Event('input'));
-    ta.focus();
-    toast(`Text erkannt${r.inverted ? ' (Tafelbild)' : ''}. Lies ihn kurz durch und korrigiere Fehler direkt im Textfeld.`, 'ok', 7000);
-  } finally {
-    btn.disabled = false;
-    btn.textContent = label;
-  }
 }
 
 function setFontMode(m) {
@@ -426,6 +423,10 @@ function syncSettingsUi() {
     b.disabled = s.pageFormat === 'vorlage';
   });
   document.querySelectorAll('[data-script] button').forEach((b) => b.classList.toggle('on', b.dataset.v === s.script));
+  const notes = s.writeMode === 'notes';
+  document.querySelectorAll('#set-writemode button').forEach((b) => b.classList.toggle('on', b.dataset.v === (notes ? 'notes' : 'text')));
+  $('set-strip').closest('label').style.display = notes ? 'none' : ''; // .check setzt display, hidden allein reicht nicht
+  $('notes-help').hidden = !notes;
   for (const k of DIAGRAM_KINDS) {
     document.querySelectorAll(`#${k}-orient button`).forEach((b) => {
       b.classList.toggle('on', b.dataset.v === s[`${k}Orient`]);
@@ -464,9 +465,11 @@ function compute() {
   const paper = paperFor('write', item, onTpl);
   showPaperSource(paper, item);
   const geo = paperGeometry(paper, page, s.lineSpacing || 0, s.margin);
-  const text = normalizeText($('text').value, { stripMd: s.stripMd });
+  const notes = s.writeMode === 'notes';
+  // Notizen: Gliederung (Überschriften, Stichpunkte, Formeln …) bleibt, Zeichen werden einzeln normalisiert
+  const text = notes ? $('text').value.replace(/\r\n?/g, '\n').trim() : normalizeText($('text').value, { stripMd: s.stripMd });
   const capHeight = geo.spacing * 0.62 * (s.size / 100);
-  const res = layoutText(text, state.font, {
+  const opts = {
     page,
     geo,
     capHeight,
@@ -476,7 +479,8 @@ function compute() {
     wordSpacing: s.wordSpacing / 100,
     seed: s.seed,
     cursive: s.script === 'cursive',
-  });
+  };
+  const res = notes ? layoutNotes(text, state.font, opts) : layoutText(text, state.font, opts);
   res.cursive = s.script === 'cursive';
   res.page = page;
   res.paper = paperOps(paper, s.paperColor, page, s.lineSpacing || 0, s.margin);
@@ -534,12 +538,18 @@ function showMissing(miss, res) {
   } else if (res.cursive && !hasCursive()) {
     miss.hidden = false;
     miss.innerHTML = `Du hast noch keine Schreibschrift gezeichnet – bis dahin siehst du deine Druckschrift. <button type="button" class="link" data-go="font">Schreibschrift anlegen →</button>`;
-  } else if (res.missing.size) {
+  } else if (res.missing.size || (res.substituted && res.substituted.size)) {
     miss.hidden = false;
     const chars = [...res.missing].sort((a, b) => ALL_CHARS.indexOf(a) - ALL_CHARS.indexOf(b));
-    miss.innerHTML =
-      (res.cursive ? 'Diese Buchstaben fehlen noch in deiner Schreibschrift (solange nimmt die App die Druckschrift): ' : 'Diese Zeichen fehlen noch in deiner Schrift: ') +
-      chars.map((c) => `<button type="button" class="chip" data-char="${encodeURIComponent(c)}">${escapeHtml(c)}</button>`).join(' ');
+    const chip = (c) => `<button type="button" class="chip" data-char="${encodeURIComponent(c)}">${escapeHtml(c)}</button>`;
+    const subst = [...(res.substituted || [])];
+    const substHtml = subst.length
+      ? `${chars.length ? '<br>' : ''}Diese Formelzeichen stehen in einer einfachen Ersatzform da${subst.some((c) => EXTRA_CHARS.includes(c)) ? ' – unter „Meine Schrift → Formelzeichen“ kannst du sie selbst zeichnen' : ''}: ${subst.map((c) => (EXTRA_CHARS.includes(c) ? chip(c) : escapeHtml(c))).join(' ')}`
+      : '';
+    const missHtml = chars.length
+      ? (res.cursive ? 'Diese Buchstaben fehlen noch in deiner Schreibschrift (solange nimmt die App die Druckschrift): ' : 'Diese Zeichen fehlen noch in deiner Schrift: ') + chars.map(chip).join(' ')
+      : '';
+    miss.innerHTML = missHtml + substHtml;
   } else {
     miss.hidden = true;
   }
@@ -548,7 +558,8 @@ function showMissing(miss, res) {
     const ch = e.target.closest('[data-char]');
     if (go || ch) {
       showTab('font');
-      setFontMode(mode);
+      // freiwillige Formelzeichen gibt es nur in der Druckschrift
+      setFontMode(ch && EXTRA_CHARS.includes(decodeURIComponent(ch.dataset.char)) ? 'print' : mode);
     }
     if (ch) state.editor.select(decodeURIComponent(ch.dataset.char));
   };

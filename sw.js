@@ -1,7 +1,7 @@
 // Offline support: the app opens even without internet (e.g. bad school Wi-Fi).
 // Strategy: network first (always the newest version when online), cache only as
 // fallback when offline. Keep VERSION in sync with APP_VERSION in js/main.js.
-const VERSION = 'v19';
+const VERSION = 'v20';
 const CACHE = `handschrift-${VERSION}`;
 const SHELL = [
   './',
@@ -15,6 +15,10 @@ const SHELL = [
   './js/main.js',
   './js/auth-gate.js',
   './js/charset.js',
+  './js/board-api.js',
+  './js/board-doc.js',
+  './js/board-image.js',
+  './js/board-ui.js',
   './js/diagrams.js',
   './js/cloud.js',
   './js/sheet.js',
@@ -25,6 +29,7 @@ const SHELL = [
   './js/goodnotes.js',
   './js/gn-paper.js',
   './js/layout.js',
+  './js/notes-layout.js',
   './js/ocr.js',
   './js/pdfimport.js',
   './js/worksheet.js',
@@ -35,6 +40,7 @@ const SHELL = [
   './js/pdf.js',
   './js/render.js',
   './js/store.js',
+  './js/symbols.js',
   './js/templates.js',
   './js/tour.js',
   './js/util.js',
@@ -66,6 +72,7 @@ self.addEventListener('fetch', (e) => {
   // never touch other hosts (e.g. login API) – and never blob:/data: URLs: their "origin" equals the page's,
   // but answering them here can strip the file name/type of downloads (e.g. .goodnotes) in some browsers
   if (req.method !== 'GET' || (url.protocol !== 'https:' && url.protocol !== 'http:') || url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/')) return; // Server-Antworten (z. B. /api/tafel) nie zwischenspeichern
   e.respondWith(
     caches.open(CACHE).then(async (cache) => {
       try {

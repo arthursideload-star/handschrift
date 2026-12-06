@@ -40,11 +40,18 @@
             <textarea id="text" rows="7" placeholder="Text hier eintippen oder aus ChatGPT einfügen …">Hallo! Das hier ist meine eigene Handschrift.</textarea>
             <div class="row wrap">
               <button type="button" id="paste" class="btn small">Einfügen</button>
-              <button type="button" id="photo-btn" class="btn small nowrap" title="Foto von Tafel, Heft oder Buch: der Text wird erkannt und hier eingesetzt">📷 Foto → Text</button>
-              <input type="file" id="photo-file" accept="image/*" hidden>
+              <button type="button" id="photo-btn" class="btn small nowrap" title="Foto von Tafel, Whiteboard, Heft oder Buch: Text wird erkannt, du prüfst ihn, dann steht er gegliedert in deiner Handschrift da">📷 Foto → Handschrift</button>
               <button type="button" id="clear-text" class="btn small ghost">Leeren</button>
               <label class="check small"><input type="checkbox" id="set-strip"> ChatGPT-Formatierung entfernen</label>
             </div>
+          </div>
+          <div class="field">
+            <span class="label">Anordnung</span>
+            <div class="segmented" id="set-writemode">
+              <button type="button" data-v="text">Fließtext</button>
+              <button type="button" data-v="notes" title="Überschriften, Stichpunkte, Kästen, Formeln und Tabellen – wie ein Tafelbild im Heft">Notizen (Tafelbild)</button>
+            </div>
+            <p id="notes-help" class="muted small hint" hidden><code># Überschrift</code> · <code>- Stichpunkt</code> · <code>&gt; Merksatz</code> · <code>$$ Formel $$</code> · <code>| Tabelle |</code> · <code>x_1</code>, <code>x^2</code> · <code>__unterstrichen__</code> · <code>[?Wort?]</code> unsicher</p>
           </div>
 
           <details open>

@@ -224,15 +224,21 @@ try {
   await page.screenshot({ path: join(shots, 'ws-foto.png'), fullPage: true });
   assert.match(await page.textContent('#ws-page-info'), /Antwort/);
 
-  step('Foto → Text (Schreiben-Reiter)');
+  step('Foto → Handschrift, Erkennung auf dem Gerät (Schreiben-Reiter)');
   await page.click('[data-tab="write"]');
   const photo = await ctx.newPage();
   await photo.setContent('<body style="margin:0;padding:40px;background:#2c3b34;color:#eee;font:36px sans-serif"><p>Die Französische Revolution</p><p>1789 begann mit dem Sturm auf die Bastille.</p></body>');
   await photo.screenshot({ path: join(dir, 'tafel.png') });
   await photo.close();
   await page.fill('#text', '');
-  await page.setInputFiles('#photo-file', join(dir, 'tafel.png'));
-  await page.waitForFunction(() => /Revolution/.test(document.getElementById('text').value), null, { timeout: 60000 });
+  await page.click('#photo-btn');
+  await page.setInputFiles('.board-dialog input[data-file]:not([capture])', join(dir, 'tafel.png'));
+  await page.waitForSelector('.board-dialog [data-pane="crop"]:not([hidden])', { timeout: 30000 });
+  await page.click('.board-dialog [data-method] button[data-v="device"]').catch(() => {}); // KI hier nicht eingerichtet → ohnehin vorausgewählt
+  await page.click('.board-dialog [data-act="run"]');
+  await page.waitForSelector('.board-dialog [data-pane="review"]:not([hidden])', { timeout: 90000 });
+  await page.click('.board-dialog [data-act="done"]');
+  await page.waitForFunction(() => /Revolution/.test(document.getElementById('text').value), null, { timeout: 10000 });
   const t = await page.inputValue('#text');
   assert.match(t, /1789 begann mit dem Sturm auf die Bastille/);
   step('Foto-Text: ' + JSON.stringify(t));

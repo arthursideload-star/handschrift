@@ -574,22 +574,27 @@ export function detectBoard(photo) {
 }
 
 /**
- * Entzerren, ebnen, Bilder für die KI bauen.
+ * Entzerren, ebnen und – je nach Weg – Bilder für die KI bzw. ein Graustufenbild für die Erkennung auf dem Gerät bauen.
  * @param {HTMLCanvasElement} photo
  * @param {number[][]|null} quad  Ecken in Foto-Pixeln (null = ganzes Bild)
- * @param {{ enhance?: boolean, dark?: boolean }} opt
- * @returns {Promise<{ canvas, ocrCanvas, dark, letterPx, plan, images: {blob:Blob, w:number, h:number, role:'overview'|'tile', x?, y?}[] }>}
+ * @param {{ enhance?: boolean, dark?: boolean, forAI?: boolean, forOCR?: boolean, maxEdge?: number }} opt
+ * @returns {Promise<{ canvas, ocrCanvas, dark, letterPx, plan, images: {blob:Blob, w, h, role:'overview'|'tile', x?, y?, tw?, th?}[], noise, denoised }>}
  */
-export async function processBoard(photo, quad, { enhance = true, dark } = {}) {
+export async function processBoard(photo, quad, { enhance = true, dark, forAI = true, forOCR = false, maxEdge = 3200 } = {}) {
   let data = pixels(photo), w = photo.width, h = photo.height;
-  if (quad) ({ data, w, h } = warpBoard(data, w, h, quad, 3400));
+  if (quad) ({ data, w, h } = warpBoard(data, w, h, quad, maxEdge));
+  else if (Math.max(w, h) > maxEdge) ({ data, w, h } = downscale(data, w, h, maxEdge));
   if (dark == null) dark = boardColor(data, w, h).dark;
   const enh = enhance ? enhanceBoard(data, w, h, { dark }) : { data, dark };
+  data = null;
   const canvas = toCanvas(enh.data, w, h);
-  const ocrCanvas = toCanvas(ocrGray(enh.data, w, h, dark), w, h);
+  const ocrCanvas = forOCR ? toCanvas(ocrGray(enh.data, w, h, dark), w, h) : null;
   const size = estimateLetterSize(enh.data, w, h, dark);
   const plan = planImages(w, h, size.letterPx);
-  const images = [{ blob: await jpeg(resized(canvas, plan.overview.w, plan.overview.h)), w: plan.overview.w, h: plan.overview.h, role: 'overview' }];
-  for (const t of plan.tiles) images.push({ blob: await jpeg(resized(canvas, t.out.w, t.out.h, t.x, t.y, t.w, t.h)), w: t.out.w, h: t.out.h, role: 'tile', x: t.x / w, y: t.y / h, tw: t.w / w, th: t.h / h });
-  return { canvas, ocrCanvas, dark, letterPx: size.letterPx, plan, images, noise: enh.noise, denoised: !!enh.denoised };
+  const images = [];
+  if (forAI) {
+    images.push({ blob: await jpeg(resized(canvas, plan.overview.w, plan.overview.h)), w: plan.overview.w, h: plan.overview.h, role: 'overview' });
+    for (const t of plan.tiles) images.push({ blob: await jpeg(resized(canvas, t.out.w, t.out.h, t.x, t.y, t.w, t.h)), w: t.out.w, h: t.out.h, role: 'tile', x: t.x / w, y: t.y / h, tw: t.w / w, th: t.h / h });
+  }
+  return { canvas, ocrCanvas, dark, letterPx: size.letterPx, plan, images, noise: enh.noise ?? null, denoised: !!enh.denoised };
 }
