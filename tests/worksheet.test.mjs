@@ -196,3 +196,8 @@ test('groupLines: „a) … b) … c) …“ in einer Zeile wird in Teilaufgaben
   assert.deepEqual(an.map((a) => a.id), ['1', '1a', '1b', '1c', '1d', '1e', '1f', '2']);
   assert.deepEqual(an.filter((a) => a.sub).map((a) => a.scol), [0, 1, 2, 0, 1, 2]);
 });
+
+test('parseAnswers: „V1:“/„Versuch 2“ (Chemie/Physik) sind Aufgabenköpfe', () => {
+  const a = parseAnswers('V1: Beobachtung A\nV2: Beobachtung B\nVersuch 3 – Beobachtung C', { known: new Set(['1', '2', '3']) });
+  assert.deepEqual(a.map((x) => x.id), ['1', '2', '3']);
+});

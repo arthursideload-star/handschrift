@@ -187,7 +187,7 @@ export function printedSize(pages) {
 }
 
 // ------------------------------------------------------------------ 2. Aufgaben finden
-const WORD = '(?:Aufgabe|Aufg\\.?|Teilaufgabe|Übung|Frage|Task|Exercise|Nr\\.?|A(?=\\s?\\d))';
+const WORD = '(?:Aufgabe|Aufg\\.?|Teilaufgabe|Übung|Frage|Task|Exercise|Versuch|Experiment|Station|Nr\\.?|[AV](?=\\s?\\d))';
 const RE_WORD = new RegExp(`^${WORD}\\s*(\\d{1,2})(?:\\.(\\d{1,2})(?!\\d))?\\s*(?:([a-z])(?:\\)|(?=[\\s:.)]|$)))?\\s*[:.)\\-–]?\\s*`, 'i');
 const RE_DOTNUM = /^(\d{1,2})\.(\d{1,2})\.?(?=\s|$)\s*/;
 const RE_NUM_SUB = /^(\d{1,2})\s*([a-z])\s*[).]\s*/;
