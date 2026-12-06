@@ -46,7 +46,7 @@ if (LIVE && !process.env.ANTHROPIC_API_KEY) {
 const font = FONT ? JSON.parse(readFileSync(FONT, 'utf8')) : makeFont();
 const PORT = 4331;
 const BASE = `http://localhost:${PORT}/`;
-const PRICE = { input: 4, output: 20 }; // $ je 1 Mio. Tokens (Standardmodell, siehe scripts/tafel-handler.mjs)
+const PRICE = { input: 4, output: 20 }; // $ je 1 Mio. Tokens (Standardmodell, siehe scripts/tafel-handler.mjs); Cache-Lesen 0,05×, Cache-Schreiben 1,25×
 const SYSTEM_TOKENS = 1900; // Systemanweisung + Schema (gemessen grob: ~7 300 Zeichen)
 
 const harness = `<!doctype html><meta charset="utf-8"><body><script type="module">
@@ -260,7 +260,7 @@ try {
         liveUnsure: liveRes.status === 200 ? got.unsure : null,
         liveMissing: liveRes.status === 200 ? got.missingLines.length : null,
         liveUsage: d.usage || null,
-        liveCost: d.usage ? ((d.usage.input_tokens + (d.usage.cache_read_input_tokens || 0) * 0.1 + (d.usage.cache_creation_input_tokens || 0) * 1.25) * PRICE.input + d.usage.output_tokens * PRICE.output) / 1e6 : null,
+        liveCost: d.usage ? ((d.usage.input_tokens + (d.usage.cache_read_input_tokens || 0) * 0.05 + (d.usage.cache_creation_input_tokens || 0) * 1.25) * PRICE.input + d.usage.output_tokens * PRICE.output) / 1e6 : null,
         liveNotes: d.notes || '',
       });
       writeFileSync(join(outDir, `${sc.id}-claude.json`), JSON.stringify(d, null, 2));
