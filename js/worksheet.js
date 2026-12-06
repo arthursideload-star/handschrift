@@ -977,6 +977,33 @@ export function layoutAnswer(region, text, o) {
 }
 
 const mm = (v) => v / PT_MM;
+
+/** Antworten, die als zusammenhängender Text in einem Rahmen stehen (und beim Breiterziehen umbrechen können). */
+export const isTextBlock = (lay) => !!lay && ['lines', 'free', 'box', 'cell'].includes(lay.kind) && !!lay.text && !!lay.rows?.length;
+
+/** Ausgangsrahmen einer Antwort: { x, y (Oberkante), w, k } in mm; k = Schriftgröße relativ zum automatischen Wert. */
+export function initialBox(lay) {
+  const rows = lay.rows;
+  const cap = lay.cap0 || lay.cap;
+  const x0 = Math.min(...rows.map((r) => r.x0)), x1 = Math.max(...rows.map((r) => r.x1));
+  return { x: x0 - 0.4, y: rows[0].y - cap * 1.05, w: x1 - x0 + 2, k: 1 };
+}
+
+/**
+ * Setzt die Antwort neu in einen vom Nutzer gewählten Rahmen (wie ein Textfeld: Breite ändern → Zeilenumbruch,
+ * Ecke ziehen → Schriftgröße). `o` = Layout-Optionen von fillSheet (out.pageOpts).
+ */
+export function layoutBox(lay, box, o0) {
+  const o = seedOf(o0, lay.id);
+  const cap = (lay.cap0 || lay.cap) * box.k;
+  const spacing = Math.max(cap / 0.6, lay.kind === 'lines' && lay.pitch ? lay.pitch : 0);
+  const first = box.y + cap * 1.05;
+  const res = write(lay.text, o, { spacing, left: box.x, right: box.x + box.w, firstBaseline: first }, cap, lay.kind === 'lines' ? { calm: 0.4 } : {});
+  const strokes = strokesOf(res);
+  if (!strokes.length) return lay;
+  return { ...lay, strokes, rows: res.rows, lines: res.lines, cap, cap0: lay.cap0 || lay.cap, overflow: false, bb: bbox(strokes), missing: res.missing, box: { ...box } };
+}
+
 function write(text, o, geo, cap, extra = {}) {
   return layoutText(text, o.font, {
     page: { w: o.pageWmm, h: o.pageHmm },
@@ -1019,7 +1046,7 @@ function layoutLines(region, text, o0, cap0) {
   }
   const over = best.res.lines > slots.length;
   const lastY = best.res.rows.length ? best.res.rows[best.res.rows.length - 1].y : 0;
-  return { strokes: strokesOf(best.res), cap: best.c, rows: best.res.rows, lines: best.res.lines, overflow: over && lastY + best.c * 0.45 > zoneBottom, missing: best.res.missing, extraRows: Math.max(0, best.res.lines - slots.length) };
+  return { strokes: strokesOf(best.res), cap: best.c, rows: best.res.rows, lines: best.res.lines, overflow: over && lastY + best.c * 0.45 > zoneBottom, missing: best.res.missing, extraRows: Math.max(0, best.res.lines - slots.length), pitch: pitch || null };
 }
 
 // Freier Platz / Kasten: von oben links im Feld, Zeilenabstand passend zur Schriftgröße
@@ -1569,11 +1596,12 @@ export function fillSheet(sheet, analysis, raw, base) {
   const notes = [];
   const missing = new Set();
   const regions = analysis.regions.map((rs) => [...rs]);
-  const out = { layouts, notes, missing, regions };
+  const out = { layouts, notes, missing, regions, pageOpts: null };
   if (!sheet || !String(raw || '').trim()) return out;
   const ids = analysis.anchors.map((a) => a.id);
   const fsPt = analysis.fsPt || printedSize(sheet.pages);
   const pageOpts = (pg) => ({ ...base, fsPt, pageHmm: pg.hPt / PT_MM, pageWmm: pg.wPt / PT_MM });
+  out.pageOpts = (pi) => pageOpts(sheet.pages[pi]);
   const put = (id, text, rawText) => {
     let pageIdx = -1, region = null;
     regions.forEach((rs, pi) => {

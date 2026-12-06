@@ -74,3 +74,34 @@ test('Knopf-Schritte: um die Mitte skalieren, verschieben', () => {
   const n = nudge(t, 1, -1);
   near(n.dx, t.dx + 1); near(n.dy, t.dy - 1);
 });
+
+import { resizeText, textOp, textFrame, hitTextHandle, snapBaseline, TEXT_HANDLES } from '../js/ws-transform.js';
+
+test('Textfeld: Seitenpunkt ändert nur die Breite, Ecke skaliert Schrift und Breite', () => {
+  const ov = { x: 10, y: 20, w: 80, k: 1 };
+  const fr = textFrame(ov, 40);
+  const e = TEXT_HANDLES.find((h) => h.id === 'e'), w = TEXT_HANDLES.find((h) => h.id === 'w');
+  const r = resizeText(ov, fr, e, { x: 50, y: 0 });
+  assert.deepEqual(r, { x: 10, y: 20, w: 40, k: 1 });
+  const l = resizeText(ov, fr, w, { x: 30, y: 0 });
+  assert.deepEqual(l, { x: 30, y: 20, w: 60, k: 1 }); // rechte Kante bleibt bei 90
+  const se = TEXT_HANDLES.find((h) => h.id === 'se');
+  const c = resizeText(ov, fr, se, { x: 90, y: 60 }); // doppelte Breite → doppelte Schrift
+  near(c.k, 2); near(c.w, 160); assert.equal(c.x, 10); assert.equal(c.y, 20);
+  const nw = TEXT_HANDLES.find((h) => h.id === 'nw');
+  const d = resizeText(ov, fr, nw, { x: 50, y: 30 }); // halbe Breite, unten rechts bleibt fest
+  near(d.k, 0.5); near(d.x + d.w, 90); near(d.y + (fr.y1 - fr.y0) * 0.5, 40);
+});
+
+test('Textfeld: Knopf-Schritte, Mindestbreite, Griffe, Einrasten', () => {
+  const ov = { x: 0, y: 0, w: 50, k: 1 };
+  assert.deepEqual(textOp(ov, { width: 0.5 }), { x: 0, y: 0, w: 25, k: 1 });
+  const b = textOp(ov, { scale: 2 });
+  near(b.k, 2); near(b.w, 100);
+  assert.equal(textOp(ov, { move: [1, 2] }).y, 2);
+  assert.ok(resizeText(ov, textFrame(ov, 10), TEXT_HANDLES.find((h) => h.id === 'e'), { x: -50, y: 0 }).w >= 6);
+  assert.equal(hitTextHandle(textFrame(ov, 10), { x: 25, y: 0 }, 3), null); // keine Griffe oben/unten
+  assert.equal(hitTextHandle(textFrame(ov, 10), { x: 50, y: 10 }, 3).id, 'se');
+  near(snapBaseline(20.5, [10, 20, 30]), -0.5);
+  assert.equal(snapBaseline(25, [10, 20, 30]), 0);
+});
