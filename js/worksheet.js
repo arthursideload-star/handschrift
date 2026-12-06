@@ -486,7 +486,9 @@ function pageFields(page) {
     .map((s) => ({ ...s, ...classifySegment(s, lines, contentW) }))
     .filter((s) => !(s.kind === 'blank' && (POINTS.test(s.right || '') || /(punkte|pkt\.?|p\.)\s*:?\s*$/i.test(s.left || ''))))
     .filter((s) => !(s.kind === 'blank' && s.x1 - s.x0 > 0.6 * (page.wPt || 595))) // Trennlinie unter einer Überschrift
-    .filter((s) => s.src === 'text' || ((s.kind === 'blank' || roomAbove(page, s.x0, s.x1, s.y, 12) >= 7) && !filledBelow(page, s)));
+    .filter((s) => s.src === 'text' || ((s.kind === 'blank' || roomAbove(page, s.x0, s.x1, s.y, 12) >= 7) && !filledBelow(page, s)))
+    // Trennlinie über der Fußzeile („Seite 1 – © …“) ist keine Schreiblinie
+    .filter((s) => !(s.kind === 'line' && s.src !== 'text' && s.y > page.hPt * 0.9 && lines.some((l) => l.y0 > s.y && l.y0 < s.y + 30 && hasLetters(l.text))));
   const cells = (page.scan ? page.scan.cells : []).map((c) => {
     const w = c.x1 - c.x0, h = c.y1 - c.y0;
     const inner = lines.filter((l) => l.x0 < c.x1 - 2 && l.x1 > c.x0 + 2 && (l.y0 + l.y1) / 2 > c.y0 + 1 && (l.y0 + l.y1) / 2 < c.y1 - 1);
@@ -975,6 +977,9 @@ export function dropQuestion(text, question) {
   };
   if (qm && sim(qm[1]) >= 0.7) return [qm[2], ...lines.slice(1)].join('\n').trim();
   if (lines.length > 1 && /\?\s*$/.test(first) && sim(first) >= 0.7) return lines.slice(1).join('\n').trim();
+  // Überschrift der Aufgabe wiederholt („Weg zum Eisgeschäft“): kurze Zeile ohne Ziffern, deren Wörter alle in der Frage stehen
+  const fw = words(first);
+  if (lines.length > 1 && fw.length >= 1 && fw.length <= 8 && !/\d/.test(first) && fw.every((x) => q.has(x))) return lines.slice(1).join('\n').trim();
   return text;
 }
 
@@ -1112,6 +1117,20 @@ function layoutFree(region, text, o0, cap0) {
 }
 
 // Lückentext: jede Lücke bekommt ihr Stück der Antwort
+/** Steht die Lücke mitten im Wort („Wei____en“) und die Antwort ist das ganze Wort („Weizen“), kommt nur das Fehlende in die Lücke. */
+function gapOnly(t, b) {
+  if (!t || !b) return t;
+  const lo = t.toLowerCase();
+  const lt = String(b.left || '').trim().split(/\s+/).pop().toLowerCase();
+  const rt = String(b.right || '').trim().split(/\s+/)[0].replace(/[.,;:!?)»“"]+$/, '').toLowerCase();
+  const fullL = String(b.left || '').trim().toLowerCase();
+  let a = 0, z = t.length;
+  if (fullL.length >= 2 && lo.startsWith(fullL) && /\S$/.test(String(b.left)) ) a = fullL.length;
+  else if (lt.length >= 2 && lo.startsWith(lt)) a = lt.length;
+  if (rt.length >= 1 && /^[a-zäöüß]/i.test(rt) && lo.slice(a).endsWith(rt) && lo.length - rt.length > a) z = t.length - rt.length;
+  const out = t.slice(a, z).trim();
+  return out && (a > 0 || z < t.length) && out.length < t.length ? out : t;
+}
 function layoutCloze(region, text, o0, cap0) {
   let parts = null;
   if (region.table) {
@@ -1130,7 +1149,7 @@ function layoutCloze(region, text, o0, cap0) {
   const missing = new Set();
   let overflow = parts.filled < region.blanks.length, cap = cap0;
   region.blanks.forEach((b, i) => {
-    const t = normalizeText(parts.items[i] || '', { stripMd: true }).replace(/\n+/g, ' ').trim();
+    const t = gapOnly(normalizeText(parts.items[i] || '', { stripMd: true }).replace(/\n+/g, ' ').trim(), b);
     if (!t) return;
     const o = seedOf(o0, `${region.id}#${i}`);
     const room = mm(b.room);
@@ -1186,6 +1205,26 @@ export function splitCloze(raw, text, blanks, question = '') {
     }
   }
   const lines = text.split('\n').filter((l) => !CHAT_LINE(l) || /\S\s*:\s*\S/.test(l)).map((l) => l.replace(/^\s*(?:[-*•]|\d{1,2}[.)]|\(?[a-z]\))\s+/, '').trim()).filter(Boolean);
+  // Teil-Wort-Lücken („Wei____en“) und Liste ganzer Wörter: jedes Wort in die Lücke, deren Wortanfang/-ende passt (Reihenfolge egal)
+  if (n > 3 && lines.length >= 3) {
+    const frag = (b) => ({ l: String(b.left || '').trim().split(/\s+/).pop().toLowerCase(), r: String(b.right || '').trim().split(/\s+/)[0].replace(/[.,;:!?)»“"]+$/, '').toLowerCase(), full: String(b.left || '').trim().toLowerCase() });
+    const used = new Set();
+    let hits = 0;
+    const res = blanks.map((b) => {
+      const f = frag(b);
+      if (!f.l && !f.r) return '';
+      for (let i = 0; i < lines.length; i++) {
+        if (used.has(i) || /[,;]/.test(lines[i]) || lines[i].split(/\s+/).length > 3) continue;
+        const it = lines[i].toLowerCase().replace(/[.,;]$/, '');
+        const ok = (a) => (f.l.length >= 2 ? it.startsWith(a) : true) && (f.r.length >= 1 ? it.endsWith(f.r) : true);
+        const a = f.full.length > f.l.length && it.startsWith(f.full) ? f.full : f.l;
+        const mid = it.length - a.length - f.r.length;
+        if (ok(a) && mid >= 1 && mid <= 5 && (a.length >= 2 || f.r.length >= 2)) { used.add(i); hits++; return lines[i]; }
+      }
+      return '';
+    });
+    if (hits >= n * 0.6) return done(res.map(stripEnd));
+  }
   if (lines.length === n && n > 1) return done(lines.map(stripEnd));
   const bold = [...String(raw).matchAll(/\*\*(.+?)\*\*|__(.+?)__/g)].map((m) => m[1] || m[2]);
   if (bold.length === n) return done(bold.map(stripEnd));
@@ -1624,8 +1663,48 @@ function fieldBlocks(pages) {
     rs.sort((a, b) => a.y0 - b.y0);
     for (const r of rs) out.push({ page: pi, region: r });
   });
+  // Weder Linien noch Lücken noch Kästen (z. B. Blätter mit Bleistift-Symbol und freier Fläche): die freie Fläche unter jedem Aufgabentext
+  if (!out.length) {
+    pages.forEach((page, pi) => {
+      const F = pageFields(page);
+      for (const z of textZones(page)) {
+        let rects = [];
+        for (const dx of [0, 30, 60]) {
+          rects = freeRects(page, F, z.x + dx, z.right, z.y0, z.y1);
+          if (!rects.length && page.scan) rects = freeRects(page, F, z.x + dx, z.right, z.y0, z.y1, true);
+          if (rects.length) break;
+        }
+        if (!rects.length) continue;
+        const r = rects.reduce((a, b) => (b.y1 - b.y0 > a.y1 - a.y0 ? b : a));
+        out.push({ page: pi, region: region({ id: '', kind: 'free', rects: [r], anchor: null, x: r.x0, right: r.x1, qBottom: z.y0, question: z.text, zone: { y0: z.y0, y1: z.y1 }, baselines: null, spacing: null }, [r]) });
+      }
+    });
+  }
   out.forEach((b, i) => (b.region.id = String(i + 1)));
   return out;
+}
+
+/** Aufgabentexte einer Seite (Zeilen mit kleinem Abstand zusammengefasst) und der Platz bis zum nächsten Text. */
+function textZones(page) {
+  const H = page.hPt, W = page.wPt || 595;
+  const ls = page.lines.filter((l) => hasLetters(l.text) && l.y0 > H * 0.1 && l.y1 < H * 0.93).sort((a, b) => a.y0 - b.y0);
+  const clusters = [];
+  for (const l of ls) {
+    const c = clusters[clusters.length - 1];
+    if (c && l.y0 - c.y1 < 1.6 * (l.h || 11)) { c.y1 = Math.max(c.y1, l.y1); c.x0 = Math.min(c.x0, l.x0); c.x1 = Math.max(c.x1, l.x1); c.text += ' ' + l.text; }
+    else clusters.push({ y0: l.y0, y1: l.y1, x0: l.x0, x1: l.x1, text: l.text });
+  }
+  const zones = [];
+  const bottom = H * 0.93;
+  clusters.forEach((c, i) => {
+    const next = clusters[i + 1];
+    const y1 = (next ? next.y0 : bottom) - 3;
+    if (y1 - c.y1 < 40) return;
+    // Erklärtext (Beispiele, „Merke dir“) ist keine Aufgabe
+    if (!/[?:]|\b(berechne|rechne|löse|nenne|schreibe|ergänze|bestimme|beschreibe|erkläre|wie viel|wie viele|was|wer|wann|wo|warum|wieso)\b/i.test(c.text)) return;
+    zones.push({ x: Math.max(18, c.x0), right: Math.min(W - 14, Math.max(c.x1, W * 0.8)), y0: c.y1 + 3, y1, text: c.text });
+  });
+  return zones;
 }
 
 /**
@@ -1666,8 +1745,23 @@ export function fillSheet(sheet, analysis, raw, base) {
     const blocks = analysis.blocks;
     blocks.forEach((b) => (regions[b.page] = []));
     blocks.forEach((b) => regions[b.page].push(b.region));
+    // Eine Wortliste (Aufzählung) und ein Lückenfeld mit etwa gleich vielen Lücken: die ganze Liste gehört in dieses Feld
+    {
+      const big = blocks.filter((b) => b.region.kind === 'cloze' && b.region.blanks.length >= 4).sort((a, b) => b.region.blanks.length - a.region.blanks.length)[0];
+      if (big) {
+        const n = big.region.blanks.length;
+        const items = String(raw).replace(/\r/g, '').split('\n').map((l) => stripMd(l).trim()).filter((l) => l && !CHAT_LINE(l)).map((l) => l.replace(/^\s*(?:[-*•]|\d{1,2}[.)]|\(?[a-z]\))\s+/, '').trim()).filter(Boolean);
+        const flat = items.length >= 2 ? items : String(raw).split(/\s*[,;]\s*/).filter(Boolean);
+        if (flat.length >= n * 0.6 && flat.length <= n * 1.5) {
+          blocks.forEach((b) => { if (b !== big) b.region.done = true; });
+          put(big.region.id, items.join('\n'), String(raw));
+          notes.push(`Auf dem Blatt stehen keine Aufgabennummern – die Wortliste steht in den ${n} Lücken.`);
+          return out;
+        }
+      }
+    }
     let parts = parseAnswers(raw).filter((a) => a.id !== '0');
-    const introText = parseAnswers(raw).filter((a) => a.id === '0').map((a) => a.text).join('\n').split('\n').filter((l) => !CHAT_LINE(l)).join('\n');
+    const introText = parseAnswers(raw).filter((a) => a.id === '0').map((a) => a.text).join('\n').split('\n').filter((l) => !l.trim() || !CHAT_LINE(l)).join('\n');
     if (parts.length < 2) {
       const all = [introText, ...parts.map((p) => p.text)].filter(Boolean).join('\n');
       const paras = all.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
