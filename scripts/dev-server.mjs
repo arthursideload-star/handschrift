@@ -39,6 +39,12 @@ http
       res.writeHead(200, { 'content-type': types[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
       res.end(await readFile(file));
     } catch {
+      // wie im Worker: Seiten bekommen 404.html, alles andere kurzen Text
+      if ((req.headers.accept || '').includes('text/html')) {
+        res.writeHead(404, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+        res.end(await readFile(join(root, '404.html')).catch(() => 'not found'));
+        return;
+      }
       res.writeHead(404, { 'content-type': 'text/plain' });
       res.end('not found');
     }

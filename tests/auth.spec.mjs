@@ -233,7 +233,8 @@ test('Login: falsches Passwort → deutsche Fehlermeldung; nicht bestätigt → 
   await fillLogin(page, 'a@example.com', 'falsch');
   await page.keyboard.press('Enter');
   await page.getByText('E-Mail oder Passwort stimmt nicht.').waitFor();
-  assert(await page.getByRole('button', { name: 'Anmelden', exact: true }).isEnabled(), 'button enabled again after error');
+  // in der Karte suchen: auf der Startseite (erster Besuch) heißt der Navigations-Button auch „Anmelden“
+  assert(await page.locator('#konto').getByRole('button', { name: 'Anmelden', exact: true }).isEnabled(), 'button enabled again after error');
   await shot(page, 'ipad-login-error');
   // show/hide toggle
   await page.getByRole('button', { name: 'Passwort anzeigen' }).click();

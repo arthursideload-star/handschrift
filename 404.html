@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Seite nicht gefunden – Handschrift</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#f4f2ec">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon-180.png">
+  <script>
+    // Ein Anmelde-/Bestätigungslink, der auf einem falschen Pfad landet, soll trotzdem funktionieren:
+    // Parameter mitnehmen und zur App weiterleiten (der #-Teil kommt nie beim Server an).
+    (function () {
+      var q = location.search, h = location.hash;
+      if (/[?&](code|token_hash|type|error|error_description)=/.test(q) || /(access_token|refresh_token|error)=/.test(h)) location.replace('/' + q + h);
+    })();
+  </script>
+  <style>
+    :root { --bg: #f4f2ec; --panel: #fffefb; --ink: #1d2433; --muted: #6b7280; --line: #e4e0d6; --accent: #2b4acb; color-scheme: light; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column;
+      font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; color: var(--ink);
+      background:
+        radial-gradient(1200px 600px at 10% -10%, rgba(43, 74, 203, 0.10), transparent 60%),
+        radial-gradient(900px 500px at 110% 110%, rgba(29, 122, 70, 0.08), transparent 60%),
+        var(--bg);
+      padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    }
+    .wrap { width: min(1040px, calc(100% - 32px)); margin: 0 auto; }
+    nav { display: flex; align-items: center; padding: 14px 0; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 750; font-size: 19px; letter-spacing: -0.01em; color: inherit; text-decoration: none; }
+    .brand svg { width: 28px; height: 28px; color: var(--accent); }
+    main { flex: 1; display: grid; place-items: center; padding: 24px 0 48px; }
+    .nf { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: center; }
+    .code { margin: 0 0 6px; font: 650 12px ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+    h1 { margin: 0; font-size: clamp(34px, 5vw, 56px); line-height: 1.04; letter-spacing: -0.035em; font-weight: 780; }
+    h1 em { font-style: normal; color: var(--accent); background: linear-gradient(transparent 72%, rgba(43, 74, 203, 0.14) 72% 92%, transparent 92%); }
+    p.lead { margin: 18px 0 0; font-size: 17px; line-height: 1.5; color: #4b5161; max-width: 30em; }
+    .cta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 26px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 20px;
+      border-radius: 13px; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+      font: 650 16px/1 inherit; font-family: inherit; text-decoration: none; cursor: pointer;
+      transition: transform 0.15s ease, filter 0.15s ease, border-color 0.15s ease;
+    }
+    .btn:hover { border-color: #b9b2a1; }
+    .btn:active { transform: translateY(1px); }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn.primary:hover { filter: brightness(1.07); }
+    .btn:focus-visible { outline: 3px solid rgba(43, 74, 203, 0.35); outline-offset: 2px; }
+    .btn svg { width: 18px; height: 18px; }
+
+    .art { position: relative; display: flex; flex-direction: column; align-items: center; }
+    /* Die große Zahl schaut oben hinter dem Zettel hervor */
+    .big { font-size: clamp(110px, 15vw, 196px); font-weight: 800; letter-spacing: -0.06em; line-height: 0.9; margin: 0 0 -0.2em; user-select: none;
+      color: rgba(43, 74, 203, 0.09); -webkit-text-stroke: 2px rgba(43, 74, 203, 0.22); }
+    .sheet { position: relative; z-index: 1; width: min(440px, 100%); margin: 0; background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+      box-shadow: 0 2px 4px rgba(30, 30, 20, 0.05), 0 30px 70px rgba(30, 30, 20, 0.14); transform: rotate(-2deg); animation: drop 0.7s cubic-bezier(.2, .9, .3, 1.2) both; }
+    .sheet img { display: block; width: 100%; height: auto; }
+    .tape { position: absolute; top: -10px; left: 50%; width: 86px; height: 22px; margin-left: -43px; background: rgba(255, 236, 160, 0.75); transform: rotate(3deg);
+      box-shadow: 0 1px 2px rgba(30, 30, 20, 0.08); }
+    @keyframes drop { from { opacity: 0; transform: translateY(-14px) rotate(-6deg); } }
+    footer { padding: 16px 0 20px; font-size: 13px; color: var(--muted); }
+
+    @media (max-width: 760px) {
+      .nf { grid-template-columns: 1fr; gap: 28px; text-align: left; }
+      .art { order: -1; }
+      .sheet { width: min(340px, 92%); }
+      .btn { flex: 1 1 auto; }
+    }
+    @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
+  </style>
+</head>
+<body>
+  <nav class="wrap">
+    <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 23c4-1 6-7 9-11s6-6 8-4-2 6-5 8-6 4-3 5 6-3 9-3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Handschrift</a>
+  </nav>
+  <main class="wrap">
+    <div class="nf">
+      <div>
+        <p class="code">Fehler 404</p>
+        <h1>Diese Seite gibt es <em>nicht.</em></h1>
+        <p class="lead">Vielleicht hat sich im Link ein Tippfehler eingeschlichen – oder die Seite ist umgezogen. Deine Schrift und deine Texte sind davon nicht betroffen.</p>
+        <div class="cta">
+          <a class="btn primary" href="/">Zur Startseite</a>
+          <button class="btn" type="button" id="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Zurück</button>
+        </div>
+      </div>
+      <div class="art" aria-hidden="true">
+        <div class="big">404</div>
+        <figure class="sheet"><span class="tape"></span><img src="/img/404.svg" alt="" width="720" height="246"></figure>
+      </div>
+    </div>
+  </main>
+  <footer class="wrap">© Handschrift</footer>
+  <script>
+    var back = document.getElementById('back');
+    // Ohne Verlauf (Link direkt geöffnet) führt „Zurück“ zur Startseite.
+    back.onclick = function () { if (history.length > 1 && document.referrer.indexOf(location.origin) === 0) history.back(); else location.href = '/'; };
+  </script>
+</body>
+</html>
