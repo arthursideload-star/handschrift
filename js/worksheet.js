@@ -196,7 +196,7 @@ const RE_DOTNUM = /^(\d{1,2})\.(\d{1,2})\.?(?=\s|$)\s*/;
 const RE_NUM_SUB = /^(\d{1,2})\s*([a-z])\s*[).]\s*/;
 const RE_NUM = /^\(?(\d{1,2})\s*[.)]\s*(?=\S)/;
 const RE_NUM_ONLY = /^\(?(\d{1,2})\s*[.)]?\s*$/;
-const RE_NUM_TEXT = /^(\d{1,2})\s+(?=[A-ZÄÖÜ][a-zäöüß]{2})/;
+const RE_NUM_TEXT = /^(\d{1,2})\s+(?=[A-ZÄÖÜ][a-zäöüß])/;
 const RE_SUB = /^\(?([a-z])\)\s*|^([a-z])\.\s+(?=\S)/;
 const RE_WRITE_LINE = /^[\s_.·…\-–—=]{4,}$/;
 
@@ -444,14 +444,15 @@ function writeSegments(page) {
       if (s0.x1 - s0.x0 < 20 || s0.above > 0.35 || border(s0)) continue;
       // Buchstaben, die die Linie berühren („Kat____e“: Unterkante von a und t hängt an der Lücke): Enden bis zum Textrand kürzen
       const s = { x0: s0.x0, x1: s0.x1, y: s0.y };
-      for (const l of page.lines) {
-        if (s.y < l.y0 - 1 || s.y > l.y1 + 0.45 * l.h) continue;
+      let trimmed = false;
+      for (const l of s0.x1 - s0.x0 < 80 ? page.lines : []) {
+        if (s.y < l.y0 + 0.6 * l.h || s.y > l.y1 + 0.3 * l.h) continue; // nur Linien auf der Grundlinie dieser Zeile
         for (const p of l.parts || []) {
-          if (p.x1 > s.x0 + 1 && p.x0 < s.x0 + 1 && p.x1 < s.x0 + 16 && p.x1 < s.x1 - 14) s.x0 = p.x1 + 0.5;
-          else if (p.x0 < s.x1 - 1 && p.x1 > s.x1 - 1 && p.x0 > s.x1 - 16 && p.x0 > s.x0 + 14) s.x1 = p.x0 - 0.5;
+          if (p.x1 > s.x0 + 1 && p.x0 < s.x0 + 1 && p.x1 < s.x0 + 16 && p.x1 < s.x1 - 14) (s.x0 = p.x1 + 0.5), (trimmed = true);
+          else if (p.x0 < s.x1 - 1 && p.x1 > s.x1 - 1 && p.x0 > s.x1 - 16 && p.x0 > s.x0 + 14) (s.x1 = p.x0 - 0.5), (trimmed = true);
         }
       }
-      if (s.x1 - s.x0 < 16 || throughText(s)) continue;
+      if (s.x1 - s.x0 < (trimmed ? 24 : 16) || throughText(s)) continue;
       scanSegs.push({ x0: s.x0, x1: s.x1, y: s.y, src: 'scan' });
     }
   }
@@ -1701,7 +1702,7 @@ function fieldBlocks(pages) {
     const F = pageFields(page);
     const rs = [];
     const zone = { y0: 0, y1: page.hPt };
-    const blanks = F.segs.filter((s) => s.kind === 'blank').sort((a, b) => (Math.abs(a.y - b.y) < 3 ? a.x0 - b.x0 : a.y - b.y));
+    const blanks = F.segs.filter((s) => s.kind === 'blank' && !HEADER_LABEL.test(String(s.left || '').replace(/^.*\s(?=\S+\s*:?$)/, ''))).sort((a, b) => (Math.abs(a.y - b.y) < 3 ? a.x0 - b.x0 : a.y - b.y));
     // Lücken zu Abschnitten: zwischen zwei Lückenzeilen steht eine Überschrift/Anweisung ohne Lücke → neuer Abschnitt
     const hasBlankOn = (l) => blanks.some((b) => b.line === l || Math.abs((l.y0 + l.y1) / 2 - (b.y - 0.3 * l.h)) < 0.7 * l.h);
     const groupsB = [];
