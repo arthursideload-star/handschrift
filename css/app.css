@@ -290,3 +290,4 @@ code { background: #efece4; padding: 2px 5px; border-radius: 5px; font-size: 12p
 .sel-bar .btn { min-height: 38px; }
 .btn.nowrap { white-space: nowrap; }
 .hint code { white-space: nowrap; }
+.charset-panel h4.optional { color: var(--accent); }

@@ -11,6 +11,12 @@ export const GROUPS = [
 
 export const ALL_CHARS = GROUPS.flatMap((g) => [...g.chars]);
 
+// Freiwillige Zeichen für „Foto → Handschrift“ (Formeln von der Tafel). Bewusst NICHT in GROUPS/ALL_CHARS:
+// das Schreibblatt (sheet.js) und der Fortschritt zählen nur die Grundzeichen. Wer sie nicht zeichnet, bekommt
+// Pfeile und Rechenzeichen aus den eigenen Glyphen zusammengesetzt und für den Rest eine Ersatzform (symbols.js).
+export const EXTRA_CHARS = '→⇒πΔΣαβγδελμρσφωθ√∞';
+export const EXTRA_GROUPS = [{ name: 'Formelzeichen (freiwillig)', chars: EXTRA_CHARS, optional: true }];
+
 export const HINTS = {
   '¨': 'Nur die zwei Umlaut-Punkte – so hoch, wie sie über einem kleinen „a“ stehen. Daraus baut die App ä, ö, ü, Ä, Ö, Ü, falls du die nicht einzeln zeichnest.',
   '.': 'Punkt auf der Grundlinie.',
@@ -18,7 +24,10 @@ export const HINTS = {
   '-': 'Bindestrich auf halber x-Höhe.',
   '"': 'Anführungszeichen oben.',
   "'": 'Apostroph oben.',
+  '→': 'Freiwillig. Ohne eigenen Pfeil setzt die App ihn aus deinem „-“ und „>“ zusammen.',
+  '⇒': 'Freiwillig. Ohne eigenen Folgepfeil setzt die App ihn aus deinem „=“ und „>“ zusammen.',
 };
+export const EXTRA_HINT = 'Freiwillig – für Formeln von der Tafel (Foto → Handschrift). Solange du es nicht zeichnest, nimmt die App eine einfache Ersatzform.';
 
 // Umlauts can be composed from the base letter plus the "¨" glyph.
 export const COMPOSE = {

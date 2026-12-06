@@ -88,7 +88,7 @@ export function renderInline(input, { markUnsure = true } = {}) {
     for (const c of str) {
       for (const n of normalizeChar(c)) {
         chars.push(n);
-        styles.push(st);
+        for (let k = 0; k < n.length; k++) styles.push(st); // je UTF-16-Einheit, wie text.length
       }
     }
   };
