@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Videoplan 7.–13. Dezember</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Hanken+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: a study planner for two students, direct and practical
+   IDEA a Hausaufgabenheft / Wochenplaner on Karopapier, written in ballpoint blue
+   PICTURE the week spread itself: seven days with every video as a coloured sticker
+   COLOUR paper white with blue grid, ballpoint blue (Motion Graphics), highlighter yellow (Screen), red pen (Pencil)
+   TYPE Caveat for handwritten headings + Hanken Grotesk for text
+   LAYOUT title over the full-width week spread; below, one card per video; phone: days become rows */
+:root{color-scheme:light dark;--bg:light-dark(#f7f5ef,#131726);--card:light-dark(#fffdf8,#1b2033);--ink:light-dark(#1d2433,#e9ebf3);--mut:light-dark(#596173,#a5abbb);--line:light-dark(#e1dccf,#2d344b);--grid:light-dark(rgba(43,74,203,.09),rgba(140,165,255,.07));--blue:light-dark(#2b4acb,#7f95ff);--yel:#ffe36e;--red:light-dark(#d9442f,#ff7a63);--hl:light-dark(#fff3b0,#3a3417)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:22px 22px;color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:Caveat,"Comic Sans MS",cursive;font-weight:700;line-height:1.05;letter-spacing:-.01em;margin:0;text-wrap:balance}
+h1{font-size:clamp(40px,6vw,60px);color:var(--blue)}
+h2{font-size:clamp(32px,4vw,42px);color:var(--blue);margin-bottom:14px}
+h3{font-size:30px}
+p{margin:0 0 10px;max-width:70ch}
+a{color:var(--blue)}
+.lead{font-size:17px;max-width:62ch;margin-top:10px}
+.head{display:flex;flex-wrap:wrap;gap:16px 40px;align-items:end;justify-content:space-between;margin-bottom:22px}
+.stats{display:flex;flex-wrap:wrap;gap:8px}
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.t-mg{background:var(--blue);color:#fff}
+.t-scr{background:var(--yel);color:#1d2433}
+.t-pen{background:var(--red);color:#fff}
+.t-mix{background:var(--ink);color:var(--bg)}
+.nav{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px;margin-top:6px}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 2px 0 var(--line)}
+.day{border-right:1px solid var(--line);padding:12px 10px 14px;display:flex;flex-direction:column;gap:10px}
+.day:last-child{border-right:0}
+.dn{font-family:Caveat,cursive;font-size:30px;line-height:1;color:var(--blue)}
+.dn small{font-size:20px;color:var(--mut)}
+.chip{display:block;text-decoration:none;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-left:6px solid var(--c);border-radius:8px;padding:8px 9px;transition:transform .15s}
+.chip:hover,.chip:focus-visible{transform:translateY(-2px);outline:2px solid var(--blue);outline-offset:1px}
+.chip b{display:block;font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}
+.chip .tt{display:block;font-weight:700;font-size:15px;line-height:1.25;margin:2px 0 6px}
+.c-mg{--c:var(--blue)}.c-scr{--c:#e9c400}.c-pen{--c:var(--red)}.c-mix{--c:var(--ink)}
+@media(max-width:980px){.week{grid-template-columns:1fr}.day{border-right:0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:4.6em minmax(0,1fr) minmax(0,1fr);align-items:start}.day:last-child{border-bottom:0}.dn small{display:block}}
+@media(max-width:600px){.day{grid-template-columns:4.2em minmax(0,1fr)}.day .chip+.chip{grid-column:2}}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,2.4vw,26px)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+@media(max-width:760px){.grid2{grid-template-columns:1fr}}
+.vid{margin-bottom:22px;scroll-margin-top:12px}
+.vtop{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:12px}
+.vnum{font-family:Caveat,cursive;font-size:22px;color:var(--mut)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mut);margin-bottom:14px}
+.meta strong{color:var(--ink)}
+.hook{background:var(--hl);border-radius:10px;padding:12px 14px;margin-bottom:14px;font-weight:700;font-size:17px}
+.hook small{display:block;font-weight:500;font-size:13px;color:var(--mut)}
+.steps{list-style:none;margin:0 0 12px;padding:0}
+.steps li{display:grid;grid-template-columns:4.6em minmax(0,1fr);gap:8px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.steps li:last-child{border-bottom:0}
+.steps em{font-style:normal;font-weight:700;color:var(--blue);white-space:nowrap;font-variant-numeric:tabular-nums}
+.lbl{font-size:13px;font-weight:700;color:var(--mut);margin:12px 0 4px}
+.lbl:first-child{margin-top:0}
+.cap{display:flex;gap:10px;align-items:flex-start;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.cap p{margin:0;flex:1;overflow-wrap:anywhere}
+button{font:inherit;font-size:14px;font-weight:700;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--blue);background:transparent;color:var(--blue);cursor:pointer;white-space:nowrap}
+button:hover{background:var(--blue);color:#fff}
+button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+ul.plain{margin:0;padding-left:1.1em}
+ul.plain li{margin-bottom:5px}
+.note{font-size:14px;color:var(--mut);margin-top:10px}
+.scroll{overflow-x:auto}
+code{overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mut)}
+td.nw{white-space:nowrap;font-weight:700}
+.verdict{font-family:Caveat,cursive;font-size:clamp(30px,4vw,40px);line-height:1.1;color:var(--red);margin-bottom:12px}
+.check li{list-style:none;position:relative;padding-left:1.7em;margin-bottom:8px}
+.check li::before{content:"";position:absolute;left:0;top:.2em;width:1.05em;height:1.05em;border:2px solid var(--blue);border-radius:4px}
+.check{padding:0;margin:0}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 0;display:grid;grid-template-columns:7em minmax(0,1fr);gap:8px}.stack td::before{content:attr(data-l);font-weight:700;color:var(--mut)}}
+@media(prefers-reduced-motion:reduce){.chip{transition:none}.chip:hover{transform:none}}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:12px">
+<div class="wrap">
+<div class="head">
+<div>
+<h1>Videoplan 7.–13. Dezember</h1>
+<p class="lead">10 TikToks in 7 Tagen für deinehandschrift.com: Rätsel und Wow-Momente für Aufrufe, Serien mit „Teil 2“ für Follower, und jedes Video endet mit der Adresse für Anmeldungen. Kein ChatGPT im Bild, nur Hände und iPad.</p>
+</div>
+<div class="stats" id="stats"></div>
+</div>
+<div class="week" id="week" aria-label="Wochenübersicht"></div>
+<nav class="nav scroll" aria-label="Abschnitte"><a href="#setup">Vor Montag</a><a href="#videos">Die 10 Videos</a><a href="#produktion">Wann produzieren</a><a href="#insta">Instagram &amp; Shorts</a><a href="#linktree">Linktree-Frage</a><a href="#auswertung">Auswertung</a></nav>
+</div>
+</header>
+
+<section class="band" id="setup" style="padding-top:12px">
+<div class="wrap grid2">
+<div class="box">
+<h2>Vor Montag: Profil fertig machen</h2>
+<ul class="check">
+<li><b>TikTok-Bio:</b> „Getippter Text → deine echte Handschrift ✍️ kostenlos · radierbar in GoodNotes · deinehandschrift.com“. Die Adresse ausgeschrieben, auch wenn sie noch nicht klickbar ist.</li>
+<li><b>Instagram mit TikTok verknüpfen</b> (Profil bearbeiten → Instagram hinzufügen). Dann hat euer TikTok-Profil ein klickbares Instagram-Symbol.</li>
+<li><b>Instagram-Bio-Link</b> auf <code>deinehandschrift.com/?utm_source=instagram&amp;utm_medium=bio</code> setzen. Der ist ohne Mindest-Follower klickbar.</li>
+<li><b>Endkarte als Vorlage</b> in HyperFrames bauen (2 Sek.): „deinehandschrift.com · kostenlos“ + „Folgen für Teil 2“. Kommt an jedes Video.</li>
+</ul>
+</div>
+<div class="box">
+<h2>Regeln für jedes Video</h2>
+<ul class="plain">
+<li><b>Hook in 1,5 Sekunden</b> als großes Text-Overlay, nicht erst nach einer Einleitung.</li>
+<li><b>Schlüsselwörter sagen und einblenden:</b> „Handschrift“, „iPad“, „GoodNotes“, „Lernzettel“. TikTok durchsucht Ton und Text.</li>
+<li><b>Angepinnter Kommentar</b> unter jedem Video: „Kostenlos ausprobieren: deinehandschrift.com ✍️“.</li>
+<li><b>Erste Stunde nach dem Posten:</b> jeden Kommentar beantworten. Fragen wie „App-Name?“ später als Video-Antwort nutzen.</li>
+<li><b>Nie im Bild:</b> ChatGPT, Verlags-Arbeitsblätter, Mitschüler, Lehrkräfte, Schulname. Arbeitsblätter und Tafelbilder selbst machen.</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section class="band" id="videos" style="padding-top:8px">
+<div class="wrap">
+<h2>Die 10 Videos</h2>
+<p class="note" style="margin:-6px 0 18px">Machart: <span class="tag t-mg">Motion Graphics</span> mit Claude, HyperFrames und Fish Audio · <span class="tag t-scr">Bildschirm</span> = iPad-Bildschirmaufnahme · <span class="tag t-pen">Pencil</span> = Hände von oben mit zweitem iPad gefilmt · <span class="tag t-mix">Mix</span> = alles kombiniert</p>
+<div id="list"></div>
+</div>
+</section>
+
+<section class="band" id="produktion" style="padding-top:8px">
+<div class="wrap box">
+<h2>Wann ihr was produziert</h2>
+<p>In Blöcken arbeiten statt jedes Video einzeln: Pencil-Aufnahmen brauchen Tageslicht, also direkt nach der Schule. Motion Graphics und Schnitt gehen abends.</p>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Wann</th><th>Was</th><th>Dauer</th><th>Für</th></tr></thead>
+<tbody id="prod"></tbody>
+</table>
+</div>
+</div>
+</section>
+
+<section class="band" id="insta" style="padding-top:8px">
+<div class="wrap grid2">
+<div class="box">
+<h2>Instagram Reels</h2>
+<p>Auf Instagram ist der Link klickbar, deshalb kommen dort die Anmeldungen. Immer die Original-Datei aus CapCut hochladen, nie mit TikTok-Wasserzeichen.</p>
+<div class="scroll">
+<table>
+<thead><tr><th>Tag</th><th>Zeit</th><th>Reel</th></tr></thead>
+<tbody id="ig"></tbody>
+</table>
+</div>
+<p class="note">Zusätzlich jeden Tag eine Story mit Link-Sticker auf die App, z. B. ein Ausschnitt vom TikTok des Tages.</p>
+</div>
+<div class="box">
+<h2>YouTube Shorts</h2>
+<p>Sonntag die drei stärksten Videos der Woche hochladen. Kostet 10 Minuten, bringt zusätzliche Aufrufe, und Shorts werden länger gefunden als TikToks.</p>
+<p>Vorschlag: <b>V1 Echt oder App?</b>, <b>V7 Das ist kein Bild</b>, <b>V8 Arbeitsblatt</b>. Wenn ein anderes Video besser lief, nehmt das.</p>
+<h3 style="margin-top:16px">Wenn ein Video durchstartet</h3>
+<p>Läuft ein Video in 48 Stunden doppelt so gut wie euer Schnitt: Format nächste Woche wiederholen („Runde 3“, „Teil 2“) und als Reel mit den ersten 20 € bewerben (siehe Strategie).</p>
+</div>
+</div>
+</section>
+
+<section class="band" id="linktree" style="padding-top:8px">
+<div class="wrap box">
+<h2>Lohnt sich Linktree für 7 Tage?</h2>
+<p class="verdict">Nein, spart euch das. Der Link wird dadurch nicht klickbar.</p>
+<div class="grid2">
+<div>
+<p class="lbl">Warum nicht</p>
+<ul class="plain">
+<li>Das Problem ist das fehlende klickbare Feld auf TikTok, nicht das Werkzeug. Eine Linktree-Adresse in der Bio ist genauso wenig klickbar wie eure eigene Domain.</li>
+<li>Laut TikTok-Hilfe gibt es das Link-Feld ab 1.000 Followern oder mit einem verifizierten Unternehmenskonto. Linktree ändert daran nichts.</li>
+<li>Die 7 Tage kostenlos sind für Linktree Pro. Die Grundversion ist sowieso dauerhaft kostenlos.</li>
+<li>Ihr habt nur ein Ziel: die App. Eine Linkseite dazwischen ist ein Klick mehr, und bei jedem Klick springen Leute ab. Direkt auf deinehandschrift.com verlinken ist besser.</li>
+</ul>
+</div>
+<div>
+<p class="lbl">Was jetzt stattdessen hilft</p>
+<ul class="plain">
+<li><b>Instagram-Symbol auf TikTok</b> (Profil bearbeiten → Instagram). Das ist sofort klickbar und führt zum klickbaren Instagram-Bio-Link.</li>
+<li><b>Kurze Adresse überall</b>: Bio, Endkarte jedes Videos, angepinnter Kommentar. „deinehandschrift.com“ lässt sich gut abtippen.</li>
+<li><b>Story-Link-Sticker</b> auf Instagram, jeden Tag.</li>
+<li><b>Unternehmenskonto auf TikTok?</b> Bringt den Link früher, braucht aber eine Verifizierung als Unternehmen (also über den Elternteil), und ihr verliert die meisten Trend-Sounds. Für Reichweite ist das ein schlechter Tausch.</li>
+<li><b>Ab 1.000 Followern</b> den Link direkt mit <code>?utm_source=tiktok</code> setzen. Eine eigene Linkseite lohnt sich erst, wenn es mehrere Ziele gibt. Die kann ich euch dann auch direkt auf deinehandschrift.com bauen, ohne Abo.</li>
+</ul>
+</div>
+</div>
+<p class="note">Quelle zur 1.000-Follower-Regel: TikTok-Hilfe, zitiert bei <a href="https://linke.ro/blog/tiktok-link-in-bio-not-showing">linke.ro</a> (Stand Oktober 2026).</p>
+</div>
+</section>
+
+<section class="band" id="auswertung" style="padding-top:8px">
+<div class="wrap box">
+<h2>Auswertung: Sonntagabend, 20 Minuten</h2>
+<p>Pro Video 24 Stunden nach dem Posten notieren. Am Sonntag die zwei besten Formate für nächste Woche verdoppeln und das schwächste streichen.</p>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Kennzahl</th><th>Wo</th><th>Was sie sagt</th></tr></thead>
+<tbody>
+<tr><td data-l="Kennzahl">Zuschauer nach 3 Sek.</td><td data-l="Wo">TikTok-Analyse des Videos → Zuschauerbindung</td><td data-l="Was sie sagt">Ob der Hook zieht. Als gesund gelten etwa 70 %.</td></tr>
+<tr><td data-l="Kennzahl">Ganz angesehen</td><td data-l="Wo">TikTok-Analyse → durchschnittliche Wiedergabezeit</td><td data-l="Was sie sagt">Ob das Video trägt. Hier entscheidet sich, ob TikTok es weiter ausspielt.</td></tr>
+<tr><td data-l="Kennzahl">Neue Follower</td><td data-l="Wo">TikTok-Analyse des Videos</td><td data-l="Was sie sagt">Welche Serie Follower bringt. Die bekommt mehr Plätze.</td></tr>
+<tr><td data-l="Kennzahl">Speicherungen und Shares</td><td data-l="Wo">unter dem Video</td><td data-l="Was sie sagt">Das stärkste Signal an den Algorithmus.</td></tr>
+<tr><td data-l="Kennzahl">Profilaufrufe</td><td data-l="Wo">TikTok-Analyse → Übersicht</td><td data-l="Was sie sagt">Ob die Endkarte wirkt.</td></tr>
+<tr><td data-l="Kennzahl">Anmeldungen</td><td data-l="Wo">euer Dashboard, pro Tag</td><td data-l="Was sie sagt">Spitzen dem Video vom Vortag zuordnen.</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+
+<script>
+{
+const T={mg:["t-mg","Motion Graphics"],scr:["t-scr","Bildschirm"],pen:["t-pen","Pencil"],mix:["t-mix","Mix"]};
+const days=[["Mo","7.12."],["Di","8.12."],["Mi","9.12."],["Do","10.12."],["Fr","11.12."],["Sa","12.12."],["So","13.12."]];
+const V=[
+{id:1,d:0,time:"17:30",type:"mix",title:"Echt oder App? #1",len:"18–22 Sek.",goal:"Kommentare und Follower",
+hook:"„Eine davon hab ich NICHT selbst geschrieben.“",hookSub:"Overlay groß, dazu gesprochen: „Welche ist echt?“",
+steps:[["0–2 s","Splitscreen: zwei GoodNotes-Seiten mit demselben Text (z. B. Bio-Merksatz), gleiches Papier."],["2–8 s","Langsamer Zoom über beide Seiten. Overlay: „Links oder rechts? Kommentier JETZT“."],["8–11 s","Motion-Graphics-Countdown 3-2-1 mit Ticken."],["11–16 s","Auflösung: Hand schreibt Seite A im Zeitraffer (Overlay „20 Min.“) gegen Bildschirmaufnahme: Text einfügen, exportieren (Overlay „4 Sek.“)."],["16–20 s","Endkarte."]],
+vo:"„Links: 20 Minuten. Rechts: 4 Sekunden. Beides meine Schrift.“",
+cta:"„Folgen: Runde 2 kommt Donnerstag, und die ist schwerer.“",sound:"Ticken, dann ein „Ding“ bei der Auflösung.",
+make:["Seite A wirklich von Hand schreiben, dabei von oben filmen (Pencil-Aufnahme).","Seite B mit der App erzeugen, Unordentlichkeit mittel, damit es echt schwer ist.","Countdown und Splitscreen in HyperFrames, Stimme mit Fish Audio oder selbst.","Antwort nicht in die Caption schreiben."],
+cap:"Ehrlich: Hättet ihr's erkannt? 👀 #studytok #ipadnotes #goodnotes #handschrift #lernzettel"},
+{id:2,d:1,time:"17:30",type:"scr",title:"Meine Schrift in jeder Laune",len:"12–15 Sek.",goal:"Aufrufe und Shares",
+hook:"„Meine Handschrift, aber in jeder Laune:“",hookSub:"Erster Satz steht schon sauber geschrieben im Bild.",
+steps:[["0–3 s","Satz „Ich freu mich auf Mathe“ in Schönschrift. Label: „Montag, 1. Stunde“."],["3–6 s","Regler Unordentlichkeit hoch. Label: „Mittwoch nach Sport“."],["6–9 s","Weiter hoch. Label: „Freitag, 6. Stunde“."],["9–12 s","Ganz hoch. Label: „Klausur, letzte 2 Minuten“."],["12–15 s","Overlay: „Welche Stufe bist du? 1–4 in die Kommentare“."]],
+vo:"Kein Voiceover, nur Labels und Sound.",cta:"„Welche Stufe bist du?“",sound:"Trend-Sound mit vier klaren Beats, jeder Wechsel auf einen Beat.",
+make:["Vier Bildschirmaufnahmen (oder eine, in der ihr den Regler bewegt).","In CapCut auf den Beat schneiden, Labels als Text.","Kurz halten: kurze Videos werden öfter mehrmals angesehen."],
+cap:"Stufe 4 ist leider mein Alltag 😭 #schule #handschrift #ipad #studytok #relatable"},
+{id:3,d:1,time:"20:00",type:"mg",title:"Warum jeder sofort einen Font erkennt",len:"25–30 Sek.",goal:"Glaubwürdigkeit und Speicherungen",
+hook:"„Darum erkennt JEDER sofort eine Handschrift-Schriftart 👇“",hookSub:"Das Wort „Hallo“ in einem Handschrift-Font, die beiden l leuchten rot auf.",
+steps:[["0–3 s","Die zwei l werden übereinandergeschoben: exakt gleich."],["3–10 s","„Bei einer Schriftart sieht jedes l genau gleich aus. Echte Handschrift nie.“"],["10–18 s","PNG „Nur Schrift“ aus der App: drei verschiedene a werden eingekreist."],["18–25 s","Schreibschrift: eine Linie zeichnet sich und verbindet die Buchstaben."],["25–30 s","Endkarte."]],
+vo:"„Wir haben jeden Buchstaben dreimal geschrieben. Die App mischt die Varianten und lässt jede Zeile ein bisschen anders aussehen. Darum sieht es aus wie von Hand.“",
+cta:"„Folgen für mehr iPad-Nerdkram.“",sound:"Ruhiger Lo-fi-Beat unter der Stimme.",
+make:["Claude schreibt das HyperFrames-Template, ihr fügt die PNGs aus der App ein.","Stimme mit Fish Audio, immer dieselbe Stimme wie in den anderen MG-Videos.","Gutes Reel für Instagram, dort werden Erklär-Videos oft gespeichert."],
+cap:"Der Unterschied zwischen Font und echter Schrift 🤓 #ipad #goodnotes #handschrift #lerntipps #typografie"},
+{id:4,d:2,time:"17:30",type:"pen",title:"So lernt das iPad meine Schrift (ASMR)",len:"25–30 Sek.",goal:"Wiedergabezeit, zeigt wie es geht",
+hook:"„So bring ich meinem iPad meine Handschrift bei 🔊 (Ton an)“",hookSub:"Kein Voiceover, nur Stiftgeräusche.",
+steps:[["0–3 s","Nahaufnahme: Pencil schreibt „a“ dreimal auf die Hilfslinien, in Echtzeit."],["3–15 s","Zeitraffer durchs Alphabet, Overlay zählt mit: a … z, Ä Ö Ü ß."],["15–20 s","Umschalter Druckschrift/Schreibschrift antippen."],["20–27 s","Bildschirmaufnahme: Text tippen, Satz erscheint in Handschrift. Overlay: „Jedes Zeichen 3× – einmal, für immer“."],["27–30 s","Overlay: „Teil 2: Schreibschrift? 👇“"]],
+vo:"Keins. Nur Original-Ton vom Stift.",cta:"„Teil 2: Schreibschrift?“ (das ist euer Plan B für Sonntag)",sound:"Original-Ton, höchstens ganz leiser Lo-fi darunter.",
+make:["Film-iPad auf zwei Bücherstapeln über dem Schreib-iPad, seitliches Tageslicht.","Mikrofon nah am Stift, Raum ganz leise. Eine matte Schutzfolie klingt besser, falls vorhanden.","Fokus und Belichtung am Film-iPad sperren (lange tippen)."],
+cap:"pov: dein iPad lernt deine Schrift ✍️🔊 #asmr #applepencil #ipad #studytok #goodnotes"},
+{id:5,d:3,time:"17:30",type:"scr",title:"Tafelfoto → Lernzettel in meiner Schrift",len:"20–25 Sek.",goal:"Speicherungen",
+hook:"„Tafel abfotografiert → 20 Sek. später: Lernzettel in MEINER Schrift“",hookSub:"Erstes Bild: das Foto der Tafel.",
+steps:[["0–2 s","Foto eines selbst beschriebenen Whiteboards (z. B. Photosynthese)."],["2–8 s","Foto → Text: der Text erscheint im Feld, kurz korrigieren."],["8–14 s","Mindmap wählen, bunte Äste erscheinen."],["14–20 s","Export nach GoodNotes, Hand malt mit dem Pencil einen Stern dazu."],["20–23 s","Endkarte."]],
+vo:"„Foto rein, der Text wird direkt im Browser erkannt, nichts wird hochgeladen. Mindmap drauf, fertig.“",
+cta:"„Speichern für die Klausurphase 📌“",sound:"Lo-fi plus Kamera-Klick am Anfang.",
+make:["Tafelbild zu Hause selbst anschreiben, kein Foto aus dem Unterricht.","Bildschirmaufnahme für die App, eine kurze Pencil-Aufnahme für den Stern.","Speicher-Aufruf am Ende ist wichtig: Speicherungen pushen das Video."],
+cap:"Lernzettel-Trick für die Klausurphase 📌 #lernzettel #mindmap #studytok #ipad #abitur"},
+{id:6,d:3,time:"20:00",type:"mg",title:"Echt oder App? Runde 2",len:"25–30 Sek.",goal:"Wiederholungen, Kommentare, Follower",
+hook:"„Runde 2: 3 Fragen. Schaffst du alle?“",hookSub:"Score-Anzeige 0/3 oben im Bild.",
+steps:[["0–2 s","Titelkarte mit Score 0/3."],["2–9 s","Runde 1: zwei Sätze nebeneinander (Scan echt gegen App-Bild), 3-Sek.-Balken, Auflösung mit Haken."],["9–16 s","Runde 2: genauso, etwas schwerer."],["16–24 s","Runde 3: Schreibschrift, am schwersten."],["24–28 s","„Wie viele hattest du?“ + Endkarte."]],
+vo:"Knapp: „Runde eins … links oder rechts?“ Den Rest machen Overlays.",
+cta:"„Kommentier deinen Score. Folgen: nächste Woche Schreibschrift-Spezial.“",sound:"Quiz-Ticken, Ding bei jeder Auflösung.",
+make:["Ein Quiz-Template in HyperFrames, das ihr jede Woche wiederverwenden könnt.","Echte Sätze von Hand schreiben und scannen, die App-Versionen als PNG exportieren.","Leute spulen bei Quiz-Videos zurück, das zählt als Wiederholung."],
+cap:"Wer 3/3 hat, lügt 😤 #echtoderapp #handschrift #quiz #studytok #ipad"},
+{id:7,d:4,time:"17:30",type:"pen",title:"„Das ist kein Bild.“",len:"15–20 Sek.",goal:"Wow-Effekt und Shares",
+hook:"„Das ist kein Bild. Und ich hab's nicht geschrieben.“",hookSub:"Von oben: die Hand radiert in GoodNotes ein Wort aus einem Absatz.",
+steps:[["0–3 s","Radiergummi nimmt ein Wort weg."],["3–9 s","Overlay „30 Sek. vorher“: Bildschirmaufnahme Text einfügen → „GoodNotes radierbar“ → Teilen → in GoodNotes öffnen."],["9–15 s","Von oben: die Hand schreibt das Wort mit dem Pencil neu, kein Unterschied zu sehen."],["15–18 s","Endkarte."]],
+vo:"„Echte Stiftstriche. Radieren, markieren, weiterschreiben, wie selbst geschrieben.“",
+cta:"„Folgen für mehr GoodNotes-Tricks.“",sound:"Radier-Geräusch im Original-Ton, dann kurzer Trend-Sound.",
+make:["Das stärkste Alleinstellungsmerkmal: kein Wettbewerber kann radierbare Tinte.","Pencil-Aufnahmen im Block am Montag drehen, Bildschirmaufnahme am Mittwoch.","Wird an GoodNotes-Freunde weitergeschickt, deshalb gut für Shares."],
+cap:"GoodNotes-Leute wissen, warum das krank ist 🤯 #goodnotes #ipad #applepencil #studytok #notes"},
+{id:8,d:5,time:"12:00",type:"scr",title:"Arbeitsblatt: eigene Antworten, null Handkrampf",len:"25 Sek.",goal:"Wow-Effekt, Anmeldungen",
+hook:"„Ich kenn die Antworten. Ich hab nur keinen Bock, sie abzuschreiben.“",hookSub:"Erstes Bild: das leere Arbeitsblatt.",
+steps:[["0–3 s","Leeres, selbst erstelltes Arbeitsblatt (Vokabeltabelle, Lückentext, Ankreuzen)."],["3–8 s","Eigene Antworten tippen: „1. dog 2. cat …“."],["8–15 s","Antworten ploppen nacheinander in Lücken, Tabelle und Kästchen."],["15–20 s","Eine Antwort antippen und verschieben wie ein Textfeld."],["20–25 s","Export nach GoodNotes + Endkarte."]],
+vo:"„Die App findet die Aufgabennummern selbst. Passt was nicht, schieb ich's einfach wie ein Textfeld.“",
+cta:"„Folgen für Teil 2: Mathe-Kästchen.“",sound:"„Plop“ bei jeder Antwort.",
+make:["Arbeitsblatt selbst bauen (Word/Pages), kein Verlagsblatt.","Antworten sichtbar selbst tippen, ChatGPT kommt nicht vor.","Samstagmittag: viele scrollen am Wochenende tagsüber."],
+cap:"Eigene Antworten, eigene Schrift, null Handkrampf ✍️ #arbeitsblatt #ipad #goodnotes #schule #studytok"},
+{id:9,d:6,time:"13:00",type:"pen",title:"Ihr schreibt, wir schreiben",len:"12–15 Sek.",goal:"Community und Follower",
+hook:"Kommentar-Sticker oben im Bild, z. B. „Geht das auch in Schreibschrift?“",hookSub:"TikTok-Funktion „Mit Video antworten“ auf einen echten Kommentar der Woche.",
+steps:[["0–2 s","Kommentar-Sticker einblenden."],["2–7 s","Bildschirmaufnahme: Satz aus dem Kommentar einfügen, Schreibschrift wählen."],["7–11 s","Ergebnis groß."],["11–14 s","Von oben: Hand hält das iPad in die Kamera."]],
+vo:"Optional: „Hab ich gemacht. Nächster Satz?“",
+cta:"„Kommentier den nächsten Satz, ich mach die besten.“",sound:"Kurzer Trend-Sound.",
+make:["Freitag Kommentare durchsehen und den lustigsten oder häufigsten auswählen.","Keine Kommentare erfinden. Gibt es keinen passenden, wird es „Schreibschrift Teil 2“ (aus V4).","Dauert nur 20 Minuten."],
+cap:"Ihr habt gefragt ✍️ Nächster Satz in die Kommentare! #handschrift #schreibschrift #ipad #studytok"},
+{id:10,d:6,time:"19:00",type:"mg",title:"So geht's in 3 Schritten",len:"20–25 Sek.",goal:"Anmeldungen, wird angepinnt",
+hook:"„Alle fragen, wie das geht. Hier, in 20 Sekunden:“",hookSub:"Danach drei Karten nacheinander.",
+steps:[["0–2 s","Hook-Karte."],["2–8 s","Karte 1 „Kostenloses Konto“ + kurzer Bildschirm-Schnipsel der Anmeldung."],["8–14 s","Karte 2 „Jeden Buchstaben 3× schreiben“ + Pencil-Schnipsel aus V4."],["14–20 s","Karte 3 „Text rein → Bild, PDF oder GoodNotes“ + Schnipsel aus V7."],["20–24 s","„deinehandschrift.com“ schreibt sich in eurer Handschrift ins Bild."]],
+vo:"„Schritt eins: kostenloses Konto. Schritt zwei: jeden Buchstaben dreimal schreiben, das macht ihr nur einmal. Schritt drei: Text rein, fertig. Als Bild, PDF oder radierbar in GoodNotes.“",
+cta:"„deinehandschrift.com – kostenlos. Folgen: jeden Tag ein neuer Trick.“",sound:"Ruhiger Beat unter der Stimme.",
+make:["Die Adresse selbst mit der App exportieren und in HyperFrames Strich für Strich einblenden.","Schnipsel aus V4 und V7 wiederverwenden, kein neuer Dreh nötig.","Nach dem Posten auf dem Profil anpinnen, damit jeder neue Besucher es zuerst sieht."],
+cap:"Speichern, falls du's später brauchst 📌 kostenlos: deinehandschrift.com #ipad #goodnotes #handschrift #studytok #schule"}];
+const prod=[["So 6.12. (heute)","Profil einrichten, Endkarte bauen. V1 komplett (Pencil, Bildschirm, Countdown) und V2.","ca. 2 Std.","V1, V2"],["Mo 7.12. nach der Schule","Pencil-Block bei Tageslicht: alle Aufnahmen von oben.","60 Min.","V4, V7, Schnipsel für V5 und V10"],["Di 8.12.","Motion-Graphics-Block: Claude schreibt Skripte, Fish Audio alle Stimmen, HyperFrames rendern.","90 Min.","V3, V6, V10"],["Mi 9.12.","Bildschirm-Block: Arbeitsblatt bauen, alle Bildschirmaufnahmen.","60 Min.","V5, V7, V8, V10"],["Do 10. – Fr 11.12.","Nur schneiden (CapCut), posten, Kommentare beantworten. Freitag Kommentar für V9 auswählen.","je 30–45 Min.","V5–V8"],["Sa 12.12.","V9 aufnehmen und schneiden.","20 Min.","V9"],["So 13.12. abends","Auswertung, Plan für nächste Woche.","20 Min.","alle"]];
+const ig=[["Di","20:00","V1 Echt oder App?"],["Mi","19:30","V3 Font erkennen"],["Do","19:30","V4 ASMR"],["Fr","19:30","V5 Tafelfoto → Lernzettel"],["Sa","18:00","V7 Das ist kein Bild"],["So","19:30","V10 So geht's (gleichzeitig mit TikTok)"]];
+const e=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const tag=t=>`<span class="tag ${T[t][0]}">${T[t][1]}</span>`;
+const n={mg:0,scr:0,pen:0,mix:0};V.forEach(v=>n[v.type]++);
+document.getElementById("stats").innerHTML=`<span class="tag" style="background:var(--ink);color:var(--bg)">${V.length} Videos</span>`+Object.keys(T).map(k=>`<span class="tag ${T[k][0]}">${n[k]}× ${T[k][1]}</span>`).join("");
+document.getElementById("week").innerHTML=days.map((d,i)=>`<div class="day"><div class="dn">${d[0]} <small>${d[1]}</small></div>${V.filter(v=>v.d===i).map(v=>`<a class="chip c-${v.type}" href="#v${v.id}"><b>${v.time} · V${v.id}</b><span class="tt">${e(v.title)}</span>${tag(v.type)}</a>`).join("")}</div>`).join("");
+document.getElementById("list").innerHTML=V.map(v=>`<article class="box vid" id="v${v.id}">
+<div class="vtop"><span class="vnum">V${v.id} · ${days[v.d][0]} ${days[v.d][1]}, ${v.time} Uhr</span>${tag(v.type)}</div>
+<h3>${e(v.title)}</h3>
+<div class="meta"><span>Länge <strong>${e(v.len)}</strong></span><span>Ziel <strong>${e(v.goal)}</strong></span></div>
+<div class="grid2"><div>
+<div class="hook">${e(v.hook)}<small>${e(v.hookSub)}</small></div>
+<p class="lbl">Ablauf</p><ol class="steps">${v.steps.map(s=>`<li><em>${e(s[0])}</em><span>${e(s[1])}</span></li>`).join("")}</ol>
+</div><div>
+<p class="lbl">Stimme / Text</p><p>${e(v.vo)}</p>
+<p class="lbl">Aufruf am Ende</p><p>${e(v.cta)}</p>
+<p class="lbl">Sound</p><p>${e(v.sound)}</p>
+<p class="lbl">So wird's gemacht</p><ul class="plain">${v.make.map(m=>`<li>${e(m)}</li>`).join("")}</ul>
+<p class="lbl">Caption</p><div class="cap"><p id="cap${v.id}">${e(v.cap)}</p><button type="button" data-cap="${v.id}">Kopieren</button></div>
+</div></div></article>`).join("");
+document.getElementById("prod").innerHTML=prod.map(r=>`<tr><td data-l="Wann" class="nw">${e(r[0])}</td><td data-l="Was">${e(r[1])}</td><td data-l="Dauer" class="nw">${e(r[2])}</td><td data-l="Für">${e(r[3])}</td></tr>`).join("");
+document.getElementById("ig").innerHTML=ig.map(r=>`<tr><td class="nw">${r[0]}</td><td class="nw">${r[1]}</td><td>${e(r[2])}</td></tr>`).join("");
+document.getElementById("list").addEventListener("click",ev=>{const b=ev.target.closest("button[data-cap]");if(!b)return;const t=document.getElementById("cap"+b.dataset.cap).textContent;const done=()=>{b.textContent="Kopiert";setTimeout(()=>b.textContent="Kopieren",1500)};try{navigator.clipboard.writeText(t).then(done,()=>{b.textContent="Bitte markieren"})}catch(x){b.textContent="Bitte markieren"}});
+}
+</script>
+</body>
+</html>
