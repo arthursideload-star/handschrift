@@ -148,3 +148,29 @@ test('Foto: falsch gelesene Ziffer in der Anker-Spalte wird mit der fehlenden Nu
   const b = detectAnchors([{ wPt: 595, lines: groupLines([item('1. A', 60, 100), item('2. B', 60, 300), item('7. Quelle: Buch', 60, 500)]) }]);
   assert.deepEqual(b.map((x) => x.id), ['1', '2']);
 });
+
+// ---- ChatGPT-typische Antwortformen (aus dem Prüfstand mit echten Blättern)
+import { mdTableRows, splitCloze } from '../js/worksheet.js';
+
+test('mdTableRows: Markdown-Tabelle → Zellen, Kopfzeile erkannt', () => {
+  const t = mdTableRows('Hier die Tabelle:\n| Wort | Steigerung |\n|---|---|\n| schön | schöner |\n| gut | **besser** |');
+  assert.equal(t.header, true);
+  assert.deepEqual(t.rows, [['Wort', 'Steigerung'], ['schön', 'schöner'], ['gut', 'besser']]);
+});
+
+test('parseAnswers: fette Nummer ohne Punkt („**2 – Lückentext**“) öffnet Aufgabe 2, Titel ist keine Antwort', () => {
+  const known = new Set(['1', '2']);
+  const a = parseAnswers('**1 – Setze ein**\nder Hund\n\n**2 – Lückentext**\ndie Katze', { known });
+  assert.deepEqual(a.map((x) => [x.id, x.text]), [['1', 'der Hund'], ['2', 'die Katze']]);
+});
+
+test('parseAnswers: Einleitung und Schlussfloskel gehören zu keiner Antwort', () => {
+  const a = parseAnswers('Klar, hier sind die Lösungen:\n1. Rom\n2. Paris\nIch hoffe, das hilft dir weiter!', { known: new Set(['1', '2']) });
+  assert.deepEqual(a.filter((x) => x.id !== '0').map((x) => x.text), ['Rom', 'Paris']);
+});
+
+test('splitCloze: Aufzählungszeichen und Chat-Zeilen werden nicht als Lücken-Antworten gezählt', () => {
+  const blanks = [{ left: '', right: '' }, { left: '', right: '' }, { left: '', right: '' }];
+  const r = splitCloze('- Hund\n- Katze\n- Maus', '- Hund\n- Katze\n- Maus', blanks, '');
+  assert.deepEqual(r.items, ['Hund', 'Katze', 'Maus']);
+});

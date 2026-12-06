@@ -806,6 +806,26 @@ const A_NUM_ONLY = /^\s*\(?(\d{1,2})\s*[.):]?\s*$/;
 const A_SUB = /^\s*\(?([a-z])\)\s*|^\s*([a-z])[.:]\s+/;
 const OUTRO = /\b(ich hoffe|viel erfolg|viel glück|wenn du (möchtest|magst|willst)|falls du|lass(?:t)? mich wissen|sag (mir )?bescheid|soll ich (dir )?(noch|auch)|kann ich (dir )?(gern|auch|noch)|gerne helfe|melde dich)\b/i;
 
+// Zeilen, die nur ChatGPT-Gerede sind: Einleitung („Hier sind die Lösungen:“), Zwischenüberschrift mit Doppelpunkt, Schlussfloskel
+const CHAT_LINE = (l) => {
+  const t = String(l).replace(/[*_#>`]/g, '').trim();
+  return !t || OUTRO.test(t) || (/:\s*$/.test(t) && t.length < 110) || (t.split(/\s+/).length >= 3 && /^(hier|klar|gern|gerne|natürlich|okay|ok|super|sicher|alles klar|na klar)\b/i.test(t));
+};
+/** Markdown-Tabelle (| a | b |) → Zeilen mit Zellen; `header` = erste Zeile ist Kopfzeile (Trennzeile folgt). */
+export function mdTableRows(text) {
+  const rows = [];
+  let header = false;
+  for (const l of String(text || '').replace(/\r/g, '').split('\n')) {
+    if (!/^\s*\|.*\|?\s*$/.test(l) || !l.includes('|')) continue;
+    if (/^\s*\|?[\s:|-]+\|?\s*$/.test(l) && /-{2,}/.test(l)) {
+      if (rows.length === 1) header = true;
+      continue;
+    }
+    rows.push(l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => stripMd(c).trim()));
+  }
+  return { rows, header };
+}
+
 /**
  * Zerlegt die ChatGPT-Antwort. `known` (Menge der Aufgaben-IDs vom Blatt) verhindert, dass
  * nummerierte Listen *innerhalb* einer Antwort als neue Aufgaben gelesen werden.
@@ -821,17 +841,29 @@ export function parseAnswers(raw, { known = null } = {}) {
   };
   const ok = (id, strong) => !known || known.has(id) || (strong && known.size === 0) || (/^\d+$/.test(id) && [...known].some((k) => k.startsWith(id) && /^(\.\d+|[a-z])$/.test(k.slice(id.length))));
   // Nutzt die Antwort Überschriften wie „Aufgabe 2“, sind einfache Nummern darunter Listen innerhalb der Antwort.
-  const headed = /^[\s#*_>-]*(?:Aufgabe|Aufg\.?|Übung|Frage|Task|Exercise)\s*\d/im.test(String(raw || ''));
+  const headRe = /^[\s#*_>-]*(?:Aufgabe|Aufg\.?|Übung|Frage|Task|Exercise)\s*\d/gim;
+  const headCount = (String(raw || '').match(headRe) || []).length;
+  // „Aufgabe 1: Setze ein“ und darunter 1) … 15): hat das Blatt viel mehr Aufgaben als die Antwort Überschriften, sind die Nummern die Aufgaben
+  const numLines = known ? String(raw || '').split('\n').filter((l) => { const m = stripMd(l).match(/^\s*\(?(\d{1,2})\s*[.):]\s*\S/); return m && known.has(m[1]); }).length : 0;
+  const headed = headCount > 0 && !(known && known.size >= 4 && known.size > headCount * 2 && numLines >= Math.min(known.size, 4));
   const src = String(raw || '').replace(/\r/g, '').replace(/^\s*\|?\s*:?-{3,}.*$/gm, (m) => (/\|/.test(m) ? '' : m));
   for (const line00 of src.split('\n')) {
     // ChatGPT-Emojis: „1️⃣“ → „1.“, sonstige Bildzeichen weg (die eigene Schrift hat sie nicht)
     const line0 = line00.replace(/(\d{1,2})️?⃣\s*/g, '$1. ').replace(/[\p{Extended_Pictographic}️‍]/gu, '').replace(/[ \t]+$/, '');
     const line = stripMd(line0).replace(new RegExp(`^\\s*([${CIRCLED}])`), (_, c) => `${CIRCLED.indexOf(c) + 1}. `);
     let m;
+    // „**1 Berechne.**“, „**2 – Lückentext**“: fette Überschrift mit Nummer ohne Punkt; der Titel ist keine Antwort
+    const bm = known && !/^\s*(?:#{1,6}\s*)?(?:\*\*|__)\s*\d{1,2}\s*[.)]/.test(line0) && line0.match(/^\s*(?:#{1,6}\s*)?(?:\*\*|__)\s*(\d{1,2})\s*(?:[–—-]\s*|:\s*|\s)(?=[^\s*_])/);
     if ((m = line.match(A_WORD)) && ok(m[2] ? `${m[1]}.${m[2]}` : m[3] ? `${m[1]}${m[3].toLowerCase()}` : m[1], true)) {
       main = +m[1];
       const id = m[2] ? `${m[1]}.${m[2]}` : m[3] ? `${m[1]}${m[3].toLowerCase()}` : m[1];
-      openWithSub(id, line.slice(m[0].length), line0);
+      let rest = line.slice(m[0].length);
+      // fett gesetzte Überschrift „**Aufgabe 1: Setze die Verben ein**“: der Titel ist keine Antwort
+      if (/^\s*(#{1,6}\s|\*\*|__)/.test(line0) && (rest.trim().split(/\s+/).length >= 4 || /[:?]\s*$/.test(rest.trim()))) rest = '';
+      openWithSub(id, rest, line0);
+    } else if (bm && known.has(bm[1])) {
+      main = +bm[1];
+      open(bm[1], '', line0);
     } else if ((m = line.match(A_DOT)) && known && known.has(`${+m[1]}.${+m[2]}`)) {
       main = +m[1];
       open(`${+m[1]}.${+m[2]}`, line.slice(m[0].length).trim(), line0);
@@ -1140,7 +1172,20 @@ function layoutCloze(region, text, o0, cap0) {
 export function splitCloze(raw, text, blanks, question = '') {
   const n = blanks.length;
   const done = (items) => ({ items, filled: items.filter((s) => s && s.trim()).length });
-  const lines = text.split('\n').map((l) => l.replace(/^\s*(?:[-*•]|\d{1,2}[.)]|\(?[a-z]\))\s+/, '').trim()).filter(Boolean);
+  // Markdown-Tabelle als Antwort: die Zellen sind die Antworten (Kopfzeile, Zeilenbeschriftung oder eine Spalte weglassen, bis es passt)
+  const tbl = mdTableRows(raw);
+  if (tbl.rows.length >= 2 && n > 1) {
+    const body = tbl.header ? tbl.rows.slice(1) : tbl.rows;
+    const ncol = Math.max(...body.map((r) => r.length));
+    const tries = [body.flatMap((r) => r), body.flatMap((r) => r.slice(1)), tbl.rows.flatMap((r) => r)];
+    for (let c = 0; c < ncol; c++) tries.push(body.map((r) => r[c] || ''));
+    for (let c = ncol - 1; c > 0; c--) tries.push(body.flatMap((r) => r.slice(c)));
+    for (const t of tries) {
+      const cells = t.filter((x) => x && x.trim());
+      if (cells.length === n) return done(cells.map(stripEnd));
+    }
+  }
+  const lines = text.split('\n').filter((l) => !CHAT_LINE(l) || /\S\s*:\s*\S/.test(l)).map((l) => l.replace(/^\s*(?:[-*•]|\d{1,2}[.)]|\(?[a-z]\))\s+/, '').trim()).filter(Boolean);
   if (lines.length === n && n > 1) return done(lines.map(stripEnd));
   const bold = [...String(raw).matchAll(/\*\*(.+?)\*\*|__(.+?)__/g)].map((m) => m[1] || m[2]);
   if (bold.length === n) return done(bold.map(stripEnd));
@@ -1622,11 +1667,11 @@ export function fillSheet(sheet, analysis, raw, base) {
     blocks.forEach((b) => (regions[b.page] = []));
     blocks.forEach((b) => regions[b.page].push(b.region));
     let parts = parseAnswers(raw).filter((a) => a.id !== '0');
-    const introText = parseAnswers(raw).filter((a) => a.id === '0').map((a) => a.text).join('\n');
+    const introText = parseAnswers(raw).filter((a) => a.id === '0').map((a) => a.text).join('\n').split('\n').filter((l) => !CHAT_LINE(l)).join('\n');
     if (parts.length < 2) {
       const all = [introText, ...parts.map((p) => p.text)].filter(Boolean).join('\n');
       const paras = all.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
-      const lines = all.split('\n').map((p) => p.trim()).filter(Boolean);
+      const lines = all.split('\n').map((p) => p.trim()).filter((l) => l && !CHAT_LINE(l));
       const seq = paras.length >= Math.min(2, blocks.length) ? paras : lines.length === blocks.length ? lines : [all];
       parts = seq.map((t, i) => ({ id: String(i + 1), text: t, raw: t }));
     }
@@ -1670,9 +1715,50 @@ export function fillSheet(sheet, analysis, raw, base) {
     }
     return out;
   }
+  // Antwort ohne Nummern: Tabelle → Tabellenfeld, Liste/Absätze der Reihe nach auf die Felder (nach Anzahl der Lücken)
+  function distributeUnnumbered(rawText) {
+    const isSub = (o, id) => o !== id && o.startsWith(id) && /^(\.\d+|[a-z])$/.test(o.slice(id.length));
+    const all = regions.flatMap((rs) => rs).filter((r) => ids.includes(r.id) && !r.done);
+    let targets = ids.filter((id) => !ids.some((o) => isSub(o, id))).map((id) => all.find((r) => r.id === id)).filter(Boolean);
+    const cap = (r) => (r.kind === 'cloze' ? (r.blanks || []).length : r.kind === 'cells' ? (r.cells || []).flatMap((row) => row.cells).filter((c) => c.empty).length : 1);
+    const lines0 = String(rawText).replace(/\r/g, '').split('\n');
+    const tableLines = lines0.filter((l) => /^\s*\|/.test(l));
+    const out = [];
+    let rest = lines0.filter((l) => !/^\s*\|/.test(l));
+    if (tableLines.length >= 2) {
+      const tg = targets.filter((r) => r.kind === 'cells' || (r.kind === 'cloze' && r.table)).sort((a, b) => cap(b) - cap(a))[0];
+      if (tg) {
+        out.push({ id: tg.id, text: tableLines.join('\n'), raw: tableLines.join('\n') });
+        targets = targets.filter((r) => r !== tg);
+      } else {
+        const { rows, header } = mdTableRows(tableLines.join('\n'));
+        rest = [...rest, ...(header ? rows.slice(1) : rows).flat().filter(Boolean)];
+      }
+    }
+    const items = rest.filter((l) => !CHAT_LINE(l) || /\S\s*:\s*\S/.test(l)).map((l) => stripMd(l).replace(/^\s*(?:[-*•]|\d{1,2}[.)]|\(?[a-z]\))\s+/, '').trim()).filter(Boolean);
+    if (!items.length) return out.length ? out : null;
+    const caps = targets.map(cap);
+    const total = caps.reduce((a, b) => a + b, 0);
+    if (!targets.length) return out.length ? out : null;
+    if (items.length === total && total >= targets.length) {
+      let at = 0;
+      targets.forEach((r, i) => { const t = items.slice(at, at + caps[i]).join('\n'); at += caps[i]; out.push({ id: r.id, text: t, raw: t }); });
+      return out;
+    }
+    if (items.length === targets.length) return [...out, ...targets.map((r, i) => ({ id: r.id, text: items[i], raw: items[i] }))];
+    return out.length ? out : null;
+  }
   const answers = parseAnswers(raw, { known: new Set(ids) });
   let intro = answers.find((a) => a.id === '0');
   const real = answers.filter((a) => a.id !== '0');
+  if (!real.length && intro) {
+    const dist = distributeUnnumbered(raw);
+    if (dist) {
+      real.push(...dist);
+      intro = null;
+      notes.push('Im Text stehen keine Aufgabennummern. Die Antworten wurden der Reihe nach auf die Felder des Blatts verteilt – prüf die Zuordnung.');
+    }
+  }
   if (!real.length && intro) {
     notes.push('Im Text stehen keine Aufgabennummern. Alles steht unter der ersten Aufgabe – schreib vor jede Antwort „1.“, „2.“ …, dann wird sie richtig zugeordnet.');
     real.push({ id: ids[0], text: intro.text, raw: intro.raw });
