@@ -74,3 +74,17 @@ export function normalizeText(text, { stripMd = true } = {}) {
   if (stripMd) s = stripMarkdown(s);
   return s.replace(/[ ]+\n/g, '\n').trim();
 }
+
+// Zeichenweise Normalisierung für das Notizen-Layout (Foto → Handschrift): gleiche Regeln wie oben,
+// aber Rechenzeichen (× · ÷) bleiben erhalten – die zeichnet die App aus den eigenen Glyphen
+// (js/symbols.js), statt sie durch x, * oder : zu ersetzen. Gibt einen String zurück (… → ...).
+const CHAR_MAP = new Map([
+  ...[...'“”„‟«»″'].map((c) => [c, '"']),
+  ...[...'‘’‚‛′´`'].map((c) => [c, "'"]),
+  ...[...'–—−‐‑'].map((c) => [c, '-']),
+  ['…', '...'],
+  ...[...'            ​  　\t'].map((c) => [c, ' ']),
+]);
+export function normalizeChar(ch) {
+  return CHAR_MAP.get(ch) ?? ch;
+}
