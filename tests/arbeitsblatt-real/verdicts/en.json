@@ -1,0 +1,359 @@
+[
+ {
+  "sheet": "en-01-comparison",
+  "answer": "1 (Tabelle, 37 Zeilen a 3 Zellen)",
+  "verdict": "merged",
+  "reason": "Antwort als Markdown-Tabelle mit '|' in einem einzigen Freitext-Feld über den Regeltext (Aufgabe 1 mit Unterpunkten (a)-(d) erkannt); Tabelle mit 113 Zellen wurde zwar als cells erkannt (1d) aber nicht befüllt; alles liegt als Haufen auf Regeltext/Kopf der Tabelle",
+  "n": 37
+ },
+ {
+  "sheet": "en-02-simplepast",
+  "answer": "1 links (love,try,explain,plan,travel,rob,hurry)",
+  "verdict": "ok",
+  "reason": "Zellen rechts neben dem Verb getroffen",
+  "n": 7
+ },
+ {
+  "sheet": "en-02-simplepast",
+  "answer": "1 rechts (stop,answer,clap,play,listen,bury,open)",
+  "verdict": "missing",
+  "reason": "4-spaltige Wortliste: nur linkes Verbpaar erkannt, rechte Spalte (stop..open) bleibt leer, Antworten fehlen",
+  "n": 7
+ },
+ {
+  "sheet": "en-02-simplepast",
+  "answer": "2a-2j",
+  "verdict": "ok",
+  "reason": "Sätze in den Tabellenzeilen",
+  "n": 10
+ },
+ {
+  "sheet": "en-02-simplepast",
+  "answer": "3a-3e",
+  "verdict": "ok",
+  "reason": "Lücken im Fliesstext getroffen, auch Seitenwechsel 3e",
+  "n": 13
+ },
+ {
+  "sheet": "en-02-simplepast",
+  "answer": "4",
+  "verdict": "ok",
+  "reason": "15 Lücken in Reihenfolge korrekt",
+  "n": 15
+ },
+ {
+  "sheet": "en-02-simplepast",
+  "answer": "5a-5e",
+  "verdict": "ok",
+  "reason": "Lücken getroffen",
+  "n": 12
+ },
+ {
+  "sheet": "en-02-simplepast",
+  "answer": "6a-6g",
+  "verdict": "ok",
+  "reason": "Lücke hinter Fragewort getroffen; Fragewort steht aber doppelt (gedruckt + 'When did...'), da Antwort ganzen Satz enthält",
+  "n": 7
+ },
+ {
+  "sheet": "en-03-participles",
+  "answer": "Teil1 a) (frightening,confusing,exciting,fascinating,depressing)",
+  "verdict": "wrong-place",
+  "reason": "Zwei Aufgaben heißen beide 'EXERCISE 3' -> Antworten beider Teile unter 3 zusammengeworfen; a)-Antworten stehen als Zeile oben über gedrucktem Text, die a)-Lücken enthalten stattdessen die Überschriften CONFUSE/EXCITE/FASCINATE/DEPRESS (Wortliste als Antwort gelesen)",
+  "n": 5
+ },
+ {
+  "sheet": "en-03-participles",
+  "answer": "Teil1 b) (frightened,confused,excited,fascinated,depressed)",
+  "verdict": "ok",
+  "reason": "b)-Lücken getroffen",
+  "n": 5
+ },
+ {
+  "sheet": "en-03-participles",
+  "answer": "Teil2 a) crying",
+  "verdict": "merged",
+  "reason": "landet im oberen Sammel-Freitext (Überlauf), Lücke leer",
+  "n": 1
+ },
+ {
+  "sheet": "en-03-participles",
+  "answer": "Teil2 b) stolen",
+  "verdict": "wrong-place",
+  "reason": "steht in der a)-Lücke (um einen Buchstaben verrutscht), b) leer",
+  "n": 1
+ },
+ {
+  "sheet": "en-03-participles",
+  "answer": "Teil2 c,d,f-n",
+  "verdict": "ok",
+  "reason": "Lücken in Sätzen getroffen (e) fehlt auf dem Blatt)",
+  "n": 11
+ },
+ {
+  "sheet": "en-04-willgoing",
+  "answer": "1 Kopfzeile (| | will-future | going-to-future |)",
+  "verdict": "on-print",
+  "reason": "Markdown-Kopfzeile wird roh mit '|' in die Kopfzelle der gedruckten Tabelle geschrieben, schon Gedrucktes",
+  "n": 1
+ },
+ {
+  "sheet": "en-04-willgoing",
+  "answer": "1a (Susan / cry, Beispielzeile)",
+  "verdict": "on-print",
+  "reason": "Beispielzeile steht schon gedruckt; Antwort enthält sie trotzdem, ganze Rohzeile mit '|' wird über Zeile b) geschrieben",
+  "n": 1
+ },
+ {
+  "sheet": "en-04-willgoing",
+  "answer": "1b",
+  "verdict": "on-print",
+  "reason": "Zellen richtig, aber von der Rohzeile 1a überlagert",
+  "n": 1
+ },
+ {
+  "sheet": "en-04-willgoing",
+  "answer": "1c-1p",
+  "verdict": "ok",
+  "reason": "Zellen links/rechts je Zeile getroffen (Spaltenzuordnung stimmt, 'my brothers/work' mit großer Schrift)",
+  "n": 14
+ },
+ {
+  "sheet": "en-04-willgoing",
+  "answer": "2a-2c",
+  "verdict": "on-print",
+  "reason": "Aufgabe ohne Antwortlinien: Antwort auf die gedruckte Zeile (a)/b)/c)) geschrieben statt unter FALSCHER SATZ",
+  "n": 3
+ },
+ {
+  "sheet": "en-04-willgoing",
+  "answer": "2d",
+  "verdict": "ok",
+  "reason": "freier Platz vor Exercise 3",
+  "n": 1
+ },
+ {
+  "sheet": "en-04-willgoing",
+  "answer": "3a-3b",
+  "verdict": "ok",
+  "reason": "Lücken getroffen",
+  "n": 2
+ },
+ {
+  "sheet": "en-05-pronomen",
+  "answer": "2a-p (He, We, They ... p)",
+  "verdict": "merged",
+  "reason": "Aufgabe 2 hat Zweispalten-Mini-Aufgaben ohne Lücken: alle 16 Antworten als ein Haufen in schmalem Streifen am linken Rand über Exercise-3-Überschrift und Tabelle (Überlauf, unlesbar)",
+  "n": 16
+ },
+ {
+  "sheet": "en-05-pronomen",
+  "answer": "3a-3g (Verbinden)",
+  "verdict": "merged",
+  "reason": "Verbinden-Tabelle (Frage | leer | Kurzantwort): alle 7 Kurzantworten in die schmale mittlere Spalte gestapelt, übereinander geschrieben und über die Frage gedruckt = Haufen in der Mitte",
+  "n": 7
+ },
+ {
+  "sheet": "en-05-pronomen",
+  "answer": "4a-4g (Auswahl in Klammern)",
+  "verdict": "on-print",
+  "reason": "Antwort ist ein Einzelwort, wird am linken Zeilenrand über gedruckte Wörter gesetzt; Auswahl-Klammern [you/he/I] werden nicht genutzt",
+  "n": 7
+ },
+ {
+  "sheet": "en-05-pronomen",
+  "answer": "4h (we)",
+  "verdict": "wrong-place",
+  "reason": "landet in der ersten Lücke des Dialogs (zweiter 'Exercise 4') statt in 4h",
+  "n": 1
+ },
+ {
+  "sheet": "en-05-pronomen",
+  "answer": "4 Dialog (I, you, I, they, They, They)",
+  "verdict": "missing",
+  "reason": "doppelte Nummer 'Exercise 4': Dialog-Antworten als Rohtext (Anne:/Jenny: Fließtext) oben über die Zeilen von 4a-4g gesetzt, die 6 Dialog-Lücken bleiben leer",
+  "n": 6
+ },
+ {
+  "sheet": "en-06-presentprog",
+  "answer": "1 Text 1 (8 Verben, ganzer Text als Antwort)",
+  "verdict": "merged",
+  "reason": "Ganzer ergänzter Text in einer Zeile über dem gedruckten Text, Überlauf rechts raus; Text-1-Lücken tragen die Antworten von Text 2",
+  "n": 8
+ },
+ {
+  "sheet": "en-06-presentprog",
+  "answer": "1 Text 2 (1.-8., are spending ...)",
+  "verdict": "wrong-place",
+  "reason": "Text 2 Antworten stehen in den Lücken von Text 1 (nur 'are eating' in der 1. Lücke von Text 2); Beispiel 'get' vorausgefüllt, Zählung verrutscht, 18 Lücken in einer Aufgabe",
+  "n": 8
+ },
+ {
+  "sheet": "en-06-presentprog",
+  "answer": "2a-2l",
+  "verdict": "ok",
+  "reason": "Tabelle mit Vorgabezeilen: Zellen je Spalte getroffen",
+  "n": 12
+ },
+ {
+  "sheet": "en-07-zeitenmix",
+  "answer": "1-25 (außer 1, 22)",
+  "verdict": "ok",
+  "reason": "Alle Lücken, auch mehrere pro Satz, in Reihenfolge getroffen; die Klammer-Erklärung '(simple past - ...)' wird mit in die Lücke geschrieben (Antwortformat), Schrift schrumpft",
+  "n": 23
+ },
+ {
+  "sheet": "en-07-zeitenmix",
+  "answer": "1, 22",
+  "verdict": "overflow",
+  "reason": "Lückentext + Erklärung überschreitet die Lücke und liegt über gedrucktem '(talk)' bzw. '(shout)'",
+  "n": 2
+ },
+ {
+  "sheet": "en-08-someany",
+  "answer": "2-30, 32",
+  "verdict": "ok",
+  "reason": "Zahlenliste mit '.....' wird gut getroffen, auch ganze Sätze werden auf die Lückenwörter reduziert",
+  "n": 30
+ },
+ {
+  "sheet": "en-08-someany",
+  "answer": "31",
+  "verdict": "overflow",
+  "reason": "Satz hat zwei Lücken/Pfeil: ganzer Satz 'To Rome? - Take any road...' wird über die Zeile geschrieben, überdruckt gedrucktes",
+  "n": 1
+ },
+ {
+  "sheet": "en-09-jamaica",
+  "answer": "1.1-1.4 (True/False + Korrektur)",
+  "verdict": "on-print",
+  "reason": "Aufgabe 1 wird Unterpunkte 1-5 zugeordnet; Antworten stehen ohne Linie auf den gedruckten Aussagen (keine Antwortzeile vorhanden), Kopf 'True or false?' und Folgeaufgaben-Text oben als Haufen",
+  "n": 4
+ },
+ {
+  "sheet": "en-09-jamaica",
+  "answer": "1.5",
+  "verdict": "wrong-place",
+  "reason": "Antwort zu Aussage 5 landet in Aufgabe 2 Lücke 1 (Unternummern 1-5 aller drei Aufgaben vermischt)",
+  "n": 1
+ },
+ {
+  "sheet": "en-09-jamaica",
+  "answer": "2.1-2.3",
+  "verdict": "merged",
+  "reason": "Aufgaben 2/3 haben dieselben Nummern 1-3: Antworten winzig in den oberen Block gequetscht, Linien leer",
+  "n": 3
+ },
+ {
+  "sheet": "en-09-jamaica",
+  "answer": "3.1-3.2",
+  "verdict": "merged",
+  "reason": "wie oben, Satz überlagert Aussagen 3/4",
+  "n": 2
+ },
+ {
+  "sheet": "en-10-autumn",
+  "answer": "Exercise 3: 1)-8) (D,A,F,B,E,X,C,A)",
+  "verdict": "merged",
+  "reason": "Tabelle mit Kästchenspalte A-F,X wurde nicht als Feld erkannt (nur Freitext); Antworten stehen als Stapel '1) D 2) A ...' links unter der Tabelle über Exercise 4; Kästchen leer",
+  "n": 8
+ },
+ {
+  "sheet": "en-10-autumn",
+  "answer": "6a a-e (Verbinden)",
+  "verdict": "wrong-place",
+  "reason": "Antworten 'a - 2' stehen in den Lücken von 6b (gleiche Nummern 1-5); Verbinden-Tabelle bekommt nur eine Linie",
+  "n": 5
+ },
+ {
+  "sheet": "en-10-autumn",
+  "answer": "6b 1.-5. (In fact, For example ...)",
+  "verdict": "missing",
+  "reason": "Wörter fehlen, weil 6a/6b unter Aufgabe 6a zusammenfallen",
+  "n": 5
+ },
+ {
+  "sheet": "en-13-lat-adj",
+  "answer": "1 (nauta liber / nautae liberi)",
+  "verdict": "wrong-place",
+  "reason": "Gesamtzeile 'der freie Seemann: nauta liber - Plural: ...' in die erste Linie geschrieben statt liber/nautae liberi getrennt in die beiden Linien; Pl.-Zeile leer",
+  "n": 1
+ },
+ {
+  "sheet": "en-13-lat-adj",
+  "answer": "2 (avia bona / aviae bonae)",
+  "verdict": "wrong-place",
+  "reason": "wie 1",
+  "n": 1
+ },
+ {
+  "sheet": "en-13-lat-adj",
+  "answer": "3 (urbs nova / urbes novae)",
+  "verdict": "wrong-place",
+  "reason": "wie 1, zusätzlich Überschrift 'Vorsicht, Formenschlange!' in die Pl.-Linie geschrieben",
+  "n": 1
+ },
+ {
+  "sheet": "en-13-lat-adj",
+  "answer": "Formenschlange miser/pulcher (6 Formen)",
+  "verdict": "merged",
+  "reason": "Markdown-Tabelle als Rohzeile mit '|' in die miser-Zeile über die Pfeile geschrieben, pulcher-Zeile leer, 6 Lücken mit Pfeilen nicht erkannt",
+  "n": 6
+ },
+ {
+  "sheet": "en-14-lat-dekl",
+  "answer": "Einleitung 'Hier ist die Zuordnung:'",
+  "verdict": "on-print",
+  "reason": "Antwort-Intro steht über dem gedruckten Erklärkasten",
+  "n": 1
+ },
+ {
+  "sheet": "en-14-lat-dekl",
+  "answer": "a-Deklination (mensa, stella, silva)",
+  "verdict": "on-print",
+  "reason": "Tabelle mit 3 Spalten x 6 Zeilen erkannt (18 Linien), aber Antwort ist Aufzählung pro Spalte (kein Zeilenbezug): als Rohzeile in den Erklärkasten geschrieben",
+  "n": 3
+ },
+ {
+  "sheet": "en-14-lat-dekl",
+  "answer": "o-Deklination (6 Wörter)",
+  "verdict": "on-print",
+  "reason": "wie oben, steht über der Aufgabenüberschrift",
+  "n": 6
+ },
+ {
+  "sheet": "en-14-lat-dekl",
+  "answer": "konsonantische Dekl. (imperator, amor, senator)",
+  "verdict": "on-print",
+  "reason": "wie oben, überdruckt Aufgabentext; Tabelle bleibt leer",
+  "n": 3
+ },
+ {
+  "sheet": "en-16-fr-lecon5",
+  "answer": "1 (Lückentext, 6 Adverbien im Fließtext)",
+  "verdict": "wrong-place",
+  "reason": "Lücken sind lose Linien im Fließtext, nicht als Felder erkannt; ganzer Text steht über den Wortkärtchen von Aufgabe 2 Zeile 1",
+  "n": 6
+ },
+ {
+  "sheet": "en-16-fr-lecon5",
+  "answer": "2.1, 2.2",
+  "verdict": "merged",
+  "reason": "Nummern 1-3 von Exercise 1/2/3 kollidieren; Satz 2.1 und 2.2 stehen verklebt übereinander über Wortkärtchen",
+  "n": 2
+ },
+ {
+  "sheet": "en-16-fr-lecon5",
+  "answer": "2.3-2.6",
+  "verdict": "ok",
+  "reason": "Zeile unter den Kärtchen getroffen (aber überlagert von Antworten aus Exercise 3)",
+  "n": 4
+ },
+ {
+  "sheet": "en-16-fr-lecon5",
+  "answer": "3.1-3.5 (Seite 4)",
+  "verdict": "wrong-place",
+  "reason": "Auf Seite 4 wurde kein einziges Feld erkannt (Lücken sind Vektorlinien mitten im Satz); Antworten erscheinen stattdessen auf Seite 1 über Exercise-2-Zeilen",
+  "n": 5
+ }
+]

@@ -1,0 +1,26 @@
+Lösungen zu Aufgabe 7:
+
+1)
+- Kältester Monat: Januar (−1 °C)
+- Niederschlagsärmster Monat: Dezember (55 mm)
+- Die Zahl 9 bedeutet die Jahresmitteltemperatur von 9 °C.
+- Sommerwetter in Luzern: Im Sommer ist es mild bis warm (16 bis 18 °C), es regnet aber viel, im Juli fallen 160 mm Niederschlag.
+
+2) Tabelle:
+Ort: Luzern
+Koordinaten: 47°04' N / 08°19' O
+Höhe über Meer: 498 m
+Jahrestemperatur: 9 °C
+Jahresniederschläge: 1159 mm
+Wärmster Monat: Juli (18 °C)
+Kältester Monat: Januar (−1 °C)
+Niederschlagsreichster Monat: Juli (160 mm)
+Niederschlagsärmster Monat: Dezember (55 mm)
+Feuchte Monate: alle 12 Monate
+Trockene Monate: keine
+Klimazone: gemässigte Zone
+
+3) Klimadiagramm von: Luzern
+Höhe ü. NN: 498 m
+Lage: 47°04' N, 08°19' O
+9 °C Jahresmitteltemperatur, 1159 mm Jahresniederschlag

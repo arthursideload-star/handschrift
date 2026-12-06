@@ -1,0 +1,42 @@
+Hier ist die ausgefüllte Tabelle:
+
+| Grundform | Komparativ | Superlativ |
+|---|---|---|
+| small | smaller | the smallest |
+| beautiful | more beautiful | the most beautiful |
+| dark | darker | the darkest |
+| handsome | more handsome | the most handsome |
+| healthy | healthier | the healthiest |
+| careful | more careful | the most careful |
+| cool | cooler | the coolest |
+| interesting | more interesting | the most interesting |
+| fast | faster | the fastest |
+| happy | happier | the happiest |
+| intelligent | more intelligent | the most intelligent |
+| short | shorter | the shortest |
+| stupid | more stupid | the most stupid |
+| silly | sillier | the silliest |
+| fit | fitter | the fittest |
+| expensive | more expensive | the most expensive |
+| long | longer | the longest |
+| good | better | the best |
+| friendly | friendlier | the friendliest |
+| normal | more normal | the most normal |
+| ordinary | more ordinary | the most ordinary |
+| fascinating | more fascinating | the most fascinating |
+| hungry | hungrier | the hungriest |
+| slim | slimmer | the slimmest |
+| patient | more patient | the most patient |
+| inviting | more inviting | the most inviting |
+| easy | easier | the easiest |
+| thin | thinner | the thinnest |
+| boring | more boring | the most boring |
+| fat | fatter | the fattest |
+| bad | worse | the worst |
+| delicious | more delicious | the most delicious |
+| awesome | more awesome | the most awesome |
+| enormous | more enormous | the most enormous |
+| early | earlier | the earliest |
+| fabulous | more fabulous | the most fabulous |
+
+Viel Erfolg!
