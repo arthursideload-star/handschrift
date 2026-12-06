@@ -1,0 +1,5 @@
+**Aufgabe 1:** Die 9 Nomen im Text sind: Storch, Frosch, Igel, Storch, Bein, Storch, Frosch, Igel, Freunde.
+
+**Aufgabe 2:** Der Text richtig abgeschrieben:
+
+Ein Storch will den frechen Frosch fangen. Der kleine Igel pikst den Storch ins Bein. Der Storch fliegt weg. Der Frosch und der Igel sind seitdem Freunde.

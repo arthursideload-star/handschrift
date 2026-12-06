@@ -1,0 +1,18 @@
+Lösung für „Richtig schreiben: b oder p“:
+
+| Lücke | fehlender Buchstabe | ganzes Wort |
+|---|---|---|
+| lie__ | b | lieb |
+| der Za__fen | p | der Zapfen |
+| der A__fel | p | der Apfel |
+| der Die__ | b | der Dieb |
+| er schie__t | b | er schiebt |
+| das Le__en | b | das Leben |
+| tau__ | b | taub |
+| er blie__ | b | er blieb |
+| der Kor__ | b | der Korb |
+| er blei__t | b | er bleibt |
+| der __irat | P | der Pirat |
+| die Erde be__t | b | die Erde bebt |
+
+Merke: Verlängere das Wort (Mehrzahl, Grundform, Steigerung), dann hörst du den Buchstaben.

@@ -1,0 +1,562 @@
+[
+ {
+  "sheet": "de-01-wortarten-kl2",
+  "answer": "1",
+  "verdict": "on-print",
+  "reason": "Freitext-Aufgabe: Antwort mit Echo des Aufgabentexts in winziger Schrift (Überlauf, 'wenig Platz') mitten über Aufgabe 2; die zwei grauen Schreibzeilen unter Aufgabe 1 wurden nicht genutzt",
+  "n": 1
+ },
+ {
+  "sheet": "de-01-wortarten-kl2",
+  "answer": "2",
+  "verdict": "on-print",
+  "reason": "Klein über der gedruckten Aufgabe 3, kein Platz erkannt (Block zwischen Aufgaben leer)",
+  "n": 1
+ },
+ {
+  "sheet": "de-01-wortarten-kl2",
+  "answer": "3",
+  "verdict": "on-print",
+  "reason": "über Aufgabe 4 geschrieben",
+  "n": 1
+ },
+ {
+  "sheet": "de-01-wortarten-kl2",
+  "answer": "4",
+  "verdict": "wrong-place",
+  "reason": "Liniertes Feld (4 Zeilen) bei Aufgabe 4 nicht verwendet; Text stattdessen in schmalem Kasten rechts unten über Sprechblase 'Geschafft!'",
+  "n": 1
+ },
+ {
+  "sheet": "de-02-z-tz",
+  "answer": "Einleitung",
+  "verdict": "wrong-place",
+  "reason": "Einleitungssatz wurde als Antwort 1 behandelt und über die Kopfzeile/Sprechblase gesetzt",
+  "n": 1
+ },
+ {
+  "sheet": "de-02-z-tz",
+  "answer": "Wortliste 1-24",
+  "verdict": "merged",
+  "reason": "24 Wörter (Bullet-Liste, keine Nummern auf Blatt) als eine 'lines'-Zeilenliste links oben über die Sprechblasen gesetzt, nicht in die 24 Lücken der Tabelle (cloze/23 Lü kam nur als Feld 4 ohne Antwort an)",
+  "n": 24
+ },
+ {
+  "sheet": "de-03-k-ck",
+  "answer": "Einleitung",
+  "verdict": "wrong-place",
+  "reason": "Einleitungssatz in die erste Tabellenzelle gesetzt, überlagert 'das Pä__chen'",
+  "n": 1
+ },
+ {
+  "sheet": "de-03-k-ck",
+  "answer": "Wortliste 1-24",
+  "verdict": "wrong-place",
+  "reason": "Kommagetrennte Wortliste (volle Wörter) als 3 Zeilen quer mitten über die Tabelle (Seitenmitte); die 40 Lücken bleiben leer",
+  "n": 24
+ },
+ {
+  "sheet": "de-04-b-p",
+  "answer": "Einleitung+Kopf",
+  "verdict": "wrong-place",
+  "reason": "Einleitung und Tabellenkopf (Markdown-Tabelle) in die Merke-Sprechblase gesetzt",
+  "n": 2
+ },
+ {
+  "sheet": "de-04-b-p",
+  "answer": "1-12",
+  "verdict": "merged",
+  "reason": "Markdown-Tabellenzeilen '| lie | b | lieb |' komplett (inkl. Pipes) in die 12 Lücken geschrieben, überlappen Druck; die 12 Schreibzeilen rechts leer",
+  "n": 12
+ },
+ {
+  "sheet": "de-05-grundwortschatz",
+  "answer": "Kopf+Tabelle",
+  "verdict": "merged",
+  "reason": "Markdown-Tabelle (Wort | Lösung): Zeilen mit Pipes in die ersten 5 Lückenreihen im unteren Blatt gesetzt (ab 'schläft'); falsche Wörter in falschen Zeilen, Plural/Beugung-Lücken oben unberührt",
+  "n": 12
+ },
+ {
+  "sheet": "de-06-artikel",
+  "answer": "1",
+  "verdict": "ok",
+  "reason": "Artikel in Lücke, trotz Volltext-Satz nur das Wort eingesetzt",
+  "n": 1
+ },
+ {
+  "sheet": "de-06-artikel",
+  "answer": "2",
+  "verdict": "ok",
+  "reason": "Artikel in Lücke, trotz Volltext-Satz nur das Wort eingesetzt",
+  "n": 1
+ },
+ {
+  "sheet": "de-06-artikel",
+  "answer": "3",
+  "verdict": "ok",
+  "reason": "Artikel in Lücke, trotz Volltext-Satz nur das Wort eingesetzt",
+  "n": 1
+ },
+ {
+  "sheet": "de-06-artikel",
+  "answer": "4",
+  "verdict": "ok",
+  "reason": "Artikel in Lücke, trotz Volltext-Satz nur das Wort eingesetzt",
+  "n": 1
+ },
+ {
+  "sheet": "de-06-artikel",
+  "answer": "5",
+  "verdict": "ok",
+  "reason": "Artikel in Lücke, trotz Volltext-Satz nur das Wort eingesetzt",
+  "n": 1
+ },
+ {
+  "sheet": "de-06-artikel",
+  "answer": "6",
+  "verdict": "ok",
+  "reason": "Artikel in Lücke, trotz Volltext-Satz nur das Wort eingesetzt",
+  "n": 1
+ },
+ {
+  "sheet": "de-06-artikel",
+  "answer": "7",
+  "verdict": "ok",
+  "reason": "Artikel in Lücke, trotz Volltext-Satz nur das Wort eingesetzt",
+  "n": 1
+ },
+ {
+  "sheet": "de-06-artikel",
+  "answer": "8",
+  "verdict": "ok",
+  "reason": "Artikel in Lücke, trotz Volltext-Satz nur das Wort eingesetzt",
+  "n": 1
+ },
+ {
+  "sheet": "de-06-artikel",
+  "answer": "9",
+  "verdict": "ok",
+  "reason": "Artikel in Lücke, trotz Volltext-Satz nur das Wort eingesetzt",
+  "n": 1
+ },
+ {
+  "sheet": "de-06-artikel",
+  "answer": "10",
+  "verdict": "ok",
+  "reason": "Artikel in Lücke, trotz Volltext-Satz nur das Wort eingesetzt",
+  "n": 1
+ },
+ {
+  "sheet": "de-06-artikel",
+  "answer": "11",
+  "verdict": "ok",
+  "reason": "Artikel in Lücke, trotz Volltext-Satz nur das Wort eingesetzt",
+  "n": 1
+ },
+ {
+  "sheet": "de-06-artikel",
+  "answer": "12",
+  "verdict": "ok",
+  "reason": "Artikel in Lücke, trotz Volltext-Satz nur das Wort eingesetzt",
+  "n": 1
+ },
+ {
+  "sheet": "de-06-artikel",
+  "answer": "13",
+  "verdict": "ok",
+  "reason": "Artikel in Lücke, trotz Volltext-Satz nur das Wort eingesetzt",
+  "n": 1
+ },
+ {
+  "sheet": "de-06-artikel",
+  "answer": "14",
+  "verdict": "ok",
+  "reason": "Artikel in Lücke, trotz Volltext-Satz nur das Wort eingesetzt",
+  "n": 1
+ },
+ {
+  "sheet": "de-06-artikel",
+  "answer": "15",
+  "verdict": "ok",
+  "reason": "Artikel in Lücke, trotz Volltext-Satz nur das Wort eingesetzt",
+  "n": 1
+ },
+ {
+  "sheet": "de-07-praesens",
+  "answer": "1",
+  "verdict": "wrong-place",
+  "reason": "Aufgabe-Überschrift '**Aufgabe 1: Ergänze…**' wurde Antwort 1 und steht in Lücke 1; Nummerierung '1)' unter der Überschrift wurde nicht erkannt",
+  "n": 1
+ },
+ {
+  "sheet": "de-07-praesens",
+  "answer": "2",
+  "verdict": "missing",
+  "reason": "Format '**Aufgabe 1:**' + Zeilen '2) kommt' ... : alle Zeilen unter Aufgabe 1 zusammengefasst ('Noch keine Antwort für 2-15'); 15 Lücken bleiben leer",
+  "n": 1
+ },
+ {
+  "sheet": "de-07-praesens",
+  "answer": "3",
+  "verdict": "missing",
+  "reason": "Format '**Aufgabe 1:**' + Zeilen '2) kommt' ... : alle Zeilen unter Aufgabe 1 zusammengefasst ('Noch keine Antwort für 2-15'); 15 Lücken bleiben leer",
+  "n": 1
+ },
+ {
+  "sheet": "de-07-praesens",
+  "answer": "4",
+  "verdict": "missing",
+  "reason": "Format '**Aufgabe 1:**' + Zeilen '2) kommt' ... : alle Zeilen unter Aufgabe 1 zusammengefasst ('Noch keine Antwort für 2-15'); 15 Lücken bleiben leer",
+  "n": 1
+ },
+ {
+  "sheet": "de-07-praesens",
+  "answer": "5",
+  "verdict": "missing",
+  "reason": "Format '**Aufgabe 1:**' + Zeilen '2) kommt' ... : alle Zeilen unter Aufgabe 1 zusammengefasst ('Noch keine Antwort für 2-15'); 15 Lücken bleiben leer",
+  "n": 1
+ },
+ {
+  "sheet": "de-07-praesens",
+  "answer": "6",
+  "verdict": "missing",
+  "reason": "Format '**Aufgabe 1:**' + Zeilen '2) kommt' ... : alle Zeilen unter Aufgabe 1 zusammengefasst ('Noch keine Antwort für 2-15'); 15 Lücken bleiben leer",
+  "n": 1
+ },
+ {
+  "sheet": "de-07-praesens",
+  "answer": "7",
+  "verdict": "missing",
+  "reason": "Format '**Aufgabe 1:**' + Zeilen '2) kommt' ... : alle Zeilen unter Aufgabe 1 zusammengefasst ('Noch keine Antwort für 2-15'); 15 Lücken bleiben leer",
+  "n": 1
+ },
+ {
+  "sheet": "de-07-praesens",
+  "answer": "8",
+  "verdict": "missing",
+  "reason": "Format '**Aufgabe 1:**' + Zeilen '2) kommt' ... : alle Zeilen unter Aufgabe 1 zusammengefasst ('Noch keine Antwort für 2-15'); 15 Lücken bleiben leer",
+  "n": 1
+ },
+ {
+  "sheet": "de-07-praesens",
+  "answer": "9",
+  "verdict": "missing",
+  "reason": "Format '**Aufgabe 1:**' + Zeilen '2) kommt' ... : alle Zeilen unter Aufgabe 1 zusammengefasst ('Noch keine Antwort für 2-15'); 15 Lücken bleiben leer",
+  "n": 1
+ },
+ {
+  "sheet": "de-07-praesens",
+  "answer": "10",
+  "verdict": "missing",
+  "reason": "Format '**Aufgabe 1:**' + Zeilen '2) kommt' ... : alle Zeilen unter Aufgabe 1 zusammengefasst ('Noch keine Antwort für 2-15'); 15 Lücken bleiben leer",
+  "n": 1
+ },
+ {
+  "sheet": "de-07-praesens",
+  "answer": "11",
+  "verdict": "missing",
+  "reason": "Format '**Aufgabe 1:**' + Zeilen '2) kommt' ... : alle Zeilen unter Aufgabe 1 zusammengefasst ('Noch keine Antwort für 2-15'); 15 Lücken bleiben leer",
+  "n": 1
+ },
+ {
+  "sheet": "de-07-praesens",
+  "answer": "12",
+  "verdict": "missing",
+  "reason": "Format '**Aufgabe 1:**' + Zeilen '2) kommt' ... : alle Zeilen unter Aufgabe 1 zusammengefasst ('Noch keine Antwort für 2-15'); 15 Lücken bleiben leer",
+  "n": 1
+ },
+ {
+  "sheet": "de-07-praesens",
+  "answer": "13",
+  "verdict": "missing",
+  "reason": "Format '**Aufgabe 1:**' + Zeilen '2) kommt' ... : alle Zeilen unter Aufgabe 1 zusammengefasst ('Noch keine Antwort für 2-15'); 15 Lücken bleiben leer",
+  "n": 1
+ },
+ {
+  "sheet": "de-07-praesens",
+  "answer": "14",
+  "verdict": "missing",
+  "reason": "Format '**Aufgabe 1:**' + Zeilen '2) kommt' ... : alle Zeilen unter Aufgabe 1 zusammengefasst ('Noch keine Antwort für 2-15'); 15 Lücken bleiben leer",
+  "n": 1
+ },
+ {
+  "sheet": "de-07-praesens",
+  "answer": "15",
+  "verdict": "missing",
+  "reason": "Format '**Aufgabe 1:**' + Zeilen '2) kommt' ... : alle Zeilen unter Aufgabe 1 zusammengefasst ('Noch keine Antwort für 2-15'); 15 Lücken bleiben leer",
+  "n": 1
+ },
+ {
+  "sheet": "de-08-kasus",
+  "answer": "1",
+  "verdict": "ok",
+  "reason": "Antwort 'd) Nominativ' unter der Frage, über der Optionstabelle (kein Ankreuzen, aber vertretbar)",
+  "n": 1
+ },
+ {
+  "sheet": "de-08-kasus",
+  "answer": "2",
+  "verdict": "ok",
+  "reason": "wie 1",
+  "n": 1
+ },
+ {
+  "sheet": "de-08-kasus",
+  "answer": "3",
+  "verdict": "overflow",
+  "reason": "'c) Dativ' erst nach der Optionstabelle, dazu angehängte Erklärung (3 Zeilen) bis an die Fußzeile",
+  "n": 1
+ },
+ {
+  "sheet": "de-09-praeteritum",
+  "answer": "1",
+  "verdict": "ok",
+  "reason": "Mehrfach-Lücken je Satz korrekt der Reihe nach gefüllt (Verb nur kommagetrennt)",
+  "n": 1
+ },
+ {
+  "sheet": "de-09-praeteritum",
+  "answer": "2",
+  "verdict": "ok",
+  "reason": "Mehrfach-Lücken je Satz korrekt der Reihe nach gefüllt (Verb nur kommagetrennt)",
+  "n": 1
+ },
+ {
+  "sheet": "de-09-praeteritum",
+  "answer": "3",
+  "verdict": "ok",
+  "reason": "Mehrfach-Lücken je Satz korrekt der Reihe nach gefüllt (Verb nur kommagetrennt)",
+  "n": 1
+ },
+ {
+  "sheet": "de-09-praeteritum",
+  "answer": "4",
+  "verdict": "ok",
+  "reason": "Mehrfach-Lücken je Satz korrekt der Reihe nach gefüllt (Verb nur kommagetrennt)",
+  "n": 1
+ },
+ {
+  "sheet": "de-09-praeteritum",
+  "answer": "5",
+  "verdict": "ok",
+  "reason": "Mehrfach-Lücken je Satz korrekt der Reihe nach gefüllt (Verb nur kommagetrennt)",
+  "n": 1
+ },
+ {
+  "sheet": "de-09-praeteritum",
+  "answer": "6",
+  "verdict": "ok",
+  "reason": "Mehrfach-Lücken je Satz korrekt der Reihe nach gefüllt (Verb nur kommagetrennt)",
+  "n": 1
+ },
+ {
+  "sheet": "de-09-praeteritum",
+  "answer": "7",
+  "verdict": "ok",
+  "reason": "Mehrfach-Lücken je Satz korrekt der Reihe nach gefüllt (Verb nur kommagetrennt)",
+  "n": 1
+ },
+ {
+  "sheet": "de-09-praeteritum",
+  "answer": "8",
+  "verdict": "ok",
+  "reason": "Mehrfach-Lücken je Satz korrekt der Reihe nach gefüllt (Verb nur kommagetrennt)",
+  "n": 1
+ },
+ {
+  "sheet": "de-09-praeteritum",
+  "answer": "9",
+  "verdict": "ok",
+  "reason": "Mehrfach-Lücken je Satz korrekt der Reihe nach gefüllt (Verb nur kommagetrennt)",
+  "n": 1
+ },
+ {
+  "sheet": "de-09-praeteritum",
+  "answer": "10",
+  "verdict": "ok",
+  "reason": "Mehrfach-Lücken je Satz korrekt der Reihe nach gefüllt (Verb nur kommagetrennt)",
+  "n": 1
+ },
+ {
+  "sheet": "de-09-praeteritum",
+  "answer": "11",
+  "verdict": "ok",
+  "reason": "Mehrfach-Lücken je Satz korrekt der Reihe nach gefüllt (Verb nur kommagetrennt)",
+  "n": 1
+ },
+ {
+  "sheet": "de-10-adjektive-tabelle",
+  "answer": "1",
+  "verdict": "on-print",
+  "reason": "Markdown-Tabelle (12 Zeilen, Pipes) + a)-Zeile als eine freie Antwort oben links über die Wörterschlange und Überschrift 1b gesetzt; 12-zeilige Tabelle (Positiv/Komparativ/Superlativ) bleibt leer",
+  "n": 12
+ },
+ {
+  "sheet": "de-10-adjektive-tabelle",
+  "answer": "2 (Kopf)",
+  "verdict": "unnumbered",
+  "reason": "'wie / als' (Überschrift meiner Antwort) wurde als eigene Antwort über 2a gesetzt",
+  "n": 1
+ },
+ {
+  "sheet": "de-10-adjektive-tabelle",
+  "answer": "2a",
+  "verdict": "ok",
+  "reason": "wie/als in Lücke, auch bei eingerückter Seite",
+  "n": 1
+ },
+ {
+  "sheet": "de-10-adjektive-tabelle",
+  "answer": "2b",
+  "verdict": "ok",
+  "reason": "wie/als in Lücke, auch bei eingerückter Seite",
+  "n": 1
+ },
+ {
+  "sheet": "de-10-adjektive-tabelle",
+  "answer": "2c",
+  "verdict": "ok",
+  "reason": "wie/als in Lücke, auch bei eingerückter Seite",
+  "n": 1
+ },
+ {
+  "sheet": "de-10-adjektive-tabelle",
+  "answer": "2d",
+  "verdict": "ok",
+  "reason": "wie/als in Lücke, auch bei eingerückter Seite",
+  "n": 1
+ },
+ {
+  "sheet": "de-10-adjektive-tabelle",
+  "answer": "2e",
+  "verdict": "ok",
+  "reason": "wie/als in Lücke, auch bei eingerückter Seite",
+  "n": 1
+ },
+ {
+  "sheet": "de-10-adjektive-tabelle",
+  "answer": "2f",
+  "verdict": "ok",
+  "reason": "wie/als in Lücke, auch bei eingerückter Seite",
+  "n": 1
+ },
+ {
+  "sheet": "de-10-adjektive-tabelle",
+  "answer": "2g",
+  "verdict": "ok",
+  "reason": "wie/als in Lücke, auch bei eingerückter Seite",
+  "n": 1
+ },
+ {
+  "sheet": "de-11-adjektive-eule",
+  "answer": "1",
+  "verdict": "wrong-place",
+  "reason": "Volltext-Sätze: 6 Lücken der Reihe nach gefüllt, aber Lücke 1 'schwarze und weiße Felder', Lücke 2 'weiße Felder' (doppelt), da Satz mit 'hat … und … Felder' über Zeilenumbruch; Lücken 3-6 ok",
+  "n": 6
+ },
+ {
+  "sheet": "de-11-adjektive-eule",
+  "answer": "2",
+  "verdict": "on-print",
+  "reason": "Fünf Sätze ohne Nummern in cloze-Feld mit 12 Lücken (Sätze mit Satzzeichen): alle Sätze übereinander auf die gedruckten Satzfragmente geschrieben (Überlappung, Fallback-Block); es gibt keine Lücken, Satzanfang/Zeichen müssen auf Linien",
+  "n": 6
+ },
+ {
+  "sheet": "de-12-tunwort-eule",
+  "answer": "1",
+  "verdict": "on-print",
+  "reason": "Bild-Aufgabe: Aufzählung '- Hund: der, ein' unter 'Das Tunwort'-Kasten/über Aufgabe 2 geschrieben; die Linien neben den Bildern (6) leer bis auf 2 Fragmente",
+  "n": 6
+ },
+ {
+  "sheet": "de-12-tunwort-eule",
+  "answer": "2 Klaus",
+  "verdict": "missing",
+  "reason": "Lücke nicht als Feld erkannt (nur 3 von 6 Lücken)",
+  "n": 1
+ },
+ {
+  "sheet": "de-12-tunwort-eule",
+  "answer": "2 Sterne",
+  "verdict": "missing",
+  "reason": "Lücke nicht erkannt",
+  "n": 1
+ },
+ {
+  "sheet": "de-12-tunwort-eule",
+  "answer": "2 Julia",
+  "verdict": "overflow",
+  "reason": "Ganzer Satzrest 'springen über den Bach' (Volltext-Antwort) in Lücke, läuft über Druck",
+  "n": 1
+ },
+ {
+  "sheet": "de-12-tunwort-eule",
+  "answer": "2 Briefträger",
+  "verdict": "merged",
+  "reason": "Text von Julia + Briefträger-Satz zusammen in einer Lücke, über 'ein Paket' hinaus",
+  "n": 1
+ },
+ {
+  "sheet": "de-12-tunwort-eule",
+  "answer": "2 Herbst",
+  "verdict": "overflow",
+  "reason": "'fallen die Blätter' in Lücke (Volltext-Rest doppelt zu gedrucktem 'die Blätter')",
+  "n": 1
+ },
+ {
+  "sheet": "de-12-tunwort-eule",
+  "answer": "2 Plötzlich",
+  "verdict": "missing",
+  "reason": "Lücke nicht erkannt",
+  "n": 1
+ },
+ {
+  "sheet": "de-13-komparation",
+  "answer": "1",
+  "verdict": "wrong-place",
+  "reason": "Markdown-Tabelle (4 Zeilen, Pipes) erscheint als '1 - Fehlende Formen' in zwei Zeilen im Tabellenkopf; Spalten-/Zeilenzuordnung (Grundstufe/Komparativ/Superlativ) nicht erkannt",
+  "n": 12
+ },
+ {
+  "sheet": "de-13-komparation",
+  "answer": "2",
+  "verdict": "missing",
+  "reason": "'**2 – Lückentext**' (Zahl + Gedankenstrich ohne Punkt) nicht als Nummerierung erkannt, Text landete im ersten Feld; 10 Lücken der Aufgabe 2 leer",
+  "n": 10
+ },
+ {
+  "sheet": "de-14-ss-tz-ck",
+  "answer": "1",
+  "verdict": "wrong-place",
+  "reason": "Format '**1 ss oder ß?**' + Bullets: Überschriftszeile und Beispiel als Antworten mitgezählt, alle 5 Lücken um 2 verschoben ('Hier sind die Lösungen:' in Lücke 'er fa_t an')",
+  "n": 6
+ },
+ {
+  "sheet": "de-14-ss-tz-ck",
+  "answer": "2",
+  "verdict": "missing",
+  "reason": "'**2 z oder tz?**' (Zahl ohne Punkt) nicht als Nummer erkannt; 5 Lücken leer",
+  "n": 6
+ },
+ {
+  "sheet": "de-14-ss-tz-ck",
+  "answer": "3",
+  "verdict": "missing",
+  "reason": "wie 2; 5 Lücken leer",
+  "n": 6
+ },
+ {
+  "sheet": "de-15-grossschreibung-text",
+  "answer": "1",
+  "verdict": "ok",
+  "reason": "Nomenliste direkt unter dem Text (Unterstreichen nicht möglich), lesbar",
+  "n": 1
+ },
+ {
+  "sheet": "de-15-grossschreibung-text",
+  "answer": "2",
+  "verdict": "wrong-place",
+  "reason": "Abschreib-Text (4 Sätze) ganz unten auf der Seite über Fußzeile statt in den 7 grauen Schreibzeilen (Zeilenbänder ohne dunkle Linien nicht erkannt)",
+  "n": 4
+ }
+]
