@@ -1,0 +1,698 @@
+[
+ {
+  "sheet": "ma-01-euro-cent",
+  "answer": "Einkauf",
+  "verdict": "wrong-place",
+  "reason": "Einleitung \"Hier sind die Lösungen\" landete in den Kassenbon-Punkten (....), Einkauf-Text in der Überschlags-Lücke; Ankreuzen nicht erkannt"
+ },
+ {
+  "sheet": "ma-01-euro-cent",
+  "answer": "Kassenbon",
+  "verdict": "wrong-place",
+  "reason": "Antwort 9 € nicht in die Lücke ___ € gesetzt; stattdessen langer Satz mit Einleitung; Lücken in \".....\" fälschlich als Antwortfelder (Aufgaben 0, nur 2 Felder)"
+ },
+ {
+  "sheet": "ma-02-km-m-cm",
+  "answer": "Weg zum Eisgeschäft",
+  "verdict": "overflow",
+  "reason": "Keine Aufgabe erkannt (Überschriften statt Nummern, Stift-Symbol); free-Fallback unten auf der Seite über Fußzeile"
+ },
+ {
+  "sheet": "ma-02-km-m-cm",
+  "answer": "Leon fährt Fahrrad",
+  "verdict": "overflow",
+  "reason": "alles in einem Fallback-Block am Seitenende, ragt über den Rand; kein Ankreuzen"
+ },
+ {
+  "sheet": "ma-03-runden",
+  "answer": "1",
+  "verdict": "ok",
+  "reason": "Lücke nach ≈ getroffen (führender Unterstrich sichtbar)"
+ },
+ {
+  "sheet": "ma-03-runden",
+  "answer": "2",
+  "verdict": "ok",
+  "reason": "Lücke nach ≈ getroffen (führender Unterstrich sichtbar)"
+ },
+ {
+  "sheet": "ma-03-runden",
+  "answer": "3",
+  "verdict": "ok",
+  "reason": "Lücke nach ≈ getroffen (führender Unterstrich sichtbar)"
+ },
+ {
+  "sheet": "ma-03-runden",
+  "answer": "4",
+  "verdict": "ok",
+  "reason": "Lücke nach ≈ getroffen (führender Unterstrich sichtbar)"
+ },
+ {
+  "sheet": "ma-03-runden",
+  "answer": "5",
+  "verdict": "ok",
+  "reason": "Lücke nach ≈ getroffen (führender Unterstrich sichtbar)"
+ },
+ {
+  "sheet": "ma-04-geld-textaufg",
+  "answer": "Wir kaufen ein",
+  "verdict": "overflow",
+  "reason": "nur 1 Linienfeld am Seitenende (Fußzeile), 11 Zeilen laufen über den Rand; 3 Aufgaben nicht getrennt; Stift-Symbol/Freiraum nicht als Platz erkannt"
+ },
+ {
+  "sheet": "ma-04-geld-textaufg",
+  "answer": "Einkauf für den Urlaub",
+  "verdict": "overflow",
+  "reason": "nur 1 Linienfeld am Seitenende (Fußzeile), 11 Zeilen laufen über den Rand; 3 Aufgaben nicht getrennt; Stift-Symbol/Freiraum nicht als Platz erkannt"
+ },
+ {
+  "sheet": "ma-04-geld-textaufg",
+  "answer": "Retourgeld",
+  "verdict": "overflow",
+  "reason": "nur 1 Linienfeld am Seitenende (Fußzeile), 11 Zeilen laufen über den Rand; 3 Aufgaben nicht getrennt; Stift-Symbol/Freiraum nicht als Platz erkannt"
+ },
+ {
+  "sheet": "ma-05-zeitspannen",
+  "answer": "Frage 1",
+  "verdict": "overflow",
+  "reason": "4x gleiche Frage ohne Nummer: Fallback \"free\" am Seitenende über Fußzeile; Ankreuzen nicht möglich"
+ },
+ {
+  "sheet": "ma-05-zeitspannen",
+  "answer": "Frage 2",
+  "verdict": "overflow",
+  "reason": "4x gleiche Frage ohne Nummer: Fallback \"free\" am Seitenende über Fußzeile; Ankreuzen nicht möglich"
+ },
+ {
+  "sheet": "ma-05-zeitspannen",
+  "answer": "Frage 3",
+  "verdict": "overflow",
+  "reason": "4x gleiche Frage ohne Nummer: Fallback \"free\" am Seitenende über Fußzeile; Ankreuzen nicht möglich"
+ },
+ {
+  "sheet": "ma-05-zeitspannen",
+  "answer": "Frage 4",
+  "verdict": "overflow",
+  "reason": "4x gleiche Frage ohne Nummer: Fallback \"free\" am Seitenende über Fußzeile; Ankreuzen nicht möglich"
+ },
+ {
+  "sheet": "ma-06-schriftl-division",
+  "answer": "1a",
+  "verdict": "merged",
+  "reason": "alle a)-h) in einem Linienfeld linke Spalte übereinander; Druck \"a) 936:4\" überschrieben, rechte Spalte (b,d,f,h) leer"
+ },
+ {
+  "sheet": "ma-06-schriftl-division",
+  "answer": "1b",
+  "verdict": "merged",
+  "reason": "alle a)-h) in einem Linienfeld linke Spalte übereinander; Druck \"a) 936:4\" überschrieben, rechte Spalte (b,d,f,h) leer"
+ },
+ {
+  "sheet": "ma-06-schriftl-division",
+  "answer": "1c",
+  "verdict": "merged",
+  "reason": "alle a)-h) in einem Linienfeld linke Spalte übereinander; Druck \"a) 936:4\" überschrieben, rechte Spalte (b,d,f,h) leer"
+ },
+ {
+  "sheet": "ma-06-schriftl-division",
+  "answer": "1d",
+  "verdict": "merged",
+  "reason": "alle a)-h) in einem Linienfeld linke Spalte übereinander; Druck \"a) 936:4\" überschrieben, rechte Spalte (b,d,f,h) leer"
+ },
+ {
+  "sheet": "ma-06-schriftl-division",
+  "answer": "1e",
+  "verdict": "merged",
+  "reason": "alle a)-h) in einem Linienfeld linke Spalte übereinander; Druck \"a) 936:4\" überschrieben, rechte Spalte (b,d,f,h) leer"
+ },
+ {
+  "sheet": "ma-06-schriftl-division",
+  "answer": "1f",
+  "verdict": "merged",
+  "reason": "alle a)-h) in einem Linienfeld linke Spalte übereinander; Druck \"a) 936:4\" überschrieben, rechte Spalte (b,d,f,h) leer"
+ },
+ {
+  "sheet": "ma-06-schriftl-division",
+  "answer": "1g",
+  "verdict": "merged",
+  "reason": "alle a)-h) in einem Linienfeld linke Spalte übereinander; Druck \"a) 936:4\" überschrieben, rechte Spalte (b,d,f,h) leer"
+ },
+ {
+  "sheet": "ma-06-schriftl-division",
+  "answer": "1h",
+  "verdict": "merged",
+  "reason": "alle a)-h) in einem Linienfeld linke Spalte übereinander; Druck \"a) 936:4\" überschrieben, rechte Spalte (b,d,f,h) leer"
+ },
+ {
+  "sheet": "ma-06-schriftl-division",
+  "answer": "2",
+  "verdict": "wrong-place",
+  "reason": "im Kästchenfeld, aber Frage/Rechnung über gedrucktem \"Frage:\", Antwort nicht auf Antwort:-Zeile"
+ },
+ {
+  "sheet": "ma-06-schriftl-division",
+  "answer": "3",
+  "verdict": "on-print",
+  "reason": "über gedruckter Aufgabe \"5218 : 8 =\" im Raster"
+ },
+ {
+  "sheet": "ma-06-schriftl-division",
+  "answer": "4",
+  "verdict": "wrong-place",
+  "reason": "über Laras gedruckter Rechnung im Raster statt in Erklär-Linien rechts"
+ },
+ {
+  "sheet": "ma-07-uhrzeit-klassenarbeit",
+  "answer": "3",
+  "verdict": "overflow",
+  "reason": "Zeit-Pfeil-Diagramm nicht erkannt: 3 Teilantworten als Linien-Text über Kästen, läuft unter Aufgabe 4 weiter"
+ },
+ {
+  "sheet": "ma-07-uhrzeit-klassenarbeit",
+  "answer": "4",
+  "verdict": "ok",
+  "reason": "Tabellenzeile Fahrtzeit/Ankunft/Abfahrt korrekt erkannt"
+ },
+ {
+  "sheet": "ma-07-uhrzeit-klassenarbeit",
+  "answer": "5",
+  "verdict": "ok",
+  "reason": "Tabellenzeile Fahrtzeit/Ankunft/Abfahrt korrekt erkannt"
+ },
+ {
+  "sheet": "ma-07-uhrzeit-klassenarbeit",
+  "answer": "6",
+  "verdict": "ok",
+  "reason": "Tabellenzeile Fahrtzeit/Ankunft/Abfahrt korrekt erkannt"
+ },
+ {
+  "sheet": "ma-08-zahlenraetsel",
+  "answer": "Zeile 1",
+  "verdict": "merged",
+  "reason": "keine Nummern: alles in einem free-Feld oben links über der Tabelle, Lösungsspalte (grün) leer; Einleitung/Schlusssatz mitgeschrieben"
+ },
+ {
+  "sheet": "ma-08-zahlenraetsel",
+  "answer": "Zeile 2",
+  "verdict": "merged",
+  "reason": "keine Nummern: alles in einem free-Feld oben links über der Tabelle, Lösungsspalte (grün) leer; Einleitung/Schlusssatz mitgeschrieben"
+ },
+ {
+  "sheet": "ma-08-zahlenraetsel",
+  "answer": "Zeile 3",
+  "verdict": "merged",
+  "reason": "keine Nummern: alles in einem free-Feld oben links über der Tabelle, Lösungsspalte (grün) leer; Einleitung/Schlusssatz mitgeschrieben"
+ },
+ {
+  "sheet": "ma-08-zahlenraetsel",
+  "answer": "Zeile 4",
+  "verdict": "merged",
+  "reason": "keine Nummern: alles in einem free-Feld oben links über der Tabelle, Lösungsspalte (grün) leer; Einleitung/Schlusssatz mitgeschrieben"
+ },
+ {
+  "sheet": "ma-08-zahlenraetsel",
+  "answer": "Zeile 5",
+  "verdict": "merged",
+  "reason": "keine Nummern: alles in einem free-Feld oben links über der Tabelle, Lösungsspalte (grün) leer; Einleitung/Schlusssatz mitgeschrieben"
+ },
+ {
+  "sheet": "ma-08-zahlenraetsel",
+  "answer": "Zeile 6",
+  "verdict": "merged",
+  "reason": "keine Nummern: alles in einem free-Feld oben links über der Tabelle, Lösungsspalte (grün) leer; Einleitung/Schlusssatz mitgeschrieben"
+ },
+ {
+  "sheet": "ma-08-zahlenraetsel",
+  "answer": "Zeile 7",
+  "verdict": "merged",
+  "reason": "keine Nummern: alles in einem free-Feld oben links über der Tabelle, Lösungsspalte (grün) leer; Einleitung/Schlusssatz mitgeschrieben"
+ },
+ {
+  "sheet": "ma-08-zahlenraetsel",
+  "answer": "Zeile 8",
+  "verdict": "merged",
+  "reason": "keine Nummern: alles in einem free-Feld oben links über der Tabelle, Lösungsspalte (grün) leer; Einleitung/Schlusssatz mitgeschrieben"
+ },
+ {
+  "sheet": "ma-08-zahlenraetsel",
+  "answer": "Zeile 9",
+  "verdict": "merged",
+  "reason": "keine Nummern: alles in einem free-Feld oben links über der Tabelle, Lösungsspalte (grün) leer; Einleitung/Schlusssatz mitgeschrieben"
+ },
+ {
+  "sheet": "ma-09-prozent",
+  "answer": "1a",
+  "verdict": "missing",
+  "reason": "\"**1 Berechne.**\" (Nummer ohne Punkt + Titel) nicht als Aufgabe erkannt, Text vor erster erkannter Nr. verworfen; Felder W=/p%=/G= nicht befüllt"
+ },
+ {
+  "sheet": "ma-09-prozent",
+  "answer": "1b",
+  "verdict": "missing",
+  "reason": "\"**1 Berechne.**\" (Nummer ohne Punkt + Titel) nicht als Aufgabe erkannt, Text vor erster erkannter Nr. verworfen; Felder W=/p%=/G= nicht befüllt"
+ },
+ {
+  "sheet": "ma-09-prozent",
+  "answer": "1c",
+  "verdict": "missing",
+  "reason": "\"**1 Berechne.**\" (Nummer ohne Punkt + Titel) nicht als Aufgabe erkannt, Text vor erster erkannter Nr. verworfen; Felder W=/p%=/G= nicht befüllt"
+ },
+ {
+  "sheet": "ma-09-prozent",
+  "answer": "1d",
+  "verdict": "missing",
+  "reason": "\"**1 Berechne.**\" (Nummer ohne Punkt + Titel) nicht als Aufgabe erkannt, Text vor erster erkannter Nr. verworfen; Felder W=/p%=/G= nicht befüllt"
+ },
+ {
+  "sheet": "ma-09-prozent",
+  "answer": "2a",
+  "verdict": "missing",
+  "reason": "Ankreuztabelle: Zeilen erkannt aber Antworten \"genau richtig/...\" ohne Zuordnung nicht gesetzt"
+ },
+ {
+  "sheet": "ma-09-prozent",
+  "answer": "2b",
+  "verdict": "missing",
+  "reason": "Ankreuztabelle: Zeilen erkannt aber Antworten \"genau richtig/...\" ohne Zuordnung nicht gesetzt"
+ },
+ {
+  "sheet": "ma-09-prozent",
+  "answer": "2c",
+  "verdict": "missing",
+  "reason": "Ankreuztabelle: Zeilen erkannt aber Antworten \"genau richtig/...\" ohne Zuordnung nicht gesetzt"
+ },
+ {
+  "sheet": "ma-09-prozent",
+  "answer": "2d",
+  "verdict": "missing",
+  "reason": "Ankreuztabelle: Zeilen erkannt aber Antworten \"genau richtig/...\" ohne Zuordnung nicht gesetzt"
+ },
+ {
+  "sheet": "ma-09-prozent",
+  "answer": "2e",
+  "verdict": "missing",
+  "reason": "Ankreuztabelle: Zeilen erkannt aber Antworten \"genau richtig/...\" ohne Zuordnung nicht gesetzt"
+ },
+ {
+  "sheet": "ma-09-prozent",
+  "answer": "2f",
+  "verdict": "missing",
+  "reason": "Ankreuztabelle: Zeilen erkannt aber Antworten \"genau richtig/...\" ohne Zuordnung nicht gesetzt"
+ },
+ {
+  "sheet": "ma-09-prozent",
+  "answer": "2g",
+  "verdict": "missing",
+  "reason": "Ankreuztabelle: Zeilen erkannt aber Antworten \"genau richtig/...\" ohne Zuordnung nicht gesetzt"
+ },
+ {
+  "sheet": "ma-09-prozent",
+  "answer": "3a",
+  "verdict": "wrong-place",
+  "reason": "Gegeben/Gesucht/Antwort alle ins Karoraster rechts statt auf die Linien links; Antwort-Zeile läuft über gedruckten Text (a: auf 3b, c: unter Seite)"
+ },
+ {
+  "sheet": "ma-09-prozent",
+  "answer": "3b",
+  "verdict": "wrong-place",
+  "reason": "Gegeben/Gesucht/Antwort alle ins Karoraster rechts statt auf die Linien links; Antwort-Zeile läuft über gedruckten Text (a: auf 3b, c: unter Seite)"
+ },
+ {
+  "sheet": "ma-09-prozent",
+  "answer": "3c",
+  "verdict": "wrong-place",
+  "reason": "Gegeben/Gesucht/Antwort alle ins Karoraster rechts statt auf die Linien links; Antwort-Zeile läuft über gedruckten Text (a: auf 3b, c: unter Seite)"
+ },
+ {
+  "sheet": "ma-10-gleichungen",
+  "answer": "1a",
+  "verdict": "merged",
+  "reason": "Antworten \"a) x = 6 b) x = 1 ...\" als eine Liste in 39 Lücken-Feld zusammengeschoben, überlagert, über den Rand; x=-Zeilen leer"
+ },
+ {
+  "sheet": "ma-10-gleichungen",
+  "answer": "1b",
+  "verdict": "merged",
+  "reason": "Antworten \"a) x = 6 b) x = 1 ...\" als eine Liste in 39 Lücken-Feld zusammengeschoben, überlagert, über den Rand; x=-Zeilen leer"
+ },
+ {
+  "sheet": "ma-10-gleichungen",
+  "answer": "1c",
+  "verdict": "merged",
+  "reason": "Antworten \"a) x = 6 b) x = 1 ...\" als eine Liste in 39 Lücken-Feld zusammengeschoben, überlagert, über den Rand; x=-Zeilen leer"
+ },
+ {
+  "sheet": "ma-10-gleichungen",
+  "answer": "1d",
+  "verdict": "merged",
+  "reason": "Antworten \"a) x = 6 b) x = 1 ...\" als eine Liste in 39 Lücken-Feld zusammengeschoben, überlagert, über den Rand; x=-Zeilen leer"
+ },
+ {
+  "sheet": "ma-10-gleichungen",
+  "answer": "1e",
+  "verdict": "merged",
+  "reason": "Antworten \"a) x = 6 b) x = 1 ...\" als eine Liste in 39 Lücken-Feld zusammengeschoben, überlagert, über den Rand; x=-Zeilen leer"
+ },
+ {
+  "sheet": "ma-10-gleichungen",
+  "answer": "1f",
+  "verdict": "merged",
+  "reason": "Antworten \"a) x = 6 b) x = 1 ...\" als eine Liste in 39 Lücken-Feld zusammengeschoben, überlagert, über den Rand; x=-Zeilen leer"
+ },
+ {
+  "sheet": "ma-10-gleichungen",
+  "answer": "1g",
+  "verdict": "merged",
+  "reason": "Antworten \"a) x = 6 b) x = 1 ...\" als eine Liste in 39 Lücken-Feld zusammengeschoben, überlagert, über den Rand; x=-Zeilen leer"
+ },
+ {
+  "sheet": "ma-10-gleichungen",
+  "answer": "1h",
+  "verdict": "merged",
+  "reason": "Antworten \"a) x = 6 b) x = 1 ...\" als eine Liste in 39 Lücken-Feld zusammengeschoben, überlagert, über den Rand; x=-Zeilen leer"
+ },
+ {
+  "sheet": "ma-10-gleichungen",
+  "answer": "1i",
+  "verdict": "merged",
+  "reason": "Antworten \"a) x = 6 b) x = 1 ...\" als eine Liste in 39 Lücken-Feld zusammengeschoben, überlagert, über den Rand; x=-Zeilen leer"
+ },
+ {
+  "sheet": "ma-10-gleichungen",
+  "answer": "2a",
+  "verdict": "wrong-place",
+  "reason": "nur a-c als \"x=3\" in erste \"|___\"-Zeile gesetzt statt auf \"x =\"; Rest unleserlich gestapelt"
+ },
+ {
+  "sheet": "ma-10-gleichungen",
+  "answer": "2b",
+  "verdict": "wrong-place",
+  "reason": "nur a-c als \"x=3\" in erste \"|___\"-Zeile gesetzt statt auf \"x =\"; Rest unleserlich gestapelt"
+ },
+ {
+  "sheet": "ma-10-gleichungen",
+  "answer": "2c",
+  "verdict": "wrong-place",
+  "reason": "nur a-c als \"x=3\" in erste \"|___\"-Zeile gesetzt statt auf \"x =\"; Rest unleserlich gestapelt"
+ },
+ {
+  "sheet": "ma-10-gleichungen",
+  "answer": "2d",
+  "verdict": "merged",
+  "reason": "nur a-c als \"x=3\" in erste \"|___\"-Zeile gesetzt statt auf \"x =\"; Rest unleserlich gestapelt"
+ },
+ {
+  "sheet": "ma-10-gleichungen",
+  "answer": "2e",
+  "verdict": "merged",
+  "reason": "nur a-c als \"x=3\" in erste \"|___\"-Zeile gesetzt statt auf \"x =\"; Rest unleserlich gestapelt"
+ },
+ {
+  "sheet": "ma-10-gleichungen",
+  "answer": "2f",
+  "verdict": "merged",
+  "reason": "nur a-c als \"x=3\" in erste \"|___\"-Zeile gesetzt statt auf \"x =\"; Rest unleserlich gestapelt"
+ },
+ {
+  "sheet": "ma-10-gleichungen",
+  "answer": "2g",
+  "verdict": "merged",
+  "reason": "nur a-c als \"x=3\" in erste \"|___\"-Zeile gesetzt statt auf \"x =\"; Rest unleserlich gestapelt"
+ },
+ {
+  "sheet": "ma-10-gleichungen",
+  "answer": "2h",
+  "verdict": "merged",
+  "reason": "nur a-c als \"x=3\" in erste \"|___\"-Zeile gesetzt statt auf \"x =\"; Rest unleserlich gestapelt"
+ },
+ {
+  "sheet": "ma-10-gleichungen",
+  "answer": "2k",
+  "verdict": "merged",
+  "reason": "nur a-c als \"x=3\" in erste \"|___\"-Zeile gesetzt statt auf \"x =\"; Rest unleserlich gestapelt"
+ },
+ {
+  "sheet": "ma-10-gleichungen",
+  "answer": "2l",
+  "verdict": "merged",
+  "reason": "nur a-c als \"x=3\" in erste \"|___\"-Zeile gesetzt statt auf \"x =\"; Rest unleserlich gestapelt"
+ },
+ {
+  "sheet": "ma-10-gleichungen",
+  "answer": "2m",
+  "verdict": "merged",
+  "reason": "nur a-c als \"x=3\" in erste \"|___\"-Zeile gesetzt statt auf \"x =\"; Rest unleserlich gestapelt"
+ },
+ {
+  "sheet": "ma-10-gleichungen",
+  "answer": "3a",
+  "verdict": "merged",
+  "reason": "alle in der ersten Zeile der Aufgabe über gedrucktem Platz; Zeilen \"= ___\" leer"
+ },
+ {
+  "sheet": "ma-10-gleichungen",
+  "answer": "3b",
+  "verdict": "merged",
+  "reason": "alle in der ersten Zeile der Aufgabe über gedrucktem Platz; Zeilen \"= ___\" leer"
+ },
+ {
+  "sheet": "ma-10-gleichungen",
+  "answer": "3c",
+  "verdict": "merged",
+  "reason": "alle in der ersten Zeile der Aufgabe über gedrucktem Platz; Zeilen \"= ___\" leer"
+ },
+ {
+  "sheet": "ma-10-gleichungen",
+  "answer": "3d",
+  "verdict": "merged",
+  "reason": "alle in der ersten Zeile der Aufgabe über gedrucktem Platz; Zeilen \"= ___\" leer"
+ },
+ {
+  "sheet": "ma-10-gleichungen",
+  "answer": "3e",
+  "verdict": "merged",
+  "reason": "alle in der ersten Zeile der Aufgabe über gedrucktem Platz; Zeilen \"= ___\" leer"
+ },
+ {
+  "sheet": "ma-10-gleichungen",
+  "answer": "3f",
+  "verdict": "merged",
+  "reason": "alle in der ersten Zeile der Aufgabe über gedrucktem Platz; Zeilen \"= ___\" leer"
+ },
+ {
+  "sheet": "ma-11-dezimal",
+  "answer": "4a",
+  "verdict": "merged",
+  "reason": "vier Antworten (28/10 ...) in dritte Lücke gequetscht; 2,8= und 0,060= Lücken leer"
+ },
+ {
+  "sheet": "ma-11-dezimal",
+  "answer": "4b links",
+  "verdict": "ok",
+  "reason": "Tabellenzellen (Zehnerbruch/gekürzt) korrekt"
+ },
+ {
+  "sheet": "ma-11-dezimal",
+  "answer": "4b rechts",
+  "verdict": "missing",
+  "reason": "zweite Tabelle (0,02 / 5,25 / 3,126) nicht befüllt, Zeilen zu linker Tabelle"
+ },
+ {
+  "sheet": "ma-11-dezimal",
+  "answer": "5a",
+  "verdict": "merged",
+  "reason": "6 Antworten in 3 erste Lücken gestapelt, Bruch-Lücken verschoben; Satz mit ≈ Glyph fehlt"
+ },
+ {
+  "sheet": "ma-11-dezimal",
+  "answer": "5b",
+  "verdict": "wrong-place",
+  "reason": "Dezimalkomma als Trenner: \"3,625\" zerlegt, \"625 km\" in die 2. Lücke; Lücken verschoben"
+ },
+ {
+  "sheet": "ma-12-teilen-rest",
+  "answer": "8:6",
+  "verdict": "ok",
+  "reason": "zufällig richtig (Zeile 2 links)"
+ },
+ {
+  "sheet": "ma-12-teilen-rest",
+  "answer": "7:4",
+  "verdict": "wrong-place",
+  "reason": "Einleitungszeile verbrauchte Lücke 1; Lücken zeilenweise (links/rechts) gezählt, Antworten spaltenweise geliefert -> alles verschoben; ganzer Term statt nur Ergebnis geschrieben"
+ },
+ {
+  "sheet": "ma-12-teilen-rest",
+  "answer": "9:8",
+  "verdict": "wrong-place",
+  "reason": "Einleitungszeile verbrauchte Lücke 1; Lücken zeilenweise (links/rechts) gezählt, Antworten spaltenweise geliefert -> alles verschoben; ganzer Term statt nur Ergebnis geschrieben"
+ },
+ {
+  "sheet": "ma-12-teilen-rest",
+  "answer": "13:10",
+  "verdict": "wrong-place",
+  "reason": "Einleitungszeile verbrauchte Lücke 1; Lücken zeilenweise (links/rechts) gezählt, Antworten spaltenweise geliefert -> alles verschoben; ganzer Term statt nur Ergebnis geschrieben"
+ },
+ {
+  "sheet": "ma-12-teilen-rest",
+  "answer": "19:4",
+  "verdict": "wrong-place",
+  "reason": "Einleitungszeile verbrauchte Lücke 1; Lücken zeilenweise (links/rechts) gezählt, Antworten spaltenweise geliefert -> alles verschoben; ganzer Term statt nur Ergebnis geschrieben"
+ },
+ {
+  "sheet": "ma-12-teilen-rest",
+  "answer": "16:7",
+  "verdict": "wrong-place",
+  "reason": "Einleitungszeile verbrauchte Lücke 1; Lücken zeilenweise (links/rechts) gezählt, Antworten spaltenweise geliefert -> alles verschoben; ganzer Term statt nur Ergebnis geschrieben"
+ },
+ {
+  "sheet": "ma-12-teilen-rest",
+  "answer": "15:2",
+  "verdict": "wrong-place",
+  "reason": "Einleitungszeile verbrauchte Lücke 1; Lücken zeilenweise (links/rechts) gezählt, Antworten spaltenweise geliefert -> alles verschoben; ganzer Term statt nur Ergebnis geschrieben"
+ },
+ {
+  "sheet": "ma-12-teilen-rest",
+  "answer": "13:3",
+  "verdict": "wrong-place",
+  "reason": "Einleitungszeile verbrauchte Lücke 1; Lücken zeilenweise (links/rechts) gezählt, Antworten spaltenweise geliefert -> alles verschoben; ganzer Term statt nur Ergebnis geschrieben"
+ },
+ {
+  "sheet": "ma-12-teilen-rest",
+  "answer": "47:5",
+  "verdict": "wrong-place",
+  "reason": "Einleitungszeile verbrauchte Lücke 1; Lücken zeilenweise (links/rechts) gezählt, Antworten spaltenweise geliefert -> alles verschoben; ganzer Term statt nur Ergebnis geschrieben"
+ },
+ {
+  "sheet": "ma-12-teilen-rest",
+  "answer": "37:9",
+  "verdict": "wrong-place",
+  "reason": "Einleitungszeile verbrauchte Lücke 1; Lücken zeilenweise (links/rechts) gezählt, Antworten spaltenweise geliefert -> alles verschoben; ganzer Term statt nur Ergebnis geschrieben"
+ },
+ {
+  "sheet": "ma-12-teilen-rest",
+  "answer": "13:5",
+  "verdict": "wrong-place",
+  "reason": "Einleitungszeile verbrauchte Lücke 1; Lücken zeilenweise (links/rechts) gezählt, Antworten spaltenweise geliefert -> alles verschoben; ganzer Term statt nur Ergebnis geschrieben"
+ },
+ {
+  "sheet": "ma-12-teilen-rest",
+  "answer": "34:4",
+  "verdict": "wrong-place",
+  "reason": "Einleitungszeile verbrauchte Lücke 1; Lücken zeilenweise (links/rechts) gezählt, Antworten spaltenweise geliefert -> alles verschoben; ganzer Term statt nur Ergebnis geschrieben"
+ },
+ {
+  "sheet": "ma-12-teilen-rest",
+  "answer": "25:3",
+  "verdict": "wrong-place",
+  "reason": "Einleitungszeile verbrauchte Lücke 1; Lücken zeilenweise (links/rechts) gezählt, Antworten spaltenweise geliefert -> alles verschoben; ganzer Term statt nur Ergebnis geschrieben"
+ },
+ {
+  "sheet": "ma-12-teilen-rest",
+  "answer": "31:5",
+  "verdict": "wrong-place",
+  "reason": "Einleitungszeile verbrauchte Lücke 1; Lücken zeilenweise (links/rechts) gezählt, Antworten spaltenweise geliefert -> alles verschoben; ganzer Term statt nur Ergebnis geschrieben"
+ },
+ {
+  "sheet": "ma-12-teilen-rest",
+  "answer": "29:4",
+  "verdict": "wrong-place",
+  "reason": "Einleitungszeile verbrauchte Lücke 1; Lücken zeilenweise (links/rechts) gezählt, Antworten spaltenweise geliefert -> alles verschoben; ganzer Term statt nur Ergebnis geschrieben"
+ },
+ {
+  "sheet": "ma-12-teilen-rest",
+  "answer": "58:8",
+  "verdict": "wrong-place",
+  "reason": "Einleitungszeile verbrauchte Lücke 1; Lücken zeilenweise (links/rechts) gezählt, Antworten spaltenweise geliefert -> alles verschoben; ganzer Term statt nur Ergebnis geschrieben"
+ },
+ {
+  "sheet": "ma-12-teilen-rest",
+  "answer": "45:6",
+  "verdict": "wrong-place",
+  "reason": "Einleitungszeile verbrauchte Lücke 1; Lücken zeilenweise (links/rechts) gezählt, Antworten spaltenweise geliefert -> alles verschoben; ganzer Term statt nur Ergebnis geschrieben"
+ },
+ {
+  "sheet": "ma-12-teilen-rest",
+  "answer": "37:7",
+  "verdict": "wrong-place",
+  "reason": "Einleitungszeile verbrauchte Lücke 1; Lücken zeilenweise (links/rechts) gezählt, Antworten spaltenweise geliefert -> alles verschoben; ganzer Term statt nur Ergebnis geschrieben"
+ },
+ {
+  "sheet": "ma-12-teilen-rest",
+  "answer": "29:9",
+  "verdict": "wrong-place",
+  "reason": "Einleitungszeile verbrauchte Lücke 1; Lücken zeilenweise (links/rechts) gezählt, Antworten spaltenweise geliefert -> alles verschoben; ganzer Term statt nur Ergebnis geschrieben"
+ },
+ {
+  "sheet": "ma-12-teilen-rest",
+  "answer": "23:3",
+  "verdict": "wrong-place",
+  "reason": "Einleitungszeile verbrauchte Lücke 1; Lücken zeilenweise (links/rechts) gezählt, Antworten spaltenweise geliefert -> alles verschoben; ganzer Term statt nur Ergebnis geschrieben"
+ },
+ {
+  "sheet": "ma-13-einmaleins",
+  "answer": "4er-Reihe (10 Werte)",
+  "verdict": "merged",
+  "reason": "keine Nummern: \"Die 4er-Reihe:\" + 10 Zahlen als eine Zeile in Zeile 1-2 der Tabelle über Druck; Ergebnisspalte (grün) leer"
+ },
+ {
+  "sheet": "ma-14-umfang-flaeche",
+  "answer": "2a",
+  "verdict": "missing",
+  "reason": "Tabellen mit Einheiten in Zellen nicht erkannt, Aufgabe 2 komplett nicht platziert"
+ },
+ {
+  "sheet": "ma-14-umfang-flaeche",
+  "answer": "2b",
+  "verdict": "missing",
+  "reason": "siehe 2a"
+ },
+ {
+  "sheet": "ma-14-umfang-flaeche",
+  "answer": "4c",
+  "verdict": "missing",
+  "reason": "Aufgabe 4 nicht als Aufgabe erkannt; Raster/Skizze"
+ },
+ {
+  "sheet": "ma-14-umfang-flaeche",
+  "answer": "5a",
+  "verdict": "merged",
+  "reason": "alle 3 Quadrate-Antworten in einer Zeile über der Tabellenüberschrift, über Druck; Zellen leer"
+ },
+ {
+  "sheet": "ma-14-umfang-flaeche",
+  "answer": "5b",
+  "verdict": "wrong-place",
+  "reason": "Rechtecke-Text unter dem Platz-Kasten statt in Tabellenzellen, Pfeile → fehlen"
+ },
+ {
+  "sheet": "ma-15-brueche-test",
+  "answer": "1a-d",
+  "verdict": "merged",
+  "reason": "Sheet-Nummern in blauen Kästen als 14/15 gelesen; \"Aufgabe 1: a)..d)\" in eine Zeile neben 1a, ragt über Seitenrand"
+ },
+ {
+  "sheet": "ma-15-brueche-test",
+  "answer": "2a-d",
+  "verdict": "missing",
+  "reason": "nicht zugeordnet (Aufgaben 14/15 statt 1/2)"
+ },
+ {
+  "sheet": "ma-15-brueche-test",
+  "answer": "3a",
+  "verdict": "missing",
+  "reason": "nicht zugeordnet"
+ },
+ {
+  "sheet": "ma-15-brueche-test",
+  "answer": "3b",
+  "verdict": "missing",
+  "reason": "nicht zugeordnet"
+ },
+ {
+  "sheet": "ma-15-brueche-test",
+  "answer": "3c",
+  "verdict": "wrong-place",
+  "reason": "\"3,65 kg\" landete an Zeile 1c (\"65 kg\")"
+ }
+]

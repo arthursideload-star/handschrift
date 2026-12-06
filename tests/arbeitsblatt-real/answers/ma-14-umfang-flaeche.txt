@@ -1,0 +1,18 @@
+**Aufgabe 2**
+a) Quadrate (Umfang):
+   - Seite 23 mm → Umfang 92 mm
+   - Umfang 30 cm → Seite 7,5 cm
+   - Seite 4,5 cm → Umfang 18 cm
+   - Umfang 35 m → Seite 8,75 m
+b) Rechtecke (Umfang):
+   - 3,5 cm × 4,2 cm → 15,4 cm
+   - 13 cm × 18 mm → 29,6 cm
+   - Breite 2,5 m, Umfang 28 m → Länge 11,5 m
+   - Länge 19 cm, Umfang 54 cm → Breite 8 cm
+
+**Aufgabe 4c)**
+Nein, ich bin nicht einverstanden. Beispiel: Ein Rechteck 1 cm × 10 cm hat A = 10 cm² und u = 22 cm. Ein Quadrat 3 cm × 3 cm hat A = 9 cm² (kleiner), aber u = 12 cm.
+
+**Aufgabe 5**
+a) Quadrate: 8 mm → 64 mm²; 12 mm → 144 mm²; 49 m² → Seite 7 m
+b) Rechtecke: 3 cm × 13 cm → 39 cm²; 17 mm lang, 136 mm² → Breite 8 mm; 6 cm breit, 66 cm² → Länge 11 cm
