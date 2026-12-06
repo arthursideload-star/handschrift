@@ -1,0 +1,14 @@
+{
+  "name": "handschrift",
+  "private": true,
+  "type": "module",
+  "description": "deinehandschrift.com – eigene Handschrift aus Text, Fotos und Arbeitsblättern",
+  "scripts": {
+    "dev": "node scripts/dev-server.mjs",
+    "build": "node scripts/build-worker.mjs",
+    "test": "node --test tests/unit.test.mjs tests/worksheet.test.mjs tests/worksheet-felder.test.mjs tests/ws-transform.test.mjs tests/board-doc.test.mjs tests/notes-layout.test.mjs tests/board-image.test.mjs tests/tafel-handler.test.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0"
+  }
+}

@@ -3,5 +3,7 @@
   "name": "handschrift",
   "main": "dist/worker.js",
   "compatibility_date": "2026-11-28",
+  // Foto → Handschrift (/api/tafel): Anthropic-SDK; Schlüssel als Secret: npx wrangler secret put ANTHROPIC_API_KEY
+  "compatibility_flags": ["nodejs_compat"],
   "workers_dev": false
 }

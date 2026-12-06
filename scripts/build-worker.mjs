@@ -20,7 +20,9 @@ for (const item of SITE) {
   if (statSync(p).isDirectory()) walk(p, '/' + item);
   else files['/' + item] = { t: TYPES[extname(item)] || 'application/octet-stream', b: readFileSync(p).toString('base64') };
 }
-const src = `const FILES = ${JSON.stringify(files)};
+// /api/tafel (Foto → Handschrift) bindet das Anthropic-SDK ein: echtes import, wrangler bündelt es (esbuild).
+const src = `import { handleTafel } from '../scripts/tafel-handler.mjs';
+const FILES = ${JSON.stringify(files)};
 ${DOWNLOAD}
 const cache = new Map();
 function body(f) {
@@ -29,9 +31,10 @@ function body(f) {
   return u;
 }
 export default {
-  async fetch(req) {
+  async fetch(req, env) {
     const url = new URL(req.url);
     if (url.pathname === '/_download') return handleDownload(req);
+    if (url.pathname === '/api/tafel') return handleTafel(req, env);
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
     let path = decodeURIComponent(url.pathname);
     if (path === '/dashboard') return Response.redirect(url.origin + '/dashboard/', 301);
