@@ -199,7 +199,7 @@ const RE_NUM_SUB = /^(\d{1,2})\s*([a-z])\s*[).]\s*/;
 const RE_NUM = /^\(?(\d{1,2})\s*[.)]\s*(?=\S)/;
 const RE_NUM_ONLY = /^\(?(\d{1,2})\s*[.)]?\s*$/;
 const RE_NUM_TEXT = /^(\d{1,2})\s+(?=[A-ZÄÖÜ][a-zäöüß])/;
-const RE_SUB = /^\(?([a-z])\)\s*|^([a-z])\.\s+(?=\S)/;
+const RE_SUB = /^\(?([a-z])\s?\)\s*|^([a-z])\.\s+(?=\S)/;
 const RE_WRITE_LINE = /^[\s_.·…\-–—=]{4,}$/;
 
 export const isWriteLine = (t) => RE_WRITE_LINE.test(t) && /[_.\-–—·…=]{3,}/.test(t);
@@ -417,7 +417,9 @@ function boxLeftOf(page, l) {
   const cells = page.scan ? page.scan.cells : [];
   return cells.some((c) => {
     const w = c.x1 - c.x0, h = c.y1 - c.y0;
-    return w >= 6 && w <= 22 && h >= 6 && h <= 22 && c.x1 <= l.x0 + 2 && c.x1 >= l.x0 - 30 && Math.min(c.y1, l.y1) - Math.max(c.y0, l.y0) > 0.4 * h;
+    if (!(w >= 6 && w <= 22 && h >= 6 && h <= 22 && c.x1 <= l.x0 + 2 && c.x1 >= l.x0 - 30 && Math.min(c.y1, l.y1) - Math.max(c.y0, l.y0) > 0.4 * h)) return false;
+    // Kästchen eines Karo-/Rasterpapiers (Nachbarn mit gemeinsamer Kante) sind keine Ankreuzkästchen
+    return !cells.some((d) => d !== c && (Math.abs(d.x0 - c.x1) < 2 || Math.abs(d.x1 - c.x0) < 2) && Math.min(d.y1, c.y1) - Math.max(d.y0, c.y0) > 0.6 * h);
   });
 }
 
@@ -573,8 +575,18 @@ function classifySegment(seg, lines, contentW) {
     if (l.x1 < seg.x0 - 30 || l.x0 > seg.x1 + 30) continue;
     const all = charsOf(l);
     const ch = all.filter((c) => !/[\s_.…·]/.test(c.ch));
-    const left = ch.filter((c) => c.x < seg.x0 + 1);
-    const right = ch.filter((c) => c.x > seg.x1 - 1);
+    let left = ch.filter((c) => c.x < seg.x0 + 1);
+    // Text rechts hinter einer großen Lücke (Wortkasten am Rand auf gleicher Höhe) gehört nicht zur Lücke
+    let right = ch.filter((c) => c.x > seg.x1 - 1);
+    {
+      const cut = right.findIndex((c, i) => i > 0 && c.x - right[i - 1].x > 3.5 * l.h);
+      if (cut > 0) right = right.slice(0, cut);
+    }
+    // „Der Briefträger ______ ein Paket.“: Text vor der Linie steht in einem eigenen Zeilenstück
+    if (!left.length) {
+      const L2 = lines.find((o) => o !== l && o.x1 <= seg.x0 + 2 && o.x1 > seg.x0 - 40 && o.y0 < seg.y + 2 && o.y1 > seg.y - 0.9 * o.h && hasLetters(o.text));
+      if (L2) left = charsOf(L2).filter((c) => !/[\s_.…·]/.test(c.ch));
+    }
     const leftNear = left.filter((c) => c.x > seg.x0 - 60);
     // Satzzeichen direkt hinter der Linie („… im Jahr ____.“) → Lücke
     const punct = all.some((c) => /[.,;:!?)]/.test(c.ch) && c.x > seg.x1 - 3 && c.x < seg.x1 + 8);
@@ -583,6 +595,9 @@ function classifySegment(seg, lines, contentW) {
     if (leftNear.length) {
       const leftText = textBefore(l, seg.x0);
       const long = seg.x1 - seg.x0 > 0.35 * contentW;
+      // Text direkt hinter der Linie steht in einem eigenen Zeilenstück („Klaus ______ mit dem Roller.“): Lücke im Satz
+      const R2 = lines.find((o) => o !== l && o.x0 >= seg.x1 - 2 && o.x0 < seg.x1 + 40 && o.y0 < seg.y + 2 && o.y1 > seg.y - 0.9 * o.h && hasLetters(o.text));
+      if (R2 && !/:\s*$/.test(leftText)) return { kind: 'blank', line: l, left: leftText, right: textAfter(R2, seg.x1) };
       if (/:\s*$/.test(leftText) || (long && leftText.split(/\s+/).length <= 3)) return { kind: 'line', label: leftText.trim(), line: l };
       return { kind: 'blank', line: l, left: leftText, right: '' };
     }
@@ -757,7 +772,7 @@ export function computeRegions(page, anchors) {
         blanks.push({ ...s, kind: 'blank', line: lines.find((l) => Math.abs((l.y0 + l.y1) / 2 - s.y) < 1.2 * l.h) || s.line || { text: '', parts: [], raw: '', x0: s.x0, x1: s.x0, y0: s.y - 10, y1: s.y, h: 10 } });
       }
       blanks.sort((a, b) => (Math.abs(a.y - b.y) < 3 ? a.x0 - b.x0 : a.y - b.y));
-      const bl = blanks.map((s) => ({ x0: s.x0, x1: s.x1, y: s.y, left: textBefore(s.line, s.x0), right: textAfter(s.line, s.x1), room: roomAbove(page, s.x0, s.x1, s.y, 30), line: s.line.text }));
+      const bl = blanks.map((s) => ({ x0: s.x0, x1: s.x1, y: s.y, left: s.left != null && s.left !== '' ? s.left : textBefore(s.line, s.x0), right: s.right != null && s.right !== '' ? s.right : textAfter(s.line, s.x1), room: roomAbove(page, s.x0, s.x1, s.y, 30), line: s.line.text }));
       regions.push(region({ ...base, kind: 'cloze', blanks: bl, table: blankGridTable(page, bl) }, bl.map((b) => ({ x0: b.x0, x1: b.x1, y0: b.y - 14, y1: b.y + 3 }))));
       continue;
     }
@@ -768,13 +783,20 @@ export function computeRegions(page, anchors) {
       continue;
     }
     // c) leere Tabellenzellen (Zeile der Aufgabe oder darunter)
-    const tcells = F.cells.filter((c) => c.table && !c.check && c.y0 > qBottom - 4 - (c.y1 - c.y0) && c.y1 < zone.y1 + 4 && (c.y0 >= zone.y0 - 4 || (c.y0 < start.y0 && c.y1 > start.y1 - 2)));
+    let tcells = F.cells.filter((c) => c.table && !c.check && c.y0 > qBottom - 4 - (c.y1 - c.y0) && c.y1 < zone.y1 + 4 && (c.y0 >= zone.y0 - 4 || (c.y0 < start.y0 && c.y1 > start.y1 - 2)));
+    // Teilaufgaben nebeneinander auf Kästchenpapier: nur das Raster der eigenen Spalte
+    if (sc) {
+      const own = tcells.filter((c) => (c.x0 + c.x1) / 2 < colRight + 2 && (c.x0 + c.x1) / 2 > colLeft);
+      if (gridOf(own)) tcells = own;
+    }
     // Kästchenraster (Rechenkästchen): wie im Heft auf jeder zweiten Kästchenlinie schreiben
-    const gridR = sc ? null : gridOf(tcells);
+    const gridR = gridOf(tcells);
     if (gridR) {
       const step = gridR.ch < 17 ? 2 : 1;
       const slots = [];
       for (let k = step; k < gridR.ys.length; k += step) slots.push({ x0: gridR.x0 + gridR.cw * 0.6, x1: gridR.x1 - gridR.cw * 0.4, y: gridR.ys[k] });
+      // Die gedruckte Rechnung steht selbst im Raster (Teilaufgaben auf Kästchenpapier): nicht in ihre Zeile schreiben
+      if (sc && slots.length > 2 && gridR.ys[0] <= start.y0 + 2 && slots[0].y - start.y1 < 1.8 * (start.y1 - start.y0)) slots.shift();
       if (slots.length) {
         regions.push(region({ ...base, kind: 'lines', slots, pitch: gridR.ch * step, room: gridR.ch * step, baselines: slots.map((s) => s.y), grid: true }, [{ x0: gridR.x0, x1: gridR.x1, y0: gridR.ys[0], y1: gridR.ys[gridR.ys.length - 1] }]));
         continue;
@@ -1316,7 +1338,24 @@ function gapOnly(t, b) {
   let a = 0, z = t.length;
   if (fullL.length >= 2 && lo.startsWith(fullL) && /\S$/.test(String(b.left)) ) a = fullL.length;
   else if (lt.length >= 2 && lo.startsWith(lt)) a = lt.length;
-  if (rt.length >= 1 && /^[a-zäöüß]/i.test(rt) && lo.slice(a).endsWith(rt) && lo.length - rt.length > a) z = t.length - rt.length;
+  // gedruckter Anfang ohne/mit anderen Leerzeichen („Beugung:ich“ ↔ „Beugung: ich sage“)
+  const L2 = fullL.replace(/\s+/g, '');
+  if (a === 0 && L2.length >= 4 && lo.replace(/\s+/g, '').startsWith(L2)) {
+    let cnt = 0, i = 0;
+    while (i < t.length && cnt < L2.length) (/\s/.test(t[i]) || cnt++, i++);
+    a = i;
+  }
+  // ganzer Satzrest hinter der Lücke („… mit dem Roller.“) steht am Ende der Antwort: abschneiden
+  const rFull = String(b.right || '').trim().replace(/[.,;:!?)»“"]+$/, '').toLowerCase();
+  const tEnd = lo.replace(/[.,;:!?)»“"\s]+$/, '');
+  if (rFull.split(/\s+/).length >= 2 && rFull.length >= 6 && tEnd.slice(a).endsWith(rFull) && tEnd.length - rFull.length > a) z = tEnd.length - rFull.length;
+  else {
+    const R2 = rFull.replace(/\s+/g, '');
+    let k = 0, j = tEnd.length;
+    while (R2.length >= 4 && j > a && k < R2.length) (/\s/.test(tEnd[j - 1]) || k++, j--);
+    if (R2.length >= 4 && k === R2.length && tEnd.slice(j).replace(/\s+/g, '') === R2 && j > a) z = j;
+    else if (rt.length >= 1 && /^[a-zäöüß]/i.test(rt) && lo.slice(a).endsWith(rt) && lo.length - rt.length > a) z = t.length - rt.length;
+  }
   const out = t.slice(a, z).trim();
   return out && (a > 0 || z < t.length) && out.length < t.length ? out : t;
 }
@@ -1876,7 +1915,7 @@ function fieldBlocks(pages) {
       else groupsB.push([b]);
     }
     for (const g of groupsB) {
-      const bl = g.map((s) => ({ x0: s.x0, x1: s.x1, y: s.y, left: textBefore(s.line, s.x0), right: textAfter(s.line, s.x1), room: roomAbove(page, s.x0, s.x1, s.y, 30), line: s.line.text }));
+      const bl = g.map((s) => ({ x0: s.x0, x1: s.x1, y: s.y, left: s.left != null && s.left !== '' ? s.left : textBefore(s.line, s.x0), right: s.right != null && s.right !== '' ? s.right : textAfter(s.line, s.x1), room: roomAbove(page, s.x0, s.x1, s.y, 30), line: s.line.text }));
       const zoneG = { y0: Math.max(0, bl[0].y - 30), y1: bl[bl.length - 1].y + 4 };
       rs.push(region({ id: '', kind: 'cloze', blanks: bl, table: blankGridTable(page, bl), anchor: null, x: Math.min(...bl.map((b) => b.x0)), right: F.right, qBottom: bl[0].y - 14, question: '', zone: zoneG }, bl.map((b) => ({ x0: b.x0, x1: b.x1, y0: b.y - 14, y1: b.y + 3 }))));
     }
@@ -1918,6 +1957,20 @@ function fieldBlocks(pages) {
     for (const c of F.cells) {
       if (c.check || !c.empty || c.table || c.w < 40 || c.h < 14) continue;
       rs.push(region({ id: '', kind: 'box', rects: [{ x0: c.x0 + 7, x1: c.x1 - 7, y0: c.y0 + 4, y1: c.y1 - 3 }], anchor: null, x: c.x0, right: c.x1, qBottom: c.y0, question: '', zone }, [c]));
+    }
+    // Ankreuzkästchen mit Beschriftung: Gruppen (Frage mit 2–6 Antworten untereinander) – ohne Aufgabennummern der Reihe nach
+    {
+      const ck = F.cells.filter((c) => c.check && c.empty && !c.glyph).map((c) => ({ ...c, label: labelRight(page.lines, c) })).filter((c) => c.label).sort((a, b) => a.y0 - b.y0);
+      const cg = [];
+      for (const c of ck) {
+        const cur = cg[cg.length - 1];
+        if (cur && c.y0 - cur[cur.length - 1].y1 < 22 && Math.abs(c.x0 - cur[0].x0) < 12) cur.push(c);
+        else cg.push([c]);
+      }
+      for (const g of cg) {
+        if (g.length < 2 || g.length > 8) continue;
+        rs.push(region({ id: '', kind: 'checks', checks: g, anchor: null, x: Math.min(...g.map((c) => c.x0)), right: F.right, qBottom: g[0].y0 - 4, question: '', zone }, g));
+      }
     }
     rs.sort((a, b) => a.y0 - b.y0);
     for (const r of rs) out.push({ page: pi, region: r });
@@ -1967,6 +2020,90 @@ function textZones(page) {
 }
 
 /**
+ * Antwort ist eine Tabelle „Wort | Lösung“ und die Wörter der ersten Spalte stehen links auf dem Blatt
+ * (Wortliste mit Feldern rechts daneben): je Wort ein Lückenfeld aus den Lücken/Linien in seiner Zeile.
+ * @returns {{ items: {id,text}[], total }|null}  (die erzeugten Felder werden in `regions` eingetragen)
+ */
+function fillKeyedRows(sheet, raw, regions) {
+  const tbl = mdTableRows(raw);
+  const body = tbl.header ? tbl.rows.slice(1) : tbl.rows;
+  if (body.length < 4 || Math.max(...body.map((r) => r.length)) < 2) return null;
+  const nm = (x) => String(x || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  const rows = body.map((r) => ({ key: String(r[0] || '').trim(), val: r.slice(1).filter((c) => c && c.trim()).join(' ').trim() })).filter((r) => r.key && r.val);
+  if (rows.length < 4) return null;
+  let best = null;
+  sheet.pages.forEach((page, pi) => {
+    if (best || !page.lines) return;
+    // erstes Wort jeder Zeile (Wörter der Tabelle können aus mehreren Wörtern bestehen)
+    const firstOf = (l, n) => {
+      const ch = charsOf(l);
+      const toks = [];
+      let cur = null;
+      for (const c of ch) {
+        if (c.ch === ' ') { cur = null; continue; }
+        if (!cur) toks.push((cur = { str: '', x: c.x, x1: c.x }));
+        cur.str += c.ch;
+        cur.x1 = c.x;
+      }
+      const t = toks.slice(0, n);
+      return t.length === n ? { str: t.map((q) => q.str).join(' '), x: t[0].x, x1: t[n - 1].x1 } : null;
+    };
+    const hits = [];
+    const used = new Set();
+    for (const r of rows) {
+      const n = r.key.split(/\s+/).length;
+      const l = page.lines.find((ln) => !used.has(ln) && ln.x0 < (page.wPt || 595) * 0.5 && (() => { const f = firstOf(ln, n); return f && nm(f.str) === nm(r.key); })());
+      if (!l) continue;
+      used.add(l);
+      const f = firstOf(l, n);
+      hits.push({ row: r, line: l, x: f.x, x1: f.x1 });
+    }
+    if (hits.length < Math.max(4, rows.length * 0.7)) return;
+    const xs = hits.map((h) => h.line.x0).sort((a, b) => a - b);
+    const leftX = xs[Math.floor(xs.length / 2)];
+    if (hits.some((h) => Math.abs(h.line.x0 - leftX) > 10)) return;
+    // alle Wörter der linken Spalte (auch die ohne Antwort: Salz, Samstag …)
+    const keyLines = page.lines.filter((l) => Math.abs(l.x0 - leftX) <= 8 && hasLetters(l.text));
+    const F = pageFields(page);
+    const segs = F.segs.filter((sg) => sg.kind === 'blank' || sg.kind === 'line');
+    const keyY = (l) => (l.y0 + l.y1) / 2;
+    const bySeg = new Map();
+    for (const sg of segs) {
+      let bestK = null, bd = 20;
+      for (const kl of keyLines) {
+        const d = Math.abs(sg.y - 0.3 * kl.h - keyY(kl));
+        if (d < bd && sg.x0 > leftX + 20) (bd = d), (bestK = kl);
+      }
+      if (bestK) (bySeg.get(bestK) || bySeg.set(bestK, []).get(bestK)).push(sg);
+    }
+    const items = [];
+    const made = [];
+    for (const h of hits) {
+      const sgs = (bySeg.get(h.line) || []).filter((sg) => sg.x0 > h.x1 - 2).sort((a, b) => (Math.abs(a.y - b.y) < 3 ? a.x0 - b.x0 : a.y - b.y));
+      if (!sgs.length) continue;
+      const strip = (t) => String(t || '').replace(new RegExp('^\\s*' + h.row.key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*', 'i'), '');
+      const bl = sgs.map((sg, k) => ({
+        x0: sg.x0, x1: sg.x1, y: sg.y,
+        // zweite Lücke in derselben Zeile: nur der Text zwischen den beiden Lücken („ihr“), nicht alles davor
+        left: k > 0 && sg.kind === 'blank' && sg.line && Math.abs(sgs[k - 1].y - sg.y) < 3
+          ? charsOf(sg.line).filter((c) => c.x > sgs[k - 1].x1 - 1 && c.x < sg.x0 + 3).map((c) => c.ch).join('').replace(/_+/g, '').trim()
+          : strip(sg.kind === 'blank' ? sg.left : sg.label || ''),
+        right: sg.kind === 'blank' ? sg.right || '' : '',
+        room: roomAbove(page, sg.x0, sg.x1, sg.y, 30),
+        line: sg.line ? sg.line.text : '',
+      }));
+      const id = `kr${pi}_${items.length}`;
+      made.push(region({ id, kind: 'cloze', blanks: bl, table: null, anchor: null, x: Math.min(...bl.map((b) => b.x0)), right: F.right, qBottom: bl[0].y - 14, question: '', zone: { y0: Math.max(0, bl[0].y - 30), y1: bl[bl.length - 1].y + 4 } }, bl.map((b) => ({ x0: b.x0, x1: b.x1, y0: b.y - 14, y1: b.y + 3 }))));
+      items.push({ id, text: h.row.val });
+    }
+    if (items.length >= Math.max(4, rows.length * 0.6)) best = { pi, items, made, total: rows.length };
+  });
+  if (!best) return null;
+  regions[best.pi].push(...best.made);
+  return { items: best.items, total: best.total };
+}
+
+/**
  * Setzt die eingefügte Lösung in das Blatt.
  * @param sheet    { pages: [{ wPt, hPt, lines, rules, scan }] }
  * @param analysis Ergebnis von analyzeSheet (wird nicht verändert)
@@ -1999,6 +2136,16 @@ export function fillSheet(sheet, analysis, raw, base) {
     layouts.set(id, lay);
     lay.missing.forEach((c) => missing.add(c));
   };
+  // Tabelle „Wort | Lösung“, deren erste Spalte die links auf dem Blatt gedruckten Wörter wiederholt (Wortlisten mit Plural:/Beugung:/Steigerung:):
+  // die Antwort gehört in die Lücken/Linien rechts neben dem jeweiligen Wort
+  {
+    const keyed = fillKeyedRows(sheet, raw, regions);
+    if (keyed) {
+      for (const k of keyed.items) put(k.id, k.text, k.text);
+      notes.push(`Die Tabelle wurde über die Wörter links auf dem Blatt den Zeilen zugeordnet (${keyed.items.length} von ${keyed.total} Zeilen).`);
+      return out;
+    }
+  }
   if (!ids.length && analysis.blocks && analysis.blocks.length) {
     // keine Aufgabennummern auf dem Blatt: Antworten der Reihe nach in die Antwortfelder
     const blocks = analysis.blocks;
