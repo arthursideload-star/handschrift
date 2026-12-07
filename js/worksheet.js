@@ -303,8 +303,10 @@ export function detectAnchors(pages) {
   for (const c of chain) if (!colXs.some((x) => Math.abs(x - c.x0) < 20)) colXs.push(c.x0);
   colXs.sort((a, b) => a - b);
   const multiCol = colXs.length > 1 && colXs.every((x, i) => i === 0 || x - colXs[i - 1] > 0.15 * (pages[chain[0].page].wPt || 595));
-  const colIdx = (x) => (multiCol ? colXs.findIndex((q) => Math.abs(q - x) < 20) : 0);
-  const anchors = chain.map((c) => ({ id: idOf(c), main: c.main, sub: c.dot != null ? String(c.dot) : c.sub, page: c.page, line: c.line, textX: c.textX, ...(multiCol ? { col: colIdx(c.x0) } : {}) }));
+  // Nur eingerückte Überschrift („Aufgabe 7“ mittig, „Aufgabe 8“ links): Reihenfolge läuft streng von oben nach unten → eine Spalte
+  const yDown = chain.every((c, i) => i === 0 || chain[i - 1].page !== c.page || pages[c.page].lines[c.line].y0 > pages[c.page].lines[chain[i - 1].line].y0 + 4);
+  const colIdx = (x) => (multiCol && !yDown ? colXs.findIndex((q) => Math.abs(q - x) < 20) : 0);
+  const anchors = chain.map((c) => ({ id: idOf(c), main: c.main, sub: c.dot != null ? String(c.dot) : c.sub, page: c.page, line: c.line, textX: c.textX, ...(multiCol && !yDown ? { col: colIdx(c.x0) } : {}) }));
   // Teilaufgaben „a)“, „b)“ unter einer Aufgabe
   const out = [];
   const key = (a) => a.page * 1e5 + pages[a.page].lines[a.line].y0;
@@ -432,6 +434,36 @@ function lineTextX(line, len) {
 
 // ------------------------------------------------------------------ 3. Felder
 // Linien aus dem Seitenbild (scan.hsegs) oder – ohne Bild – aus Unterstrichen im Text.
+/**
+ * Lineatur-Kästchen mitten im Satz (Grundschule: 3–4 eng gestapelte Linien gleicher Breite neben Text, „Der [____] trägt …“):
+ * eine Lücke, geschrieben wird auf die vorletzte Linie.
+ */
+function lineBoxes(page) {
+  const scan = page.scan;
+  if (!scan) return [];
+  if (page._lineBoxes) return page._lineBoxes;
+  const hs = [...scan.hsegs].filter((s) => s.x1 - s.x0 >= 30).sort((a, b) => a.y - b.y);
+  const used = new Set(), boxes = [];
+  for (const a of hs) {
+    if (used.has(a)) continue;
+    const chain = [a];
+    for (const b of hs) {
+      const last = chain[chain.length - 1];
+      if (b === a || used.has(b) || b.y - last.y < 6 || b.y - last.y > 15) continue;
+      if (Math.abs(b.x0 - a.x0) < 3.5 && Math.abs(b.x1 - a.x1) < 3.5) chain.push(b);
+    }
+    if (chain.length < 3 || chain.length > 5) continue;
+    const y0 = chain[0].y, y1 = chain[chain.length - 1].y;
+    if (y1 - y0 > 55) continue;
+    // Text auf gleicher Höhe, links oder rechts direkt daneben
+    const inline = page.lines.some((l) => l.y0 < y1 && l.y1 > y0 + 3 && l.y1 < y1 + 8 && ((l.x1 <= a.x0 + 2 && l.x1 > a.x0 - 40) || (l.x0 >= a.x1 - 2 && l.x0 < a.x1 + 40)) && !/[_…]{3,}/.test(l.text));
+    if (!inline) continue;
+    chain.forEach((c) => used.add(c));
+    boxes.push({ x0: a.x0, x1: a.x1, y0, y1, y: chain[chain.length - 2].y });
+  }
+  return (page._lineBoxes = boxes);
+}
+
 function writeSegments(page) {
   const out = [];
   const scan = page.scan;
@@ -440,10 +472,12 @@ function writeSegments(page) {
   // Liegen Buchstaben auf der „Linie“, ist es ein Stück Schrift (z. B. die Unterkanten runder Buchstaben)
   const throughText = (s) =>
     page.lines.some((l) => s.y > l.y0 - 1 && s.y < l.y1 + 1 && l.x1 > s.x0 && l.x0 < s.x1 && charsOf(l).filter((c) => c.x > s.x0 + 2 && c.x < s.x1 - 2 && !/[\s_.…·\-–—]/.test(c.ch)).length >= 2);
-  const scanSegs = [];
+  const boxes = lineBoxes(page);
+  const inBox = (s) => boxes.some((b) => s.x0 > b.x0 - 4 && s.x1 < b.x1 + 4 && s.y > b.y0 - 3 && s.y < b.y1 + 3);
+  const scanSegs = boxes.map((b) => ({ x0: b.x0, x1: b.x1, y: b.y, src: 'scan', box: true }));
   if (scan) {
     for (const s0 of scan.hsegs) {
-      if (s0.x1 - s0.x0 < 20 || s0.above > 0.35 || border(s0)) continue;
+      if (s0.x1 - s0.x0 < 20 || s0.above > 0.35 || inBox(s0) || border(s0)) continue;
       // Buchstaben, die die Linie berühren („Kat____e“: Unterkante von a und t hängt an der Lücke): Enden bis zum Textrand kürzen
       const s = { x0: s0.x0, x1: s0.x1, y: s0.y };
       let trimmed = false;
@@ -490,6 +524,14 @@ function writeSegments(page) {
 
 // Liegt die Linie in einer Textzeile? → Lücke (Text davor UND danach, oder Satzende) oder Linie mit Beschriftung („Antwort:“)
 function classifySegment(seg, lines, contentW) {
+  if (seg.box) {
+    // Lineatur-Kästchen im Satz: immer eine Lücke; Text davor/dahinter steht evtl. in getrennten Zeilenstücken
+    const near = lines.filter((l) => l.y0 < seg.y + 4 && l.y1 > seg.y - 30);
+    const L = near.filter((l) => l.x1 <= seg.x0 + 2 && l.x1 > seg.x0 - 40).sort((p, q) => q.x1 - p.x1)[0];
+    const R = near.filter((l) => l.x0 >= seg.x1 - 2 && l.x0 < seg.x1 + 40).sort((p, q) => p.x0 - q.x0)[0];
+    const ref = L || R;
+    if (ref) return { kind: 'blank', line: ref, left: L ? textBefore(L, seg.x0) : '', right: R ? textAfter(R, seg.x1) : '' };
+  }
   for (const l of lines) {
     if (seg.y < l.y0 - 1 || seg.y > l.y1 + 0.45 * l.h) continue;
     if (l.x1 < seg.x0 - 30 || l.x0 > seg.x1 + 30) continue;
@@ -569,6 +611,7 @@ export function pageFields(page) {
     .map((s) => ({ ...s, ...classifySegment(s, lines, contentW) }))
     .filter((s) => !(s.kind === 'blank' && (POINTS.test(s.right || '') || /(punkte|pkt\.?|p\.)\s*:?\s*$/i.test(s.left || ''))))
     .filter((s) => !(s.kind === 'blank' && s.x1 - s.x0 > 0.6 * (page.wPt || 595))) // Trennlinie unter einer Überschrift
+    .filter((s) => !(s.kind === 'blank' && s.src === 'scan' && !s.box && s.x1 - s.x0 < 70 && roomAbove(page, s.x0, s.x1, s.y, 12) < 4)) // kurze Linie unten in einer Abbildung (Foto-Rauschen), kein Platz darüber
     .filter((s) => s.src === 'text' || ((s.kind === 'blank' || roomAbove(page, s.x0, s.x1, s.y, 12) >= 7) && (!filledBelow(page, s) || (s.label && /[=:]$/.test(s.label)))))
     // Trennlinie über der Fußzeile („Seite 1 – © …“) ist keine Schreiblinie
     .filter((s) => !(s.kind === 'line' && s.src !== 'text' && s.y > page.hPt * 0.9 && lines.some((l) => l.y0 > s.y && l.y0 < s.y + 30 && hasLetters(l.text))));
@@ -583,7 +626,7 @@ export function pageFields(page) {
     const empty = !inner.length && dark <= Math.max(2, 0.004 * w * h) && occ <= 0.25 * area;
     const check = w >= 7 && w <= 22 && h >= 7 && h <= 22 && Math.abs(w - h) < 0.35 * Math.max(w, h);
     return { ...c, w, h, empty, check, text: inner.map((l) => l.text).join(' '), noInk: !inner.length && dark <= Math.max(2, 0.004 * w * h) };
-  }).filter((c) => c.check || (c.w >= 14 && c.h >= 9));
+  }).filter((c) => c.check || (c.w >= 14 && c.h >= 9)).filter((c) => !lineBoxes(page).some((b) => c.x0 > b.x0 - 4 && c.x1 < b.x1 + 4 && c.y0 > b.y0 - 4 && c.y1 < b.y1 + 4));
   // Kästchen als Schriftzeichen (☐) im Text
   for (const l of lines) {
     for (const c of charsOf(l)) {
@@ -1358,7 +1401,7 @@ export function splitCloze(raw, text, blanks, question = '') {
   if (whole) return done(whole.map(stripEnd));
   const found = blanks.map((b) => matchTemplate(flat, b.left, b.right));
   if (found.every(Boolean)) return done(found.map(stripEnd));
-  const sep = flat.split(/\s*[;,]\s*|\s+\/\s+/).map((s) => s.trim()).filter(Boolean);
+  const sep = (lines.length ? normalizeText(lines.join(' '), { stripMd: true }).replace(/\s+/g, ' ') : flat).split(/\s*[;,]\s*|\s+\/\s+/).map((s) => s.trim()).filter(Boolean);
   if (sep.length === n) return done(sep.map(stripEnd));
   if (n === 1) return done([stripEnd(lines.join(' '))]);
   if (found.filter(Boolean).length >= Math.ceil(n / 2)) return done(found.map((f) => (f ? stripEnd(f) : '')));
@@ -1379,7 +1422,7 @@ function matchWholeTemplate(flat, question, blanks) {
   if (!question || !n) return null;
   const MARK = '\u0001';
   // erst die Lücken ersetzen (sonst hält die Markdown-Bereinigung „____ ____“ für Fettschrift), dann säubern
-  const tpl = normalizeText(String(question).replace(/[_…]{3,}|\.{4,}|[_.…]{2,}/g, MARK), { stripMd: true }).replace(/\s+/g, ' ').trim();
+  const tpl = normalizeText(String(question).replace(/[_…]{3,}|\.{4,}|[_.…]{2,}/g, MARK).replace(/\u0001\s*[(\[][^)\]]{1,30}[)\]]/g, MARK), { stripMd: true }).replace(/\s+/g, ' ').trim();
   if ((tpl.match(/\u0001/g) || []).length !== n) return null;
   const quote = (s) => s.replace(/[„“”‚‘’»«]/g, '"').replace(/[–—]/g, '-');
   const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -1434,6 +1477,7 @@ function matchWholeTemplate(flat, question, blanks) {
 }
 
 function matchTemplate(flat, left, right) {
+  right = String(right || '').replace(/^\s*[(\[][^)\]]{1,30}[)\]]\s*/, ''); // Hinweis „(go)“ hinter der Lücke steht nicht in der Antwort
   const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const tail = (s, k) => words2(s).slice(-k);
   const head = (s, k) => words2(s).slice(0, k);
@@ -1737,7 +1781,10 @@ function fieldBlocks(pages) {
     for (const b of blanks) {
       const cur = groupsB[groupsB.length - 1];
       const lastY = cur ? cur[cur.length - 1].y : null;
-      const sep = cur && b.y - lastY > 3 && page.lines.some((l) => l.y0 > lastY + 2 && l.y1 < b.y - 8 && hasLetters(l.text) && !hasBlankOn(l) && l.x0 < (page.wPt || 595) * 0.6);
+      const prevRight = cur ? String(cur[cur.length - 1].right || '').trim() : '';
+      // Satz läuft in der Zeile darunter weiter („… hat | einen buschigen Schwanz.“): kein neuer Abschnitt
+      const continues = (l) => /^[a-zäöüß]/.test(l.text.trim()) && !/[.!?:]\s*$/.test(prevRight) && l.y0 - lastY < 2.5 * l.h;
+      const sep = cur && b.y - lastY > 3 && page.lines.some((l) => l.y0 > lastY + 2 && l.y1 < b.y - 8 && hasLetters(l.text) && !hasBlankOn(l) && l.x0 < (page.wPt || 595) * 0.6 && !continues(l));
       if (cur && !sep) cur.push(b);
       else groupsB.push([b]);
     }
