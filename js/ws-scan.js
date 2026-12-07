@@ -331,6 +331,8 @@ export function scanPage(gray, w, h, ptPerPx, { threshold = 228, occThreshold = 
   const hAll = hRaw.map((s) => toPt(s, false)).sort((a, b) => a.y - b.y || a.x0 - b.x0);
   const vAll = vRaw.map((s) => toPt(s, true)).sort((a, b) => a.x - b.x || a.y0 - b.y0);
   const cells = findCells(hAll, vAll);
+  // Auswahlkreise (○ vor Antwortmöglichkeiten): kleine, runde, hohle Zeichen
+  for (const r of findRings(bin, w, h, ptPerPx)) cells.push(r);
   const onCell = (s, vertical) =>
     cells.some((c) =>
       vertical
@@ -630,6 +632,72 @@ export function warpPerspective(src, sw, sh, quad, dw, dh) {
       for (let c = 0; c < 4; c++) {
         out[o + c] = (src[i00 + c] * (1 - tx) + src[i10 + c] * tx) * (1 - ty) + (src[i01 + c] * (1 - tx) + src[i11 + c] * tx) * ty;
       }
+    }
+  }
+  return out;
+}
+
+/**
+ * Hohle, kreisrunde Zeichen (Auswahlkreise ○) von 6,5–22 pt Durchmesser. Rückgabe wie Zellen
+ * ({x0,y0,x1,y1}) mit `ring: true`. Füllungen (●, Symbole) und Buchstaben („o“, „O“) zählen nicht.
+ */
+export function findRings(bin, w, h, ptPerPx) {
+  const pxPerPt = 1 / ptPerPx;
+  const lo = Math.max(5, Math.round(6.5 * pxPerPt)), hi = Math.round(22 * pxPerPt);
+  const lab = new Int32Array(w * h);
+  const out = [];
+  const stack = [];
+  let id = 0;
+  for (let y0 = 0; y0 < h; y0++) {
+    for (let x0 = 0; x0 < w; x0++) {
+      const i0 = y0 * w + x0;
+      if (!bin[i0] || lab[i0]) continue;
+      id++;
+      let minX = x0, maxX = x0, minY = y0, maxY = y0, n = 0, big = false;
+      stack.length = 0;
+      stack.push(i0);
+      lab[i0] = id;
+      while (stack.length) {
+        const i = stack.pop();
+        const x = i % w, y = (i - x) / w;
+        n++;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (maxX - minX > hi || maxY - minY > hi) big = true;
+        // (große Komponenten weiter markieren, aber nicht auswerten)
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          const xx = x + dx, yy = y + dy;
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+          const j = yy * w + xx;
+          if (bin[j] && !lab[j]) (lab[j] = id), stack.push(j);
+        }
+      }
+      if (big) continue;
+      const bw = maxX - minX + 1, bh = maxY - minY + 1;
+      if (bw < lo || bh < lo || Math.abs(bw - bh) > 0.14 * Math.max(bw, bh)) continue;
+      const R = Math.min(bw, bh) / 2, cx = minX + bw / 2, cy = minY + bh / 2;
+      const fill = n / (bw * bh);
+      if (fill < 0.14 || fill > 0.62) continue;
+      // Mitte leer
+      let centre = 0, cn = 0;
+      for (let y = Math.round(cy - 0.35 * R); y <= Math.round(cy + 0.35 * R); y++) for (let x = Math.round(cx - 0.35 * R); x <= Math.round(cx + 0.35 * R); x++) (cn++, bin[y * w + x] && centre++);
+      if (centre > 0.08 * cn) continue;
+      // Ring geschlossen: auf fast jedem Strahl ein Pixel dieser Komponente
+      let hit = 0;
+      for (let k = 0; k < 24; k++) {
+        const ang = (k / 24) * 2 * Math.PI;
+        let ok = false;
+        for (let r = 0.6 * R; r <= R + 0.5 && !ok; r += 0.5) {
+          const x = Math.round(cx + Math.cos(ang) * r - 0.5), y = Math.round(cy + Math.sin(ang) * r - 0.5);
+          if (x >= 0 && y >= 0 && x < w && y < h && lab[y * w + x] === id) ok = true;
+        }
+        if (ok) hit++;
+      }
+      if (hit < 22) continue;
+      out.push({ x0: minX * ptPerPx, x1: (maxX + 1) * ptPerPx, y0: minY * ptPerPx, y1: (maxY + 1) * ptPerPx, ring: true });
     }
   }
   return out;
