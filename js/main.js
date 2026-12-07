@@ -61,7 +61,7 @@ const DEFAULTS = {
 };
 
 // Shown next to the logo so you can see which version is running (keep in sync with sw.js).
-const APP_VERSION = 36;
+const APP_VERSION = 37;
 const SAMPLE_TEXT = 'Hallo! Das hier ist meine eigene Handschrift.';
 
 const DIAGRAM_KINDS = ['timeline', 'mindmap', 'table'];
