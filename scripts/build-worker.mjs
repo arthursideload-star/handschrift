@@ -1,7 +1,7 @@
 // Builds the Cloudflare Worker that serves deinehandschrift.com: all site files are
 // inlined into one module (dist/worker.js); models for on-device OCR go to dist/static (Cloudflare static assets).
 // Deploy: node scripts/fetch-models.mjs && node scripts/build-worker.mjs && npx wrangler deploy
-// (The site lives ONLY on deinehandschrift.com – GitHub Pages is not used any more.)
+// (GitHub Pages serves the same files as a fallback address, see .github/workflows/deploy.yml.)
 import { readdirSync, readFileSync, statSync, writeFileSync, mkdirSync, existsSync, rmSync, copyFileSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';

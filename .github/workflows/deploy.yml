@@ -1,0 +1,63 @@
+# Bei jedem Push auf main werden BEIDE Seiten aktualisiert:
+#  1. GitHub Pages (https://arthursideload-star.github.io/handschrift/) – Ausweich-Adresse, z. B. für
+#     Schul-WLANs, die die neue Domain deinehandschrift.com (noch) sperren.
+#  2. Cloudflare Worker (https://deinehandschrift.com) – nur wenn das Secret CLOUDFLARE_API_TOKEN gesetzt ist
+#     (Settings → Secrets and variables → Actions). Ohne Token wird dieser Schritt übersprungen.
+name: Seiten aktualisieren
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  github-pages:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Seiten-Dateien sammeln
+        run: |
+          mkdir -p _site
+          cp -r index.html dashboard css js icon.svg icon-180.png icon-512.png manifest.webmanifest sw.js _site/
+          [ -d img ] && cp -r img _site/ || true
+          [ -f 404.html ] && cp 404.html _site/ || true
+          touch _site/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  cloudflare:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        if: env.CLOUDFLARE_API_TOKEN != ''
+      - uses: actions/setup-node@v4
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        with:
+          node-version: 22
+      - name: Worker bauen und hochladen
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        run: |
+          node scripts/fetch-models.mjs || echo "Modelle nicht geladen – App nutzt jsDelivr/Hugging Face"
+          node scripts/build-worker.mjs
+          npx --yes wrangler deploy
+      - name: Kein Token
+        if: env.CLOUDFLARE_API_TOKEN == ''
+        run: echo "CLOUDFLARE_API_TOKEN fehlt – deinehandschrift.com wurde nicht aktualisiert."

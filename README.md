@@ -117,7 +117,9 @@ Einrichten: `supabase/dashboard.sql` im Supabase-SQL-Editor ausführen (entfernt
 
 ## Veröffentlichen (live: https://deinehandschrift.com)
 
-Die App läuft **nur** auf deinehandschrift.com (Cloudflare Worker `handschrift`, Domains deinehandschrift.com + www). GitHub Pages wird nicht mehr benutzt.
+Die App läuft auf deinehandschrift.com (Cloudflare Worker `handschrift`, Domains deinehandschrift.com + www) und zusätzlich als Ausweich-Adresse auf **GitHub Pages** (https://arthursideload-star.github.io/handschrift/) – z. B. für Schul-WLANs, die neu registrierte Domains sperren. Auf GitHub Pages fehlen die Server-Teile (`/api/tafel`, `/_download`); die App fällt dort auf Erkennung auf dem Gerät und den normalen Download zurück.
+
+`.github/workflows/deploy.yml` aktualisiert bei jedem Push auf `main` beide Seiten: GitHub Pages immer, den Cloudflare Worker nur, wenn das Actions-Secret `CLOUDFLARE_API_TOKEN` gesetzt ist. Von Hand geht es weiterhin so:
 
 ```sh
 node scripts/fetch-models.mjs   # einmalig: Erkennung auf dem Gerät (46 MB, geprüft) nach models/
