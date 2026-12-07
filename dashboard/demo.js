@@ -1,6 +1,6 @@
 // Demo-Daten für die Zentrale: dashboard/?demo
 // Zeigt das Dashboard mit erfundenen Zahlen – ohne Login, ohne Server, ohne echte Nutzerdaten.
-// Unten links: Knöpfe, um eine neue Anmeldung (Konfetti + Ton) oder Exporte auszulösen.
+// Unten links: Knöpfe, um eine neue Anmeldung (Konfetti + Ton), Exporte oder Seitenaufrufe auszulösen.
 (function () {
   'use strict';
   const DAY = 864e5;
@@ -41,6 +41,30 @@
     for (let i = 0; i < n; i++) { const k = accounts.length - 1 - Math.floor(rnd() * Math.min(accounts.length, 14)); online.add(k); seen24.add(k); }
   };
   tickOnline();
+
+  // Seitenaufrufe: seit ~150 Tagen, Tagesrhythmus (nachmittags/abends mehr), langsam wachsend, zuletzt stärker
+  const HOUR = 36e5;
+  const RATE = [0.2, 0.1, 0.05, 0.05, 0.05, 0.1, 0.4, 1.2, 1.6, 1.2, 1, 1, 1.3, 2.2, 2.8, 2.6, 2.4, 2.6, 3, 3.2, 2.6, 1.8, 1, 0.5];
+  const pvStart = (() => { const d = new Date(Date.now() - 150 * DAY); d.setMinutes(0, 0, 0); return d.getTime(); })();
+  const pv = []; // { t: Stundenbeginn, n, e }
+  for (let t = pvStart; t <= Date.now(); t += HOUR) {
+    const day = (t - pvStart) / DAY, d = new Date(t);
+    const level = 2 + day * 0.22 + Math.max(0, day - 120) * 1.1;
+    const n = Math.round(level * RATE[d.getHours()] * (d.getDay() % 6 === 0 ? 0.75 : 1) * (0.6 + rnd() * 0.8));
+    const e = rnd() < 0.12 ? 1 : 0;
+    pv.push({ t, n: n + e, e });
+  }
+  const cur = pv[pv.length - 1]; cur.n = Math.round(cur.n * (new Date().getMinutes() / 60)); cur.e = 0;
+  const addView = (k) => { const t = new Date(); t.setMinutes(0, 0, 0); let h = pv[pv.length - 1]; if (h.t !== t.getTime()) pv.push((h = { t: t.getTime(), n: 0, e: 0 })); h.n += k; };
+  function pageViews() {
+    const now = Date.now(), days = new Map();
+    pv.forEach((h) => { const k = dayKey(h.t), x = days.get(k) || { n: 0, e: 0 }; x.n += h.n; x.e += h.e; days.set(k, x); });
+    const per_day = []; const d = new Date(Math.max(pvStart, now - 399 * DAY)); d.setHours(0, 0, 0, 0);
+    for (const end = new Date(now); d <= end; d.setDate(d.getDate() + 1)) { const k = dayKey(d), x = days.get(k) || { n: 0, e: 0 }; per_day.push({ d: k, n: x.n, e: x.e }); }
+    const per_hour = pv.slice(-48).map((h) => ({ h: iso(h.t), n: h.n, e: h.e }));
+    const by = { '/': 0, 404: 0 }; pv.forEach((h) => { by['/'] += h.n - h.e; by['404'] += h.e; });
+    return { tz: 'Europe/Berlin', since: iso(pvStart), total: by['/'] + by['404'], by_path: by, per_day, per_hour, now: iso(now) };
+  }
 
   function stats() {
     const now = Date.now();
@@ -85,6 +109,7 @@
     const ms = 70 + Math.random() * 40;
     if (name === 'dashboard_login') return { ok: true, status: 200, data: { ok: true, token: 'demo', expires_at: iso(Date.now() + DAY) }, ms };
     if (name === 'dashboard_logout') return { ok: true, status: 200, data: { ok: true }, ms };
+    if (name === 'dashboard_page_views') { if (rnd() < 0.6) addView(1 + Math.floor(rnd() * 3)); return { ok: true, status: 200, data: pageViews(), ms }; }
     if (name === 'dashboard_stats') {
       if (++polls % 3 === 0) tickOnline();
       if (rnd() < 0.3) exports.push({ at: Date.now(), kind: rnd() < 0.5 ? 'goodnotes' : 'pdf' });
@@ -96,12 +121,13 @@
   function mount({ load }) {
     const bar = document.createElement('div');
     bar.className = 'demo-bar';
-    bar.innerHTML = '<b>Demo-Daten</b><button type="button" data-a="signup">🎉 Neue Anmeldung</button><button type="button" data-a="export">+ 3 Exporte</button><button type="button" data-a="online">Online würfeln</button>';
+    bar.innerHTML = '<b>Demo-Daten</b><button type="button" data-a="signup">🎉 Neue Anmeldung</button><button type="button" data-a="export">+ 3 Exporte</button><button type="button" data-a="online">Online würfeln</button><button type="button" data-a="visit">+ 5 Aufrufe</button>';
     bar.addEventListener('click', (e) => {
       const a = e.target.closest('button')?.dataset.a; if (!a) return;
       if (a === 'signup') { accounts.push({ at: Date.now(), font: false, template: false, exports: 0 }); online.add(accounts.length - 1); seen24.add(accounts.length - 1); }
       if (a === 'export') for (let i = 0; i < 3; i++) exports.push({ at: Date.now(), kind: ['goodnotes', 'pdf', 'png'][i] });
       if (a === 'online') tickOnline();
+      if (a === 'visit') addView(5);
       load();
     });
     document.body.append(bar);
