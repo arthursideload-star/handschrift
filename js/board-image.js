@@ -675,6 +675,12 @@ const resized = (src, w, h, sx = 0, sy = 0, sw = src.width, sh = src.height) => 
 };
 const jpeg = (c, q = 0.88) => new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('Bild konnte nicht komprimiert werden.'))), 'image/jpeg', q));
 
+/** Graustufenbild für Tesseract aus dem aufbereiteten Bild – erst dann bauen, wenn es wirklich gebraucht wird. */
+export function ocrCanvasFrom(canvas, dark) {
+  const im = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, canvas.width, canvas.height);
+  return toCanvas(ocrGray(im.data, canvas.width, canvas.height, dark), canvas.width, canvas.height);
+}
+
 /** Ecken finden (auf dem geladenen Foto). → { quad|null, kind, dark } */
 export function detectBoard(photo) {
   return findBoardQuad(pixels(photo), photo.width, photo.height);
@@ -684,17 +690,20 @@ export function detectBoard(photo) {
  * Entzerren, ebnen und – je nach Weg – Bilder für die KI bzw. ein Graustufenbild für die Erkennung auf dem Gerät bauen.
  * @param {HTMLCanvasElement} photo
  * @param {number[][]|null} quad  Ecken in Foto-Pixeln (null = ganzes Bild)
- * @param {{ enhance?: boolean, dark?: boolean, forAI?: boolean, forOCR?: boolean, maxEdge?: number }} opt
- * @returns {Promise<{ canvas, ocrCanvas, dark, letterPx, plan, images: {blob:Blob, w, h, role:'overview'|'tile', x?, y?, tw?, th?}[], noise, denoised }>}
+ * @param {{ enhance?: boolean, dark?: boolean, forAI?: boolean, forOCR?: boolean, keepRaw?: boolean, maxEdge?: number }} opt
+ *   keepRaw: zusätzlich das nur entzerrte Bild (rawCanvas) – PaddleOCR liest Kreide darauf besser als auf dem
+ *   aufbereiteten (gemessen an 18 echten Tafelfotos, tests/tafel-real)
+ * @returns {Promise<{ canvas, rawCanvas, ocrCanvas, dark, letterPx, plan, images: {blob:Blob, w, h, role:'overview'|'tile', x?, y?, tw?, th?}[], noise, denoised }>}
  */
-export async function processBoard(photo, quad, { enhance = true, dark, forAI = true, forOCR = false, maxEdge = 3200 } = {}) {
+export async function processBoard(photo, quad, { enhance = true, dark, forAI = true, forOCR = false, keepRaw = false, maxEdge = 3200 } = {}) {
   let data = pixels(photo), w = photo.width, h = photo.height;
   if (quad) ({ data, w, h } = warpBoard(data, w, h, quad, maxEdge));
   else if (Math.max(w, h) > maxEdge) ({ data, w, h } = downscale(data, w, h, maxEdge));
   if (dark == null) dark = boardColor(data, w, h).dark;
   const enh = enhance ? enhanceBoard(data, w, h, { dark }) : { data, dark };
-  data = null;
   const canvas = toCanvas(enh.data, w, h);
+  const rawCanvas = keepRaw ? (enh.data === data ? canvas : toCanvas(data, w, h)) : null;
+  data = null;
   const ocrCanvas = forOCR ? toCanvas(ocrGray(enh.data, w, h, dark), w, h) : null;
   const size = estimateLetterSize(enh.data, w, h, dark);
   const plan = planImages(w, h, size.letterPx);
@@ -703,5 +712,5 @@ export async function processBoard(photo, quad, { enhance = true, dark, forAI = 
     images.push({ blob: await jpeg(resized(canvas, plan.overview.w, plan.overview.h)), w: plan.overview.w, h: plan.overview.h, role: 'overview' });
     for (const t of plan.tiles) images.push({ blob: await jpeg(resized(canvas, t.out.w, t.out.h, t.x, t.y, t.w, t.h)), w: t.out.w, h: t.out.h, role: 'tile', x: t.x / w, y: t.y / h, tw: t.w / w, th: t.h / h });
   }
-  return { canvas, ocrCanvas, dark, letterPx: size.letterPx, plan, images, noise: enh.noise ?? null, denoised: !!enh.denoised };
+  return { canvas, rawCanvas, ocrCanvas, dark, letterPx: size.letterPx, plan, images, noise: enh.noise ?? null, denoised: !!enh.denoised };
 }

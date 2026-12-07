@@ -206,6 +206,16 @@ test('Tesseract-Zeilen → Markup: unsichere Wörter markiert, Überschrift, Sti
   assert.equal(md, '# Die Zelle\nZellen [?sind?] klein\n- Zellkern\n\nneuer Absatz');
 });
 
+test('Zeilen der Erkennung auf dem Gerät: Leerzeile zwischen Tafelbereichen, Schrifthöhe aus gedrehten Boxen', () => {
+  const L = (text, region, y, h, extra = {}) => ({ text, region, x0: 10, x1: 300, y0: y, y1: y + 40, h, words: [{ text, conf: 95 }], ...extra });
+  // linke Spalte (Bereich 0) und rechte Spalte (Bereich 1) auf gleicher Höhe: ohne Leerzeile verschwämmen sie
+  const md = ocrLinesToMarkup([L('links oben', 0, 10, 30), L('links unten', 0, 55, 30), L('rechts oben', 1, 10, 30), L('rechts unten', 1, 55, 30)]);
+  assert.equal(md, 'links oben\nlinks unten\n\nrechts oben\nrechts unten');
+  // schräge Zeile: Box 3× so hoch wie die Schrift – mit h (Schrifthöhe) keine falsche Überschrift
+  const slanted = ocrLinesToMarkup([L('erste Zeile', 0, 10, 30), { ...L('schräge Zeile', 0, 60, 30), y1: 150 }, L('dritte Zeile', 0, 160, 30)]);
+  assert.equal(slanted, 'erste Zeile\nschräge Zeile\ndritte Zeile');
+});
+
 // ------------------------------------------------------------ unsichere Stellen
 test('Unsichere Stellen finden, einzeln auflösen, alle übernehmen', () => {
   const md = 'Die [?Mitochondrien?] sind\n# [?] der [?Zelle?]';

@@ -2,10 +2,11 @@
 // Startet den Dev-Server, erzeugt ein schräg fotografiertes Tafelbild und spielt den ganzen Assistenten durch:
 // Foto → Ausschnitt (automatisch erkannte Ecken) → Erkennen → Prüfen (unsichere Stellen) → Handschrift (Modus Notizen).
 // Die KI (/api/tafel) wird hier simuliert: geprüft wird, was die App schickt und wie sie mit Antworten und Fehlern umgeht.
-// Echte Erkennung siehe tests/tafel-pruefstand/ (braucht einen API-Schlüssel).
+// Die Erkennung auf dem Gerät (Standard, PaddleOCR im Browser) läuft echt, wenn models/ da ist (node scripts/fetch-models.mjs).
+// Echte Fotos siehe tests/tafel-real/, KI mit Schlüssel siehe tests/tafel-pruefstand/.
 // Optional: FONT=/pfad/schrift.json für realistischere Screenshots (sonst eine einfache Testschrift).
 import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { mkdtemp, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -148,6 +149,11 @@ try {
   step('Ausschnitt: ' + info);
   assert.match(info, /Grüne Tafel erkannt/);
   assert.equal(await page.locator('.board-dialog .bd-handle').count(), 4);
+  // Standard: kostenlose Erkennung auf dem Gerät; die KI nur, wenn man sie wählt
+  await page.waitForFunction(() => !document.querySelector('.board-dialog [data-method] button[data-v="ai"]').disabled);
+  assert.equal(await page.getAttribute('.board-dialog [data-method] button[data-v="device"]', 'class'), 'on');
+  assert.match(await page.textContent('.board-dialog [data-method-hint]'), /Kostenlos und ohne Upload/);
+  await page.click('.board-dialog [data-method] button[data-v="ai"]');
   assert.equal(await page.getAttribute('.board-dialog [data-method] button[data-v="ai"]', 'class'), 'on');
   await page.waitForTimeout(200);
   await page.screenshot({ path: join(shots, '2-ausschnitt.png') });
@@ -271,14 +277,45 @@ try {
   await ctx.close();
 
   // =========================================================== KI nicht eingerichtet
-  step('KI nicht eingerichtet → Erkennung auf dem Gerät vorausgewählt');
+  step('KI nicht eingerichtet → nur die Erkennung auf dem Gerät');
   const apiOff = { mode: 'off', requests: [] };
   const off = await setup({ viewport: { width: 1280, height: 860 } }, apiOff);
   await openAndPick(off.page, photoFile);
   await off.page.waitForFunction(() => document.querySelector('.board-dialog [data-method] button[data-v="ai"]').disabled);
   assert.equal(await off.page.getAttribute('.board-dialog [data-method] button[data-v="device"]', 'class'), 'on');
-  assert.match(await off.page.textContent('.board-dialog [data-method-hint]'), /nicht verfügbar/);
+  assert.match(await off.page.textContent('.board-dialog [data-method-hint]'), /Kostenlos und ohne Upload/);
   await off.ctx.close();
+
+  // =========================================================== Erkennung auf dem Gerät (echt)
+  if (existsSync(new URL('../models/ppocrv6-small-rec.onnx', import.meta.url))) {
+    step('Erkennung auf dem Gerät: PaddleOCR im Browser, Modelle von der eigenen Seite');
+    const apiDev = { mode: 'ok', requests: [] };
+    const dv = await setup({ viewport: { width: 1366, height: 900 } }, apiDev);
+    const foreign = [];
+    dv.page.on('request', (r) => /jsdelivr|huggingface/.test(r.url()) && /onnx|ort[.-]/.test(r.url()) && foreign.push(r.url()));
+    await openAndPick(dv.page, photoFile);
+    assert.equal(await dv.page.getAttribute('.board-dialog [data-method] button[data-v="device"]', 'class'), 'on');
+    // Vorladen beim Ecken-Prüfen (nur Download + Speichern)
+    await dv.page.waitForFunction(() => /geladen –/.test(document.querySelector('.board-dialog [data-ocr-load]')?.textContent || ''), null, { timeout: 120000 });
+    const t0 = Date.now();
+    await dv.page.click('.board-dialog [data-act="run"]');
+    await pane(dv.page, 'review').waitFor({ state: 'visible', timeout: 180000 });
+    step(`erkannt in ${((Date.now() - t0) / 1000).toFixed(1)} s: ${await dv.page.textContent('.board-dialog [data-summary]')}`);
+    assert.equal(apiDev.requests.length, 0, 'nichts an den Server geschickt');
+    assert.deepEqual(foreign, [], 'Modelle kamen von der eigenen Seite');
+    assert.match(await dv.page.textContent('.board-dialog [data-notes]'), /Erkannt auf dem Gerät \(kostenlos/);
+    await dv.page.click('.board-dialog [data-view] button[data-v="edit"]');
+    const md = await dv.page.inputValue('.board-dialog [data-markup]');
+    step('erkannt: ' + md.replace(/\n/g, ' ⏎ ').slice(0, 160));
+    for (const w of ['Energieerhaltung', 'umgewandelt', 'Fadenpendel']) assert.ok(md.includes(w), `„${w}“ erkannt`);
+    await dv.page.screenshot({ path: join(shots, '7-geraet-pruefen.png') });
+    // zweites Mal: alles aus dem Browser-Speicher, kein Download
+    await dv.page.click('.board-dialog [data-act="back-crop"]');
+    await dv.page.click('.board-dialog [data-act="run"]');
+    await pane(dv.page, 'review').waitFor({ state: 'visible', timeout: 180000 });
+    assert.equal(await dv.page.evaluate(async () => (await caches.open('ocr-modelle-v1')).keys().then((k) => k.length)), 4, 'vier Dateien im Speicher');
+    await dv.ctx.close();
+  } else step('Erkennung auf dem Gerät übersprungen: models/ fehlt (node scripts/fetch-models.mjs)');
 
   // =========================================================== Handy + Tablet
   for (const [name, dev] of [
@@ -311,6 +348,8 @@ try {
     await m.page.mouse.up();
     assert.notEqual(await m.page.getAttribute('.board-dialog [data-quad] polygon', 'points'), p0);
     await m.page.click('.board-dialog [data-act="detected"]');
+    await m.page.waitForFunction(() => !document.querySelector('.board-dialog [data-method] button[data-v="ai"]').disabled);
+    await m.page.click('.board-dialog [data-method] button[data-v="ai"]');
     await m.page.click('.board-dialog [data-act="run"]');
     await pane(m.page, 'review').waitFor({ state: 'visible', timeout: 60000 });
     await m.page.waitForTimeout(250);

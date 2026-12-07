@@ -1,14 +1,16 @@
 // Foto → Handschrift: Assistent in vier Schritten.
 //   1. Foto   – Kamera oder Galerie (auch Einfügen/Ziehen am Computer)
 //   2. Ausschnitt – erkannte Tafel-/Blattecken prüfen und verschieben, Erkennungsweg wählen
-//   3. Erkennen   – nur echte Schritte: Bild vorbereiten → KI liest (Sekunden) bzw. Texterkennung auf dem Gerät (%) → Gliederung
+//   3. Erkennen   – nur echte Schritte: Bild vorbereiten → Texterkennung auf dem Gerät (Standard, kostenlos: PaddleOCR im
+//                   Browser, js/board-ocr.js) bzw. KI über den Server (nur wenn eingerichtet) → Gliederung
 //   4. Prüfen     – Foto, erkannter Text, Gliederung und unsichere Stellen nebeneinander; alles änderbar
 // Ergebnis: Tafel-Markup (js/board-doc.js) → Schreiben-Tab im Modus „Notizen“ (js/notes-layout.js).
 
 import { detectBoard, loadPhoto, processBoard } from './board-image.js';
 import { tafelStatus, recognizeBoard } from './board-api.js';
-import { aiToMarkup, ocrLinesToMarkup, findUnsure, resolveUnsure, acceptAllUnsure, markupToHtml, missingLines } from './board-doc.js';
-import { recognizeCanvas } from './ocr.js';
+import { aiToMarkup, findUnsure, resolveUnsure, acceptAllUnsure, markupToHtml, missingLines } from './board-doc.js';
+import { readBoard } from './board-ocr.js';
+import { LOCAL_OCR_MB, localOcrSupported, localOcrCached, preloadLocalOcr } from './local-ocr.js';
 import { getAccessToken } from './cloud.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -36,7 +38,7 @@ const HTML = `
       <li>Ohne Blitz – Spiegelungen machen Kreide und Marker unlesbar.</li>
       <li>Sehr volle Tafel? Lieber zwei Fotos (links und rechts) nacheinander umwandeln.</li>
     </ul>
-    <p class="muted small bd-privacy">Datenschutz: Bei der KI-Erkennung schickt die App nur den zugeschnittenen, aufbereiteten Ausschnitt über unseren Server an die KI Claude (Anthropic). Unser Server speichert das Foto nicht. Bei der Erkennung auf dem Gerät verlässt das Foto dein Gerät gar nicht.</p>
+    <p class="muted small bd-privacy">Datenschutz: Bei der Erkennung auf dem Gerät (Standard) verlässt das Foto dein Gerät nicht. Nur wenn du die KI-Erkennung wählst, schickt die App den zugeschnittenen, aufbereiteten Ausschnitt über unseren Server an die KI Claude (Anthropic); unser Server speichert das Foto nicht.</p>
   </section>
 
   <section class="bd-pane" data-pane="crop" hidden>
@@ -53,10 +55,11 @@ const HTML = `
     <div class="field">
       <span class="label">Erkennung</span>
       <div class="segmented" data-method>
-        <button type="button" data-v="ai">KI – genau</button>
-        <button type="button" data-v="device">Auf dem Gerät</button>
+        <button type="button" data-v="device">Auf dem Gerät – kostenlos</button>
+        <button type="button" data-v="ai">KI über den Server</button>
       </div>
       <p class="muted small hint" data-method-hint></p>
+      <p class="muted small bd-ocr-load" data-ocr-load hidden></p>
     </div>
     <div class="bd-actions">
       <button type="button" class="btn ghost" data-act="back-pick">Zurück</button>
@@ -113,7 +116,7 @@ const HTML = `
  */
 export function initBoard(o) {
   let dlg = null;
-  const st = { photo: null, quad: null, detected: null, info: null, method: 'ai', aiOk: false, proc: null, result: null, markup: '', runGen: 0, abort: null, timer: 0 };
+  const st = { photo: null, quad: null, detected: null, info: null, method: 'device', aiOk: false, proc: null, result: null, markup: '', runGen: 0, abort: null, timer: 0, pre: null, ocrReady: false };
   const q = (sel) => dlg.querySelector(sel);
   const qa = (sel) => [...dlg.querySelectorAll(sel)];
 
@@ -195,15 +198,21 @@ export function initBoard(o) {
     reset();
     show('pick');
     dlg.showModal();
+    localOcrCached().then((ok) => {
+      st.ocrReady = ok;
+      if (dlg.open) setMethod(st.method);
+    });
     tafelStatus().then((s) => {
       st.aiOk = s.configured;
-      setMethod(st.aiOk ? 'ai' : 'device');
+      // Standard ist immer die kostenlose Erkennung auf dem Gerät; die KI nur, wenn man sie ausdrücklich wählt
+      setMethod(st.method);
     });
   }
 
   function reset() {
     st.runGen++;
     if (st.abort) st.abort.abort();
+    stopPreload();
     clearInterval(st.timer);
     Object.assign(st, { photo: null, quad: null, detected: null, info: null, proc: null, result: null, markup: '' });
     q('[data-crop]').querySelectorAll('canvas, .bd-handle').forEach((n) => n.remove());
@@ -230,6 +239,7 @@ export function initBoard(o) {
       if (st.abort) st.abort.abort();
       clearInterval(st.timer);
       show(st.photo ? 'crop' : 'pick');
+      if (st.photo && st.method === 'device') startPreload(); // Abbrechen beendet auch ein laufendes Vorladen
     } else if (act === 'retry') run(st.method);
     else if (act === 'device') (setMethod('device'), run('device'));
     else if (act === 'back-crop') show('crop');
@@ -266,6 +276,7 @@ export function initBoard(o) {
       q('[data-act="detected"]').hidden = !det.quad;
       setQuad(det.quad);
       show('crop');
+      if (st.method === 'device') startPreload();
     } catch (err) {
       o.toast(err.message || 'Das Foto konnte nicht geöffnet werden.', 'error', 6000);
     } finally {
@@ -336,14 +347,54 @@ export function initBoard(o) {
     if (!dlg) return;
     qa('[data-method] button').forEach((b) => {
       b.classList.toggle('on', b.dataset.v === st.method);
-      if (b.dataset.v === 'ai') b.disabled = !st.aiOk;
+      if (b.dataset.v === 'ai') {
+        b.disabled = !st.aiOk;
+        b.title = st.aiOk ? '' : 'Auf diesem Server nicht eingerichtet';
+      }
     });
-    q('[data-method-hint]').textContent =
-      st.method === 'ai'
-        ? 'Liest auch Handschrift und Kreide, erkennt Formeln, Überschriften, Listen und Tabellen. Dauert meist 20–60 Sekunden.'
-        : st.aiOk
-          ? 'Offline und ohne Upload, aber nur für gut lesbare Druckschrift geeignet – Handschrift und Formeln werden oft falsch erkannt.'
-          : 'Die KI-Erkennung ist gerade nicht verfügbar. Die Erkennung auf dem Gerät eignet sich nur für gut lesbare Druckschrift.';
+    let hint;
+    if (st.method === 'ai') hint = 'Liest auch schwer lesbare Handschrift, erkennt Formeln, Überschriften, Listen und Tabellen. Der Ausschnitt wird dafür an den Server geschickt. Dauert meist 20–60 Sekunden.';
+    else if (!localOcrSupported()) hint = 'Dieser Browser kann die neue Erkennung nicht ausführen (WebAssembly SIMD fehlt – bitte Browser/iOS aktualisieren). Es wird die einfache Texterkennung genutzt, die nur gut lesbare Druckschrift zuverlässig liest.';
+    else hint = `Kostenlos und ohne Upload – das Foto bleibt auf deinem Gerät. Liest Kreide- und Handschrift, Ziffern und einfache Formeln; unsichere Wörter werden markiert. ${st.ocrReady ? 'Die Erkennung ist bereits geladen und funktioniert auch offline.' : `Beim ersten Mal wird die Erkennung einmalig geladen (ca. ${LOCAL_OCR_MB} MB), danach geht es auch offline.`}`;
+    q('[data-method-hint]').textContent = hint;
+    if (st.method === 'device' && dlg.dataset.step === 'crop') startPreload();
+  }
+
+  // Erkennung vorab laden, während man die Ecken prüft (nur Download + Speichern, kein Start – schont den Speicher).
+  // Nicht bei „Datensparmodus“; dann lädt sie erst beim Erkennen.
+  function startPreload() {
+    if (st.pre || st.ocrReady || !localOcrSupported() || navigator.connection?.saveData) return;
+    const ctrl = new AbortController();
+    st.pre = ctrl;
+    const line = q('[data-ocr-load]');
+    const mb = (b) => (b / 1e6).toFixed(0);
+    preloadLocalOcr({
+      signal: ctrl.signal,
+      onProgress: (p) => {
+        if (st.pre !== ctrl || p.phase !== 'load' || !p.total || p.cached) return;
+        line.hidden = false;
+        line.textContent = `Erkennung wird geladen (einmalig): ${mb(p.loaded)} von ${mb(p.total)} MB`;
+      },
+    })
+      .then((ok) => {
+        if (st.pre !== ctrl) return;
+        st.ocrReady = ok;
+        line.hidden = !ok;
+        line.textContent = ok ? 'Erkennung geladen – sie funktioniert ab jetzt auch offline.' : '';
+        setMethod(st.method);
+      })
+      .catch(() => {
+        if (st.pre === ctrl) line.hidden = true; // Fehler zeigt erst das Erkennen (mit Ersatzweg)
+      })
+      .finally(() => {
+        if (st.pre === ctrl) st.pre = null;
+      });
+  }
+  function stopPreload() {
+    const ctrl = st.pre;
+    st.pre = null;
+    if (ctrl) ctrl.abort();
+    if (dlg) q('[data-ocr-load]').hidden = true;
   }
 
   // ---------------------------------------------------------------- 3. Erkennen
@@ -379,7 +430,7 @@ export function initBoard(o) {
     try {
       step(0, 'active');
       await frame();
-      const proc = await processBoard(st.photo, st.quad, { enhance: q('[data-enhance]').checked, dark: st.info?.dark, forAI: method === 'ai', forOCR: method === 'device' });
+      const proc = await processBoard(st.photo, st.quad, { enhance: q('[data-enhance]').checked, dark: st.info?.dark, forAI: method === 'ai', forOCR: method === 'device' && !localOcrSupported(), keepRaw: method === 'device' && localOcrSupported() });
       if (!alive()) return;
       st.proc = proc;
       step(0, 'done');
@@ -410,16 +461,24 @@ export function initBoard(o) {
         step(2, 'done');
       } else {
         step(1, 'active', '');
-        const r = await recognizeCanvas(proc.ocrCanvas, ({ status, progress }) => {
-          if (!alive()) return;
-          if (/recogni/i.test(status || '')) step(2, 'active', `${Math.round((progress || 0) * 100)} %`);
-          else step(1, 'active', progress ? `${Math.round(progress * 100)} %` : '');
+        const mb = (b) => (b / 1e6).toFixed(0);
+        const r = await readBoard(proc, {
+          signal: st.abort.signal,
+          onProgress: (p) => {
+            if (!alive()) return;
+            if (p.phase === 'read') step(2, 'active', p.progress ? `${Math.round(p.progress * 100)} %` : '');
+            else if (p.phase === 'init') step(1, 'active', 'wird gestartet …');
+            else if (p.total) step(1, 'active', p.cached ? 'aus dem Speicher' : `${mb(p.loaded)} von ${mb(p.total)} MB (einmalig)`);
+            else step(1, 'active', p.progress ? `${Math.round(p.progress * 100)} %` : '');
+          },
         });
         if (!alive()) return;
+        if (r.info.engine === 'paddle') st.ocrReady = true;
         step(3, 'active');
         result = {
           method,
-          markup: ocrLinesToMarkup(r.lines),
+          engine: r.info.engine,
+          markup: r.markup,
           lines: r.lines.map((l) => ({ text: l.text, box: [l.x0, l.y0, l.x1, l.y1] })),
           scale: 1,
           notes: '',
@@ -430,7 +489,7 @@ export function initBoard(o) {
         step(3, 'done');
       }
       if (!result.markup.trim()) {
-        throw Object.assign(new Error(method === 'ai' ? 'Auf dem Foto wurde kein Text gefunden.' : 'Es wurde kein Text erkannt. Versuch die KI-Erkennung oder ein schärferes Foto mit mehr Licht.'), { code: 'empty' });
+        throw Object.assign(new Error(method === 'ai' ? 'Auf dem Foto wurde kein Text gefunden.' : 'Es wurde kein Text erkannt. Versuch ein schärferes Foto mit mehr Licht oder zieh die Ecken enger um die Schrift.'), { code: 'empty' });
       }
       st.result = result;
       showReview();
@@ -461,7 +520,8 @@ export function initBoard(o) {
     if (r.notes) notes.push(`Hinweis der Erkennung: ${esc(r.notes)}`);
     if (r.recovered) notes.push(`${r.recovered} Zeile${r.recovered === 1 ? ' war' : 'n waren'} keinem Abschnitt zugeordnet und ${r.recovered === 1 ? 'wurde' : 'wurden'} an ihrer Stelle eingefügt.`);
     if (r.missing.length) notes.push(`Achtung: ${r.missing.length} erkannte Zeile(n) fehlen in der Gliederung: ${r.missing.map((t) => `„${esc(t)}“`).join(', ')}`);
-    if (r.method === 'device') notes.push('Erkannt auf dem Gerät: bitte besonders sorgfältig prüfen – Handschrift und Formeln werden dabei oft falsch gelesen.');
+    if (r.method === 'device' && r.engine === 'paddle') notes.push('Erkannt auf dem Gerät (kostenlos, ohne Upload). Bitte mit dem Foto vergleichen: unsichere Wörter sind markiert; Hoch- und Tiefstellungen, Brüche und Wurzeln kommen als einfache Zeichen an (z. B. x2 statt x²) – bei Bedarf unter „Text bearbeiten“ ergänzen.');
+    else if (r.method === 'device') notes.push('Erkannt mit der einfachen Texterkennung (die neue Erkennung lief in diesem Browser nicht): bitte besonders sorgfältig prüfen – Handschrift und Formeln werden dabei oft falsch gelesen.');
     if (r.fallback) notes.push('Diese Erkennung wurde von einem Ersatzmodell erledigt.');
     const n = q('[data-notes]');
     n.hidden = !notes.length;

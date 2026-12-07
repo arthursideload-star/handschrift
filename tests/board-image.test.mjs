@@ -207,3 +207,31 @@ test('KI-Bildgröße: lange Kante ≤ 2576 px und ≤ 4784 Token, Seitenverhält
   assert.equal(out.h, 150);
   assert.equal(boardColor(img.data, 400, 300).kind, 'green');
 });
+
+test('Kreide oder Stift? Helle grüne Tafel bleibt Kreidetafel, Whiteboard und Papier bleiben hell', () => {
+  // gut ausgeleuchtete grüne Tafel (Mitte heller als 115, wie R05/R10/X02 in tests/tafel-real): Kreide ist heller
+  const bright = image(900, 600, [128, 150, 132]);
+  writeText(bright, { x0: 30, y0: 20, x1: 870, y1: 580, lh: 30, width: 4, col: [235, 240, 232], seed: 11 });
+  let c = boardColor(bright.data, 900, 600);
+  assert.ok(c.L >= 115, `hell: L ${c.L.toFixed(0)}`);
+  assert.equal(c.dark, true, `Kreide heller als der Grund (Polarität ${c.polarity.toFixed(2)})`);
+  assert.equal(c.kind, 'green');
+  // Whiteboard mit dunklem Stift: hell
+  const wb = image(900, 600, [214, 218, 216]);
+  writeText(wb, { x0: 30, y0: 20, x1: 870, y1: 580, lh: 30, width: 4, col: [30, 40, 120], seed: 12 });
+  c = boardColor(wb.data, 900, 600);
+  assert.equal(c.dark, false);
+  assert.equal(c.kind, 'white');
+  // graues Whiteboard mit hellem Lichtfleck, aber dunkler Schrift: bleibt hell
+  light(wb, (x, y) => (Math.hypot(x - 0.5, y - 0.5) < 0.15 ? 1.15 : 0.7));
+  assert.equal(boardColor(wb.data, 900, 600).dark, false);
+  // Blatt bei wenig Licht (Mitte dunkler als 115), dunkle Schrift: hell behandeln
+  const dim = image(900, 600, [120, 116, 108]);
+  writeText(dim, { x0: 30, y0: 20, x1: 870, y1: 580, lh: 26, width: 3, col: [20, 20, 25], seed: 13 });
+  light(dim, () => 0.85);
+  c = boardColor(dim.data, 900, 600);
+  assert.ok(c.L < 115, `dunkel: L ${c.L.toFixed(0)}`);
+  assert.equal(c.dark, false, `dunkle Schrift auf grauem Grund (Polarität ${c.polarity.toFixed(2)})`);
+  // leere dunkle Tafel (keine Schrift): wie bisher nach der Helligkeit
+  assert.equal(boardColor(image(400, 300, [40, 80, 60]).data, 400, 300).dark, true);
+});

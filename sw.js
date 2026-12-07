@@ -1,7 +1,7 @@
 // Offline support: the app opens even without internet (e.g. bad school Wi-Fi).
 // Strategy: network first (always the newest version when online), cache only as
 // fallback when offline. Keep VERSION in sync with APP_VERSION in js/main.js.
-const VERSION = 'v20';
+const VERSION = 'v21';
 const CACHE = `handschrift-${VERSION}`;
 const SHELL = [
   './',
@@ -18,6 +18,7 @@ const SHELL = [
   './js/board-api.js',
   './js/board-doc.js',
   './js/board-image.js',
+  './js/board-ocr.js',
   './js/board-ui.js',
   './js/diagrams.js',
   './js/cloud.js',
@@ -31,6 +32,10 @@ const SHELL = [
   './js/layout.js',
   './js/notes-layout.js',
   './js/ocr.js',
+  './js/local-ocr.js',
+  './js/local-ocr-worker.js',
+  './js/ocr-dict.js',
+  './js/paddle-ocr.js',
   './js/pdfimport.js',
   './js/worksheet.js',
   './js/worksheet-ui.js',
@@ -73,6 +78,9 @@ self.addEventListener('fetch', (e) => {
   // but answering them here can strip the file name/type of downloads (e.g. .goodnotes) in some browsers
   if (req.method !== 'GET' || (url.protocol !== 'https:' && url.protocol !== 'http:') || url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return; // Server-Antworten (z. B. /api/tafel) nie zwischenspeichern
+  // Modelle der Erkennung auf dem Gerät (~46 MB) speichert der Erkennungs-Worker selbst geprüft im Cache
+  // „ocr-modelle-v1“ – hier nicht ein zweites Mal ablegen
+  if (url.pathname.startsWith('/models/')) return;
   e.respondWith(
     caches.open(CACHE).then(async (cache) => {
       try {

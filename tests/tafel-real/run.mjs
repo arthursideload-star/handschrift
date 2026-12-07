@@ -41,6 +41,7 @@ const OPT = {
   side: +arg('--side', 1600),
   input: arg('--input', ENGINE === 'tesseract' ? 'gray' : 'app'),
   quad: arg('--quad', 'manual'),
+  detOpts: arg('--detopts', '') ? JSON.parse(arg('--detopts')) : undefined, // z. B. '{"boxThresh":0.35}' (nur --engine paddle)
 };
 const ONLY = arg('--only', '') ? arg('--only').split(',') : null;
 const TAG = arg('--tag', null);
@@ -68,7 +69,7 @@ import { PPOCR_V6_DICT } from '/js/ocr-dict.js';
 const thumb = (src, max, q = 0.85) => { const k = Math.min(1, max / Math.max(src.width, src.height)); const c = document.createElement('canvas'); c.width = Math.round(src.width * k); c.height = Math.round(src.height * k); c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', q); };
 let eng = null, engKey = '';
 async function paddle(canvas, o) {
-  const key = o.det + '|' + o.rec;
+  const key = o.det + '|' + o.rec + '|' + JSON.stringify(o.detOpts || {});
   if (engKey !== key) {
     const ort = await import('/models/ort.wasm.bundle.min.mjs');
     ort.env.wasm.numThreads = 1;
@@ -81,7 +82,7 @@ async function paddle(canvas, o) {
     const det = await ort.InferenceSession.create(await buf('/models/' + detName + '.onnx'), so);
     const rec = await ort.InferenceSession.create(await buf('/models/' + recName + '.onnx'), so);
     const dict = o.rec === 'latin5' ? (await (await fetch('/models/' + recName + '.dict.txt')).text()).split('\\n').filter((l, i, a) => i < a.length - 1 || l) : [...PPOCR_V6_DICT];
-    eng = createEngine({ ort, det, rec, dict });
+    eng = createEngine({ ort, det, rec, dict, detOpts: o.detOpts || {} });
     engKey = key;
   }
   const img = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, canvas.width, canvas.height);
@@ -96,7 +97,10 @@ window.run = async (b64, type, o) => {
   const t1 = performance.now();
   const W = photo.width, H = photo.height;
   const quad = o.quad === 'auto' ? det.quad : o.quad === 'full' || !o.manual ? null : o.manual.map(([x, y]) => [x * (W - 1), y * (H - 1)]);
-  const proc = await processBoard(photo, quad, { enhance: o.input !== 'raw', dark: det.dark, forAI: false, forOCR: true });
+  // --engine app: genau wie die App (board-ui.js, Weg „Auf dem Gerät“): aufbereitet + nur entzerrt (keepRaw)
+  const proc = o.engine === 'app'
+    ? await processBoard(photo, quad, { enhance: true, dark: det.dark, forAI: false, forOCR: false, keepRaw: true })
+    : await processBoard(photo, quad, { enhance: o.input !== 'raw', dark: det.dark, forAI: false, forOCR: true });
   const t2 = performance.now();
   let lines, markup, extra = {};
   if (o.engine === 'tesseract') {
@@ -114,7 +118,7 @@ window.run = async (b64, type, o) => {
     const r = await readBoard(proc, {});
     lines = r.lines;
     markup = r.markup;
-    extra = r.info || {};
+    extra = { engine: r.info.engine, fallback: r.info.fallback || undefined, det: r.info.ms && Math.round(r.info.ms.det), rec: r.info.ms && Math.round(r.info.ms.rec) };
   }
   const t3 = performance.now();
   const nq = (q) => q && q.map(([x, y]) => [+(x / (W - 1)).toFixed(4), +(y / (H - 1)).toFixed(4)]);

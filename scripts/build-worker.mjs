@@ -1,7 +1,8 @@
 // Builds the Cloudflare Worker that serves deinehandschrift.com: all site files are
-// inlined into one module (dist/worker.js). Deploy: node scripts/build-worker.mjs && npx wrangler deploy
+// inlined into one module (dist/worker.js); models for on-device OCR go to dist/static (Cloudflare static assets).
+// Deploy: node scripts/fetch-models.mjs && node scripts/build-worker.mjs && npx wrangler deploy
 // (The site lives ONLY on deinehandschrift.com – GitHub Pages is not used any more.)
-import { readdirSync, readFileSync, statSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, writeFileSync, mkdirSync, existsSync, rmSync, copyFileSync } from 'node:fs';
 import { join, extname } from 'node:path';
 const DOWNLOAD = readFileSync(new URL('./download-handler.mjs', import.meta.url), 'utf8').replace('export async function', 'async function');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
@@ -52,3 +53,24 @@ const out = join(ROOT, 'dist');
 if (!existsSync(out)) mkdirSync(out);
 writeFileSync(join(out, 'worker.js'), src);
 console.log(Object.keys(files).length, 'files', (src.length / 1024).toFixed(0), 'KB');
+
+// Erkennung auf dem Gerät: Laufzeit und Modelle (~46 MB, je Datei < 25 MiB) passen nicht in den Worker. Sie gehen als
+// statische Dateien zu Cloudflare (wrangler.jsonc → assets, kostenlos, ohne den Worker aufzurufen) unter /models/.
+// Quelle: models/ (node scripts/fetch-models.mjs). Fehlt der Ordner, lädt die App sie aus den öffentlichen Quellen.
+const STATIC = join(out, 'static');
+rmSync(STATIC, { recursive: true, force: true });
+mkdirSync(join(STATIC, 'models'), { recursive: true });
+const MODELS = join(ROOT, 'models');
+let modelBytes = 0;
+if (existsSync(MODELS)) {
+  for (const n of readdirSync(MODELS)) {
+    if (!/\.(onnx|wasm|mjs|txt)$/.test(n)) continue;
+    const size = statSync(join(MODELS, n)).size;
+    if (size > 25 * 1024 * 1024) throw new Error(`${n} ist größer als 25 MiB (Grenze für statische Dateien bei Cloudflare)`);
+    copyFileSync(join(MODELS, n), join(STATIC, 'models', n));
+    modelBytes += size;
+  }
+}
+writeFileSync(join(STATIC, '_headers'), '/models/*\n  Cache-Control: public, max-age=604800\n  X-Content-Type-Options: nosniff\n');
+if (modelBytes) console.log('Modelle für /models/:', (modelBytes / 1e6).toFixed(1), 'MB');
+else console.warn('Hinweis: models/ fehlt (node scripts/fetch-models.mjs) – die App lädt die Erkennung dann von jsDelivr/Hugging Face.');

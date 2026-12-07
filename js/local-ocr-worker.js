@@ -79,29 +79,51 @@ async function getFile(spec, onBytes) {
   throw Object.assign(new Error(`Die Texterkennung konnte nicht geladen werden (${lastErr ? lastErr.message : 'keine Adresse'}). Prüf deine Internetverbindung.`), { code: 'load' });
 }
 
-async function loadEngine(cfg) {
-  const files = [cfg.wasm, cfg.det, cfg.rec];
-  const total = files.reduce((a, f) => a + f.bytes, 0);
-  const done = new Map();
-  let fromCache = true;
-  const progress = (f) => (bytes, cached) => {
-    done.set(f, bytes);
-    if (!cached) fromCache = false;
-    const got = [...done.values()].reduce((a, b) => a + b, 0);
-    post({ type: 'progress', phase: 'load', loaded: got, total, cached: fromCache });
-  };
-  let ort = null;
-  for (const url of cfg.ortUrls) {
-    try {
-      ort = await import(url);
-      if (ort && ort.InferenceSession) break;
-      ort = null;
-    } catch (_) {
-      ort = null; // nächste Adresse versuchen
-    }
+/** Code der Laufzeit (geprüft wie die Modelle) als Modul starten. */
+async function importOrt(code) {
+  const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+  try {
+    const ort = await import(url);
+    if (!ort || !ort.InferenceSession) throw new Error('Laufzeit unvollständig');
+    return ort;
+  } catch (err) {
+    throw Object.assign(new Error(`Die Texterkennung konnte nicht gestartet werden (${err.message}).`), { code: 'load' });
+  } finally {
+    URL.revokeObjectURL(url);
   }
-  if (!ort) throw Object.assign(new Error('Die Texterkennung konnte nicht geladen werden. Prüf deine Internetverbindung.'), { code: 'load' });
-  const [wasm, det, rec] = await Promise.all(files.map((f) => getFile(f, progress(f))));
+}
+
+// Jede Datei nur einmal gleichzeitig laden (Vorladen und Erkennen können sich überschneiden); Fortschritt über alle
+const inflight = new Map(); // sha256 → Promise<ArrayBuffer>
+const got = new Map(); // sha256 → bisher geladene Bytes
+let fromNet = false;
+function fileOnce(spec, files) {
+  let p = inflight.get(spec.sha256);
+  if (!p) {
+    p = getFile(spec, (bytes, cached) => {
+      got.set(spec.sha256, bytes);
+      if (!cached) fromNet = true;
+      const total = files.reduce((a, f) => a + f.bytes, 0);
+      const loaded = files.reduce((a, f) => a + (got.get(f.sha256) || 0), 0);
+      post({ type: 'progress', phase: 'load', loaded, total, cached: !fromNet });
+    });
+    inflight.set(spec.sha256, p);
+    // danach nicht festhalten (Speicher): ein späterer Aufruf liest wieder aus dem Cache
+    p.then(() => inflight.delete(spec.sha256), () => inflight.delete(spec.sha256));
+  }
+  return p;
+}
+
+/** Nur laden und speichern (kein Start, kaum Arbeitsspeicher): Vorladen, während man noch die Ecken zurechtschiebt. */
+async function fetchAll(cfg) {
+  const files = [cfg.ort, cfg.wasm, cfg.det, cfg.rec];
+  await Promise.all(files.map((f) => fileOnce(f, files)));
+}
+
+async function loadEngine(cfg) {
+  const files = [cfg.ort, cfg.wasm, cfg.det, cfg.rec];
+  const [code, wasm, det, rec] = await Promise.all(files.map((f) => fileOnce(f, files)));
+  const ort = await importOrt(code);
   // wasmBinary statt wasmPaths: das Bundle bringt seinen Lader mit, so wird nichts weiter nachgeladen
   ort.env.wasm.wasmBinary = wasm;
   ort.env.wasm.numThreads = cfg.threads || 1;
@@ -117,6 +139,10 @@ async function loadEngine(cfg) {
 self.onmessage = async (e) => {
   const { id, type, cfg, image, opts } = e.data || {};
   try {
+    if (type === 'fetch') {
+      await fetchAll(cfg);
+      return post({ id, ok: true });
+    }
     const key = JSON.stringify(cfg);
     if (!enginePromise || key !== cfgKey) {
       cfgKey = key;

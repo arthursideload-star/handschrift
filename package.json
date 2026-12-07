@@ -6,9 +6,11 @@
   "scripts": {
     "dev": "node scripts/dev-server.mjs",
     "build": "node scripts/build-worker.mjs",
-    "test": "node --test tests/unit.test.mjs tests/worksheet.test.mjs tests/worksheet-felder.test.mjs tests/ws-transform.test.mjs tests/board-doc.test.mjs tests/notes-layout.test.mjs tests/board-image.test.mjs tests/tafel-handler.test.mjs",
+    "test": "node --test tests/unit.test.mjs tests/worksheet.test.mjs tests/worksheet-felder.test.mjs tests/ws-transform.test.mjs tests/board-doc.test.mjs tests/notes-layout.test.mjs tests/board-image.test.mjs tests/tafel-handler.test.mjs tests/paddle-ocr.test.mjs tests/tafel-real/score.test.mjs",
     "test:board": "node tests/board.e2e.mjs",
-    "pruefstand:tafel": "node tests/tafel-pruefstand/run.mjs"
+    "pruefstand:tafel": "node tests/tafel-pruefstand/run.mjs",
+    "models": "node scripts/fetch-models.mjs",
+    "messung:tafelfotos": "node tests/tafel-real/run.mjs --engine app"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0"
