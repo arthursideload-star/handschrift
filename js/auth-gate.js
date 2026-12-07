@@ -235,12 +235,82 @@ function hideBanner() {
 }
 
 // ------------------------------------------------------------------ UI
+// Beispielbilder (img/beispiele, erzeugt mit scripts/beispiele.mjs) – Startseite und linke Kartenseite.
+const EXAMPLES = [
+  { src: 'img/beispiele/text.svg', title: 'Hausaufgabe abschreiben', text: 'Text eintippen oder aus ChatGPT einfügen – auf liniertem, kariertem oder gepunktetem Papier.' },
+  { src: 'img/beispiele/mindmap.svg', title: 'Mindmap', text: 'Stichpunkte untereinander, eingerückt = Unterpunkt. Äste auf Wunsch bunt.' },
+  { src: 'img/beispiele/zeitstrahl.svg', title: 'Zeitstrahl', text: 'Eine Zeile pro Ereignis, z. B. „1789: Sturm auf die Bastille“.' },
+  { src: 'img/beispiele/tabelle.svg', title: 'Tabelle', text: 'Markdown-Tabellen aus ChatGPT gehen direkt – Kopfzeile wird unterstrichen.' },
+];
+const PEN_ICON = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 23c4-1 6-7 9-11s6-6 8-4-2 6-5 8-6 4-3 5 6-3 9-3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+// Startseite nur für neue Besucher: wer schon einmal angemeldet war oder über einen Link aus einer Mail
+// kommt, sieht direkt die Anmeldung (wie bisher).
+function wantsLanding() {
+  if (st.recovery || st.fromLink || st.linkError || /access_token|error_code/.test(location.hash + location.search)) return false;
+  try {
+    return !lastUser() && !localStorage.getItem(cloud.AUTH_STORAGE_KEY);
+  } catch (_) {
+    return false;
+  }
+}
+
+function landingHtml() {
+  return `
+    <div class="lp" data-lp>
+      <nav class="lp-nav" aria-label="Startseite">
+        <span class="gate-brand">${PEN_ICON}Handschrift</span>
+        <span class="lp-sp"></span>
+        <button type="button" class="link lp-navlink" data-act="lp-login">Anmelden</button>
+        <button type="button" class="btn primary lp-navcta" data-act="lp-signup">Kostenlos starten</button>
+      </nav>
+
+      <header class="lp-hero">
+        <div class="lp-hero-text">
+          <p class="lp-badge"><span class="lp-dot" aria-hidden="true"></span>Kostenlos · im Browser · für iPad &amp; GoodNotes</p>
+          <h1>Dein Text.<br><em>In deiner Handschrift.</em></h1>
+          <p class="lp-lead">Tipp deinen Text ein oder füg ihn aus ChatGPT ein – die App schreibt ihn mit deinen eigenen Buchstaben. Als Bild, PDF oder radierbar in GoodNotes.</p>
+          <div class="lp-cta">
+            <button type="button" class="btn primary lp-big" data-act="lp-signup">Kostenlos loslegen</button>
+            <button type="button" class="btn lp-big lp-ghost" data-act="lp-login">Ich habe schon ein Konto</button>
+          </div>
+          <ul class="lp-trust"><li>Kein Abo</li><li>Schrift auf jedem iPad</li><li>Geht auch offline</li></ul>
+        </div>
+        <div class="lp-hero-visual" aria-hidden="true">
+          <div class="lp-typed"><span class="lp-typed-label">Getippt</span><p>Der Herbst ist meine liebste Jahreszeit.<span class="lp-caret"></span></p></div>
+          <svg class="lp-arrow" viewBox="0 0 60 60"><path d="M8 10c18 4 30 16 34 34m0 0-9-4m9 4 3-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <figure class="lp-sheet"><img src="${EXAMPLES[0].src}" alt="" width="888" height="396"><figcaption>Handgeschrieben</figcaption></figure>
+        </div>
+      </header>
+
+      <section class="lp-section" aria-labelledby="lp-gal-title">
+        <h2 id="lp-gal-title">Was du damit machen kannst</h2>
+        <p class="lp-sub">Alles mit deinen eigenen Buchstaben – Linien, Pfeile und Kästen sehen aus wie von Hand gezeichnet.</p>
+        <div class="lp-gallery">
+          ${EXAMPLES.map((x, i) => `<figure class="lp-tile" style="--i:${i}"><div class="lp-img"><img src="${x.src}" alt="Beispiel: ${esc(x.title)} in Handschrift" loading="lazy"></div><figcaption><b>${esc(x.title)}</b><span>${esc(x.text)}</span></figcaption></figure>`).join('')}
+          <figure class="lp-tile lp-tile-ws" style="--i:4"><div class="lp-img lp-ws" aria-hidden="true"><span>1.</span><i></i><span>2.</span><i></i><span>3.</span><i></i></div><figcaption><b>Arbeitsblatt ausfüllen</b><span>PDF oder Foto laden, Lösung einfügen – jede Antwort landet in ihrem Feld.</span></figcaption></figure>
+        </div>
+      </section>
+
+      <section class="lp-section lp-steps-wrap" aria-labelledby="lp-steps-title">
+        <h2 id="lp-steps-title">So geht's</h2>
+        <ol class="lp-steps">
+          <li><b>Buchstaben zeichnen</b><span>Einmal jedes Zeichen mit Apple Pencil oder Maus schreiben – dauert ein paar Minuten.</span></li>
+          <li><b>Text einfügen</b><span>Eintippen oder aus ChatGPT kopieren. Papier, Stift und Unordentlichkeit einstellen.</span></li>
+          <li><b>Exportieren</b><span>Als Bild, PDF oder radierbare GoodNotes-Datei – auf dem iPad direkt „In GoodNotes öffnen“.</span></li>
+        </ol>
+      </section>
+    </div>`;
+}
+
 function mount() {
   root = document.createElement('div');
   root.id = 'auth-gate';
   root.className = 'gate';
-  root.innerHTML = `
-    <div class="gate-card" role="dialog" aria-modal="true" aria-labelledby="gate-title">
+  const landing = wantsLanding();
+  root.classList.toggle('lp-on', landing);
+  root.innerHTML = `${landing ? landingHtml() : ''}
+    <div class="gate-card" id="konto" ${landing ? 'role="region" aria-label="Anmelden oder Konto erstellen"' : 'role="dialog" aria-modal="true" aria-labelledby="gate-title"'}>
       <section class="gate-intro" aria-hidden="false">
         <div class="gate-brand">
           <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 23c4-1 6-7 9-11s6-6 8-4-2 6-5 8-6 4-3 5 6-3 9-3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -268,11 +338,40 @@ function mount() {
           <li>Text eintippen oder aus ChatGPT einfügen</li>
           <li>Als Bild, PDF oder radierbar in GoodNotes</li>
         </ol>
+        <div class="gate-show" aria-hidden="true">${EXAMPLES.map((x, i) => `<img src="${x.src}" alt="" class="${i ? '' : 'on'}" loading="lazy">`).join('')}</div>
         <p class="gate-why">Mit deinem Konto ist deine Schrift auf jedem iPad da – du zeichnest sie nur einmal.</p>
       </section>
       <section class="gate-main" aria-live="polite"></section>
-    </div>`;
+    </div>
+    ${landing ? `<footer class="lp-foot" data-lp><span>© Handschrift</span><span>Deine Texte bleiben auf deinem Gerät – gespeichert werden nur deine Buchstaben, Einstellungen und eine einfache Statistik (zuletzt online, Anzahl Exporte).</span></footer>` : ''}`;
   document.body.append(root);
+  startShow();
+}
+
+// Beispiele auf der linken Kartenseite wechseln langsam durch (nicht bei „Bewegung reduzieren“).
+function startShow() {
+  const imgs = [...root.querySelectorAll('.gate-show img')];
+  if (imgs.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  let i = 0;
+  setInterval(() => {
+    if (root.hidden || document.hidden) return;
+    imgs[i].classList.remove('on');
+    i = (i + 1) % imgs.length;
+    imgs[i].classList.add('on');
+  }, 3800);
+}
+
+// Knöpfe der Startseite: zur Karte scrollen, passenden Reiter öffnen.
+function goToCard(tab) {
+  if (st.view === 'auth' && st.tab !== tab) switchTab(tab);
+  else st.tab = tab;
+  const card = root.querySelector('#konto');
+  const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  card.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'center' });
+  card.classList.remove('lp-ping');
+  void card.offsetWidth;
+  card.classList.add('lp-ping');
+  setTimeout(() => root.querySelector('#gate-email')?.focus({ preventScroll: true }), smooth ? 450 : 0);
 }
 
 const EYE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path class="eye-off" d="M4 4l16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
@@ -520,6 +619,8 @@ function switchTab(tab, focusTab = false) {
 
 const actions = {
   tab: (b) => switchTab(b.dataset.tab),
+  'lp-signup': () => goToCard('signup'),
+  'lp-login': () => goToCard('login'),
 
   'toggle-pw': (b) => {
     const show = b.getAttribute('aria-pressed') !== 'true';

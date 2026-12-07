@@ -63,7 +63,35 @@ export function initCloud(onEvent) {
   window.addEventListener('online', () => (sb ? user && schedulePush(0) : connect()));
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && user) refreshFromCloud();
+    if (document.visibilityState === 'visible') ping();
   });
+  // Statistik für die Zentrale (supabase/dashboard.sql): „gerade online“ und Anzahl der Exporte.
+  setInterval(ping, PING_MS);
+  document.addEventListener('handschrift:exported', (e) => logExport(e.detail?.kind));
+}
+
+// ------------------------------------------------------------------ Statistik (Zentrale)
+// Nur „Konto X war um Uhrzeit Y da“ bzw. „hat ein PDF exportiert“ – kein Text, keine Dateien.
+// Fehlt die Funktion auf dem Server noch (404 / PGRST202), wird es still übersprungen.
+const PING_MS = 60_000;
+let statsOff = false;
+let lastPing = 0;
+async function statsRpc(name, args) {
+  if (statsOff || !sb || !user) return;
+  try {
+    const { error } = await sb.rpc(name, args);
+    if (error && (error.code === 'PGRST202' || error.code === '42883' || /not find|does not exist/i.test(error.message || ''))) statsOff = true;
+  } catch (_) {
+    /* offline – nächster Versuch beim nächsten Mal */
+  }
+}
+function ping() {
+  if (document.visibilityState !== 'visible' || Date.now() - lastPing < PING_MS / 2) return;
+  lastPing = Date.now();
+  statsRpc('ping');
+}
+function logExport(kind) {
+  if (kind) statsRpc('log_export', { kind });
 }
 
 export const getUser = () => user;
@@ -115,6 +143,10 @@ async function onAuth(event, session) {
   user = next;
   renderAccount();
   listener('auth', { event, user });
+  if (changedUser) {
+    lastPing = 0;
+    ping();
+  }
   // While a new password is being set the gate stays up; sync afterwards.
   if (changedUser && event !== 'PASSWORD_RECOVERY' && !syncHeld) await syncNow();
 }

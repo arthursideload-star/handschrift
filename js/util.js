@@ -47,6 +47,17 @@ export function debounce(fn, ms) {
 // Offer files to the user: on iPad use the share sheet (→ "In GoodNotes öffnen"),
 // otherwise trigger normal downloads.
 export async function deliverFiles(files) {
+  const result = await offerFiles(files);
+  // Für die Statistik (js/cloud.js → public.log_export): nur die Art, kein Inhalt, kein Dateiname.
+  if (result !== 'aborted') {
+    const ext = (files[0]?.name.match(/\.([a-z]+)$/i) || [])[1]?.toLowerCase();
+    const kind = ext === 'png' ? 'png' : ext === 'pdf' ? 'pdf' : ext === 'goodnotes' ? 'goodnotes' : null;
+    if (kind) document.dispatchEvent(new CustomEvent('handschrift:exported', { detail: { kind, files: files.length } }));
+  }
+  return result;
+}
+
+async function offerFiles(files) {
   if (navigator.canShare && navigator.share) {
     try {
       if (navigator.canShare({ files })) {
