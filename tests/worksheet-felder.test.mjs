@@ -289,3 +289,9 @@ test('splitCloze: Rechenzeile „A + B + C = D“ → ein Summand je Lücke; ged
   const txt = '- sie vergisst\n- er fasst an\n- er wusste\n- er lässt ein';
   assert.deepEqual(splitCloze(txt, txt, bl2, '').items, ['er fasst an', 'er wusste', 'er lässt ein']);
 });
+
+test('parseAnswers: Aufzählungspunkt vor „V1 – …“ wird entfernt, die Antwort gehört zu Versuch 1', () => {
+  const raw = 'Hier die Beobachtungen:\n\n• V1 – Beobachtung: Der Nagel wird angezogen.\n• V5 – Beobachtung: Zucker löst sich.\n• V7 – 1. Beobachtung: gelblich.';
+  const r = parseAnswers(raw, { known: new Set(['1', '2', '5', '6', '7']) });
+  assert.deepEqual(r.filter((a) => a.id !== '0').map((a) => a.id), ['1', '5', '7']);
+});
