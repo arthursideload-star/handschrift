@@ -155,7 +155,6 @@ self.onmessage = async (e) => {
       const img = { data: new Uint8ClampedArray(image.buffer), width: image.width, height: image.height };
       const r = await engine.read(img, {
         maxSide: opts.maxSide,
-        tile: opts.tile,
         onProgress: (p) => post({ type: 'progress', phase: 'read', progress: p }),
       });
       return post({ id, ok: true, result: { lines: r.lines, ms: r.ms, boxes: r.boxes.length } });

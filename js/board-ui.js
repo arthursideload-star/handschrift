@@ -478,6 +478,7 @@ export function initBoard(o) {
         result = {
           method,
           engine: r.info.engine,
+          reduced: !!r.info.reduced,
           markup: r.markup,
           lines: r.lines.map((l) => ({ text: l.text, box: [l.x0, l.y0, l.x1, l.y1] })),
           scale: 1,
@@ -522,6 +523,7 @@ export function initBoard(o) {
     if (r.missing.length) notes.push(`Achtung: ${r.missing.length} erkannte Zeile(n) fehlen in der Gliederung: ${r.missing.map((t) => `„${esc(t)}“`).join(', ')}`);
     if (r.method === 'device' && r.engine === 'paddle') notes.push('Erkannt auf dem Gerät (kostenlos, ohne Upload). Bitte mit dem Foto vergleichen: unsichere Wörter sind markiert; Hoch- und Tiefstellungen, Brüche und Wurzeln kommen als einfache Zeichen an (z. B. x2 statt x²) – bei Bedarf unter „Text bearbeiten“ ergänzen.');
     else if (r.method === 'device') notes.push('Erkannt mit der einfachen Texterkennung (die neue Erkennung lief in diesem Browser nicht): bitte besonders sorgfältig prüfen – Handschrift und Formeln werden dabei oft falsch gelesen.');
+    if (r.reduced) notes.push('Der erste Versuch lief nicht durch (vermutlich zu wenig freier Arbeitsspeicher). Das Foto wurde deshalb in geringerer Auflösung gelesen – kleine Schrift kann fehlen. Andere Apps oder Tabs schließen und noch einmal erkennen lassen hilft.');
     if (r.fallback) notes.push('Diese Erkennung wurde von einem Ersatzmodell erledigt.');
     const n = q('[data-notes]');
     n.hidden = !notes.length;
