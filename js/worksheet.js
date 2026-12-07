@@ -653,7 +653,9 @@ export function pageFields(page) {
     .filter((s) => !(s.kind === 'line' && s.src !== 'text' && s.y > page.hPt * 0.9 && lines.some((l) => l.y0 > s.y && l.y0 < s.y + 30 && hasLetters(l.text))));
   const cells = (page.scan ? page.scan.cells : []).map((c) => {
     const w = c.x1 - c.x0, h = c.y1 - c.y0;
-    const inner = lines.filter((l) => l.x0 < c.x1 - 2 && l.x1 > c.x0 + 2 && (l.y0 + l.y1) / 2 > c.y0 + 1 && (l.y0 + l.y1) / 2 < c.y1 - 1);
+    // Fotos: Texterkennung liest in leeren/getönten Zellen Krümel („T“, „ETN“) – ohne Ziffer und mit ≤3 Zeichen kein Inhalt
+    const junk = (l) => page.ocr && !/\d/.test(l.text) && l.text.replace(/[^\p{L}\p{N}]/gu, '').length <= 3;
+    const inner = lines.filter((l) => l.x0 < c.x1 - 2 && l.x1 > c.x0 + 2 && (l.y0 + l.y1) / 2 > c.y0 + 1 && (l.y0 + l.y1) / 2 < c.y1 - 1 && !junk(l));
     // leer: kein dunkler Inhalt (Text, Bild) und höchstens ein Viertel helle Reste (Kantenglättung feiner Linien)
     const ins = Math.min(2.5, w * 0.2, h * 0.2);
     const area = Math.max(1, (w - 2 * ins) * (h - 2 * ins));

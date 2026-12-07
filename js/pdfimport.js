@@ -63,7 +63,7 @@ function scanOf(canvas, wPt, photo = false) {
   let norm = photo ? normalizeBackground(g, W, H) : g;
   // Fotos rauschen: leicht glätten (hellgraue Flächen bleiben sonst ein Pünktchenmuster), „belegt“ erst ab etwas deutlicherem Grau
   if (photo) norm = boxBlur3(norm, W, H);
-  return scanPage(norm, W, H, wPt / W, photo ? { occThreshold: 238, lineContrast: 20, threshold: 238 } : { thinLight: 243 });
+  return scanPage(norm, W, H, wPt / W, photo ? { occThreshold: 238, lineContrast: 12, threshold: 238 } : { thinLight: 243 });
 }
 
 function boxBlur3(g, W, H) {
