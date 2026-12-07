@@ -245,3 +245,18 @@ test('Schrift auf Linien: Großbuchstaben passen zwischen die Linien', () => {
   assert.ok(lay.cap <= 0.56 * (20 / PT_MM) + 1e-9, `cap ${lay.cap}`);
   assert.ok(lay.rows.every((r, i) => Math.abs(r.y * PT_MM - [140, 160][i]) < 2), JSON.stringify(lay.rows));
 });
+
+test('Nummerierung beginnt unter jeder Überschrift neu: Abschnitte 1, 1.1 … 1.3, 2, 2.1 …', () => {
+  const items = [
+    item('1. Find out if the statements are true.', 60, 100), item('1. Wales is big.', 60, 140), item('2. Jamaica is small.', 60, 180), item('3. Food is hot.', 60, 220),
+    item('2. Finish the sentences.', 60, 300), item('1. Patricia thinks a trip is better than', 60, 340), item('2. More than money they like', 60, 400),
+  ];
+  const ids = detectAnchors([{ wPt: 595, lines: groupLines(items) }]).map((a) => a.id);
+  assert.deepEqual(ids, ['1', '1.1', '1.2', '1.3', '2', '2.1', '2.2']);
+});
+
+test('Antwort mit Überschriften „**2. …**“ und Unterlisten 1. 2. → 2.1, 2.2', () => {
+  const known = new Set(['1', '1.1', '1.2', '2', '2.1', '2.2']);
+  const a = parseAnswers('**1. True or false?**\n1. True – A\n2. False – B\n\n**2. Finish**\n1. … x\n2. … y', { known });
+  assert.deepEqual(a.map((b) => b.id), ['1.1', '1.2', '2.1', '2.2']);
+});
