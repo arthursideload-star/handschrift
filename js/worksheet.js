@@ -56,7 +56,9 @@ export function groupLines(items) {
       const gap = parts[k].x0 - prev[prev.length - 1].x1;
       // zwei Aufgabenspalten nebeneinander: „2. Warum …?   5. Was ist …?“ (Lücke schon ab ca. 2 Zeilenhöhen)
       const twoCols = gap > 2 * h && /^\d{1,2}\s*[.)]/.test(parts[k].str.trim()) && /^\d{1,2}\s*[.)]/.test(groups[0][0].str.trim());
-      if (gap > Math.max(5.5 * h, 60) || twoCols) groups.push([parts[k]]);
+      // zwei Spalten mit Lücken nebeneinander: „7 : 4 = ______   16 : 7 = ______“
+      const afterBlank = gap > 1.5 * h && /[_…]{3,}\s*$/.test(prev[prev.length - 1].str);
+      if (gap > Math.max(5.5 * h, 60) || twoCols || afterBlank) groups.push([parts[k]]);
       else prev.push(parts[k]);
     }
     for (const g of groups) lines.push(...splitSubParts(makeLine(g)));
@@ -512,7 +514,7 @@ function classifySegment(seg, lines, contentW) {
 
 function textBefore(l, x) {
   // (+3 pt: geschätzte Zeichenpositionen sind etwas ungenau)
-  return charsOf(l).filter((c) => c.x < x + 3).map((c) => c.ch).join('').replace(/[_.…]{2,}.*$/, '').trimEnd();
+  return charsOf(l).filter((c) => c.x < x + 3).map((c) => c.ch).join('').replace(/[_.…]{2,}.*$/, '').replace(/[_…]+$/, '').trimEnd();
 }
 function textAfter(l, x) {
   return charsOf(l).filter((c) => c.x > x).map((c) => c.ch).join('').replace(/^[_.…\s]+/, '').trimStart();
@@ -580,7 +582,7 @@ export function pageFields(page) {
     const dark = page.scan.dark ? occCount(page.scan.dark, c.x0 + ins, c.y0 + ins, c.x1 - ins, c.y1 - ins) : occ;
     const empty = !inner.length && dark <= Math.max(2, 0.004 * w * h) && occ <= 0.25 * area;
     const check = w >= 7 && w <= 22 && h >= 7 && h <= 22 && Math.abs(w - h) < 0.35 * Math.max(w, h);
-    return { ...c, w, h, empty, check, text: inner.map((l) => l.text).join(' ') };
+    return { ...c, w, h, empty, check, text: inner.map((l) => l.text).join(' '), noInk: !inner.length && dark <= Math.max(2, 0.004 * w * h) };
   }).filter((c) => c.check || (c.w >= 14 && c.h >= 9));
   // Kästchen als Schriftzeichen (☐) im Text
   for (const l of lines) {
@@ -600,6 +602,8 @@ export function pageFields(page) {
     const adj = cells.some((d) => d !== c && !d.glyph && touches(c, d));
     if (adj) c.check = false; // Rechenkästchen, Tabelle
     c.table = adj && c.w >= 8 && c.h >= 8;
+    // farbig hinterlegte Ergebniszelle einer Tabelle (hellgrün, hellgelb): keine Tinte, kein Text → leer
+    if (c.table && !c.empty && c.noInk && !c.check && c.w >= 14 && c.h >= 14) (c.empty = true), (c.tinted = true);
   }
   const right = Math.min((page.wPt || 595) - 14, Math.max(...lines.map((l) => l.x1), ...segs.map((s) => s.x1), (page.wPt || 595) * 0.7));
   return (page._fields = { segs, cells, right });
@@ -683,7 +687,7 @@ export function computeRegions(page, anchors) {
       continue;
     }
     // c) leere Tabellenzellen (Zeile der Aufgabe oder darunter)
-    const tcells = F.cells.filter((c) => c.table && !c.check && c.y0 > qBottom - 4 - (c.y1 - c.y0) && c.y1 < zone.y1 + 4 && c.y0 >= zone.y0 - 4);
+    const tcells = F.cells.filter((c) => c.table && !c.check && c.y0 > qBottom - 4 - (c.y1 - c.y0) && c.y1 < zone.y1 + 4 && (c.y0 >= zone.y0 - 4 || (c.y0 < start.y0 && c.y1 > start.y1 - 2)));
     // Kästchenraster (Rechenkästchen): wie im Heft auf jeder zweiten Kästchenlinie schreiben
     const gridR = sc ? null : gridOf(tcells);
     if (gridR) {
@@ -1294,10 +1298,15 @@ export function splitCloze(raw, text, blanks, question = '') {
     const tries = [body.flatMap((r) => r), body.flatMap((r) => r.slice(1)), tbl.rows.flatMap((r) => r)];
     for (let c = 0; c < ncol; c++) tries.push(body.map((r) => r[c] || ''));
     for (let c = ncol - 1; c > 0; c--) tries.push(body.flatMap((r) => r.slice(c)));
+    // mehrere Spalten passen zur Lückenzahl (Lücke | fehlender Buchstabe | ganzes Wort): die Spalte nehmen, deren Einträge in die Lücken passen
+    let bestCells = null, bestScore = -1;
     for (const t of tries) {
       const cells = t.filter((x) => x && x.trim());
-      if (cells.length === n) return done(cells.map(stripEnd));
+      if (cells.length !== n) continue;
+      const score = cells.reduce((a, c, i) => a + (stripEnd(c).length * 5.5 <= (blanks[i].x1 - blanks[i].x0) * 1.6 + 6 ? 1 : 0), 0) / n;
+      if (score > bestScore + 1e-9) (bestScore = score), (bestCells = cells);
     }
+    if (bestCells) return done(bestCells.map(stripEnd));
   }
   const lines = text.split('\n').filter((l) => !CHAT_LINE(l) || /\S\s*:\s*\S/.test(l)).map((l) => l.replace(/^\s*(?:[-*•]|\d{1,2}[.)]|\(?[a-z]\))\s+/, '').trim()).filter(Boolean);
   // Teil-Wort-Lücken („Wei____en“) und Liste ganzer Wörter: jedes Wort in die Lücke, deren Wortanfang/-ende passt (Reihenfolge egal)
@@ -1319,6 +1328,25 @@ export function splitCloze(raw, text, blanks, question = '') {
       return '';
     });
     if (hits >= n * 0.6) return done(res.map(stripEnd));
+  }
+  // Antworten stehen in anderer Reihenfolge (z. B. spaltenweise statt zeilenweise) und wiederholen die Aufgabe („7 : 4 = 1 Rest 3“): nach dem gedruckten Anfang zuordnen
+  if (n > 1 && lines.length >= n * 0.6) {
+    const norm = (x) => String(x).toLowerCase().replace(/[\s.,;:]+/g, '');
+    const used = new Set();
+    let hits = 0;
+    const res = blanks.map((b) => {
+      const L = norm(b.left || '');
+      if (L.length < 3) return null;
+      const i = lines.findIndex((l, k) => !used.has(k) && norm(l).startsWith(L) && norm(l).length > L.length);
+      if (i < 0) return null;
+      used.add(i);
+      hits++;
+      return lines[i];
+    });
+    if (hits >= n * 0.6) {
+      const rest = lines.filter((_, k) => !used.has(k));
+      return done(res.map((r) => stripEnd(r ?? rest.shift() ?? '')));
+    }
   }
   if (lines.length === n && n > 1) return done(lines.map(stripEnd));
   const bold = [...String(raw).matchAll(/\*\*(.+?)\*\*|__(.+?)__/g)].map((m) => m[1] || m[2]).filter((b) => !/^\s*(?:(?:Aufgabe|Teilaufgabe|Nr\.?)\s*)?\(?\d{1,2}[.):]?[a-z]?\)?[.:]?\s*$/i.test(b));
