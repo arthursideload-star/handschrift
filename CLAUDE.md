@@ -10,3 +10,6 @@ Handschrift-App (reines HTML/CSS/JS, ES-Module, kein Build-Schritt). Überblick 
 - Keine Geheimnisse committen. Der Supabase-Schlüssel in `js/cloud.js` ist der öffentliche Anon-Key (Zugriff regelt Row Level Security).
 - Wird eine Datei geändert, die der Service Worker cached, die Cache-Version in `sw.js` erhöhen.
 - Texte in der App sind Deutsch.
+
+## Marketing-Videos
+- TikTok/Instagram-Videos schneidet Claude mit dem Konnektor „AI Producer by OpusClip“; Ablauf, Stil und Projekt-Anweisungen: `marketing/VIDEOS.md`. Der Ordner `marketing/` wird nicht mit der Seite ausgeliefert.
