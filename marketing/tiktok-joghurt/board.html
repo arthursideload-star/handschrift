@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<!-- Tafelbild „Photosynthese“ – dieselbe Tafel im Cartoon und im echten App-Test.
+     board.html#flat  → nur die Tafel (Textur für die Animation, 1600×1000)
+     board.html#photo → schräg „fotografierte“ Tafel im Klassenraum (Eingabe für Foto → Handschrift, 1600×1200) -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: Chalk; src: url(fonts/Kalam-Bold.ttf); }
+  html, body { margin: 0; overflow: hidden; }
+  body.flat { width: 1600px; height: 1000px; background: transparent; }
+  body.photo { width: 1600px; height: 1200px; background: linear-gradient(#e9dfcf, #cfc3ad); perspective: 1700px; }
+  .board { position: absolute; width: 1520px; height: 920px; left: 40px; top: 40px; border-radius: 10px;
+    background: radial-gradient(ellipse at 30% 20%, #3d6a55 0%, #2c5242 55%, #243f34 100%);
+    box-shadow: 0 0 0 26px #8a6541, 0 0 0 30px #6d4d30, 0 30px 60px rgba(0,0,0,.35); overflow: hidden; }
+  body.photo .board { left: 40px; top: 140px; transform: scale(.84) rotateY(-12deg) rotateX(3deg) rotate(1.5deg); }
+  .board::before { content: ''; position: absolute; inset: 0;
+    background: repeating-linear-gradient(100deg, rgba(255,255,255,.025) 0 30px, rgba(255,255,255,0) 30px 90px),
+      radial-gradient(ellipse at 70% 75%, rgba(255,255,255,.07), transparent 45%); }
+  .glare { display: none; position: absolute; inset: 0; background: radial-gradient(ellipse at 78% 22%, rgba(255,255,255,.22), transparent 40%); }
+  body.photo .glare { display: block; }
+  .t { position: absolute; color: #f4f1e6; font-family: Chalk; white-space: nowrap; text-shadow: 0 0 1px rgba(255,255,255,.5); }
+  .h { left: 80px; top: 40px; font-size: 92px; }
+  .h::after { content: ''; position: absolute; left: 0; right: -10px; bottom: 12px; height: 6px; background: #f4f1e6; border-radius: 3px; transform: rotate(-.6deg); }
+  .b { font-size: 54px; left: 90px; }
+  .box { left: 80px; top: 560px; padding: 18px 34px; border: 5px solid #f6d860; border-radius: 12px; color: #f6e7a8; font-size: 52px; line-height: 1.25; }
+  .leaf { position: absolute; right: 90px; top: 110px; width: 360px; height: 360px; }
+  .tray { position: absolute; left: 40px; right: 40px; bottom: -30px; height: 14px; background: #6d4d30; }
+</style>
+</head>
+<body>
+<div class="board">
+  <div class="t h">Photosynthese</div>
+  <div class="t b" style="top:200px">• Pflanzen stellen Zucker her</div>
+  <div class="t b" style="top:290px">• Ort: Chloroplasten</div>
+  <div class="t b" style="top:380px">• braucht Licht</div>
+  <div class="t box">Merke: Wasser + Kohlenstoffdioxid<br><span style="font-family:Inter,sans-serif;font-weight:800;font-size:60px">→</span> Glucose + Sauerstoff</div>
+  <svg class="leaf" viewBox="0 0 360 360" fill="none" stroke="#f4f1e6" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="285" cy="70" r="34" stroke="#f6d860"/>
+    <path d="M285 18v-12M285 134v12M233 70h-12M337 70h12M248 33l-9-9M322 107l9 9M248 107l-9 9M322 33l9-9" stroke="#f6d860"/>
+    <path d="M60 300 C 40 180, 140 110, 250 140 C 250 250, 170 320, 60 300 Z" stroke="#9fd9a0"/>
+    <path d="M60 300 C 120 240, 170 200, 235 150" stroke="#9fd9a0"/>
+    <path d="M110 255l-10 -40M150 220l-5 -45M185 190l5 -40M120 250l45 5M155 218l45 0" stroke="#9fd9a0" stroke-width="5"/>
+  </svg>
+  <div class="glare"></div>
+</div>
+<script>
+  document.body.className = location.hash === '#photo' ? 'photo' : 'flat';
+</script>
+</body>
+</html>

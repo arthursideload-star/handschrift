@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="de">
+<head><meta charset="utf-8"><title>Joghurt – Animation</title>
+<style>html,body{margin:0;background:#111}canvas{display:block;width:360px;height:640px}</style></head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script type="module">
+  import { load, renderFrame, timeline, total } from './anim.js';
+  const base = new URLSearchParams(location.search).get('base') || 'build';
+  const c = document.getElementById('c').getContext('2d');
+  window.__ready = load(base).then(() => {
+    window.__render = (t) => renderFrame(c, t);
+    window.__timeline = timeline;
+    window.__total = total;
+    window.__jpeg = (t, q = 0.92) => { renderFrame(c, t); return document.getElementById('c').toDataURL('image/jpeg', q); };
+    // Vorschau im Browser: Zeit über #t=12.3
+    const t0 = parseFloat((location.hash.match(/t=([\d.]+)/) || [])[1] || 0);
+    renderFrame(c, t0);
+    return true;
+  });
+</script>
+</body>
+</html>
