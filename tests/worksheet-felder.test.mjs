@@ -260,3 +260,10 @@ test('Antwort mit Überschriften „**2. …**“ und Unterlisten 1. 2. → 2.1,
   const a = parseAnswers('**1. True or false?**\n1. True – A\n2. False – B\n\n**2. Finish**\n1. … x\n2. … y', { known });
   assert.deepEqual(a.map((b) => b.id), ['1.1', '1.2', '2.1', '2.2']);
 });
+
+test('splitCloze: Tabelle „Lücke | Buchstabe | Wort“ – Zeile je Lücke über Wortanfang/-ende (auch wenn eine Lücke fehlt)', async () => {
+  const { splitCloze } = await import('../js/worksheet.js');
+  const raw = '| Lücke | Buchstabe | Wort |\n|---|---|---|\n| lie__ | b | lieb |\n| der Za__fen | p | der Zapfen |\n| das Le__en | b | das Leben |\n| tau__ | b | taub |';
+  const bl = [['lie', ''], ['der Za', 'fen'], ['tau', '']].map(([left, right]) => ({ left, right, x0: 0, x1: 26 }));
+  assert.deepEqual(splitCloze(raw, raw, bl, '').items, ['b', 'p', 'b']);
+});

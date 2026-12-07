@@ -1400,6 +1400,36 @@ export function splitCloze(raw, text, blanks, question = '') {
     for (let c = ncol - 1; c > 0; c--) tries.push(body.flatMap((r) => r.slice(c)));
     // mehrere Spalten passen zur Lückenzahl (Lücke | fehlender Buchstabe | ganzes Wort): die Spalte nehmen, deren Einträge in die Lücken passen
     let bestCells = null, bestScore = -1;
+    // Erste Spalte wiederholt die gedruckte Aufgabe („der Za__fen“): Zeile je Lücke über Wortanfang/-ende suchen
+    // (so passt es auch, wenn auf dem Foto eine Lücke nicht erkannt wurde) und die Spalte mit den kürzesten Einträgen nehmen
+    if (ncol >= 2 && body.length >= 3) {
+      const nm = (x) => String(x || '').toLowerCase().replace(/_+/g, '').replace(/[^\p{L}\p{N}]/gu, '');
+      // (mdTableRows entfernt Unterstriche als Markdown – die Lückenzeichen der ersten Spalte brauchen wir roh)
+      const rawRows = String(raw || '').split('\n').filter((l) => /^\s*\|/.test(l) && !/^\s*\|?[\s:|-]+\|?\s*$/.test(l)).map((l) => l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim()));
+      const rawBody = tbl.header ? rawRows.slice(1) : rawRows;
+      if (rawBody.length === body.length) body.forEach((r, i) => (r[0] = rawBody[i][0]));
+      const keyed = body.filter((r) => /_{2,}|…{1,}|\.{3,}/.test(r[0] || '')).length >= body.length * 0.6;
+      if (keyed) {
+        const rowOf = blanks.map((b) => {
+          const L = nm(b.left), R = nm(b.right);
+          if (L.length + R.length < 3) return -1;
+          return body.findIndex((r) => {
+            const key = nm(String(r[0] || '').replace(/_{2,}|…+|\.{3,}/g, '\u0001'));
+            const parts = String(r[0] || '').toLowerCase().split(/_{2,}|…+|\.{3,}/).map(nm);
+            return (!L || parts[0].endsWith(L.slice(-Math.max(3, Math.min(L.length, parts[0].length))))) && (!R || (parts[1] || '').startsWith(R.slice(0, Math.max(2, Math.min(R.length, (parts[1] || '').length))))) && key.length > 0;
+          });
+        });
+        const hits = rowOf.filter((i) => i >= 0).length;
+        if (hits >= n * 0.7) {
+          let col = 1, best = Infinity;
+          for (let c = 1; c < ncol; c++) {
+            const avg = body.reduce((a, r) => a + String(r[c] || '').length, 0) / body.length;
+            if (avg < best) (best = avg), (col = c);
+          }
+          return done(rowOf.map((i) => (i >= 0 ? stripEnd(body[i][col] || '') : '')));
+        }
+      }
+    }
     for (const t of tries) {
       const cells = t.filter((x) => x && x.trim());
       if (cells.length !== n) continue;
@@ -1974,6 +2004,18 @@ export function fillSheet(sheet, analysis, raw, base) {
     const blocks = analysis.blocks;
     blocks.forEach((b) => (regions[b.page] = []));
     blocks.forEach((b) => regions[b.page].push(b.region));
+    // Tabelle „Lücke | Buchstabe | Wort“: die erste Spalte wiederholt die gedruckten Lückenwörter – jeder Lückenblock holt sich seine Zeilen
+    {
+      const tl = String(raw).replace(/\r/g, '').split('\n').filter((l) => /^\s*\|/.test(l));
+      const keyedRows = tl.filter((l) => /^\s*\|[^|]*(_{2,}|…|\.{3})/.test(l)).length;
+      const clz = blocks.filter((b) => b.region.kind === 'cloze' && !b.region.table);
+      if (clz.length && keyedRows >= 3 && keyedRows >= (tl.length - 2) * 0.6) {
+        blocks.forEach((b) => { if (!clz.includes(b)) b.region.done = true; });
+        for (const b of clz) put(b.region.id, tl.join('\n'), tl.join('\n'));
+        notes.push('Auf dem Blatt stehen keine Aufgabennummern – die Tabelle wurde über die Lückenwörter den Lücken zugeordnet.');
+        return out;
+      }
+    }
     // Eine Wortliste (Aufzählung) und ein Lückenfeld mit etwa gleich vielen Lücken: die ganze Liste gehört in dieses Feld
     {
       const big = blocks.filter((b) => b.region.kind === 'cloze' && b.region.blanks.length >= 4).sort((a, b) => b.region.blanks.length - a.region.blanks.length)[0];
@@ -2050,7 +2092,14 @@ export function fillSheet(sheet, analysis, raw, base) {
     let rest = lines0.filter((l) => !/^\s*\|/.test(l));
     if (tableLines.length >= 2) {
       const tg = targets.filter((r) => r.kind === 'cells' || (r.kind === 'cloze' && r.table)).sort((a, b) => cap(b) - cap(a))[0];
-      if (tg) {
+      // Tabelle, deren erste Spalte die gedruckten Lückenwörter wiederholt („der Za__fen | p“): jeder Lücken-Block sucht sich seine Zeilen selbst
+      const keyedRows = tableLines.filter((l) => /^\s*\|[^|]*(_{2,}|…|\.{3})/.test(l)).length;
+      const clz = targets.filter((r) => r.kind === 'cloze' && !r.table);
+      if (!tg && clz.length && keyedRows >= 3 && keyedRows >= (tableLines.length - 2) * 0.6) {
+        for (const r of clz) out.push({ id: r.id, text: tableLines.join('\n'), raw: tableLines.join('\n') });
+        targets = targets.filter((r) => !clz.includes(r));
+        rest = [];
+      } else if (tg) {
         out.push({ id: tg.id, text: tableLines.join('\n'), raw: tableLines.join('\n') });
         targets = targets.filter((r) => r !== tg);
       } else {
