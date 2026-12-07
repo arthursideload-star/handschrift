@@ -779,6 +779,25 @@ export function computeRegions(page, anchors) {
       regions.push(region({ ...base, kind: 'cloze', blanks: bl, table: blankGridTable(page, bl) }, bl.map((b) => ({ x0: b.x0, x1: b.x1, y0: b.y - 14, y1: b.y + 3 }))));
       continue;
     }
+    // b0) Optionstabelle: in der Zeile der Aufgabe stehen leere Zellen unter Spaltenköpfen („genau richtig | ungefähr richtig | völlig falsch“)
+    // → Kreuz in die Zelle der gewählten Spalte
+    {
+      const mid = (start.y0 + start.y1) / 2;
+      const row = F.cells.filter((c) => c.table && !c.check && c.empty && c.y0 < mid && c.y1 > mid && c.x0 > start.x0 - 2 && c.h <= 60);
+      const head = (c) => F.cells.filter((d) => d.table && d.text && Math.abs(d.x0 - c.x0) < 4 && Math.abs(d.x1 - c.x1) < 4 && d.y1 <= c.y0 + 3).sort((u, v) => v.y1 - u.y1)[0];
+      if (row.length >= 2) {
+        const hs = row.map(head);
+        const labels = hs.map((h) => (h ? h.text.trim() : ''));
+        if (labels.every((t) => t.length >= 2 && /[A-Za-zÄÖÜäöü]/.test(t)) && new Set(labels).size === labels.length && !row.some((c) => c.text)) {
+          const checks = row.map((c, i) => {
+            const sz = Math.min(11, c.h - 5, c.w - 5), cx = (c.x0 + c.x1) / 2, cy = (c.y0 + c.y1) / 2;
+            return { x0: cx - sz / 2, x1: cx + sz / 2, y0: cy - sz / 2, y1: cy + sz / 2, w: sz, h: sz, label: labels[i], check: true, empty: true };
+          });
+          regions.push(region({ ...base, kind: 'checks', checks }, checks));
+          continue;
+        }
+      }
+    }
     // b) Ankreuzkästchen mit Beschriftung daneben
     const checks = F.cells.filter((c) => c.check && c.empty && inZone((c.y0 + c.y1) / 2) && c.y0 > start.y0 - 2).map((c) => ({ ...c, label: labelRight(lines, c) })).filter((c) => c.label);
     if (checks.length >= 2) {
