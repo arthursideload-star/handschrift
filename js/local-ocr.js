@@ -12,7 +12,6 @@ const HF = (repo, commit) => `https://huggingface.co/PaddlePaddle/${repo}/resolv
 
 export const LOCAL_OCR = {
   ortUrls: ['/models/ort.wasm.bundle.min.mjs', `${JSD}ort.wasm.bundle.min.mjs`],
-  wasmDir: JSD,
   wasm: { name: 'ONNX Runtime', bytes: 14848852, sha256: '4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d', urls: ['/models/ort-wasm-simd-threaded.wasm', `${JSD}ort-wasm-simd-threaded.wasm`] },
   det: { name: 'PP-OCRv6 small det', bytes: 9880512, sha256: 'd73e0058b7a8086bbd57f3d10b8bcd4ff95363f67e06e2762b5e814fe9c9410e', urls: ['/models/ppocrv6-small-det.onnx', HF('PP-OCRv6_small_det_onnx', '28fe5895c24fd108c19eb3e8479f4ab385fbfc62')] },
   rec: { name: 'PP-OCRv6 small rec', bytes: 21159378, sha256: '5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634', urls: ['/models/ppocrv6-small-rec.onnx', HF('PP-OCRv6_small_rec_onnx', 'b8f84f0b80c529de40b4fbb3544b84fa7233a513')] },

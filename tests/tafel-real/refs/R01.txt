@@ -1,0 +1,38 @@
+# Zwei übereinander hängende Tafeln (Werkunterricht), weiße und farbige Kreide, Skizzen.
+# „Name“ und „Schrauben“ sind an der Tafel undeutlich geschrieben (sehen aus wie „Nome“, „Schranben“) –
+# die Referenz enthält das geschriebene Wort, wie ein Mensch es liest. „Werkstuck“ steht so (ohne ü) an der Tafel.
+## Bereich: oben links
+Holzplatte
+Lämpchen
+Lampenfassung
+4 Schrauben
+4 Beilagscheiben
+AA Batterie
+## Bereich: oben Mitte
+ca. 2 Kästchen
+Name
+Hobbies
+Sprachen
+Grund
+Ziel
+## Bereich: Skizze oben rechts (ungeordnet)
+? 5
+? 7
+? 5
+? 7
+## Bereich: unten links
+Das Werkstuck
+## Bereich: Maße (ungeordnet)
+1cm
+8cm
+1cm
+## Bereich: unten links Liste
+Name
+Sprache
+Hobbies
+Ziel
+Grund
+## Bereich: unten rechts
+Die Öse
+Physik- & Chemiesaal
+Schüler/in

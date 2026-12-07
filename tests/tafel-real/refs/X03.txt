@@ -1,0 +1,10 @@
+# Würfel-Skizze mit Eckenbeschriftungen (einzelne Buchstaben), rote und weiße Kreide.
+## Bereich: Ecken (ungeordnet)
+B
+C
+A
+D
+F
+G
+E
+H

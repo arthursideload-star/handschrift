@@ -1,0 +1,34 @@
+# Diffie-Hellman mit Angreifer (Englisch), schräg fotografiert, Lichtreflex oben, Hochzahlen als normale Zeichen.
+## Bereich: Alice
+Alice
+Picks a
+Calculates
+A = ga mod p
+Alice calculates
+(B')a mod p
+## Bereich: Post office
+Post office
+(Mallory)
+Agree on p, g.
+## Bereich: Mitte links
+Picks b'
+B' = gb' mod p
+## Bereich: Mitte rechts
+Picks a'
+A' = ga' mod p
+## Bereich: Pfeile (ungeordnet)
+Sends A
+Sends B
+Swaps A for A'
+swaps B for B'
+## Bereich: unten Mitte links
+Ab' mod p
+## Bereich: unten Mitte rechts
+Ba' mod p
+## Bereich: Bob
+Bob
+Pick b
+Calculate
+B = gb mod p.
+Bob calculates
+(A')b mod p

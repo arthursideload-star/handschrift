@@ -77,7 +77,36 @@ const median = (arr) => {
   return a.length ? a[a.length >> 1] : 0;
 };
 
-/** Farbe der Fläche in der Bildmitte (Median je Kanal) und Art der Fläche. */
+/**
+ * Ist die Schrift heller oder dunkler als ihr Grund? Je Block (16 px bei 640 px Bildkante) in der Bildmitte zählen die
+ * Abweichungen vom Median des Blocks: Kreide liegt darüber, Stift und Druck darunter. Schatten und Lichtverläufe
+ * ändern sich über einen Block kaum und zählen darum nicht.
+ * @returns {{ pol: number, ink: number }} pol: Anteil heller Abweichungen (1 = helle Schrift auf dunklem Grund,
+ *   0 = dunkle Schrift auf hellem Grund); ink: Menge an Schrift (mittlere Abweichung je Pixel, 0 = leere Fläche)
+ */
+export function strokePolarity(rgba, w, h) {
+  const s = downscale(rgba, w, h, 640);
+  const g = toGray(s.data, s.w, s.h);
+  const W = s.w, H = s.h, B = 16, T = 18;
+  const v = new Float32Array(B * B);
+  let up = 0, dn = 0, n = 0;
+  for (let by = Math.floor((H * 0.2) / B); by < Math.floor((H * 0.8) / B); by++) {
+    for (let bx = Math.floor((W * 0.2) / B); bx < Math.floor((W * 0.8) / B); bx++) {
+      let k = 0;
+      for (let y = by * B; y < by * B + B; y++) for (let x = bx * B; x < bx * B + B; x++) v[k++] = g[y * W + x];
+      const med = v.slice().sort()[k >> 1];
+      for (let i = 0; i < k; i++) {
+        const d = v[i] - med;
+        if (d > T) up += d - T;
+        else if (d < -T) dn += -d - T;
+      }
+      n += k;
+    }
+  }
+  return { pol: up + dn > 0 ? up / (up + dn) : 0.5, ink: n ? (up + dn) / n : 0 };
+}
+
+/** Farbe der Fläche in der Bildmitte (Median je Kanal), Art der Fläche und ob die Schrift heller ist als der Grund. */
 export function boardColor(rgba, w, h) {
   const rs = [], gs = [], bs = [];
   const step = Math.max(1, Math.round(Math.min(w, h) / 120));
@@ -92,10 +121,19 @@ export function boardColor(rgba, w, h) {
   const c = [median(rs), median(gs), median(bs)];
   const L = lum(...c);
   const sat = Math.max(...c) - Math.min(...c);
-  let kind;
-  if (L < 115) kind = c[1] > c[0] + 8 && c[1] >= c[2] - 4 && sat > 14 ? 'green' : 'black';
-  else kind = 'white'; // Whiteboard, Papier, Buch
-  return { color: c, L, kind, dark: L < 115 };
+  // grüner Farbton auch bei blasser, hell fotografierter Tafel (gemessen an 18 echten Tafelfotos)
+  const greenish = c[1] > c[0] + 6 && c[1] >= c[2] - 4 && sat > 8;
+  // Helligkeit allein reicht nicht: gut ausgeleuchtete grüne Tafeln sind oft heller als 115 und wurden dann wie ein
+  // Whiteboard behandelt (Kreide verschwand im Ebnen). Ist genug Schrift zu sehen, entscheidet ihre Richtung;
+  // Whiteboards und Papier (sehr hell, farblos) bleiben hell.
+  const p = strokePolarity(rgba, w, h);
+  let dark = L < 115;
+  if (p.ink >= 0.15) {
+    if (!dark && p.pol >= 0.6 && L < 200 && (greenish || L < 150)) dark = true;
+    else if (dark && p.pol <= 0.2) dark = false; // dunkle Schrift auf grauem Grund: Blatt bei wenig Licht
+  }
+  const kind = dark ? (greenish ? 'green' : 'black') : 'white'; // white: Whiteboard, Papier, Buch
+  return { color: c, L, kind, dark, polarity: p.pol, ink: p.ink };
 }
 
 // ------------------------------------------------------------------ Tafel finden
@@ -115,8 +153,13 @@ export function findBoardQuad(rgba, w, h) {
     if (q) return { quad: up(q), ...info, method: 'sheet' };
   }
   let q = null;
-  if (info.dark) q = regionQuad(small.data, small.w, small.h, info.color);
-  else {
+  if (info.dark) {
+    q = regionQuad(small.data, small.w, small.h, info.color);
+    // Fläche reicht bis an alle Ränder: blasse Tafel vor heller Wand (Farbton fast gleich) – Helligkeit stärker
+    // gewichten. Nur einmal und nur mäßig: noch strenger zerfällt eine Tafel mit Lichtfleck in Teile
+    // (an 18 echten Tafelfotos gemessen).
+    if (!q) q = regionQuad(small.data, small.w, small.h, info.color, { lw: 45 });
+  } else {
     // Whiteboard/helle Fläche vor heller Wand: Helligkeit zählt stärker, kleine Lücken (der Rahmen ist oft nur
     // wenige Pixel breit und darf nicht überbrückt werden). Von locker nach streng: die erste gültige Fläche
     // ist die größte plausible – lieber etwas Wand mit im Bild als abgeschnittener Inhalt.
@@ -208,23 +251,42 @@ function regionQuad(rgba, w, h, color, { lw = 30, minT = 26, gap: gapPx } = {}) 
     if (y < h - 1 && closed[i + w] && !comp[i + w]) (comp[i + w] = 1), stack.push(i + w);
   }
   if (area < 0.12 * n) return null;
-  // Randpunkte je Zeile/Spalte → robuste Geraden
+  // Randpunkte je Zeile/Spalte → robuste Geraden: erst die Gerade mit den meisten Punkten nahe dran (Paare aus beiden Hälften,
+  // fest verteilt – kein Zufall), dann kleinste Quadrate über diese Punkte. Ein angrenzendes Schild oder ein
+  // Wandstück zieht die Kante so nicht schief.
+  const tol = Math.max(2, Math.max(w, h) * 0.006);
   const fit = (pts) => {
-    let use = pts;
-    let a = 0, b = 0;
-    for (let it = 0; it < 5; it++) {
-      const m = use.length;
-      if (m < 6) return null;
+    const m = pts.length;
+    if (m < 6) return null;
+    const half = m >> 1, K = 24;
+    let best = null, bestN = -1;
+    for (let u = 0; u < K; u++) {
+      const [t1, p1] = pts[Math.floor(((u + 0.5) / K) * half)];
+      for (let v = 0; v < K; v++) {
+        const [t2, p2] = pts[half + Math.floor(((v + 0.5) / K) * (m - half))];
+        if (t2 === t1) continue;
+        const a = (p2 - p1) / (t2 - t1);
+        if (Math.abs(a) >= 0.5) continue;
+        const b = p1 - a * t1;
+        let c = 0;
+        for (const [t, p] of pts) if (Math.abs(p - (a * t + b)) <= tol) c++;
+        if (c > bestN) (bestN = c), (best = { a, b });
+      }
+    }
+    if (!best) return null;
+    let { a, b } = best;
+    for (let it = 0; it < 2; it++) {
+      const use = pts.filter(([t, p]) => Math.abs(p - (a * t + b)) <= tol * 1.5);
+      if (use.length < 6) return null;
       let st = 0, sp = 0, stt = 0, stp = 0;
       for (const [t, p] of use) (st += t), (sp += p), (stt += t * t), (stp += t * p);
-      const den = m * stt - st * st;
-      a = den ? (m * stp - st * sp) / den : 0;
-      b = (sp - a * st) / m;
-      const res = use.map(([t, p]) => Math.abs(p - (a * t + b)));
-      const lim = Math.max(1.5, [...res].sort((x, y) => x - y)[Math.floor(m * 0.5)] * 2.5);
-      use = use.filter((_, i) => res[i] <= lim);
+      const n2 = use.length, den = n2 * stt - st * st;
+      if (!den) break;
+      a = (n2 * stp - st * sp) / den;
+      b = (sp - a * st) / n2;
     }
-    return use.length >= 0.45 * pts.length && Math.abs(a) < 0.5 ? { a, b, border: false } : null;
+    const inl = pts.filter(([t, p]) => Math.abs(p - (a * t + b)) <= tol * 1.5).length;
+    return inl >= 0.45 * m && Math.abs(a) < 0.5 ? { a, b, border: false } : null;
   };
   const sides = { left: [], right: [], top: [], bottom: [] };
   let ys0 = h, ys1 = 0, xs0 = w, xs1 = 0;

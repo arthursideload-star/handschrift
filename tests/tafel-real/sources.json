@@ -1,0 +1,468 @@
+[
+ {
+  "id": "R01",
+  "datei": "FMS PTS Wien 3 int 07.jpg",
+  "seite": "https://commons.wikimedia.org/wiki/File:FMS_PTS_Wien_3_int_07.jpg",
+  "autor": "FMS/PTS Wien 3 (Aulona Selmani)",
+  "lizenz": "CC BY-SA 4.0",
+  "lizenz_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "download": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8b/FMS_PTS_Wien_3_int_07.jpg/3840px-FMS_PTS_Wien_3_int_07.jpg",
+  "endung": ".jpg",
+  "breite": 3840,
+  "hoehe": 2744,
+  "bytes": 1348210,
+  "sha256": "b5b631ebc161593ece854178427f1d3172f6bd70ababb87953b0f215a5d94236",
+  "tafel": "grün",
+  "abdeckung": [
+   "volle Tafel",
+   "zwei Tafeln übereinander",
+   "mehrere Bereiche",
+   "weiße und farbige Kreide",
+   "Skizzen"
+  ],
+  "ausschnitt": [
+   [0.132, 0.088],
+   [0.893, 0.088],
+   [0.895, 0.972],
+   [0.13, 0.972]
+  ]
+ },
+ {
+  "id": "R02",
+  "datei": "Inégalité triangulaire - Exercice -1-.jpg",
+  "seite": "https://commons.wikimedia.org/wiki/File:In%C3%A9galit%C3%A9_triangulaire_-_Exercice_-1-.jpg",
+  "autor": "Le bateleur",
+  "lizenz": "Public domain",
+  "lizenz_url": "",
+  "download": "https://upload.wikimedia.org/wikipedia/commons/d/da/In%C3%A9galit%C3%A9_triangulaire_-_Exercice_-1-.jpg",
+  "spiegel": "https://ftpmirror.your.org/pub/wikimedia/images/wikipedia/commons/d/da/In%C3%A9galit%C3%A9_triangulaire_-_Exercice_-1-.jpg",
+  "endung": ".jpg",
+  "breite": 1669,
+  "hoehe": 1033,
+  "bytes": 1211490,
+  "sha256": "5c8eb1ccbacf1d842dfdfb9d84842e371db35f43d45131f3f71e74d6ff0bb292",
+  "tafel": "grün",
+  "abdeckung": [
+   "Maße/Formeln",
+   "Skizze",
+   "rote Kreide",
+   "Französisch"
+  ],
+  "ausschnitt": null
+ },
+ {
+  "id": "R03",
+  "datei": "Inégalité triangulaire - Exercice -2-.jpg",
+  "seite": "https://commons.wikimedia.org/wiki/File:In%C3%A9galit%C3%A9_triangulaire_-_Exercice_-2-.jpg",
+  "autor": "Le bateleur",
+  "lizenz": "Public domain",
+  "lizenz_url": "",
+  "download": "https://upload.wikimedia.org/wikipedia/commons/8/8a/In%C3%A9galit%C3%A9_triangulaire_-_Exercice_-2-.jpg",
+  "spiegel": "https://ftpmirror.your.org/pub/wikimedia/images/wikipedia/commons/8/8a/In%C3%A9galit%C3%A9_triangulaire_-_Exercice_-2-.jpg",
+  "endung": ".jpg",
+  "breite": 2046,
+  "hoehe": 1485,
+  "bytes": 1993540,
+  "sha256": "30bd5966c9621bb1dd0b4ebc7953de26b625e15d7622e2e84e31639dad680a70",
+  "tafel": "grün",
+  "abdeckung": [
+   "Maße",
+   "Skizze",
+   "viel Leerfläche",
+   "rote Kreide",
+   "Französisch"
+  ],
+  "ausschnitt": [
+   [0.0, 0.028],
+   [0.973, 0.074],
+   [0.973, 0.915],
+   [0.0, 0.919]
+  ]
+ },
+ {
+  "id": "R04",
+  "datei": "German welcome notice on a blackboard.jpg",
+  "seite": "https://commons.wikimedia.org/wiki/File:German_welcome_notice_on_a_blackboard.jpg",
+  "autor": "Frank Vincentz",
+  "lizenz": "CC BY-SA 3.0",
+  "lizenz_url": "https://creativecommons.org/licenses/by-sa/3.0",
+  "download": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/56/German_welcome_notice_on_a_blackboard.jpg/1920px-German_welcome_notice_on_a_blackboard.jpg",
+  "endung": ".jpg",
+  "breite": 1920,
+  "hoehe": 893,
+  "bytes": 414918,
+  "sha256": "e81a685f2ed9796de6240375becf48648d674016a327e1961d6c985c219483e0",
+  "tafel": "grün",
+  "abdeckung": [
+   "Schreibschrift",
+   "große Schrift",
+   "nah fotografiert"
+  ],
+  "ausschnitt": null
+ },
+ {
+  "id": "R05",
+  "datei": "Willkommen Wikipedia.jpg",
+  "seite": "https://commons.wikimedia.org/wiki/File:Willkommen_Wikipedia.jpg",
+  "autor": "Stefan Flöper",
+  "lizenz": "CC BY-SA 4.0",
+  "lizenz_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "download": "https://upload.wikimedia.org/wikipedia/commons/6/6f/Willkommen_Wikipedia.jpg",
+  "spiegel": "https://ftpmirror.your.org/pub/wikimedia/images/wikipedia/commons/6/6f/Willkommen_Wikipedia.jpg",
+  "endung": ".jpg",
+  "breite": 2560,
+  "hoehe": 1920,
+  "bytes": 757667,
+  "sha256": "8be731e6e8d3281ac59b8063c5dd7cf92c077cd1eb0b82a7eaf5e65fb9cf50e7",
+  "tafel": "grün",
+  "abdeckung": [
+   "Großbuchstaben",
+   "schräg fotografiert",
+   "Lichtreflex",
+   "Schreibfehler wortgetreu"
+  ],
+  "ausschnitt": [
+   [0.145, 0.205],
+   [0.805, 0.18],
+   [0.8, 0.955],
+   [0.148, 0.885]
+  ]
+ },
+ {
+  "id": "R06",
+  "datei": "Chalkboard in 2014.JPG",
+  "seite": "https://commons.wikimedia.org/wiki/File:Chalkboard_in_2014.JPG",
+  "autor": "High Contrast",
+  "lizenz": "CC BY 3.0 de",
+  "lizenz_url": "https://creativecommons.org/licenses/by/3.0/de/deed.en",
+  "download": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7e/Chalkboard_in_2014.JPG/1920px-Chalkboard_in_2014.JPG",
+  "endung": ".jpg",
+  "breite": 1920,
+  "hoehe": 1280,
+  "bytes": 360092,
+  "sha256": "17809c2ac8e6da202f0ed5a0c0a9a15eca40b8ea2b89bbe23d825f732e6cf25e",
+  "tafel": "grün",
+  "abdeckung": [
+   "blasse Kreide",
+   "ungleichmäßiges Licht",
+   "große Tafel",
+   "Schreibschrift"
+  ],
+  "ausschnitt": [
+   [0.03, 0.138],
+   [0.962, 0.147],
+   [0.96, 0.598],
+   [0.035, 0.604]
+  ]
+ },
+ {
+  "id": "R07",
+  "datei": "Uferstudios chalkboard welcome sign 01.jpg",
+  "seite": "https://commons.wikimedia.org/wiki/File:Uferstudios_chalkboard_welcome_sign_01.jpg",
+  "autor": "Joe Mabel",
+  "lizenz": "CC BY-SA 4.0",
+  "lizenz_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "download": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/34/Uferstudios_chalkboard_welcome_sign_01.jpg/1920px-Uferstudios_chalkboard_welcome_sign_01.jpg",
+  "endung": ".jpg",
+  "breite": 1920,
+  "hoehe": 1280,
+  "bytes": 756132,
+  "sha256": "0825aba9d522176e351de274c511149ed0372ea3fbeab817739c8183a23cd8a5",
+  "tafel": "grün",
+  "abdeckung": [
+   "farbige Kreide",
+   "Pfeile",
+   "Graffiti über der Schrift"
+  ],
+  "ausschnitt": [
+   [0.285, 0.12],
+   [0.772, 0.15],
+   [0.762, 0.718],
+   [0.283, 0.706]
+  ]
+ },
+ {
+  "id": "R08",
+  "datei": "Ehemalige Schule im Rittergut Ringethal, Schultafel.jpg",
+  "seite": "https://commons.wikimedia.org/wiki/File:Ehemalige_Schule_im_Rittergut_Ringethal,_Schultafel.jpg",
+  "autor": "Aagnverglaser",
+  "lizenz": "CC BY-SA 4.0",
+  "lizenz_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "download": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/11/Ehemalige_Schule_im_Rittergut_Ringethal%2C_Schultafel.jpg/1920px-Ehemalige_Schule_im_Rittergut_Ringethal%2C_Schultafel.jpg",
+  "endung": ".jpg",
+  "breite": 1920,
+  "hoehe": 1440,
+  "bytes": 552252,
+  "sha256": "5a4ea4ae5f39c62e560a689e46effc6f00d1ae0a29afbd77edf13a6e20d26b76",
+  "tafel": "schwarz",
+  "abdeckung": [
+   "Klapptafel mit drei Flügeln",
+   "Schreibschrift",
+   "Kurrentschrift",
+   "kleine Schrift",
+   "aus Abstand fotografiert"
+  ],
+  "ausschnitt": [
+   [0.098, 0.078],
+   [0.935, 0.1],
+   [0.932, 0.605],
+   [0.102, 0.63]
+  ]
+ },
+ {
+  "id": "R09",
+  "datei": "Tafel (Lehrmittel).jpg",
+  "seite": "https://commons.wikimedia.org/wiki/File:Tafel_(Lehrmittel).jpg",
+  "autor": "Stefan-Xp",
+  "lizenz": "CC BY-SA 3.0",
+  "lizenz_url": "http://creativecommons.org/licenses/by-sa/3.0/",
+  "download": "https://upload.wikimedia.org/wikipedia/commons/b/bd/Tafel_%28Lehrmittel%29.jpg",
+  "spiegel": "https://ftpmirror.your.org/pub/wikimedia/images/wikipedia/commons/b/bd/Tafel_%28Lehrmittel%29.jpg",
+  "endung": ".jpg",
+  "breite": 2592,
+  "hoehe": 1944,
+  "bytes": 1068530,
+  "sha256": "0382db5a0a627a8228ccc052be848690a26b3192da41ca6a8e6bea83beedaec6",
+  "tafel": "grün",
+  "abdeckung": [
+   "Matrizen/Gleichungssystem",
+   "drei Tafelflügel",
+   "schräg fotografiert",
+   "kleine Schrift"
+  ],
+  "ausschnitt": [
+   [0.092, 0.215],
+   [0.798, 0.232],
+   [0.8, 0.605],
+   [0.098, 0.685]
+  ]
+ },
+ {
+  "id": "R10",
+  "datei": "Construction blackboard integers.jpg",
+  "seite": "https://commons.wikimedia.org/wiki/File:Construction_blackboard_integers.jpg",
+  "autor": "Darapti",
+  "lizenz": "CC BY-SA 3.0",
+  "lizenz_url": "https://creativecommons.org/licenses/by-sa/3.0",
+  "download": "https://upload.wikimedia.org/wikipedia/commons/d/df/Construction_blackboard_integers.jpg",
+  "spiegel": "https://ftpmirror.your.org/pub/wikimedia/images/wikipedia/commons/d/df/Construction_blackboard_integers.jpg",
+  "endung": ".jpg",
+  "breite": 1920,
+  "hoehe": 1080,
+  "bytes": 714136,
+  "sha256": "549f89a07935e7f9eb10e5129fddf945e5aeb0c550ca03dfc5572f453a317406",
+  "tafel": "grün",
+  "abdeckung": [
+   "Zahlenpaare",
+   "Skizze",
+   "Lichtfleck"
+  ],
+  "ausschnitt": null
+ },
+ {
+  "id": "R11",
+  "datei": "Mathematics (cryptography) on a blackboard.jpg",
+  "seite": "https://commons.wikimedia.org/wiki/File:Mathematics_(cryptography)_on_a_blackboard.jpg",
+  "autor": "David Malone",
+  "lizenz": "CC BY 4.0",
+  "lizenz_url": "https://creativecommons.org/licenses/by/4.0",
+  "download": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/fc/Mathematics_%28cryptography%29_on_a_blackboard.jpg/1920px-Mathematics_%28cryptography%29_on_a_blackboard.jpg",
+  "endung": ".jpg",
+  "breite": 1920,
+  "hoehe": 1440,
+  "bytes": 366244,
+  "sha256": "37595ec6a239b74557bc6e4a6126894f197dba0409291a9fe4602ea38180370f",
+  "tafel": "dunkelgrün/grau",
+  "abdeckung": [
+   "Formeln mit Hochzahlen",
+   "mehrere Spalten",
+   "Pfeile",
+   "schräg fotografiert",
+   "Reflexion",
+   "Englisch"
+  ],
+  "ausschnitt": [
+   [0.0, 0.0],
+   [0.985, 0.0],
+   [0.985, 0.93],
+   [0.0, 0.998]
+  ]
+ },
+ {
+  "id": "R13",
+  "datei": "Apfel kann oder Apfel muss, 1.jpeg",
+  "seite": "https://commons.wikimedia.org/wiki/File:Apfel_kann_oder_Apfel_muss,_1.jpeg",
+  "autor": "Renardo la vulpo",
+  "lizenz": "CC0",
+  "lizenz_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "download": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Apfel_kann_oder_Apfel_muss%2C_1.jpeg/1920px-Apfel_kann_oder_Apfel_muss%2C_1.jpeg",
+  "endung": ".jpeg",
+  "breite": 1920,
+  "hoehe": 619,
+  "bytes": 342570,
+  "sha256": "14c8b8f03b85f974b110da3bfcfe9001026a3884e6000cb79eebd953c4416264",
+  "tafel": "dunkel (Schiefer)",
+  "abdeckung": [
+   "dunkle Tafel (Kontrolle)",
+   "farbige Kreide",
+   "Preisangabe"
+  ],
+  "ausschnitt": [
+   [0.075, 0.065],
+   [0.922, 0.065],
+   [0.92, 0.995],
+   [0.078, 0.995]
+  ]
+ },
+ {
+  "id": "R14",
+  "datei": "Hammer, 2021, Mittagessen für dahoam.jpeg",
+  "seite": "https://commons.wikimedia.org/wiki/File:Hammer,_2021,_Mittagessen_f%C3%BCr_dahoam.jpeg",
+  "autor": "Renardo la vulpo",
+  "lizenz": "CC0",
+  "lizenz_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "download": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/45/Hammer%2C_2021%2C_Mittagessen_f%C3%BCr_dahoam.jpeg/1920px-Hammer%2C_2021%2C_Mittagessen_f%C3%BCr_dahoam.jpeg",
+  "endung": ".jpeg",
+  "breite": 1920,
+  "hoehe": 1378,
+  "bytes": 600439,
+  "sha256": "5ce9f3ab1da1a1632e81dceb8e992e42fffca9a7bfa892878ca813e5fbbc9647",
+  "tafel": "schwarz",
+  "abdeckung": [
+   "schwarze Tafel (Kontrolle)",
+   "Kreidereste",
+   "Großbuchstaben"
+  ],
+  "ausschnitt": [
+   [0.035, 0.05],
+   [0.978, 0.05],
+   [0.973, 0.795],
+   [0.035, 0.87]
+  ]
+ },
+ {
+  "id": "R16",
+  "datei": "Central limit theorem problem blackboard 001.JPG",
+  "seite": "https://commons.wikimedia.org/wiki/File:Central_limit_theorem_problem_blackboard_001.JPG",
+  "autor": "Joxemai",
+  "lizenz": "CC BY-SA 3.0",
+  "lizenz_url": "https://creativecommons.org/licenses/by-sa/3.0",
+  "download": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/77/Central_limit_theorem_problem_blackboard_001.JPG/1920px-Central_limit_theorem_problem_blackboard_001.JPG",
+  "endung": ".jpg",
+  "breite": 1920,
+  "hoehe": 1440,
+  "bytes": 422825,
+  "sha256": "70c747c358a36fb9951be58e58ae8a8e6bc16cdd4d52a928b3ea41a8a4b21a35",
+  "tafel": "grün",
+  "abdeckung": [
+   "sehr dichte Formeln",
+   "kleine Schrift",
+   "Brüche und Wurzeln",
+   "Baskisch"
+  ],
+  "ausschnitt": [
+   [0.0, 0.257],
+   [0.995, 0.268],
+   [0.997, 0.812],
+   [0.0, 0.812]
+  ]
+ },
+ {
+  "id": "X02",
+  "datei": "Konstruktionen 007.jpg",
+  "seite": "https://commons.wikimedia.org/wiki/File:Konstruktionen_007.jpg",
+  "autor": "Darapti",
+  "lizenz": "CC BY-SA 3.0",
+  "lizenz_url": "https://creativecommons.org/licenses/by-sa/3.0",
+  "download": "https://upload.wikimedia.org/wikipedia/commons/e/eb/Konstruktionen_007.jpg",
+  "spiegel": "https://ftpmirror.your.org/pub/wikimedia/images/wikipedia/commons/e/eb/Konstruktionen_007.jpg",
+  "endung": ".jpg",
+  "breite": 1920,
+  "hoehe": 1080,
+  "bytes": 756063,
+  "sha256": "ad38baacf93961575dfffde875dd6f7ff3fdd72b7ef13e2568ba38b5b60ae772",
+  "tafel": "grün",
+  "abdeckung": [
+   "Zahlenpaare",
+   "farbige Kreide",
+   "Skizze"
+  ],
+  "ausschnitt": null
+ },
+ {
+  "id": "X03",
+  "datei": "Würfel.Tafel.Symmetrieserie.13.JPG",
+  "seite": "https://commons.wikimedia.org/wiki/File:W%C3%BCrfel.Tafel.Symmetrieserie.13.JPG",
+  "autor": "Darapti",
+  "lizenz": "CC BY-SA 3.0",
+  "lizenz_url": "https://creativecommons.org/licenses/by-sa/3.0",
+  "download": "https://upload.wikimedia.org/wikipedia/commons/4/42/W%C3%BCrfel.Tafel.Symmetrieserie.13.JPG",
+  "spiegel": "https://ftpmirror.your.org/pub/wikimedia/images/wikipedia/commons/4/42/W%C3%BCrfel.Tafel.Symmetrieserie.13.JPG",
+  "endung": ".jpg",
+  "breite": 1920,
+  "hoehe": 1080,
+  "bytes": 160853,
+  "sha256": "600af968489b3c8a4eb1a084acfbbc996b69d1878f278f11a720e022fa9bdf9f",
+  "tafel": "grün",
+  "abdeckung": [
+   "Einzelbuchstaben an einer Skizze",
+   "rote Kreide"
+  ],
+  "ausschnitt": [
+   [0.066, 0.0],
+   [0.928, 0.0],
+   [0.927, 0.997],
+   [0.083, 0.997]
+  ]
+ },
+ {
+  "id": "X04",
+  "datei": "Blackboard1257.jpg",
+  "seite": "https://commons.wikimedia.org/wiki/File%3ABlackboard1257.jpg",
+  "autor": "by alegri / 4freephotos.com",
+  "lizenz": "CC BY 3.0",
+  "lizenz_url": "https://creativecommons.org/licenses/by/3.0",
+  "download": "https://upload.wikimedia.org/wikipedia/commons/0/0e/Blackboard1257.jpg",
+  "spiegel": "https://ftpmirror.your.org/pub/wikimedia/images/wikipedia/commons/0/0e/Blackboard1257.jpg",
+  "endung": ".jpg",
+  "breite": 1600,
+  "hoehe": 968,
+  "bytes": 419251,
+  "sha256": "2084b85fafa802e7dd7167a6e3761679d7bb8b4c79ee2ded32b526f1bf8bca44",
+  "tafel": "dunkelgrau",
+  "abdeckung": [
+   "dunkle Tafel",
+   "Formeln mit Indizes",
+   "Kreidereste",
+   "Rumänisch"
+  ],
+  "ausschnitt": [
+   [0.015, 0.098],
+   [1.0, 0.098],
+   [1.0, 0.705],
+   [0.015, 0.705]
+  ]
+ },
+ {
+  "id": "X12",
+  "datei": "Projektiveplane3bb.jpg",
+  "seite": "https://commons.wikimedia.org/wiki/File:Projektiveplane3bb.jpg",
+  "autor": "Darapti",
+  "lizenz": "CC BY-SA 3.0",
+  "lizenz_url": "https://creativecommons.org/licenses/by-sa/3.0",
+  "download": "https://upload.wikimedia.org/wikipedia/commons/9/92/Projektiveplane3bb.jpg",
+  "spiegel": "https://ftpmirror.your.org/pub/wikimedia/images/wikipedia/commons/9/92/Projektiveplane3bb.jpg",
+  "endung": ".jpg",
+  "breite": 1920,
+  "hoehe": 1080,
+  "bytes": 801410,
+  "sha256": "7a5642c90b40cae72a66b4f2cfc1804e1a0abf4a64f9d41769b1e5694b824afb",
+  "tafel": "grün",
+  "abdeckung": [
+   "Zeichnung mit wenigen Beschriftungen",
+   "farbige Kreide",
+   "viele Linien"
+  ],
+  "ausschnitt": null
+ }
+]

@@ -490,7 +490,9 @@ export function createEngine({ ort, det, rec, dict, detOpts = {}, recBatch = 8, 
     const t1 = Date.now();
     const items = await recognize(img, boxes.map((b) => b.quad), { onProgress, signal });
     const t2 = Date.now();
-    const lines = assembleLines(items);
+    // Sicherheit wie bei Tesseract in Prozent (0–100): Wort = schwächstes Zeichen, mean = Mittel der Zeichen
+    const pct = (v) => Math.round(v * 1000) / 10;
+    const lines = assembleLines(items).map((l) => ({ ...l, conf: pct(l.conf), words: l.words.map((w) => ({ ...w, conf: pct(w.conf), mean: w.mean == null ? undefined : pct(w.mean) })) }));
     return { lines, items, boxes, ms: { det: t1 - t0, rec: t2 - t1 } };
   }
 

@@ -412,7 +412,8 @@ export function ocrLinesToMarkup(lines, { unsureBelow = 60 } = {}) {
         else parts.push(t);
       }
       const text = parts.join(' ').replace(/(\[\?\]\s*){2,}/g, '[?] ');
-      return { text: text.trim(), h: Math.max(1, (l.y1 ?? 0) - (l.y0 ?? 0)), y0: l.y0 ?? 0, y1: l.y1 ?? 0 };
+      // h: Schrifthöhe der Zeile, wenn die Erkennung sie liefert (gedrehte Boxen: schräge Zeilen sind sonst zu hoch)
+      return { text: text.trim(), h: Math.max(1, l.h ?? (l.y1 ?? 0) - (l.y0 ?? 0)), y0: l.y0 ?? 0, y1: l.y1 ?? 0, region: l.region };
     })
     .filter((l) => /[\p{L}\p{N}]/u.test(l.text.replace(/\[\?\]/g, '')));
   if (!ls.length) return '';
@@ -421,7 +422,8 @@ export function ocrLinesToMarkup(lines, { unsureBelow = 60 } = {}) {
   const out = [];
   ls.forEach((l, i) => {
     const prev = ls[i - 1];
-    if (prev && l.y0 - prev.y1 > med * 1.1) out.push('');
+    // neuer Absatz: große Lücke oder neuer Bereich der Tafel (Spalte/Tafelflügel)
+    if (prev && (l.y0 - prev.y1 > med * 1.1 || (l.region != null && l.region !== prev.region))) out.push('');
     let t = l.text;
     const b = t.match(/^[•·*▪◦–-]\s*(.+)$/);
     if (l.h >= med * 1.4 && t.length <= 60 && !b) {

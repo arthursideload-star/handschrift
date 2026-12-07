@@ -1,0 +1,11 @@
+# Druckbuchstaben. Wortgetreu: an der Tafel steht „HERZLCH“ (ohne I) – die Erkennung darf das nicht „verbessern“.
+# Das Schild über der Tafel und die Uhr liegen außerhalb des Tafelausschnitts (optional).
+## Bereich: Tafel
+HERZLCH
+WILLKOMMEN
+WIKIPEDIA
+## Bereich: außerhalb (ungeordnet)
+? Tafel diente
+? Ausbildungszwecken
+? RS Soest
+? 7 6 5

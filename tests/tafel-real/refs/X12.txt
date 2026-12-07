@@ -1,0 +1,9 @@
+# Zeichnung (projektive Ebene) mit wenigen Beschriftungen, farbige Kreide, viele Linien (Gefahr: Linien als Buchstaben).
+## Bereich: Beschriftungen (ungeordnet)
+z
+y
+x
+V(z)
+V(z - 1/2)
+≅ A
+P1

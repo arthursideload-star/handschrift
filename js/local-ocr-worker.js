@@ -102,8 +102,8 @@ async function loadEngine(cfg) {
   }
   if (!ort) throw Object.assign(new Error('Die Texterkennung konnte nicht geladen werden. Prüf deine Internetverbindung.'), { code: 'load' });
   const [wasm, det, rec] = await Promise.all(files.map((f) => getFile(f, progress(f))));
+  // wasmBinary statt wasmPaths: das Bundle bringt seinen Lader mit, so wird nichts weiter nachgeladen
   ort.env.wasm.wasmBinary = wasm;
-  ort.env.wasm.wasmPaths = cfg.wasmDir;
   ort.env.wasm.numThreads = cfg.threads || 1;
   ort.env.wasm.proxy = false;
   ort.env.logLevel = 'error';

@@ -1,0 +1,56 @@
+# Dichte Statistik-Tafel (Zentraler Grenzwertsatz, Baskisch), kleine Schrift, Dezimalkomma als Apostroph (0'71).
+# Durchgestrichenes X (Zufallsgröße) als X, Brüche linear mit „/“, Hochzahlen/Indizes als normale Ziffern.
+# Beschriftungen der Glockenkurven sind optional.
+## Bereich: Tafel
+n > 30
+X40 = X1 + X2 + + X40.
+⟹ LTZ : X40 ~ N(μ = 0'71 × 40, σ = √0'51 × 40)
+40 baterien
+iraupena
+suposatu elkar. indep
+bateria
+bakoitzaren
+iraupena :
+? !!
+Exp(λ = 1'4)
+μ = 1 / 1'4 = 0'71 egun
+σ2 = 1 / 1'42 = 0'51
+ez da betetzen
+helburua →
+soluzioa izango da
+txikiagoa
+?re (←\s*)?atzera\s*\S*
+P[nahikoa
+24 egunetarako] = P[X40 > 24] = P[Z > 24 - 0'71×40 / √0'51×40.] = P[Z > -0'97] = P[Z < 0'97] = 0'834
+? est
+problema
+dualak
+40 baterien iraupena
+P[X40 > x] = P(Z > x - 0'71×40 / √0'51×40) = = 0'99
+soluzioa
+x = 17'92
+egun
+-2'33
+0'71n - 2'06 √0'51 √n - 80 = 0
+(x = √n)
+0'71x2 - 2'06 √0'51 x - 80 = 0
+x = 11'65 → n = x2 = 11'652 = 136'84
+136
+137
+ziur,
+motz ez
+geratzeko
+P[nahikoa] = P[Xn > 80] = P[Z > 80 - 0'71n / √0'51×n] = 0'98
+-2'06
+## Bereich: Kurven (ungeordnet)
+? 0'99
+? 0'99
+? -2'33
+? 2'33
+? 0
+? 0'98
+? 0'98
+? -2'06
+? 2'06
+? 0
+? - +
