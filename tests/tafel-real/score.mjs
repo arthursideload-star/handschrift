@@ -13,6 +13,7 @@
 //   ? Text                      optionale Zeile (Skizzenbeschriftung, Kreidereste, Text am Rand)
 //   ?re Muster                  optionale Stelle als regulärer Ausdruck (z. B. Unterschrift ohne Namen)
 //   {a|b}                       gleichwertige Schreibweisen innerhalb einer Zeile
+//   \{ \}                       geschweifte Klammer als Zeichen (Mengen: L = \{ x | x > 0 \})
 //
 // Kennzahlen (Zeichen ohne Leerzeichen):
 //   CER  = (Ersetzungen + Auslassungen + Einfügungen) / Zeichen der Pflichtzeilen
@@ -78,7 +79,9 @@ export const norm = (s) => normalize(s).text;
 // ------------------------------------------------------------------ Referenz lesen
 function expandVariants(line) {
   const parts = [];
-  let rest = line;
+  // \{ und \} sind Zeichen der Tafel (Mengenklammern), keine Varianten – sonst würde „L = { x | x > 0 }“ zu drei
+  // Varianten „L =  x “, „ x > 0 “ … und die Referenz verlöre Zeichen
+  let rest = line.replace(/\\\{/g, '').replace(/\\\}/g, '');
   const re = /\{([^{}]*\|[^{}]*)\}/;
   let m;
   let out = [''];
@@ -91,7 +94,7 @@ function expandVariants(line) {
     out = next.slice(0, 32);
     rest = rest.slice(m.index + m[0].length);
   }
-  out = out.map((o) => o + rest);
+  out = out.map((o) => (o + rest).replace(//g, '{').replace(//g, '}'));
   parts.push(...out);
   return parts;
 }
@@ -489,6 +492,34 @@ function refContext(r, st) {
 }
 
 /** Kurzfassung der Fehler für Tabellen. */
+/** Zusammenfassung eines Messlaufs: Mittel über alle Bilder (CER je Bild gemittelt und über alle Zeichen). */
+export function summarize(R) {
+  const sum = (f) => R.reduce((a, r) => a + f(r), 0);
+  const chars = sum((r) => r.score.refChars);
+  return {
+    images: R.length,
+    cerMean: sum((r) => Math.min(1, r.score.cer)) / R.length,
+    cerChars: sum((r) => r.score.cer * r.score.refChars) / chars,
+    werMean: sum((r) => Math.min(1, r.score.wer)) / R.length,
+    linesFound: sum((r) => r.score.linesFound) / sum((r) => r.score.refLines),
+    missingWords: sum((r) => r.score.missingWords.length),
+    refWords: sum((r) => r.score.refWords),
+    inventedUnmarked: sum((r) => r.score.inventedUnmarked),
+    inventedMarked: sum((r) => r.score.inventedMarked),
+    wrongUnmarked: sum((r) => r.score.wrongUnmarked),
+    wrongMarked: sum((r) => r.score.wrongMarked),
+    crossRegion: sum((r) => r.score.structure.crossRegion),
+    merged: sum((r) => r.score.structure.merged),
+    split: sum((r) => r.score.structure.split),
+    orderErrors: sum((r) => r.score.structure.orderErrors),
+    orderPairs: sum((r) => r.score.structure.orderPairs),
+    msOcr: sum((r) => r.ms.ocr) / R.length,
+  };
+}
+
+export const summaryLine = (S) =>
+  `Σ ${S.images} Bilder · CER Ø ${(S.cerMean * 100).toFixed(1)} % (über Zeichen ${(S.cerChars * 100).toFixed(1)} %) · WER Ø ${(S.werMean * 100).toFixed(1)} % · Zeilen gefunden ${(S.linesFound * 100).toFixed(0)} % · fehlende Wörter ${S.missingWords}/${S.refWords} · erfunden ${S.inventedUnmarked} (+${S.inventedMarked} markiert) · falsch ${S.wrongUnmarked} (+${S.wrongMarked} markiert) · Spalten vermengt ${S.crossRegion} · Reihenfolge ${S.orderErrors}/${S.orderPairs} · Ø ${(S.msOcr / 1000).toFixed(1)} s`;
+
 export function errorSummary(res, max = 6) {
   const parts = [];
   if (res.missingWords.length) parts.push(`fehlt: ${res.missingWords.slice(0, max).join(', ')}${res.missingWords.length > max ? ` (+${res.missingWords.length - max})` : ''}`);

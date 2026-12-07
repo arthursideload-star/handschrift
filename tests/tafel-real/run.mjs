@@ -24,7 +24,7 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync, realpathSync } from
 import { join, dirname, resolve, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { score, markupToLines, errorSummary } from './score.mjs';
+import { score, markupToLines, errorSummary, summarize, summaryLine } from './score.mjs';
 import { parseMarkup, renderInline } from '../../js/board-doc.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -213,31 +213,8 @@ try {
   await browser.close();
   server.kill();
 }
-// Zusammenfassung: Mittel über alle Bilder (CER je Bild gemittelt und über alle Zeichen)
-const R = out.results;
-const sum = (f) => R.reduce((a, r) => a + f(r), 0);
-const chars = sum((r) => r.score.refChars);
-out.summary = {
-  images: R.length,
-  cerMean: sum((r) => Math.min(1, r.score.cer)) / R.length,
-  cerChars: sum((r) => r.score.cer * r.score.refChars) / chars,
-  werMean: sum((r) => Math.min(1, r.score.wer)) / R.length,
-  linesFound: sum((r) => r.score.linesFound) / sum((r) => r.score.refLines),
-  missingWords: sum((r) => r.score.missingWords.length),
-  refWords: sum((r) => r.score.refWords),
-  inventedUnmarked: sum((r) => r.score.inventedUnmarked),
-  inventedMarked: sum((r) => r.score.inventedMarked),
-  wrongUnmarked: sum((r) => r.score.wrongUnmarked),
-  wrongMarked: sum((r) => r.score.wrongMarked),
-  crossRegion: sum((r) => r.score.structure.crossRegion),
-  merged: sum((r) => r.score.structure.merged),
-  split: sum((r) => r.score.structure.split),
-  orderErrors: sum((r) => r.score.structure.orderErrors),
-  orderPairs: sum((r) => r.score.structure.orderPairs),
-  msOcr: sum((r) => r.ms.ocr) / R.length,
-};
-const S = out.summary;
-console.log(`\nΣ ${S.images} Bilder · CER Ø ${(S.cerMean * 100).toFixed(1)} % (über Zeichen ${(S.cerChars * 100).toFixed(1)} %) · WER Ø ${(S.werMean * 100).toFixed(1)} % · Zeilen gefunden ${(S.linesFound * 100).toFixed(0)} % · fehlende Wörter ${S.missingWords}/${S.refWords} · erfunden ${S.inventedUnmarked} (+${S.inventedMarked} markiert) · falsch ${S.wrongUnmarked} (+${S.wrongMarked} markiert) · Spalten vermengt ${S.crossRegion} · Reihenfolge ${S.orderErrors}/${S.orderPairs} · Ø ${(S.msOcr / 1000).toFixed(1)} s`);
+out.summary = summarize(out.results);
+console.log(`\n${summaryLine(out.summary)}`);
 if (TAG) {
   mkdirSync(join(HERE, 'results'), { recursive: true });
   writeFileSync(join(HERE, 'results', `${TAG}.json`), JSON.stringify(out, null, 1));

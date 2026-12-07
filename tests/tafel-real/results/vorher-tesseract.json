@@ -5,7 +5,8 @@
   "rec": "small",
   "side": 1600,
   "input": "gray",
-  "quad": "manual"
+  "quad": "manual",
+  "stand": "29b4e6e – Stand vor dieser Arbeit (am alten Code wiederholt: Erkennung bei allen 18 Fotos identisch)"
  },
  "at": "2026-12-07T06:47:00.589Z",
  "results": [
@@ -6364,18 +6365,18 @@
    ],
    "detIoU": 0.297,
    "score": {
-    "refChars": 239,
-    "cer": 1.6820083682008369,
-    "wer": 0.9154929577464789,
+    "refChars": 276,
+    "cer": 1.539855072463768,
+    "wer": 0.9024390243902439,
     "edits": {
      "sub": 1,
-     "del": 206,
-     "ins": 195
+     "del": 236,
+     "ins": 188
     },
     "refLines": 38,
     "linesFound": 3,
-    "refWords": 149,
-    "refWordsCorrect": 15,
+    "refWords": 175,
+    "refWordsCorrect": 19,
     "missingWords": [
      "x1",
      "2x3",
@@ -6406,7 +6407,16 @@
      "0",
      "L",
      "=",
+     "{",
      "x",
+     "|",
+     "x",
+     "=",
+     "γ",
+     "(2",
+     "|",
+     "γ∈R",
+     "}",
      "∧",
      "b=1",
      ":",
@@ -6473,7 +6483,6 @@
      "=",
      "γ",
      "∈",
-     "R",
      "x2",
      "=",
      "2γ",
@@ -6486,7 +6495,18 @@
      "a",
      "L",
      "=",
+     "{",
      "x",
+     "|",
+     "x",
+     "2a",
+     "0)",
+     "+",
+     "γ",
+     "(2",
+     "|",
+     "γ∈R",
+     "}",
      "b",
      "≠",
      "=",
@@ -6733,10 +6753,6 @@
       "marked": true
      },
      {
-      "text": "421R-",
-      "marked": true
-     },
-     {
       "text": "16",
       "marked": true
      },
@@ -6814,7 +6830,7 @@
      }
     ],
     "inventedUnmarked": 7,
-    "inventedMarked": 68,
+    "inventedMarked": 67,
     "wrong": [
      {
       "text": "(3210",
@@ -6837,23 +6853,28 @@
       "ref": "L = {"
      },
      {
+      "text": "421R-",
+      "marked": true,
+      "ref": "L = {"
+     },
+     {
       "text": "225",
       "marked": true,
       "ref": "1 0 -2"
      }
     ],
     "wrongUnmarked": 0,
-    "wrongMarked": 5,
+    "wrongMarked": 6,
     "markedCorrect": 3,
     "placeholders": 17,
     "patternChars": 0,
     "structure": {
-     "merged": 2,
-     "crossRegion": 0,
-     "split": 1,
-     "orderPairs": 37,
-     "orderErrors": 14,
-     "order": 0.3783783783783784
+     "merged": 4,
+     "crossRegion": 1,
+     "split": 2,
+     "orderPairs": 48,
+     "orderErrors": 19,
+     "order": 0.3958333333333333
     }
    }
   },
@@ -21065,20 +21086,21 @@
  "summary": {
   "images": 18,
   "cerMean": 0.9273731518175414,
-  "cerChars": 2.2359125315391086,
-  "werMean": 0.9688759625498364,
+  "cerChars": 2.2111801242236027,
+  "werMean": 0.9681507440300455,
   "linesFound": 0.18672199170124482,
-  "missingWords": 579,
-  "refWords": 712,
+  "missingWords": 598,
+  "refWords": 738,
   "inventedUnmarked": 54,
-  "inventedMarked": 1562,
+  "inventedMarked": 1561,
   "wrongUnmarked": 10,
-  "wrongMarked": 52,
-  "crossRegion": 19,
-  "merged": 50,
-  "split": 20,
-  "orderErrors": 90,
-  "orderPairs": 307,
+  "wrongMarked": 53,
+  "crossRegion": 20,
+  "merged": 52,
+  "split": 21,
+  "orderErrors": 95,
+  "orderPairs": 318,
   "msOcr": 3387.6111111111113
- }
+ },
+ "rescoredAt": "2026-12-07T07:17:05.861Z"
 }

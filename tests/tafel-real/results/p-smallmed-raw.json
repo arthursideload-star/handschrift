@@ -1,0 +1,6222 @@
+{
+ "opt": {
+  "engine": "paddle",
+  "det": "small",
+  "rec": "medium",
+  "side": 1600,
+  "input": "raw",
+  "quad": "manual"
+ },
+ "at": "2026-12-07T07:07:10.430Z",
+ "results": [
+  {
+   "id": "R01",
+   "tafel": "grün",
+   "abdeckung": [
+    "volle Tafel",
+    "zwei Tafeln übereinander",
+    "mehrere Bereiche",
+    "weiße und farbige Kreide",
+    "Skizzen"
+   ],
+   "photo": {
+    "w": 3840,
+    "h": 2744
+   },
+   "det": {
+    "quad": [
+     [
+      0.1187,
+      0
+     ],
+     [
+      0.9987,
+      0
+     ],
+     [
+      0.9987,
+      0.9974
+     ],
+     [
+      0.1119,
+      0.9974
+     ]
+    ],
+    "kind": "green",
+    "dark": true,
+    "method": "region"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 2937,
+    "h": 2425
+   },
+   "letterPx": 29,
+   "ms": {
+    "detect": 295,
+    "process": 777,
+    "ocr": 13892,
+    "det": 3193,
+    "rec": 7578,
+    "boxes": 25
+   },
+   "markup": "Holzplatte\nLämpchen\n\n## Lampenfassung\n4 Schrauben\n4 Beilagscheiben\nAA Batterie\n\nDas Werkstuck\n\n1cm\n8cm\n\n## [?G?]\nNome\nSprache\nHobbies\nZiel\nGrund\n\nca. 2 [?Kästchen?]\nNome\nHobbies\nSprechen\nGrund\nZiel\n\nDie Ose\n\nPhysik-&Chemiesaal\nSchuler/in",
+   "lines": [
+    {
+     "text": "Holzplatte",
+     "x0": 313,
+     "y0": 66,
+     "x1": 897,
+     "y1": 245,
+     "conf": 100,
+     "words": [
+      {
+       "text": "Holzplatte",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "Lämpchen",
+     "x0": 329,
+     "y0": 229,
+     "x1": 800,
+     "y1": 372,
+     "conf": 99,
+     "words": [
+      {
+       "text": "Lämpchen",
+       "conf": 94,
+       "mean": 99
+      }
+     ]
+    },
+    {
+     "text": "Lampenfassung",
+     "x0": 307,
+     "y0": 343,
+     "x1": 1026,
+     "y1": 570,
+     "conf": 100,
+     "words": [
+      {
+       "text": "Lampenfassung",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "4 Schrauben",
+     "x0": 319,
+     "y0": 520,
+     "x1": 886,
+     "y1": 680,
+     "conf": 97,
+     "words": [
+      {
+       "text": "4",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "Schrauben",
+       "conf": 69,
+       "mean": 97
+      }
+     ]
+    },
+    {
+     "text": "4 Beilagscheiben",
+     "x0": 319,
+     "y0": 652,
+     "x1": 1066,
+     "y1": 821,
+     "conf": 100,
+     "words": [
+      {
+       "text": "4",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "Beilagscheiben",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "AA Batterie",
+     "x0": 330,
+     "y0": 768,
+     "x1": 900,
+     "y1": 944,
+     "conf": 100,
+     "words": [
+      {
+       "text": "AA",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "Batterie",
+       "conf": 99,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "Das Werkstuck",
+     "x0": 364,
+     "y0": 1244,
+     "x1": 1051,
+     "y1": 1371,
+     "conf": 100,
+     "words": [
+      {
+       "text": "Das",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "Werkstuck",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "1cm",
+     "x0": 161,
+     "y0": 1487,
+     "x1": 297,
+     "y1": 1572,
+     "conf": 99,
+     "words": [
+      {
+       "text": "1cm",
+       "conf": 98,
+       "mean": 99
+      }
+     ]
+    },
+    {
+     "text": "8cm",
+     "x0": 561,
+     "y0": 1489,
+     "x1": 724,
+     "y1": 1577,
+     "conf": 100,
+     "words": [
+      {
+       "text": "8cm",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "G",
+     "x0": 58,
+     "y0": 1614,
+     "x1": 312,
+     "y1": 1926,
+     "conf": 50,
+     "words": [
+      {
+       "text": "G",
+       "conf": 50,
+       "mean": 50
+      }
+     ]
+    },
+    {
+     "text": "Nome",
+     "x0": 394,
+     "y0": 1864,
+     "x1": 654,
+     "y1": 1993,
+     "conf": 100,
+     "words": [
+      {
+       "text": "Nome",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "Sprache",
+     "x0": 398,
+     "y0": 1956,
+     "x1": 709,
+     "y1": 2059,
+     "conf": 96,
+     "words": [
+      {
+       "text": "Sprache",
+       "conf": 74,
+       "mean": 96
+      }
+     ]
+    },
+    {
+     "text": "Hobbies",
+     "x0": 393,
+     "y0": 2021,
+     "x1": 771,
+     "y1": 2140,
+     "conf": 100,
+     "words": [
+      {
+       "text": "Hobbies",
+       "conf": 98,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "Ziel",
+     "x0": 403,
+     "y0": 2121,
+     "x1": 634,
+     "y1": 2222,
+     "conf": 94,
+     "words": [
+      {
+       "text": "Ziel",
+       "conf": 86,
+       "mean": 94
+      }
+     ]
+    },
+    {
+     "text": "Grund",
+     "x0": 410,
+     "y0": 2217,
+     "x1": 728,
+     "y1": 2315,
+     "conf": 100,
+     "words": [
+      {
+       "text": "Grund",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "ca. 2 Kästchen",
+     "x0": 1315,
+     "y0": 283,
+     "x1": 1932,
+     "y1": 413,
+     "conf": 95,
+     "words": [
+      {
+       "text": "ca.",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "2",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "Kästchen",
+       "conf": 59,
+       "mean": 92
+      }
+     ]
+    },
+    {
+     "text": "Nome",
+     "x0": 1251,
+     "y0": 446,
+     "x1": 1521,
+     "y1": 580,
+     "conf": 98,
+     "words": [
+      {
+       "text": "Nome",
+       "conf": 91,
+       "mean": 98
+      }
+     ]
+    },
+    {
+     "text": "Hobbies",
+     "x0": 1241,
+     "y0": 576,
+     "x1": 1599,
+     "y1": 672,
+     "conf": 100,
+     "words": [
+      {
+       "text": "Hobbies",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "Sprechen",
+     "x0": 1255,
+     "y0": 673,
+     "x1": 1669,
+     "y1": 797,
+     "conf": 99,
+     "words": [
+      {
+       "text": "Sprechen",
+       "conf": 97,
+       "mean": 99
+      }
+     ]
+    },
+    {
+     "text": "Grund",
+     "x0": 1267,
+     "y0": 785,
+     "x1": 1600,
+     "y1": 895,
+     "conf": 99,
+     "words": [
+      {
+       "text": "Grund",
+       "conf": 96,
+       "mean": 99
+      }
+     ]
+    },
+    {
+     "text": "Ziel",
+     "x0": 1234,
+     "y0": 860,
+     "x1": 1513,
+     "y1": 1023,
+     "conf": 99,
+     "words": [
+      {
+       "text": "Ziel",
+       "conf": 98,
+       "mean": 99
+      }
+     ]
+    },
+    {
+     "text": "Die Ose",
+     "x0": 1890,
+     "y0": 1255,
+     "x1": 2371,
+     "y1": 1436,
+     "conf": 100,
+     "words": [
+      {
+       "text": "Die",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "Ose",
+       "conf": 99,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "Physik-&Chemiesaal",
+     "x0": 1537,
+     "y0": 1981,
+     "x1": 2542,
+     "y1": 2137,
+     "conf": 100,
+     "words": [
+      {
+       "text": "Physik-&Chemiesaal",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "Schuler/in",
+     "x0": 1544,
+     "y0": 2119,
+     "x1": 1861,
+     "y1": 2220,
+     "conf": 99,
+     "words": [
+      {
+       "text": "Schuler/in",
+       "conf": 93,
+       "mean": 99
+      }
+     ]
+    }
+   ],
+   "detIoU": 0.758,
+   "score": {
+    "refChars": 188,
+    "cer": 0.047872340425531915,
+    "wer": 0.2727272727272727,
+    "edits": {
+     "sub": 5,
+     "del": 3,
+     "ins": 1
+    },
+    "refLines": 24,
+    "linesFound": 23,
+    "refWords": 33,
+    "refWordsCorrect": 27,
+    "missingWords": [
+     "1cm"
+    ],
+    "hypWords": 31,
+    "hypCorrect": 25,
+    "invented": [
+     {
+      "text": "G",
+      "marked": true
+     }
+    ],
+    "inventedUnmarked": 0,
+    "inventedMarked": 1,
+    "wrong": [
+     {
+      "text": "Nome",
+      "marked": false,
+      "ref": "Name"
+     },
+     {
+      "text": "Nome",
+      "marked": false,
+      "ref": "Name"
+     },
+     {
+      "text": "Sprechen",
+      "marked": false,
+      "ref": "Sprache"
+     },
+     {
+      "text": "Ose",
+      "marked": false,
+      "ref": "Öse"
+     },
+     {
+      "text": "Schuler/in",
+      "marked": false,
+      "ref": "Schüler/in"
+     }
+    ],
+    "wrongUnmarked": 5,
+    "wrongMarked": 0,
+    "markedCorrect": 1,
+    "placeholders": 0,
+    "patternChars": 0,
+    "structure": {
+     "merged": 0,
+     "crossRegion": 0,
+     "split": 0,
+     "orderPairs": 43,
+     "orderErrors": 9,
+     "order": 0.20930232558139536
+    }
+   }
+  },
+  {
+   "id": "R02",
+   "tafel": "grün",
+   "abdeckung": [
+    "Maße/Formeln",
+    "Skizze",
+    "rote Kreide",
+    "Französisch"
+   ],
+   "photo": {
+    "w": 1669,
+    "h": 1033
+   },
+   "det": {
+    "quad": null,
+    "kind": "green",
+    "dark": true,
+    "method": "none"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 1669,
+    "h": 1033
+   },
+   "letterPx": 30,
+   "ms": {
+    "detect": 197,
+    "process": 133,
+    "ocr": 6705,
+    "det": 2211,
+    "rec": 4485,
+    "boxes": 8
+   },
+   "markup": "le dessin [?niest?] [?pas?]\nen [?vrosie?] grandeur\nA-B=415cm\nBC=4,5cm\nAC=9cm\n\n## 1) Determiney la longver BI\n[?Queestlepu?] coutchemin [?pour?]\naller de Aa c?",
+   "lines": [
+    {
+     "text": "le dessin niest pas",
+     "x0": 1064,
+     "y0": 41,
+     "x1": 1510,
+     "y1": 159,
+     "conf": 93,
+     "words": [
+      {
+       "text": "le",
+       "conf": 99,
+       "mean": 99
+      },
+      {
+       "text": "dessin",
+       "conf": 98,
+       "mean": 100
+      },
+      {
+       "text": "niest",
+       "conf": 50,
+       "mean": 87
+      },
+      {
+       "text": "pas",
+       "conf": 53,
+       "mean": 84
+      }
+     ]
+    },
+    {
+     "text": "en vrosie grandeur",
+     "x0": 1056,
+     "y0": 140,
+     "x1": 1557,
+     "y1": 257,
+     "conf": 96,
+     "words": [
+      {
+       "text": "en",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "vrosie",
+       "conf": 55,
+       "mean": 91
+      },
+      {
+       "text": "grandeur",
+       "conf": 96,
+       "mean": 99
+      }
+     ]
+    },
+    {
+     "text": "A-B=415cm",
+     "x0": 195,
+     "y0": 219,
+     "x1": 586,
+     "y1": 339,
+     "conf": 95,
+     "words": [
+      {
+       "text": "A-B=415cm",
+       "conf": 76,
+       "mean": 95
+      }
+     ]
+    },
+    {
+     "text": "BC=4,5cm",
+     "x0": 195,
+     "y0": 318,
+     "x1": 573,
+     "y1": 426,
+     "conf": 99,
+     "words": [
+      {
+       "text": "BC=4,5cm",
+       "conf": 90,
+       "mean": 99
+      }
+     ]
+    },
+    {
+     "text": "AC=9cm",
+     "x0": 197,
+     "y0": 411,
+     "x1": 516,
+     "y1": 510,
+     "conf": 100,
+     "words": [
+      {
+       "text": "AC=9cm",
+       "conf": 97,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "1) Determiney la longver BI",
+     "x0": -18,
+     "y0": 583,
+     "x1": 1378,
+     "y1": 820,
+     "conf": 93,
+     "words": [
+      {
+       "text": "1)",
+       "conf": 62,
+       "mean": 71
+      },
+      {
+       "text": "Determiney",
+       "conf": 69,
+       "mean": 94
+      },
+      {
+       "text": "la",
+       "conf": 90,
+       "mean": 95
+      },
+      {
+       "text": "longver",
+       "conf": 60,
+       "mean": 94
+      },
+      {
+       "text": "BI",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "Queestlepu coutchemin pour",
+     "x0": 221,
+     "y0": 769,
+     "x1": 1382,
+     "y1": 941,
+     "conf": 72,
+     "words": [
+      {
+       "text": "Queestlepu",
+       "conf": 49,
+       "mean": 70
+      },
+      {
+       "text": "coutchemin",
+       "conf": 64,
+       "mean": 75
+      },
+      {
+       "text": "pour",
+       "conf": 38,
+       "mean": 70
+      }
+     ]
+    },
+    {
+     "text": "aller de Aa c?",
+     "x0": 240,
+     "y0": 867,
+     "x1": 1007,
+     "y1": 1057,
+     "conf": 92,
+     "words": [
+      {
+       "text": "aller",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "de",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "Aa",
+       "conf": 62,
+       "mean": 71
+      },
+      {
+       "text": "c?",
+       "conf": 70,
+       "mean": 85
+      }
+     ]
+    }
+   ],
+   "detIoU": 1,
+   "score": {
+    "refChars": 118,
+    "cer": 0.17796610169491525,
+    "wer": 0.7027027027027027,
+    "edits": {
+     "sub": 6,
+     "del": 10,
+     "ins": 5
+    },
+    "refLines": 8,
+    "linesFound": 8,
+    "refWords": 38,
+    "refWordsCorrect": 26,
+    "missingWords": [
+     "2)",
+     "à",
+     "C",
+     "?"
+    ],
+    "hypWords": 22,
+    "hypCorrect": 15,
+    "invented": [
+     {
+      "text": "Aa",
+      "marked": false
+     },
+     {
+      "text": "c?",
+      "marked": false
+     }
+    ],
+    "inventedUnmarked": 2,
+    "inventedMarked": 0,
+    "wrong": [
+     {
+      "text": "niest",
+      "marked": true,
+      "ref": "n'est"
+     },
+     {
+      "text": "vrosie",
+      "marked": true,
+      "ref": "vraie"
+     },
+     {
+      "text": "A-B=415cm",
+      "marked": false,
+      "ref": "4,5"
+     },
+     {
+      "text": "Determiney",
+      "marked": false,
+      "ref": "Déterminez longueur"
+     },
+     {
+      "text": "longver",
+      "marked": false,
+      "ref": "Déterminez longueur"
+     }
+    ],
+    "wrongUnmarked": 3,
+    "wrongMarked": 2,
+    "markedCorrect": 3,
+    "placeholders": 0,
+    "patternChars": 0,
+    "structure": {
+     "merged": 0,
+     "crossRegion": 0,
+     "split": 0,
+     "orderPairs": 7,
+     "orderErrors": 0,
+     "order": 0
+    }
+   }
+  },
+  {
+   "id": "R03",
+   "tafel": "grün",
+   "abdeckung": [
+    "Maße",
+    "Skizze",
+    "viel Leerfläche",
+    "rote Kreide",
+    "Französisch"
+   ],
+   "photo": {
+    "w": 2046,
+    "h": 1485
+   },
+   "det": {
+    "quad": [
+     [
+      0,
+      0.0093
+     ],
+     [
+      0.9989,
+      0.0678
+     ],
+     [
+      0.9989,
+      0.9996
+     ],
+     [
+      0,
+      0.9996
+     ]
+    ],
+    "kind": "green",
+    "dark": true,
+    "method": "region"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 1991,
+    "h": 1322
+   },
+   "letterPx": 34,
+   "ms": {
+    "detect": 256,
+    "process": 441,
+    "ocr": 5941,
+    "det": 2658,
+    "rec": 3275,
+    "boxes": 9
+   },
+   "markup": "017=8,2km\n17P=14,9km\nPO= 6,5 km\nDessin [?d'apre's?]\n1) Quel est le plus\none carte [?det?] maor\ncourt chemin pour aller\n[?(cartegeographique)?]\nde Map?",
+   "lines": [
+    {
+     "text": "017=8,2km",
+     "x0": 1107,
+     "y0": 143,
+     "x1": 1562,
+     "y1": 286,
+     "conf": 92,
+     "words": [
+      {
+       "text": "017=8,2km",
+       "conf": 74,
+       "mean": 92
+      }
+     ]
+    },
+    {
+     "text": "17P=14,9km",
+     "x0": 1107,
+     "y0": 274,
+     "x1": 1562,
+     "y1": 408,
+     "conf": 98,
+     "words": [
+      {
+       "text": "17P=14,9km",
+       "conf": 90,
+       "mean": 98
+      }
+     ]
+    },
+    {
+     "text": "PO= 6,5 km",
+     "x0": 1102,
+     "y0": 388,
+     "x1": 1556,
+     "y1": 524,
+     "conf": 97,
+     "words": [
+      {
+       "text": "PO=",
+       "conf": 99,
+       "mean": 100
+      },
+      {
+       "text": "6,5",
+       "conf": 74,
+       "mean": 91
+      },
+      {
+       "text": "km",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "Dessin d'apre's",
+     "x0": 1147,
+     "y0": 530,
+     "x1": 1591,
+     "y1": 700,
+     "conf": 95,
+     "words": [
+      {
+       "text": "Dessin",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "d'apre's",
+       "conf": 56,
+       "mean": 91
+      }
+     ]
+    },
+    {
+     "text": "1) Quel est le plus",
+     "x0": 213,
+     "y0": 690,
+     "x1": 811,
+     "y1": 818,
+     "conf": 99,
+     "words": [
+      {
+       "text": "1)",
+       "conf": 96,
+       "mean": 97
+      },
+      {
+       "text": "Quel",
+       "conf": 97,
+       "mean": 99
+      },
+      {
+       "text": "est",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "le",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "plus",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "one carte det maor",
+     "x0": 1141,
+     "y0": 644,
+     "x1": 1866,
+     "y1": 825,
+     "conf": 86,
+     "words": [
+      {
+       "text": "one",
+       "conf": 62,
+       "mean": 86
+      },
+      {
+       "text": "carte",
+       "conf": 72,
+       "mean": 91
+      },
+      {
+       "text": "det",
+       "conf": 59,
+       "mean": 73
+      },
+      {
+       "text": "maor",
+       "conf": 78,
+       "mean": 89
+      }
+     ]
+    },
+    {
+     "text": "court chemin pour aller",
+     "x0": 320,
+     "y0": 784,
+     "x1": 1011,
+     "y1": 919,
+     "conf": 100,
+     "words": [
+      {
+       "text": "court",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "chemin",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "pour",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "aller",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "(cartegeographique)",
+     "x0": 1153,
+     "y0": 777,
+     "x1": 1740,
+     "y1": 939,
+     "conf": 88,
+     "words": [
+      {
+       "text": "(cartegeographique)",
+       "conf": 48,
+       "mean": 88
+      }
+     ]
+    },
+    {
+     "text": "de Map?",
+     "x0": 320,
+     "y0": 859,
+     "x1": 870,
+     "y1": 1029,
+     "conf": 91,
+     "words": [
+      {
+       "text": "de",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "Map?",
+       "conf": 67,
+       "mean": 87
+      }
+     ]
+    }
+   ],
+   "detIoU": 0.878,
+   "score": {
+    "refChars": 117,
+    "cer": 0.20512820512820512,
+    "wer": 0.5757575757575758,
+    "edits": {
+     "sub": 1,
+     "del": 12,
+     "ins": 11
+    },
+    "refLines": 9,
+    "linesFound": 9,
+    "refWords": 34,
+    "refWordsCorrect": 25,
+    "missingWords": [
+     "OM",
+     "à",
+     "P",
+     "?"
+    ],
+    "hypWords": 23,
+    "hypCorrect": 18,
+    "invented": [
+     {
+      "text": "Map?",
+      "marked": false
+     }
+    ],
+    "inventedUnmarked": 1,
+    "inventedMarked": 0,
+    "wrong": [
+     {
+      "text": "017=8,2km",
+      "marked": false,
+      "ref": "OM"
+     },
+     {
+      "text": "17P=14,9km",
+      "marked": false,
+      "ref": "MP"
+     },
+     {
+      "text": "d'apre's",
+      "marked": true,
+      "ref": "d'après"
+     },
+     {
+      "text": "one",
+      "marked": false,
+      "ref": "une d'etat major"
+     }
+    ],
+    "wrongUnmarked": 3,
+    "wrongMarked": 1,
+    "markedCorrect": 2,
+    "placeholders": 0,
+    "patternChars": 0,
+    "structure": {
+     "merged": 0,
+     "crossRegion": 0,
+     "split": 0,
+     "orderPairs": 9,
+     "orderErrors": 0,
+     "order": 0
+    }
+   }
+  },
+  {
+   "id": "R04",
+   "tafel": "grün",
+   "abdeckung": [
+    "Schreibschrift",
+    "große Schrift",
+    "nah fotografiert"
+   ],
+   "photo": {
+    "w": 1920,
+    "h": 893
+   },
+   "det": {
+    "quad": null,
+    "kind": "green",
+    "dark": true,
+    "method": "none"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 1920,
+    "h": 893
+   },
+   "letterPx": 7,
+   "ms": {
+    "detect": 70,
+    "process": 207,
+    "ocr": 2328,
+    "det": 1698,
+    "rec": 623,
+    "boxes": 2
+   },
+   "markup": "Heralich\nWillkommen!",
+   "lines": [
+    {
+     "text": "Heralich",
+     "x0": 174,
+     "y0": 67,
+     "x1": 1044,
+     "y1": 389,
+     "conf": 97,
+     "words": [
+      {
+       "text": "Heralich",
+       "conf": 77,
+       "mean": 97
+      }
+     ]
+    },
+    {
+     "text": "Willkommen!",
+     "x0": 58,
+     "y0": 322,
+     "x1": 1859,
+     "y1": 859,
+     "conf": 100,
+     "words": [
+      {
+       "text": "Willkommen!",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    }
+   ],
+   "detIoU": 1,
+   "score": {
+    "refChars": 19,
+    "cer": 0.05263157894736842,
+    "wer": 0.5,
+    "edits": {
+     "sub": 1,
+     "del": 0,
+     "ins": 0
+    },
+    "refLines": 2,
+    "linesFound": 2,
+    "refWords": 2,
+    "refWordsCorrect": 1,
+    "missingWords": [],
+    "hypWords": 2,
+    "hypCorrect": 1,
+    "invented": [],
+    "inventedUnmarked": 0,
+    "inventedMarked": 0,
+    "wrong": [
+     {
+      "text": "Heralich",
+      "marked": false,
+      "ref": "Herzlich"
+     }
+    ],
+    "wrongUnmarked": 1,
+    "wrongMarked": 0,
+    "markedCorrect": 0,
+    "placeholders": 0,
+    "patternChars": 0,
+    "structure": {
+     "merged": 0,
+     "crossRegion": 0,
+     "split": 0,
+     "orderPairs": 1,
+     "orderErrors": 0,
+     "order": 0
+    }
+   }
+  },
+  {
+   "id": "R05",
+   "tafel": "grün",
+   "abdeckung": [
+    "Großbuchstaben",
+    "schräg fotografiert",
+    "Lichtreflex",
+    "Schreibfehler wortgetreu"
+   ],
+   "photo": {
+    "w": 2560,
+    "h": 1920
+   },
+   "det": {
+    "quad": [
+     [
+      0.1486,
+      0.0403
+     ],
+     [
+      0.8823,
+      0
+     ],
+     [
+      0.8658,
+      0.9975
+     ],
+     [
+      0.1469,
+      0.9008
+     ]
+    ],
+    "kind": "green",
+    "dark": true,
+    "method": "region"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 1690,
+    "h": 1487
+   },
+   "letterPx": 251,
+   "ms": {
+    "detect": 140,
+    "process": 511,
+    "ocr": 4272,
+    "det": 3697,
+    "rec": 567,
+    "boxes": 3
+   },
+   "markup": "HERZLCH\nWILLKOMMEN\nWIKIPEDIA",
+   "lines": [
+    {
+     "text": "HERZLCH",
+     "x0": -16,
+     "y0": 132,
+     "x1": 1064,
+     "y1": 569,
+     "conf": 100,
+     "words": [
+      {
+       "text": "HERZLCH",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "WILLKOMMEN",
+     "x0": 206,
+     "y0": 512,
+     "x1": 1695,
+     "y1": 1027,
+     "conf": 100,
+     "words": [
+      {
+       "text": "WILLKOMMEN",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "WIKIPEDIA",
+     "x0": -30,
+     "y0": 949,
+     "x1": 1405,
+     "y1": 1474,
+     "conf": 100,
+     "words": [
+      {
+       "text": "WIKIPEDIA",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    }
+   ],
+   "detIoU": 0.703,
+   "score": {
+    "refChars": 26,
+    "cer": 0,
+    "wer": 0,
+    "edits": {
+     "sub": 0,
+     "del": 0,
+     "ins": 0
+    },
+    "refLines": 3,
+    "linesFound": 3,
+    "refWords": 3,
+    "refWordsCorrect": 3,
+    "missingWords": [],
+    "hypWords": 3,
+    "hypCorrect": 3,
+    "invented": [],
+    "inventedUnmarked": 0,
+    "inventedMarked": 0,
+    "wrong": [],
+    "wrongUnmarked": 0,
+    "wrongMarked": 0,
+    "markedCorrect": 0,
+    "placeholders": 0,
+    "patternChars": 0,
+    "structure": {
+     "merged": 0,
+     "crossRegion": 0,
+     "split": 0,
+     "orderPairs": 3,
+     "orderErrors": 0,
+     "order": 0
+    }
+   }
+  },
+  {
+   "id": "R06",
+   "tafel": "grün",
+   "abdeckung": [
+    "blasse Kreide",
+    "ungleichmäßiges Licht",
+    "große Tafel",
+    "Schreibschrift"
+   ],
+   "photo": {
+    "w": 1920,
+    "h": 1280
+   },
+   "det": {
+    "quad": null,
+    "kind": "black",
+    "dark": true,
+    "method": "none"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 1789,
+    "h": 596
+   },
+   "letterPx": 8,
+   "ms": {
+    "detect": 146,
+    "process": 118,
+    "ocr": 2966,
+    "det": 1202,
+    "rec": 1761,
+    "boxes": 6
+   },
+   "markup": "1. Anqucken\n\n## Was ist Gestein?\nTOTES LEBENZ\n\nMaterial",
+   "lines": [
+    {
+     "text": "1. Anqucken",
+     "x0": 42,
+     "y0": 184,
+     "x1": 385,
+     "y1": 281,
+     "conf": 94,
+     "words": [
+      {
+       "text": "1.",
+       "conf": 98,
+       "mean": 99
+      },
+      {
+       "text": "Anqucken",
+       "conf": 70,
+       "mean": 92
+      }
+     ]
+    },
+    {
+     "text": "Was ist Gestein?",
+     "x0": 46,
+     "y0": 254,
+     "x1": 1131,
+     "y1": 476,
+     "conf": 99,
+     "words": [
+      {
+       "text": "Was",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "ist",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "Gestein?",
+       "conf": 95,
+       "mean": 98
+      }
+     ]
+    },
+    {
+     "text": "TOTES LEBENZ",
+     "x0": 84,
+     "y0": 404,
+     "x1": 662,
+     "y1": 566,
+     "conf": 99,
+     "words": [
+      {
+       "text": "TOTES",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "LEBENZ",
+       "conf": 93,
+       "mean": 99
+      }
+     ]
+    },
+    {
+     "text": "Material",
+     "x0": 1260,
+     "y0": 302,
+     "x1": 1465,
+     "y1": 364,
+     "conf": 99,
+     "words": [
+      {
+       "text": "Material",
+       "conf": 97,
+       "mean": 99
+      }
+     ]
+    }
+   ],
+   "detIoU": 0.423,
+   "score": {
+    "refChars": 43,
+    "cer": 0.046511627906976744,
+    "wer": 0.25,
+    "edits": {
+     "sub": 2,
+     "del": 0,
+     "ins": 0
+    },
+    "refLines": 4,
+    "linesFound": 4,
+    "refWords": 8,
+    "refWordsCorrect": 6,
+    "missingWords": [],
+    "hypWords": 8,
+    "hypCorrect": 6,
+    "invented": [],
+    "inventedUnmarked": 0,
+    "inventedMarked": 0,
+    "wrong": [
+     {
+      "text": "Anqucken",
+      "marked": false,
+      "ref": "Angucken"
+     },
+     {
+      "text": "LEBENZ",
+      "marked": false,
+      "ref": "LEBEN?"
+     }
+    ],
+    "wrongUnmarked": 2,
+    "wrongMarked": 0,
+    "markedCorrect": 0,
+    "placeholders": 0,
+    "patternChars": 0,
+    "structure": {
+     "merged": 0,
+     "crossRegion": 0,
+     "split": 0,
+     "orderPairs": 3,
+     "orderErrors": 0,
+     "order": 0
+    }
+   }
+  },
+  {
+   "id": "R07",
+   "tafel": "grün",
+   "abdeckung": [
+    "farbige Kreide",
+    "Pfeile",
+    "Graffiti über der Schrift"
+   ],
+   "photo": {
+    "w": 1920,
+    "h": 1280
+   },
+   "det": {
+    "quad": [
+     [
+      0.284,
+      0.12
+     ],
+     [
+      0.7718,
+      0.1556
+     ],
+     [
+      0.7489,
+      0.7267
+     ],
+     [
+      0.2772,
+      0.7101
+     ]
+    ],
+    "kind": "green",
+    "dark": true,
+    "method": "region"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 935,
+    "h": 750
+   },
+   "letterPx": 5,
+   "ms": {
+    "detect": 95,
+    "process": 76,
+    "ocr": 7347,
+    "det": 788,
+    "rec": 6557,
+    "boxes": 10
+   },
+   "markup": "Will [?lK?] ommen in den Uferstudios\n[?←ILLUSIONS_bones&keys?]\nStudio14\n←Funkelfest Cafe Hizen/ Hof\nTag des offenen [?Denkmals?] Hof\nSKRB (CARE [?BLweeshift?]\nSYSTEM\nStudiol\n[?→Www.Ulerstidios.com←?]",
+   "lines": [
+    {
+     "text": "Will lK ommen in den Uferstudios",
+     "x0": 90,
+     "y0": 49,
+     "x1": 851,
+     "y1": 141,
+     "conf": 92,
+     "words": [
+      {
+       "text": "Will",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "lK",
+       "conf": 45,
+       "mean": 69
+      },
+      {
+       "text": "ommen",
+       "conf": 94,
+       "mean": 98
+      },
+      {
+       "text": "in",
+       "conf": 99,
+       "mean": 100
+      },
+      {
+       "text": "den",
+       "conf": 70,
+       "mean": 88
+      },
+      {
+       "text": "Uferstudios",
+       "conf": 67,
+       "mean": 90
+      }
+     ]
+    },
+    {
+     "text": "←ILLUSIONS_bones&keys",
+     "x0": 29,
+     "y0": 135,
+     "x1": 844,
+     "y1": 247,
+     "conf": 92,
+     "words": [
+      {
+       "text": "←ILLUSIONS_bones&keys",
+       "conf": 53,
+       "mean": 92
+      }
+     ]
+    },
+    {
+     "text": "Studio14",
+     "x0": 677,
+     "y0": 237,
+     "x1": 897,
+     "y1": 318,
+     "conf": 100,
+     "words": [
+      {
+       "text": "Studio14",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "←Funkelfest Cafe Hizen/ Hof",
+     "x0": 22,
+     "y0": 305,
+     "x1": 891,
+     "y1": 395,
+     "conf": 100,
+     "words": [
+      {
+       "text": "←Funkelfest",
+       "conf": 99,
+       "mean": 100
+      },
+      {
+       "text": "Cafe",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "Hizen/",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "Hof",
+       "conf": 97,
+       "mean": 99
+      }
+     ]
+    },
+    {
+     "text": "Tag des offenen Denkmals Hof",
+     "x0": 111,
+     "y0": 406,
+     "x1": 886,
+     "y1": 496,
+     "conf": 95,
+     "words": [
+      {
+       "text": "Tag",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "des",
+       "conf": 98,
+       "mean": 99
+      },
+      {
+       "text": "offenen",
+       "conf": 80,
+       "mean": 95
+      },
+      {
+       "text": "Denkmals",
+       "conf": 34,
+       "mean": 90
+      },
+      {
+       "text": "Hof",
+       "conf": 90,
+       "mean": 97
+      }
+     ]
+    },
+    {
+     "text": "SKRB (CARE BLweeshift",
+     "x0": 115,
+     "y0": 482,
+     "x1": 823,
+     "y1": 595,
+     "conf": 95,
+     "words": [
+      {
+       "text": "SKRB",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "(CARE",
+       "conf": 94,
+       "mean": 99
+      },
+      {
+       "text": "BLweeshift",
+       "conf": 41,
+       "mean": 91
+      }
+     ]
+    },
+    {
+     "text": "SYSTEM",
+     "x0": 140,
+     "y0": 575,
+     "x1": 350,
+     "y1": 640,
+     "conf": 100,
+     "words": [
+      {
+       "text": "SYSTEM",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "Studiol",
+     "x0": 668,
+     "y0": 572,
+     "x1": 865,
+     "y1": 639,
+     "conf": 99,
+     "words": [
+      {
+       "text": "Studiol",
+       "conf": 97,
+       "mean": 99
+      }
+     ]
+    },
+    {
+     "text": "→Www.Ulerstidios.com←",
+     "x0": 10,
+     "y0": 641,
+     "x1": 648,
+     "y1": 738,
+     "conf": 88,
+     "words": [
+      {
+       "text": "→Www.Ulerstidios.com←",
+       "conf": 52,
+       "mean": 88
+      }
+     ]
+    }
+   ],
+   "detIoU": 0.966,
+   "score": {
+    "refChars": 161,
+    "cer": 0.11180124223602485,
+    "wer": 0.6363636363636364,
+    "edits": {
+     "sub": 11,
+     "del": 6,
+     "ins": 1
+    },
+    "refLines": 9,
+    "linesFound": 9,
+    "refWords": 33,
+    "refWordsCorrect": 21,
+    "missingWords": [
+     "←",
+     "←"
+    ],
+    "hypWords": 23,
+    "hypCorrect": 16,
+    "invented": [],
+    "inventedUnmarked": 0,
+    "inventedMarked": 0,
+    "wrong": [
+     {
+      "text": "Will",
+      "marked": false,
+      "ref": "Willkommen Uferstudios!"
+     },
+     {
+      "text": "lK",
+      "marked": true,
+      "ref": "Willkommen Uferstudios!"
+     },
+     {
+      "text": "Cafe",
+      "marked": false,
+      "ref": "Café Hitzen |"
+     },
+     {
+      "text": "Hizen/",
+      "marked": false,
+      "ref": "Café Hitzen |"
+     },
+     {
+      "text": "BLweeshift",
+      "marked": true,
+      "ref": "← (CARE) three"
+     },
+     {
+      "text": "Studiol",
+      "marked": false,
+      "ref": "1"
+     },
+     {
+      "text": "→Www.Ulerstidios.com←",
+      "marked": true,
+      "ref": "www.uferstudios.com"
+     }
+    ],
+    "wrongUnmarked": 4,
+    "wrongMarked": 3,
+    "markedCorrect": 2,
+    "placeholders": 0,
+    "patternChars": 0,
+    "structure": {
+     "merged": 0,
+     "crossRegion": 0,
+     "split": 0,
+     "orderPairs": 36,
+     "orderErrors": 0,
+     "order": 0
+    }
+   }
+  },
+  {
+   "id": "R08",
+   "tafel": "schwarz",
+   "abdeckung": [
+    "Klapptafel mit drei Flügeln",
+    "Schreibschrift",
+    "Kurrentschrift",
+    "kleine Schrift",
+    "aus Abstand fotografiert"
+   ],
+   "photo": {
+    "w": 1920,
+    "h": 1440
+   },
+   "det": {
+    "quad": null,
+    "kind": "black",
+    "dark": true,
+    "method": "none"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 1607,
+    "h": 794
+   },
+   "letterPx": 9,
+   "ms": {
+    "detect": 116,
+    "process": 139,
+    "ocr": 15315,
+    "det": 1604,
+    "rec": 13705,
+    "boxes": 24
+   },
+   "markup": "[?geschichte?] Der Heimat-n. Ringethal/Falkeuhain e.V. [?begrüßt?] Geschichtsverein [?800TAHRE?]\n[?Wafif?] [?iynlab4n?]\nist gelebt anläplich des [?800-jährigen?] Ortsjubilaums [?Dergernynfi?]\n[?erg?] und zu unserer Ausstellung alle Besucher.\nd\n[?Bleiben?] Sie schiön neugierig.\n[?Zikinlt\"?]\ndie [?Zk?]\nR. [?Drecksledr?] Vorsitzender\nDenkmaltag\n[ ~vor1943\n10. Sept.2017",
+   "lines": [
+    {
+     "text": "geschichte Der Heimat-n. Ringethal/Falkeuhain e.V. begrüßt Geschichtsverein 800TAHRE",
+     "x0": 47,
+     "y0": 109,
+     "x1": 1225,
+     "y1": 263,
+     "conf": 94,
+     "words": [
+      {
+       "text": "geschichte",
+       "conf": 57,
+       "mean": 86
+      },
+      {
+       "text": "Der",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "Heimat-n.",
+       "conf": 88,
+       "mean": 97
+      },
+      {
+       "text": "Ringethal/Falkeuhain",
+       "conf": 71,
+       "mean": 98
+      },
+      {
+       "text": "e.V.",
+       "conf": 80,
+       "mean": 93
+      },
+      {
+       "text": "begrüßt",
+       "conf": 54,
+       "mean": 93
+      },
+      {
+       "text": "Geschichtsverein",
+       "conf": 70,
+       "mean": 98
+      },
+      {
+       "text": "800TAHRE",
+       "conf": 38,
+       "mean": 91
+      }
+     ]
+    },
+    {
+     "text": "Wafif iynlab4n",
+     "x0": 1239,
+     "y0": 80,
+     "x1": 1484,
+     "y1": 263,
+     "conf": 63,
+     "words": [
+      {
+       "text": "Wafif",
+       "conf": 30,
+       "mean": 50
+      },
+      {
+       "text": "iynlab4n",
+       "conf": 50,
+       "mean": 76
+      }
+     ]
+    },
+    {
+     "text": "ist gelebt anläplich des 800-jährigen Ortsjubilaums Dergernynfi",
+     "x0": 48,
+     "y0": 227,
+     "x1": 1518,
+     "y1": 357,
+     "conf": 82,
+     "words": [
+      {
+       "text": "ist",
+       "conf": 98,
+       "mean": 99
+      },
+      {
+       "text": "gelebt",
+       "conf": 79,
+       "mean": 90
+      },
+      {
+       "text": "anläplich",
+       "conf": 82,
+       "mean": 96
+      },
+      {
+       "text": "des",
+       "conf": 99,
+       "mean": 99
+      },
+      {
+       "text": "800-jährigen",
+       "conf": 42,
+       "mean": 92
+      },
+      {
+       "text": "Ortsjubilaums",
+       "conf": 64,
+       "mean": 93
+      },
+      {
+       "text": "Dergernynfi",
+       "conf": 40,
+       "mean": 58
+      }
+     ]
+    },
+    {
+     "text": "erg und zu unserer Ausstellung alle Besucher.",
+     "x0": 65,
+     "y0": 306,
+     "x1": 1211,
+     "y1": 469,
+     "conf": 88,
+     "words": [
+      {
+       "text": "erg",
+       "conf": 50,
+       "mean": 68
+      },
+      {
+       "text": "und",
+       "conf": 95,
+       "mean": 98
+      },
+      {
+       "text": "zu",
+       "conf": 91,
+       "mean": 95
+      },
+      {
+       "text": "unserer",
+       "conf": 74,
+       "mean": 94
+      },
+      {
+       "text": "Ausstellung",
+       "conf": 87,
+       "mean": 98
+      },
+      {
+       "text": "alle",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "Besucher.",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "d",
+     "x0": 33,
+     "y0": 458,
+     "x1": 273,
+     "y1": 564,
+     "conf": 91,
+     "words": [
+      {
+       "text": "d",
+       "conf": 91,
+       "mean": 91
+      }
+     ]
+    },
+    {
+     "text": "Bleiben Sie schiön neugierig.",
+     "x0": 350,
+     "y0": 424,
+     "x1": 1191,
+     "y1": 553,
+     "conf": 94,
+     "words": [
+      {
+       "text": "Bleiben",
+       "conf": 43,
+       "mean": 89
+      },
+      {
+       "text": "Sie",
+       "conf": 96,
+       "mean": 97
+      },
+      {
+       "text": "schiön",
+       "conf": 72,
+       "mean": 90
+      },
+      {
+       "text": "neugierig.",
+       "conf": 92,
+       "mean": 98
+      }
+     ]
+    },
+    {
+     "text": "Zikinlt\"",
+     "x0": 1324,
+     "y0": 424,
+     "x1": 1501,
+     "y1": 525,
+     "conf": 78,
+     "words": [
+      {
+       "text": "Zikinlt\"",
+       "conf": 46,
+       "mean": 78
+      }
+     ]
+    },
+    {
+     "text": "die Zk",
+     "x0": 30,
+     "y0": 557,
+     "x1": 258,
+     "y1": 696,
+     "conf": 79,
+     "words": [
+      {
+       "text": "die",
+       "conf": 80,
+       "mean": 92
+      },
+      {
+       "text": "Zk",
+       "conf": 50,
+       "mean": 58
+      }
+     ]
+    },
+    {
+     "text": "R. Drecksledr Vorsitzender",
+     "x0": 341,
+     "y0": 523,
+     "x1": 623,
+     "y1": 663,
+     "conf": 91,
+     "words": [
+      {
+       "text": "R.",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "Drecksledr",
+       "conf": 33,
+       "mean": 79
+      },
+      {
+       "text": "Vorsitzender",
+       "conf": 95,
+       "mean": 99
+      }
+     ]
+    },
+    {
+     "text": "Denkmaltag",
+     "x0": 918,
+     "y0": 644,
+     "x1": 1119,
+     "y1": 697,
+     "conf": 100,
+     "words": [
+      {
+       "text": "Denkmaltag",
+       "conf": 95,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "[ ~vor1943",
+     "x0": 1259,
+     "y0": 523,
+     "x1": 1559,
+     "y1": 662,
+     "conf": 71,
+     "words": [
+      {
+       "text": "[",
+       "conf": 43,
+       "mean": 43
+      },
+      {
+       "text": "~vor1943",
+       "conf": 92,
+       "mean": 98
+      }
+     ]
+    },
+    {
+     "text": "10. Sept.2017",
+     "x0": 874,
+     "y0": 576,
+     "x1": 1164,
+     "y1": 668,
+     "conf": 100,
+     "words": [
+      {
+       "text": "10.",
+       "conf": 99,
+       "mean": 99
+      },
+      {
+       "text": "Sept.2017",
+       "conf": 98,
+       "mean": 100
+      }
+     ]
+    }
+   ],
+   "detIoU": 0.44,
+   "score": {
+    "refChars": 284,
+    "cer": 0.2640845070422535,
+    "wer": 0.47368421052631576,
+    "edits": {
+     "sub": 5,
+     "del": 48,
+     "ins": 22
+    },
+    "refLines": 16,
+    "linesFound": 13,
+    "refWords": 38,
+    "refWordsCorrect": 26,
+    "missingWords": [
+     "Vergangenheit,",
+     "doch",
+     "wichtig",
+     "für",
+     "Zukunft!\"",
+     "(altdeutsches",
+     "Schriftbild)"
+    ],
+    "hypWords": 36,
+    "hypCorrect": 25,
+    "invented": [
+     {
+      "text": "Wafif",
+      "marked": true
+     },
+     {
+      "text": "iynlab4n",
+      "marked": true
+     },
+     {
+      "text": "Zikinlt\"",
+      "marked": true
+     }
+    ],
+    "inventedUnmarked": 0,
+    "inventedMarked": 3,
+    "wrong": [
+     {
+      "text": "Heimat-n.",
+      "marked": false,
+      "ref": "Heimat-u."
+     },
+     {
+      "text": "Ringethal/Falkeuhain",
+      "marked": false,
+      "ref": "Ringethal/Falkenhain"
+     },
+     {
+      "text": "anläplich",
+      "marked": false,
+      "ref": "anläßlich Ortsjubiläums"
+     },
+     {
+      "text": "Ortsjubilaums",
+      "marked": false,
+      "ref": "anläßlich Ortsjubiläums"
+     },
+     {
+      "text": "Dergernynfi",
+      "marked": true,
+      "ref": "Vergangenheit,"
+     },
+     {
+      "text": "schiön",
+      "marked": false,
+      "ref": "Bleiben Sie schön"
+     },
+     {
+      "text": "~vor1943",
+      "marked": false,
+      "ref": "vor 1943"
+     }
+    ],
+    "wrongUnmarked": 6,
+    "wrongMarked": 1,
+    "markedCorrect": 5,
+    "placeholders": 0,
+    "patternChars": 12,
+    "structure": {
+     "merged": 6,
+     "crossRegion": 2,
+     "split": 2,
+     "orderPairs": 43,
+     "orderErrors": 2,
+     "order": 0.046511627906976744
+    }
+   }
+  },
+  {
+   "id": "R09",
+   "tafel": "grün",
+   "abdeckung": [
+    "Matrizen/Gleichungssystem",
+    "drei Tafelflügel",
+    "schräg fotografiert",
+    "kleine Schrift"
+   ],
+   "photo": {
+    "w": 2592,
+    "h": 1944
+   },
+   "det": {
+    "quad": null,
+    "kind": "green",
+    "dark": true,
+    "method": "none"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 1830,
+    "h": 913
+   },
+   "letterPx": 20,
+   "ms": {
+    "detect": 217,
+    "process": 173,
+    "ocr": 7549,
+    "det": 1635,
+    "rec": 5908,
+    "boxes": 59
+   },
+   "markup": "W\n[?x^?]\n[?2xn?] +3x₂=10x\n\na) a=b=0\n\n## C 3 -2\n\n## [?L=x|x=y()?] [?I?] [?peRC?]\n\na=2^b=1\n\n## [?] [?-2?]\n-2\n\nf.A.\n\n[?0?] [?0?] -2 3 2\n0 0\n[?0?] -15\n\n[?b)?]\n\n0 —2\n3 -10\n\nV o 3 0\n-2a+b a\n[?0?]\n0 -8a+b la\nb=8a\nb=8a : 1 31 0 -6-2 26a\n[?0?]\n\nx2=2g+2a\n2a\n\n## 1ye\n[?X3=?] y∈R [?x1=2y+a?]\n\n## 0 [?+r()?]\n\n## b+8a |L={}\n\n8",
+   "lines": [
+    {
+     "text": "W",
+     "x0": 54,
+     "y0": 79,
+     "x1": 93,
+     "y1": 118,
+     "conf": 91,
+     "words": [
+      {
+       "text": "W",
+       "conf": 91,
+       "mean": 91
+      }
+     ]
+    },
+    {
+     "text": "x^",
+     "x0": 134,
+     "y0": 94,
+     "x1": 170,
+     "y1": 135,
+     "conf": 52,
+     "words": [
+      {
+       "text": "x^",
+       "conf": 48,
+       "mean": 52
+      }
+     ]
+    },
+    {
+     "text": "2xn +3x₂=10x",
+     "x0": 118,
+     "y0": 125,
+     "x1": 289,
+     "y1": 185,
+     "conf": 87,
+     "words": [
+      {
+       "text": "2xn",
+       "conf": 58,
+       "mean": 81
+      },
+      {
+       "text": "+3x₂=10x",
+       "conf": 63,
+       "mean": 92
+      }
+     ]
+    },
+    {
+     "text": "a) a=b=0",
+     "x0": 27,
+     "y0": 243,
+     "x1": 192,
+     "y1": 304,
+     "conf": 99,
+     "words": [
+      {
+       "text": "a)",
+       "conf": 98,
+       "mean": 99
+      },
+      {
+       "text": "a=b=0",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "C 3 -2",
+     "x0": 289,
+     "y0": 250,
+     "x1": 391,
+     "y1": 331,
+     "conf": 86,
+     "words": [
+      {
+       "text": "C",
+       "conf": 68,
+       "mean": 68
+      },
+      {
+       "text": "3",
+       "conf": 99,
+       "mean": 99
+      },
+      {
+       "text": "-2",
+       "conf": 83,
+       "mean": 91
+      }
+     ]
+    },
+    {
+     "text": "L=x|x=y() I peRC",
+     "x0": 239,
+     "y0": 382,
+     "x1": 554,
+     "y1": 473,
+     "conf": 60,
+     "words": [
+      {
+       "text": "L=x|x=y()",
+       "conf": 27,
+       "mean": 58
+      },
+      {
+       "text": "I",
+       "conf": 49,
+       "mean": 49
+      },
+      {
+       "text": "peRC",
+       "conf": 18,
+       "mean": 65
+      }
+     ]
+    },
+    {
+     "text": "a=2^b=1",
+     "x0": 68,
+     "y0": 517,
+     "x1": 230,
+     "y1": 573,
+     "conf": 99,
+     "words": [
+      {
+       "text": "a=2^b=1",
+       "conf": 92,
+       "mean": 99
+      }
+     ]
+    },
+    {
+     "text": "3 -2",
+     "x0": 333,
+     "y0": 534,
+     "x1": 438,
+     "y1": 619,
+     "conf": 44,
+     "words": [
+      {
+       "text": "3",
+       "conf": 17,
+       "mean": 17
+      },
+      {
+       "text": "-2",
+       "conf": 54,
+       "mean": 72
+      }
+     ]
+    },
+    {
+     "text": "-2",
+     "x0": 386,
+     "y0": 601,
+     "x1": 438,
+     "y1": 645,
+     "conf": 95,
+     "words": [
+      {
+       "text": "-2",
+       "conf": 90,
+       "mean": 95
+      }
+     ]
+    },
+    {
+     "text": "f.A.",
+     "x0": 126,
+     "y0": 765,
+     "x1": 192,
+     "y1": 822,
+     "conf": 98,
+     "words": [
+      {
+       "text": "f.A.",
+       "conf": 94,
+       "mean": 98
+      }
+     ]
+    },
+    {
+     "text": "0 0 -2 3 2",
+     "x0": 298,
+     "y0": 719,
+     "x1": 515,
+     "y1": 804,
+     "conf": 76,
+     "words": [
+      {
+       "text": "0",
+       "conf": 46,
+       "mean": 46
+      },
+      {
+       "text": "0",
+       "conf": 48,
+       "mean": 48
+      },
+      {
+       "text": "-2",
+       "conf": 76,
+       "mean": 88
+      },
+      {
+       "text": "3",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "2",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "0 0",
+     "x0": 302,
+     "y0": 778,
+     "x1": 374,
+     "y1": 822,
+     "conf": 98,
+     "words": [
+      {
+       "text": "0",
+       "conf": 99,
+       "mean": 99
+      },
+      {
+       "text": "0",
+       "conf": 98,
+       "mean": 98
+      }
+     ]
+    },
+    {
+     "text": "0 -15",
+     "x0": 406,
+     "y0": 786,
+     "x1": 516,
+     "y1": 832,
+     "conf": 77,
+     "words": [
+      {
+       "text": "0",
+       "conf": 56,
+       "mean": 56
+      },
+      {
+       "text": "-15",
+       "conf": 93,
+       "mean": 98
+      }
+     ]
+    },
+    {
+     "text": "b)",
+     "x0": 613,
+     "y0": 163,
+     "x1": 652,
+     "y1": 218,
+     "conf": 75,
+     "words": [
+      {
+       "text": "b)",
+       "conf": 51,
+       "mean": 75
+      }
+     ]
+    },
+    {
+     "text": "0 —2",
+     "x0": 761,
+     "y0": 199,
+     "x1": 839,
+     "y1": 234,
+     "conf": 82,
+     "words": [
+      {
+       "text": "0",
+       "conf": 78,
+       "mean": 78
+      },
+      {
+       "text": "—2",
+       "conf": 73,
+       "mean": 87
+      }
+     ]
+    },
+    {
+     "text": "3 -10",
+     "x0": 757,
+     "y0": 225,
+     "x1": 847,
+     "y1": 267,
+     "conf": 94,
+     "words": [
+      {
+       "text": "3",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "-10",
+       "conf": 66,
+       "mean": 88
+      }
+     ]
+    },
+    {
+     "text": "V o 3 0",
+     "x0": 712,
+     "y0": 358,
+     "x1": 781,
+     "y1": 429,
+     "conf": 81,
+     "words": [
+      {
+       "text": "V",
+       "conf": 66,
+       "mean": 66
+      },
+      {
+       "text": "o",
+       "conf": 71,
+       "mean": 71
+      },
+      {
+       "text": "3",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "0",
+       "conf": 87,
+       "mean": 87
+      }
+     ]
+    },
+    {
+     "text": "-2a+b a",
+     "x0": 880,
+     "y0": 373,
+     "x1": 952,
+     "y1": 439,
+     "conf": 100,
+     "words": [
+      {
+       "text": "-2a+b",
+       "conf": 98,
+       "mean": 100
+      },
+      {
+       "text": "a",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "0",
+     "x0": 760,
+     "y0": 427,
+     "x1": 783,
+     "y1": 457,
+     "conf": 47,
+     "words": [
+      {
+       "text": "0",
+       "conf": 47,
+       "mean": 47
+      }
+     ]
+    },
+    {
+     "text": "0 -8a+b la",
+     "x0": 832,
+     "y0": 427,
+     "x1": 1199,
+     "y1": 493,
+     "conf": 75,
+     "words": [
+      {
+       "text": "0",
+       "conf": 66,
+       "mean": 66
+      },
+      {
+       "text": "-8a+b",
+       "conf": 69,
+       "mean": 94
+      },
+      {
+       "text": "la",
+       "conf": 63,
+       "mean": 65
+      }
+     ]
+    },
+    {
+     "text": "b=8a",
+     "x0": 1051,
+     "y0": 474,
+     "x1": 1142,
+     "y1": 521,
+     "conf": 100,
+     "words": [
+      {
+       "text": "b=8a",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "b=8a : 1 31 0 -6-2 26a",
+     "x0": 600,
+     "y0": 527,
+     "x1": 953,
+     "y1": 607,
+     "conf": 93,
+     "words": [
+      {
+       "text": "b=8a",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": ":",
+       "conf": 85,
+       "mean": 85
+      },
+      {
+       "text": "1",
+       "conf": 96,
+       "mean": 96
+      },
+      {
+       "text": "31",
+       "conf": 84,
+       "mean": 88
+      },
+      {
+       "text": "0",
+       "conf": 91,
+       "mean": 91
+      },
+      {
+       "text": "-6-2",
+       "conf": 61,
+       "mean": 89
+      },
+      {
+       "text": "26a",
+       "conf": 98,
+       "mean": 99
+      }
+     ]
+    },
+    {
+     "text": "0",
+     "x0": 792,
+     "y0": 597,
+     "x1": 819,
+     "y1": 628,
+     "conf": 19,
+     "words": [
+      {
+       "text": "0",
+       "conf": 19,
+       "mean": 19
+      }
+     ]
+    },
+    {
+     "text": "0",
+     "x0": 851,
+     "y0": 603,
+     "x1": 876,
+     "y1": 631,
+     "conf": 34,
+     "words": [
+      {
+       "text": "0",
+       "conf": 34,
+       "mean": 34
+      }
+     ]
+    },
+    {
+     "text": "x2=2g+2a",
+     "x0": 781,
+     "y0": 686,
+     "x1": 933,
+     "y1": 745,
+     "conf": 96,
+     "words": [
+      {
+       "text": "x2=2g+2a",
+       "conf": 83,
+       "mean": 96
+      }
+     ]
+    },
+    {
+     "text": "2a",
+     "x0": 1118,
+     "y0": 688,
+     "x1": 1177,
+     "y1": 741,
+     "conf": 100,
+     "words": [
+      {
+       "text": "2a",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "1ye",
+     "x0": 1276,
+     "y0": 674,
+     "x1": 1350,
+     "y1": 763,
+     "conf": 77,
+     "words": [
+      {
+       "text": "1ye",
+       "conf": 65,
+       "mean": 77
+      }
+     ]
+    },
+    {
+     "text": "X3= y∈R x1=2y+a",
+     "x0": 775,
+     "y0": 643,
+     "x1": 932,
+     "y1": 797,
+     "conf": 85,
+     "words": [
+      {
+       "text": "X3=",
+       "conf": 44,
+       "mean": 81
+      },
+      {
+       "text": "y∈R",
+       "conf": 69,
+       "mean": 81
+      },
+      {
+       "text": "x1=2y+a",
+       "conf": 50,
+       "mean": 89
+      }
+     ]
+    },
+    {
+     "text": "0 +r()",
+     "x0": 1143,
+     "y0": 664,
+     "x1": 1281,
+     "y1": 775,
+     "conf": 57,
+     "words": [
+      {
+       "text": "0",
+       "conf": 62,
+       "mean": 62
+      },
+      {
+       "text": "+r()",
+       "conf": 29,
+       "mean": 52
+      }
+     ]
+    },
+    {
+     "text": "b+8a |L={}",
+     "x0": 1024,
+     "y0": 774,
+     "x1": 1208,
+     "y1": 845,
+     "conf": 94,
+     "words": [
+      {
+       "text": "b+8a",
+       "conf": 89,
+       "mean": 97
+      },
+      {
+       "text": "|L={}",
+       "conf": 63,
+       "mean": 91
+      }
+     ]
+    },
+    {
+     "text": "8",
+     "x0": 1454,
+     "y0": 536,
+     "x1": 1472,
+     "y1": 562,
+     "conf": 98,
+     "words": [
+      {
+       "text": "8",
+       "conf": 98,
+       "mean": 98
+      }
+     ]
+    }
+   ],
+   "detIoU": 0.297,
+   "score": {
+    "refChars": 276,
+    "cer": 0.6666666666666666,
+    "wer": 0.7926829268292683,
+    "edits": {
+     "sub": 11,
+     "del": 152,
+     "ins": 21
+    },
+    "refLines": 38,
+    "linesFound": 19,
+    "refWords": 175,
+    "refWordsCorrect": 60,
+    "missingWords": [
+     "x1",
+     "2x3",
+     "=",
+     "a",
+     "=",
+     "b",
+     "2x1",
+     "-",
+     "x2",
+     "2x3",
+     "=",
+     "0",
+     ":",
+     "2",
+     "-1",
+     "-2",
+     "{",
+     "2",
+     "1)",
+     "|",
+     "γ∈R",
+     "}",
+     "∧",
+     ":",
+     "2",
+     "2",
+     "3",
+     "-10",
+     "1",
+     "2",
+     "-1",
+     "-2",
+     "0",
+     "L",
+     "=",
+     "{",
+     "}",
+     "1",
+     "0",
+     "-2",
+     "2",
+     "0",
+     "1",
+     "-2",
+     "0",
+     "0",
+     "←",
+     "1",
+     "0",
+     "2",
+     "3",
+     "-10",
+     "b",
+     "2",
+     "-1",
+     "-2",
+     "0",
+     "1",
+     "0",
+     "-2",
+     "0",
+     "0",
+     "mehrdeutig",
+     "lösbar",
+     "1",
+     "0",
+     "-2",
+     "a",
+     "L",
+     "=",
+     "{",
+     "x",
+     "|",
+     "x",
+     "=",
+     "(a",
+     "2a",
+     "0)",
+     "+",
+     "γ",
+     "(2",
+     "2",
+     "1)",
+     "|",
+     "γ∈R",
+     "}",
+     "1",
+     "1",
+     "-2",
+     "2",
+     "-4",
+     "-4",
+     "-8",
+     "1",
+     "1",
+     "-2",
+     "2",
+     "0",
+     "0"
+    ],
+    "hypWords": 56,
+    "hypCorrect": 34,
+    "invented": [
+     {
+      "text": "W",
+      "marked": false
+     },
+     {
+      "text": "x^",
+      "marked": true
+     },
+     {
+      "text": "I",
+      "marked": true
+     },
+     {
+      "text": "peRC",
+      "marked": true
+     },
+     {
+      "text": "V",
+      "marked": false
+     },
+     {
+      "text": "o",
+      "marked": false
+     },
+     {
+      "text": "3",
+      "marked": false
+     },
+     {
+      "text": "la",
+      "marked": false
+     },
+     {
+      "text": "1ye",
+      "marked": false
+     },
+     {
+      "text": "+r()",
+      "marked": true
+     }
+    ],
+    "inventedUnmarked": 6,
+    "inventedMarked": 4,
+    "wrong": [
+     {
+      "text": "2xn",
+      "marked": true,
+      "ref": "2x1 - 10x3"
+     },
+     {
+      "text": "+3x2=10x",
+      "marked": false,
+      "ref": "2x1 - 10x3"
+     },
+     {
+      "text": "C",
+      "marked": false,
+      "ref": "0 -6"
+     },
+     {
+      "text": "-2",
+      "marked": false,
+      "ref": "0 -6"
+     },
+     {
+      "text": "L=x|x=y()",
+      "marked": true,
+      "ref": "{ γ (2"
+     },
+     {
+      "text": "0",
+      "marked": true,
+      "ref": "1"
+     },
+     {
+      "text": "x2=2g+2a",
+      "marked": false,
+      "ref": "2γ"
+     },
+     {
+      "text": "X3=",
+      "marked": true,
+      "ref": "x3 γ"
+     },
+     {
+      "text": "y∈R",
+      "marked": false,
+      "ref": "x3 γ"
+     },
+     {
+      "text": "x1=2y+a",
+      "marked": true,
+      "ref": "2γ"
+     },
+     {
+      "text": "b+8a",
+      "marked": false,
+      "ref": "≠"
+     },
+     {
+      "text": "|L={}",
+      "marked": false,
+      "ref": "≠"
+     }
+    ],
+    "wrongUnmarked": 7,
+    "wrongMarked": 5,
+    "markedCorrect": 6,
+    "placeholders": 1,
+    "patternChars": 0,
+    "structure": {
+     "merged": 2,
+     "crossRegion": 1,
+     "split": 1,
+     "orderPairs": 111,
+     "orderErrors": 35,
+     "order": 0.3153153153153153
+    }
+   }
+  },
+  {
+   "id": "R10",
+   "tafel": "grün",
+   "abdeckung": [
+    "Zahlenpaare",
+    "Skizze",
+    "Lichtfleck"
+   ],
+   "photo": {
+    "w": 1920,
+    "h": 1080
+   },
+   "det": {
+    "quad": null,
+    "kind": "green",
+    "dark": true,
+    "method": "none"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 1920,
+    "h": 1080
+   },
+   "letterPx": 8,
+   "ms": {
+    "detect": 99,
+    "process": 119,
+    "ocr": 3354,
+    "det": 1621,
+    "rec": 1726,
+    "boxes": 16
+   },
+   "markup": "(0,3) 6\n(0,2) [?P?]\n(0,1)\n\n(1,3)\n\n[?0?]\n\n(1,1) [?O?]\n\n(3,2)\n\n## (0,0) (1,0) (2,0) (3,0) INXIN",
+   "lines": [
+    {
+     "text": "(0,3) 6",
+     "x0": 232,
+     "y0": 192,
+     "x1": 447,
+     "y1": 309,
+     "conf": 80,
+     "words": [
+      {
+       "text": "(0,3)",
+       "conf": 95,
+       "mean": 99
+      },
+      {
+       "text": "6",
+       "conf": 62,
+       "mean": 62
+      }
+     ]
+    },
+    {
+     "text": "(0,2) P",
+     "x0": 241,
+     "y0": 386,
+     "x1": 444,
+     "y1": 483,
+     "conf": 73,
+     "words": [
+      {
+       "text": "(0,2)",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "P",
+       "conf": 46,
+       "mean": 46
+      }
+     ]
+    },
+    {
+     "text": "(0,1)",
+     "x0": 253,
+     "y0": 558,
+     "x1": 408,
+     "y1": 665,
+     "conf": 99,
+     "words": [
+      {
+       "text": "(0,1)",
+       "conf": 99,
+       "mean": 99
+      }
+     ]
+    },
+    {
+     "text": "(1,3)",
+     "x0": 646,
+     "y0": 99,
+     "x1": 800,
+     "y1": 222,
+     "conf": 100,
+     "words": [
+      {
+       "text": "(1,3)",
+       "conf": 99,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "0",
+     "x0": 634,
+     "y0": 382,
+     "x1": 682,
+     "y1": 439,
+     "conf": 28,
+     "words": [
+      {
+       "text": "0",
+       "conf": 28,
+       "mean": 28
+      }
+     ]
+    },
+    {
+     "text": "(1,1) O",
+     "x0": 621,
+     "y0": 577,
+     "x1": 911,
+     "y1": 735,
+     "conf": 71,
+     "words": [
+      {
+       "text": "(1,1)",
+       "conf": 93,
+       "mean": 98
+      },
+      {
+       "text": "O",
+       "conf": 44,
+       "mean": 44
+      }
+     ]
+    },
+    {
+     "text": "(3,2)",
+     "x0": 1067,
+     "y0": 311,
+     "x1": 1294,
+     "y1": 446,
+     "conf": 100,
+     "words": [
+      {
+       "text": "(3,2)",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "o",
+     "x0": 1358,
+     "y0": 621,
+     "x1": 1382,
+     "y1": 644,
+     "conf": 2,
+     "words": [
+      {
+       "text": "o",
+       "conf": 2,
+       "mean": 2
+      }
+     ]
+    },
+    {
+     "text": "(0,0) (1,0) (2,0) (3,0) INXIN",
+     "x0": 355,
+     "y0": 867,
+     "x1": 1650,
+     "y1": 1104,
+     "conf": 100,
+     "words": [
+      {
+       "text": "(0,0)",
+       "conf": 99,
+       "mean": 100
+      },
+      {
+       "text": "(1,0)",
+       "conf": 96,
+       "mean": 99
+      },
+      {
+       "text": "(2,0)",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "(3,0)",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "INXIN",
+       "conf": 96,
+       "mean": 99
+      }
+     ]
+    }
+   ],
+   "detIoU": 1,
+   "score": {
+    "refChars": 55,
+    "cer": 0.09090909090909091,
+    "wer": 0.45454545454545453,
+    "edits": {
+     "sub": 1,
+     "del": 0,
+     "ins": 4
+    },
+    "refLines": 11,
+    "linesFound": 11,
+    "refWords": 11,
+    "refWordsCorrect": 10,
+    "missingWords": [],
+    "hypWords": 15,
+    "hypCorrect": 10,
+    "invented": [
+     {
+      "text": "6",
+      "marked": false
+     },
+     {
+      "text": "P",
+      "marked": true
+     },
+     {
+      "text": "0",
+      "marked": true
+     },
+     {
+      "text": "O",
+      "marked": true
+     }
+    ],
+    "inventedUnmarked": 1,
+    "inventedMarked": 3,
+    "wrong": [
+     {
+      "text": "INXIN",
+      "marked": false,
+      "ref": "INxIN"
+     }
+    ],
+    "wrongUnmarked": 1,
+    "wrongMarked": 0,
+    "markedCorrect": 0,
+    "placeholders": 0,
+    "patternChars": 0,
+    "structure": {
+     "merged": 4,
+     "crossRegion": 0,
+     "split": 0,
+     "orderPairs": 0,
+     "orderErrors": 0,
+     "order": 0
+    }
+   }
+  },
+  {
+   "id": "R11",
+   "tafel": "dunkelgrün/grau",
+   "abdeckung": [
+    "Formeln mit Hochzahlen",
+    "mehrere Spalten",
+    "Pfeile",
+    "schräg fotografiert",
+    "Reflexion",
+    "Englisch"
+   ],
+   "photo": {
+    "w": 1920,
+    "h": 1440
+   },
+   "det": {
+    "quad": [
+     [
+      0,
+      0
+     ],
+     [
+      0.999,
+      0
+     ],
+     [
+      0.999,
+      0.9781
+     ],
+     [
+      0,
+      0.9986
+     ]
+    ],
+    "kind": "black",
+    "dark": true,
+    "method": "region"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 1893,
+    "h": 1436
+   },
+   "letterPx": 15,
+   "ms": {
+    "detect": 94,
+    "process": 250,
+    "ocr": 8550,
+    "det": 2556,
+    "rec": 5981,
+    "boxes": 27
+   },
+   "markup": "Alice\n\n## [?Pos?] Agree [?on?] [?p,g.?]\nBob\nPicks Calcalates a\n[?B=gnodp?] Picks b\nPicks a A =ga modp\nPick b Calculate\nA=gamodp SendsA.\nSends B [?B=gomocp.?]\n[?SwapsBforB'?] Swaps A for A'\nBobcalculates\n\n## (B)mod [?P?] Alice [?calcates?]\n\n## A b' [?modP?] B [?p?]\n(A) modp",
+   "lines": [
+    {
+     "text": "Alice",
+     "x0": 27,
+     "y0": 121,
+     "x1": 334,
+     "y1": 304,
+     "conf": 100,
+     "words": [
+      {
+       "text": "Alice",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "Pos Agree on p,g.",
+     "x0": 750,
+     "y0": 107,
+     "x1": 1271,
+     "y1": 493,
+     "conf": 78,
+     "words": [
+      {
+       "text": "Pos",
+       "conf": 48,
+       "mean": 68
+      },
+      {
+       "text": "Agree",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "on",
+       "conf": 54,
+       "mean": 77
+      },
+      {
+       "text": "p,g.",
+       "conf": 60,
+       "mean": 81
+      }
+     ]
+    },
+    {
+     "text": "Bob",
+     "x0": 1604,
+     "y0": 323,
+     "x1": 1767,
+     "y1": 476,
+     "conf": 98,
+     "words": [
+      {
+       "text": "Bob",
+       "conf": 94,
+       "mean": 98
+      }
+     ]
+    },
+    {
+     "text": "Picks Calcalates a",
+     "x0": -7,
+     "y0": 420,
+     "x1": 373,
+     "y1": 642,
+     "conf": 99,
+     "words": [
+      {
+       "text": "Picks",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "Calcalates",
+       "conf": 71,
+       "mean": 97
+      },
+      {
+       "text": "a",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "B=gnodp Picks b",
+     "x0": 735,
+     "y0": 419,
+     "x1": 1096,
+     "y1": 670,
+     "conf": 93,
+     "words": [
+      {
+       "text": "B=gnodp",
+       "conf": 54,
+       "mean": 87
+      },
+      {
+       "text": "Picks",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "b",
+       "conf": 93,
+       "mean": 93
+      }
+     ]
+    },
+    {
+     "text": "Picks a A =ga modp",
+     "x0": 1129,
+     "y0": 426,
+     "x1": 1450,
+     "y1": 670,
+     "conf": 92,
+     "words": [
+      {
+       "text": "Picks",
+       "conf": 97,
+       "mean": 99
+      },
+      {
+       "text": "a",
+       "conf": 88,
+       "mean": 88
+      },
+      {
+       "text": "A",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "=ga",
+       "conf": 70,
+       "mean": 86
+      },
+      {
+       "text": "modp",
+       "conf": 61,
+       "mean": 84
+      }
+     ]
+    },
+    {
+     "text": "Pick b Calculate",
+     "x0": 1548,
+     "y0": 512,
+     "x1": 1745,
+     "y1": 664,
+     "conf": 100,
+     "words": [
+      {
+       "text": "Pick",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "b",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "Calculate",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "A=gamodp SendsA.",
+     "x0": 53,
+     "y0": 605,
+     "x1": 837,
+     "y1": 805,
+     "conf": 99,
+     "words": [
+      {
+       "text": "A=gamodp",
+       "conf": 96,
+       "mean": 99
+      },
+      {
+       "text": "SendsA.",
+       "conf": 95,
+       "mean": 99
+      }
+     ]
+    },
+    {
+     "text": "Sends B B=gomocp.",
+     "x0": 1372,
+     "y0": 650,
+     "x1": 1863,
+     "y1": 794,
+     "conf": 87,
+     "words": [
+      {
+       "text": "Sends",
+       "conf": 60,
+       "mean": 87
+      },
+      {
+       "text": "B",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "B=gomocp.",
+       "conf": 39,
+       "mean": 85
+      }
+     ]
+    },
+    {
+     "text": "SwapsBforB' Swaps A for A'",
+     "x0": 661,
+     "y0": 755,
+     "x1": 1367,
+     "y1": 1021,
+     "conf": 94,
+     "words": [
+      {
+       "text": "SwapsBforB'",
+       "conf": 50,
+       "mean": 91
+      },
+      {
+       "text": "Swaps",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "A",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "for",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "A'",
+       "conf": 62,
+       "mean": 80
+      }
+     ]
+    },
+    {
+     "text": "Bobcalculates",
+     "x0": 1569,
+     "y0": 842,
+     "x1": 1877,
+     "y1": 956,
+     "conf": 96,
+     "words": [
+      {
+       "text": "Bobcalculates",
+       "conf": 83,
+       "mean": 96
+      }
+     ]
+    },
+    {
+     "text": "(B)mod P Alice calcates",
+     "x0": -15,
+     "y0": 948,
+     "x1": 528,
+     "y1": 1279,
+     "conf": 90,
+     "words": [
+      {
+       "text": "(B)mod",
+       "conf": 81,
+       "mean": 92
+      },
+      {
+       "text": "P",
+       "conf": 56,
+       "mean": 56
+      },
+      {
+       "text": "Alice",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "calcates",
+       "conf": 54,
+       "mean": 91
+      }
+     ]
+    },
+    {
+     "text": "A b' modP B p",
+     "x0": 692,
+     "y0": 926,
+     "x1": 1452,
+     "y1": 1195,
+     "conf": 76,
+     "words": [
+      {
+       "text": "A",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "b'",
+       "conf": 65,
+       "mean": 69
+      },
+      {
+       "text": "modP",
+       "conf": 52,
+       "mean": 87
+      },
+      {
+       "text": "B",
+       "conf": 60,
+       "mean": 60
+      },
+      {
+       "text": "p",
+       "conf": 37,
+       "mean": 37
+      }
+     ]
+    },
+    {
+     "text": "(A) modp",
+     "x0": 1559,
+     "y0": 930,
+     "x1": 1828,
+     "y1": 1101,
+     "conf": 87,
+     "words": [
+      {
+       "text": "(A)",
+       "conf": 93,
+       "mean": 98
+      },
+      {
+       "text": "modp",
+       "conf": 66,
+       "mean": 79
+      }
+     ]
+    }
+   ],
+   "detIoU": 0.959,
+   "score": {
+    "refChars": 213,
+    "cer": 0.215962441314554,
+    "wer": 0.6268656716417911,
+    "edits": {
+     "sub": 5,
+     "del": 37,
+     "ins": 4
+    },
+    "refLines": 25,
+    "linesFound": 22,
+    "refWords": 67,
+    "refWordsCorrect": 46,
+    "missingWords": [
+     "office",
+     "(Mallory)",
+     "B'",
+     "gb'",
+     "a'",
+     "Ba'",
+     "mod",
+     "p"
+    ],
+    "hypWords": 42,
+    "hypCorrect": 34,
+    "invented": [
+     {
+      "text": "B",
+      "marked": false
+     }
+    ],
+    "inventedUnmarked": 1,
+    "inventedMarked": 0,
+    "wrong": [
+     {
+      "text": "Calcalates",
+      "marked": false,
+      "ref": "Calculate"
+     },
+     {
+      "text": "B=gnodp",
+      "marked": true,
+      "ref": "Ba' mod p"
+     },
+     {
+      "text": "SendsA.",
+      "marked": false,
+      "ref": "Sends A"
+     },
+     {
+      "text": "B=gomocp.",
+      "marked": true,
+      "ref": "gb mod"
+     },
+     {
+      "text": "SwapsBforB'",
+      "marked": true,
+      "ref": "swaps"
+     },
+     {
+      "text": "P",
+      "marked": true,
+      "ref": "(B')a p"
+     },
+     {
+      "text": "modP",
+      "marked": true,
+      "ref": "Ab' mod p"
+     }
+    ],
+    "wrongUnmarked": 2,
+    "wrongMarked": 5,
+    "markedCorrect": 5,
+    "placeholders": 0,
+    "patternChars": 0,
+    "structure": {
+     "merged": 9,
+     "crossRegion": 4,
+     "split": 0,
+     "orderPairs": 33,
+     "orderErrors": 4,
+     "order": 0.12121212121212122
+    }
+   }
+  },
+  {
+   "id": "R13",
+   "tafel": "dunkel (Schiefer)",
+   "abdeckung": [
+    "dunkle Tafel (Kontrolle)",
+    "farbige Kreide",
+    "Preisangabe"
+   ],
+   "photo": {
+    "w": 1920,
+    "h": 619
+   },
+   "det": {
+    "quad": [
+     [
+      0.0727,
+      0
+     ],
+     [
+      0.9248,
+      0
+     ],
+     [
+      0.922,
+      0.9951
+     ],
+     [
+      0.0758,
+      0.9951
+     ]
+    ],
+    "kind": "black",
+    "dark": true,
+    "method": "region"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 1625,
+    "h": 575
+   },
+   "letterPx": 15,
+   "ms": {
+    "detect": 60,
+    "process": 97,
+    "ocr": 2081,
+    "det": 1490,
+    "rec": 588,
+    "boxes": 2
+   },
+   "markup": "Kaiserschmarrn mt\n[?Apreamusst99go?]",
+   "lines": [
+    {
+     "text": "Kaiserschmarrn mt",
+     "x0": 8,
+     "y0": -73,
+     "x1": 1275,
+     "y1": 290,
+     "conf": 93,
+     "words": [
+      {
+       "text": "Kaiserschmarrn",
+       "conf": 81,
+       "mean": 96
+      },
+      {
+       "text": "mt",
+       "conf": 67,
+       "mean": 71
+      }
+     ]
+    },
+    {
+     "text": "Apreamusst99go",
+     "x0": 234,
+     "y0": 157,
+     "x1": 1534,
+     "y1": 526,
+     "conf": 87,
+     "words": [
+      {
+       "text": "Apreamusst99go",
+       "conf": 44,
+       "mean": 87
+      }
+     ]
+    }
+   ],
+   "detIoU": 0.929,
+   "score": {
+    "refChars": 30,
+    "cer": 0.23333333333333334,
+    "wer": 0.8333333333333334,
+    "edits": {
+     "sub": 3,
+     "del": 2,
+     "ins": 2
+    },
+    "refLines": 2,
+    "linesFound": 2,
+    "refWords": 6,
+    "refWordsCorrect": 2,
+    "missingWords": [],
+    "hypWords": 3,
+    "hypCorrect": 2,
+    "invented": [],
+    "inventedUnmarked": 0,
+    "inventedMarked": 0,
+    "wrong": [
+     {
+      "text": "Apreamusst99go",
+      "marked": true,
+      "ref": "Apfelmuss € 90"
+     }
+    ],
+    "wrongUnmarked": 0,
+    "wrongMarked": 1,
+    "markedCorrect": 0,
+    "placeholders": 0,
+    "patternChars": 0,
+    "structure": {
+     "merged": 0,
+     "crossRegion": 0,
+     "split": 0,
+     "orderPairs": 1,
+     "orderErrors": 0,
+     "order": 0
+    }
+   }
+  },
+  {
+   "id": "R14",
+   "tafel": "schwarz",
+   "abdeckung": [
+    "schwarze Tafel (Kontrolle)",
+    "Kreidereste",
+    "Großbuchstaben"
+   ],
+   "photo": {
+    "w": 1920,
+    "h": 1378
+   },
+   "det": {
+    "quad": [
+     [
+      0.0379,
+      0
+     ],
+     [
+      0.995,
+      0
+     ],
+     [
+      0.994,
+      0.7804
+     ],
+     [
+      0.0369,
+      0.8671
+     ]
+    ],
+    "kind": "black",
+    "dark": true,
+    "method": "region"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 1810,
+    "h": 1129
+   },
+   "letterPx": 8,
+   "ms": {
+    "detect": 114,
+    "process": 192,
+    "ocr": 3410,
+    "det": 1957,
+    "rec": 1446,
+    "boxes": 4
+   },
+   "markup": "Somitag's [?]\n[?HITAGESSEN?] FOR\nDAHOAM",
+   "lines": [
+    {
+     "text": "Somitag's **",
+     "x0": 212,
+     "y0": 3,
+     "x1": 1406,
+     "y1": 467,
+     "conf": 54,
+     "words": [
+      {
+       "text": "Somitag's",
+       "conf": 86,
+       "mean": 98
+      },
+      {
+       "text": "**",
+       "conf": 3,
+       "mean": 9
+      }
+     ]
+    },
+    {
+     "text": "HITAGESSEN FOR",
+     "x0": -41,
+     "y0": 346,
+     "x1": 1692,
+     "y1": 734,
+     "conf": 96,
+     "words": [
+      {
+       "text": "HITAGESSEN",
+       "conf": 53,
+       "mean": 95
+      },
+      {
+       "text": "FOR",
+       "conf": 99,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "DAHOAM",
+     "x0": 413,
+     "y0": 648,
+     "x1": 1246,
+     "y1": 933,
+     "conf": 100,
+     "words": [
+      {
+       "text": "DAHOAM",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    }
+   ],
+   "detIoU": 0.913,
+   "score": {
+    "refChars": 29,
+    "cer": 0.3448275862068966,
+    "wer": 0.75,
+    "edits": {
+     "sub": 1,
+     "del": 5,
+     "ins": 4
+    },
+    "refLines": 3,
+    "linesFound": 3,
+    "refWords": 4,
+    "refWordsCorrect": 1,
+    "missingWords": [],
+    "hypWords": 4,
+    "hypCorrect": 1,
+    "invented": [],
+    "inventedUnmarked": 0,
+    "inventedMarked": 0,
+    "wrong": [
+     {
+      "text": "Somitag's",
+      "marked": false,
+      "ref": "Sonntag's"
+     },
+     {
+      "text": "HITAGESSEN",
+      "marked": true,
+      "ref": "MITTAGESSEN FÜR"
+     },
+     {
+      "text": "FOR",
+      "marked": false,
+      "ref": "MITTAGESSEN FÜR"
+     }
+    ],
+    "wrongUnmarked": 2,
+    "wrongMarked": 1,
+    "markedCorrect": 0,
+    "placeholders": 1,
+    "patternChars": 0,
+    "structure": {
+     "merged": 0,
+     "crossRegion": 0,
+     "split": 0,
+     "orderPairs": 3,
+     "orderErrors": 0,
+     "order": 0
+    }
+   }
+  },
+  {
+   "id": "R16",
+   "tafel": "grün",
+   "abdeckung": [
+    "sehr dichte Formeln",
+    "kleine Schrift",
+    "Brüche und Wurzeln",
+    "Baskisch"
+   ],
+   "photo": {
+    "w": 1920,
+    "h": 1440
+   },
+   "det": {
+    "quad": [
+     [
+      0.0397,
+      0.2653
+     ],
+     [
+      0.999,
+      0.273
+     ],
+     [
+      0.999,
+      0.8782
+     ],
+     [
+      0,
+      0.8676
+     ]
+    ],
+    "kind": "green",
+    "dark": true,
+    "method": "region"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 1913,
+    "h": 799
+   },
+   "letterPx": 20,
+   "ms": {
+    "detect": 167,
+    "process": 180,
+    "ocr": 15149,
+    "det": 1420,
+    "rec": 13724,
+    "boxes": 65
+   },
+   "markup": "# x1+X2+ n>30 + [?X40→LT2:X40~?] [?40~N(M=041×40,5=105×40)?]\n[?40botrian?] iraupena\nSuposotu [?elker?] indep\nbotena [?bokoitzaran?] [?iraupena?] Exp(λ=14)∫µ= !\n[?=271?] gun\n[?ea?] ds betetien\n[?Tnalikes?] [?24egunetake?] 4\n\n## X 40\nest P[Z> 24-271×40 1051×40 [?=9[z>-097]=P[z<07]=0834?] [?okn?] [?] 142 [?olag?] =ds\nsoluzioa [?zango?] da helburna [?txikioyes?]\ndualak problema [?P[X40>×]=?] 40 baterien iraupera P(z> x-071×40 Vd51×40\n233\n0'99\nstzera [?egnest?]\nx=1792 [?soinigos?] [?egun?]\n-2133\n[?0171n-2106105m√n-80=0?] (x=(n)\n[?Bb?]\n\n## [?P(rahile?] >80\n\n## [?Z7?] 80-0171n [?Vo'5xn?]\n=098 [?dae?] [?0171x²-2061251x-80=0?] d981 [?X=M'65n=x2=m652=136189?] [?B37?] [?motzz?] geratzeko [?Zulur,?]\n-2106\n206",
+   "lines": [
+    {
+     "text": "x1+X2+ n>30 + X40→LT2:X40~ 40~N(M=041×40,5=105×40)",
+     "x0": 324,
+     "y0": 25,
+     "x1": 1544,
+     "y1": 133,
+     "conf": 92,
+     "words": [
+      {
+       "text": "x1+X2+",
+       "conf": 63,
+       "mean": 89
+      },
+      {
+       "text": "n>30",
+       "conf": 98,
+       "mean": 100
+      },
+      {
+       "text": "+",
+       "conf": 99,
+       "mean": 99
+      },
+      {
+       "text": "X40→LT2:X40~",
+       "conf": 58,
+       "mean": 85
+      },
+      {
+       "text": "40~N(M=041×40,5=105×40)",
+       "conf": 53,
+       "mean": 92
+      }
+     ]
+    },
+    {
+     "text": "40botrian iraupena",
+     "x0": 216,
+     "y0": 134,
+     "x1": 368,
+     "y1": 215,
+     "conf": 91,
+     "words": [
+      {
+       "text": "40botrian",
+       "conf": 57,
+       "mean": 85
+      },
+      {
+       "text": "iraupena",
+       "conf": 83,
+       "mean": 96
+      }
+     ]
+    },
+    {
+     "text": "Suposotu elker indep",
+     "x0": 500,
+     "y0": 189,
+     "x1": 788,
+     "y1": 235,
+     "conf": 94,
+     "words": [
+      {
+       "text": "Suposotu",
+       "conf": 78,
+       "mean": 94
+      },
+      {
+       "text": "elker",
+       "conf": 58,
+       "mean": 89
+      },
+      {
+       "text": "indep",
+       "conf": 99,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "botena bokoitzaran iraupena Exp(λ=14)∫µ= !",
+     "x0": 875,
+     "y0": 114,
+     "x1": 1364,
+     "y1": 258,
+     "conf": 90,
+     "words": [
+      {
+       "text": "botena",
+       "conf": 83,
+       "mean": 96
+      },
+      {
+       "text": "bokoitzaran",
+       "conf": 55,
+       "mean": 94
+      },
+      {
+       "text": "iraupena",
+       "conf": 41,
+       "mean": 92
+      },
+      {
+       "text": "Exp(λ=14)∫µ=",
+       "conf": 62,
+       "mean": 87
+      },
+      {
+       "text": "!",
+       "conf": 81,
+       "mean": 81
+      }
+     ]
+    },
+    {
+     "text": "=271 gun",
+     "x0": 1392,
+     "y0": 160,
+     "x1": 1557,
+     "y1": 237,
+     "conf": 87,
+     "words": [
+      {
+       "text": "=271",
+       "conf": 30,
+       "mean": 79
+      },
+      {
+       "text": "gun",
+       "conf": 93,
+       "mean": 97
+      }
+     ]
+    },
+    {
+     "text": "ea ds betetien",
+     "x0": 1638,
+     "y0": 205,
+     "x1": 1836,
+     "y1": 260,
+     "conf": 85,
+     "words": [
+      {
+       "text": "ea",
+       "conf": 34,
+       "mean": 66
+      },
+      {
+       "text": "ds",
+       "conf": 67,
+       "mean": 82
+      },
+      {
+       "text": "betetien",
+       "conf": 64,
+       "mean": 90
+      }
+     ]
+    },
+    {
+     "text": "Tnalikes 24egunetake 4",
+     "x0": 119,
+     "y0": 259,
+     "x1": 342,
+     "y1": 388,
+     "conf": 89,
+     "words": [
+      {
+       "text": "Tnalikes",
+       "conf": 55,
+       "mean": 86
+      },
+      {
+       "text": "24egunetake",
+       "conf": 34,
+       "mean": 80
+      },
+      {
+       "text": "4",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "X 40",
+     "x0": 426,
+     "y0": 262,
+     "x1": 533,
+     "y1": 375,
+     "conf": 98,
+     "words": [
+      {
+       "text": "X",
+       "conf": 98,
+       "mean": 98
+      },
+      {
+       "text": "40",
+       "conf": 98,
+       "mean": 99
+      }
+     ]
+    },
+    {
+     "text": "est P[Z> 24-271×40 1051×40 =9[z>-097]=P[z<07]=0834 okn ?? 142 olag =ds",
+     "x0": 662,
+     "y0": 225,
+     "x1": 1653,
+     "y1": 402,
+     "conf": 80,
+     "words": [
+      {
+       "text": "est",
+       "conf": 94,
+       "mean": 97
+      },
+      {
+       "text": "P[Z>",
+       "conf": 66,
+       "mean": 89
+      },
+      {
+       "text": "24-271×40",
+       "conf": 68,
+       "mean": 95
+      },
+      {
+       "text": "1051×40",
+       "conf": 68,
+       "mean": 91
+      },
+      {
+       "text": "=9[z>-097]=P[z<07]=0834",
+       "conf": 58,
+       "mean": 93
+      },
+      {
+       "text": "okn",
+       "conf": 43,
+       "mean": 66
+      },
+      {
+       "text": "??",
+       "conf": 11,
+       "mean": 32
+      },
+      {
+       "text": "142",
+       "conf": 77,
+       "mean": 91
+      },
+      {
+       "text": "olag",
+       "conf": 47,
+       "mean": 59
+      },
+      {
+       "text": "=ds",
+       "conf": 83,
+       "mean": 89
+      }
+     ]
+    },
+    {
+     "text": "soluzioa zango da helburna txikioyes",
+     "x0": 1621,
+     "y0": 237,
+     "x1": 1888,
+     "y1": 355,
+     "conf": 85,
+     "words": [
+      {
+       "text": "soluzioa",
+       "conf": 62,
+       "mean": 84
+      },
+      {
+       "text": "zango",
+       "conf": 37,
+       "mean": 74
+      },
+      {
+       "text": "da",
+       "conf": 75,
+       "mean": 82
+      },
+      {
+       "text": "helburna",
+       "conf": 70,
+       "mean": 95
+      },
+      {
+       "text": "txikioyes",
+       "conf": 52,
+       "mean": 80
+      }
+     ]
+    },
+    {
+     "text": "dualak problema P[X40>×]= 40 baterien iraupera P(z> x-071×40 Vd51×40",
+     "x0": 178,
+     "y0": 371,
+     "x1": 1046,
+     "y1": 503,
+     "conf": 92,
+     "words": [
+      {
+       "text": "dualak",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "problema",
+       "conf": 95,
+       "mean": 99
+      },
+      {
+       "text": "P[X40>×]=",
+       "conf": 50,
+       "mean": 79
+      },
+      {
+       "text": "40",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "baterien",
+       "conf": 93,
+       "mean": 99
+      },
+      {
+       "text": "iraupera",
+       "conf": 95,
+       "mean": 99
+      },
+      {
+       "text": "P(z>",
+       "conf": 89,
+       "mean": 93
+      },
+      {
+       "text": "x-071×40",
+       "conf": 73,
+       "mean": 94
+      },
+      {
+       "text": "Vd51×40",
+       "conf": 67,
+       "mean": 84
+      }
+     ]
+    },
+    {
+     "text": "233",
+     "x0": 1382,
+     "y0": 425,
+     "x1": 1432,
+     "y1": 461,
+     "conf": 96,
+     "words": [
+      {
+       "text": "233",
+       "conf": 93,
+       "mean": 96
+      }
+     ]
+    },
+    {
+     "text": "0'99",
+     "x0": 1531,
+     "y0": 387,
+     "x1": 1618,
+     "y1": 452,
+     "conf": 92,
+     "words": [
+      {
+       "text": "0'99",
+       "conf": 80,
+       "mean": 92
+      }
+     ]
+    },
+    {
+     "text": "stzera egnest",
+     "x0": 1690,
+     "y0": 366,
+     "x1": 1872,
+     "y1": 415,
+     "conf": 87,
+     "words": [
+      {
+       "text": "stzera",
+       "conf": 73,
+       "mean": 87
+      },
+      {
+       "text": "egnest",
+       "conf": 58,
+       "mean": 88
+      }
+     ]
+    },
+    {
+     "text": "x=1792 soinigos egun",
+     "x0": 629,
+     "y0": 483,
+     "x1": 788,
+     "y1": 587,
+     "conf": 83,
+     "words": [
+      {
+       "text": "x=1792",
+       "conf": 88,
+       "mean": 97
+      },
+      {
+       "text": "soinigos",
+       "conf": 27,
+       "mean": 64
+      },
+      {
+       "text": "egun",
+       "conf": 50,
+       "mean": 87
+      }
+     ]
+    },
+    {
+     "text": "-2133",
+     "x0": 884,
+     "y0": 513,
+     "x1": 962,
+     "y1": 554,
+     "conf": 99,
+     "words": [
+      {
+       "text": "-2133",
+       "conf": 96,
+       "mean": 99
+      }
+     ]
+    },
+    {
+     "text": "0171n-2106105m√n-80=0 (x=(n)",
+     "x0": 1190,
+     "y0": 475,
+     "x1": 1653,
+     "y1": 611,
+     "conf": 94,
+     "words": [
+      {
+       "text": "0171n-2106105m√n-80=0",
+       "conf": 56,
+       "mean": 94
+      },
+      {
+       "text": "(x=(n)",
+       "conf": 72,
+       "mean": 95
+      }
+     ]
+    },
+    {
+     "text": "Bb",
+     "x0": 1755,
+     "y0": 539,
+     "x1": 1834,
+     "y1": 610,
+     "conf": 43,
+     "words": [
+      {
+       "text": "Bb",
+       "conf": 16,
+       "mean": 43
+      }
+     ]
+    },
+    {
+     "text": "P(rahile >80",
+     "x0": 62,
+     "y0": 569,
+     "x1": 547,
+     "y1": 722,
+     "conf": 75,
+     "words": [
+      {
+       "text": "P(rahile",
+       "conf": 25,
+       "mean": 50
+      },
+      {
+       "text": ">80",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "Z7 80-0171n Vo'5xn",
+     "x0": 630,
+     "y0": 568,
+     "x1": 957,
+     "y1": 710,
+     "conf": 83,
+     "words": [
+      {
+       "text": "Z7",
+       "conf": 58,
+       "mean": 78
+      },
+      {
+       "text": "80-0171n",
+       "conf": 92,
+       "mean": 99
+      },
+      {
+       "text": "Vo'5xn",
+       "conf": 43,
+       "mean": 73
+      }
+     ]
+    },
+    {
+     "text": "=098 dae 0171x²-2061251x-80=0 d981 X=M'65n=x2=m652=136189 B37 motzz geratzeko Zulur,",
+     "x0": 964,
+     "y0": 565,
+     "x1": 1928,
+     "y1": 754,
+     "conf": 85,
+     "words": [
+      {
+       "text": "=098",
+       "conf": 99,
+       "mean": 99
+      },
+      {
+       "text": "dae",
+       "conf": 30,
+       "mean": 62
+      },
+      {
+       "text": "0171x²-2061251x-80=0",
+       "conf": 31,
+       "mean": 83
+      },
+      {
+       "text": "d981",
+       "conf": 68,
+       "mean": 91
+      },
+      {
+       "text": "X=M'65n=x2=m652=136189",
+       "conf": 40,
+       "mean": 86
+      },
+      {
+       "text": "B37",
+       "conf": 46,
+       "mean": 81
+      },
+      {
+       "text": "motzz",
+       "conf": 45,
+       "mean": 77
+      },
+      {
+       "text": "geratzeko",
+       "conf": 64,
+       "mean": 94
+      },
+      {
+       "text": "Zulur,",
+       "conf": 56,
+       "mean": 81
+      }
+     ]
+    },
+    {
+     "text": "-2106",
+     "x0": 781,
+     "y0": 748,
+     "x1": 879,
+     "y1": 804,
+     "conf": 100,
+     "words": [
+      {
+       "text": "-2106",
+       "conf": 99,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "206",
+     "x0": 1221,
+     "y0": 748,
+     "x1": 1265,
+     "y1": 785,
+     "conf": 91,
+     "words": [
+      {
+       "text": "206",
+       "conf": 76,
+       "mean": 91
+      }
+     ]
+    }
+   ],
+   "detIoU": 0.862,
+   "score": {
+    "refChars": 534,
+    "cer": 0.40074906367041196,
+    "wer": 0.9151515151515152,
+    "edits": {
+     "sub": 45,
+     "del": 105,
+     "ins": 64
+    },
+    "refLines": 37,
+    "linesFound": 33,
+    "refWords": 167,
+    "refWordsCorrect": 78,
+    "missingWords": [
+     "=",
+     ":",
+     "μ",
+     "=",
+     "1",
+     "/",
+     "1'4",
+     "=",
+     "=",
+     "1",
+     "/",
+     "=",
+     "0'51",
+     "→",
+     "=",
+     ">",
+     "24]",
+     "=",
+     "/",
+     "/",
+     "=",
+     "=",
+     "soluzioa",
+     "=",
+     "→",
+     "136",
+     "P[nahikoa]",
+     "=",
+     "P[Xn",
+     "=",
+     "P[Z",
+     "/"
+    ],
+    "hypWords": 71,
+    "hypCorrect": 27,
+    "invented": [
+     {
+      "text": "=271",
+      "marked": true
+     },
+     {
+      "text": "est",
+      "marked": false
+     },
+     {
+      "text": "okn",
+      "marked": true
+     },
+     {
+      "text": "olag",
+      "marked": true
+     },
+     {
+      "text": "=ds",
+      "marked": false
+     },
+     {
+      "text": "stzera",
+      "marked": false
+     },
+     {
+      "text": "Bb",
+      "marked": true
+     },
+     {
+      "text": "P(rahile",
+      "marked": true
+     },
+     {
+      "text": "dae",
+      "marked": true
+     },
+     {
+      "text": "Zulur,",
+      "marked": true
+     }
+    ],
+    "inventedUnmarked": 3,
+    "inventedMarked": 7,
+    "wrong": [
+     {
+      "text": "X40→LT2:X40~",
+      "marked": true,
+      "ref": "= X1 X40."
+     },
+     {
+      "text": "40~N(M=041x40,5=105x40)",
+      "marked": true,
+      "ref": "⇒ LTZ N(μ"
+     },
+     {
+      "text": "40botrian",
+      "marked": true,
+      "ref": "baterien"
+     },
+     {
+      "text": "Suposotu",
+      "marked": false,
+      "ref": "suposatu elkar."
+     },
+     {
+      "text": "elker",
+      "marked": true,
+      "ref": "suposatu elkar."
+     },
+     {
+      "text": "botena",
+      "marked": false,
+      "ref": "bateria"
+     },
+     {
+      "text": "bokoitzaran",
+      "marked": true,
+      "ref": "bakoitzaren"
+     },
+     {
+      "text": "Exp(λ=14)∫µ=",
+      "marked": false,
+      "ref": "1'4)"
+     },
+     {
+      "text": "ea",
+      "marked": true,
+      "ref": "ez da betetzen"
+     },
+     {
+      "text": "ds",
+      "marked": false,
+      "ref": "ez da betetzen"
+     },
+     {
+      "text": "betetien",
+      "marked": false,
+      "ref": "ez da betetzen"
+     },
+     {
+      "text": "Tnalikes",
+      "marked": true,
+      "ref": "P[nahikoa"
+     },
+     {
+      "text": "24egunetake",
+      "marked": true,
+      "ref": "egunetarako] = P[X40"
+     },
+     {
+      "text": "24-271x40",
+      "marked": false,
+      "ref": "egunetarako] = P[X40"
+     },
+     {
+      "text": "1051x40",
+      "marked": false,
+      "ref": "egunetarako] = P[X40"
+     },
+     {
+      "text": "[?=9[z>-097]=P[z<07]=0834?]",
+      "marked": false,
+      "ref": "egunetarako] = P[X40"
+     },
+     {
+      "text": "helburna",
+      "marked": false,
+      "ref": "helburua →"
+     },
+     {
+      "text": "txikioyes",
+      "marked": true,
+      "ref": "txikiagoa"
+     },
+     {
+      "text": "[?P[X40>x]=?]",
+      "marked": false,
+      "ref": "P(Z 0'71x40 /"
+     },
+     {
+      "text": "iraupera",
+      "marked": false,
+      "ref": "iraupena"
+     },
+     {
+      "text": "P(z>",
+      "marked": false,
+      "ref": "P(Z 0'71x40 /"
+     },
+     {
+      "text": "Vd51x40",
+      "marked": false,
+      "ref": "P(Z 0'71x40 /"
+     },
+     {
+      "text": "soinigos",
+      "marked": true,
+      "ref": "soluzioa"
+     },
+     {
+      "text": "-2133",
+      "marked": false,
+      "ref": "-2'33"
+     },
+     {
+      "text": "0171n-2106105m√n-80=0",
+      "marked": true,
+      "ref": "0'71n 2'06 √0'51"
+     },
+     {
+      "text": "(x=(n)",
+      "marked": false,
+      "ref": "√n)"
+     },
+     {
+      "text": "Z7",
+      "marked": true,
+      "ref": "P[nahikoa] = P[Xn"
+     },
+     {
+      "text": "80-0171n",
+      "marked": false,
+      "ref": "P[nahikoa] = P[Xn"
+     },
+     {
+      "text": "Vo'5xn",
+      "marked": true,
+      "ref": "P[nahikoa] = P[Xn"
+     },
+     {
+      "text": "0171x2-2061251x-80=0",
+      "marked": true,
+      "ref": "0'71x2 2'06 √0'51"
+     },
+     {
+      "text": "X=M'65n=x2=m652=136189",
+      "marked": true,
+      "ref": "= X1 X40."
+     },
+     {
+      "text": "B37",
+      "marked": true,
+      "ref": "137"
+     },
+     {
+      "text": "-2106",
+      "marked": false,
+      "ref": "-2'06"
+     }
+    ],
+    "wrongUnmarked": 17,
+    "wrongMarked": 16,
+    "markedCorrect": 4,
+    "placeholders": 1,
+    "patternChars": 0,
+    "structure": {
+     "merged": 23,
+     "crossRegion": 0,
+     "split": 7,
+     "orderPairs": 630,
+     "orderErrors": 21,
+     "order": 0.03333333333333333
+    }
+   }
+  },
+  {
+   "id": "X02",
+   "tafel": "grün",
+   "abdeckung": [
+    "Zahlenpaare",
+    "farbige Kreide",
+    "Skizze"
+   ],
+   "photo": {
+    "w": 1920,
+    "h": 1080
+   },
+   "det": {
+    "quad": [
+     [
+      0,
+      0
+     ],
+     [
+      0.999,
+      0
+     ],
+     [
+      0.999,
+      0.9981
+     ],
+     [
+      0.0331,
+      0.9981
+     ]
+    ],
+    "kind": "green",
+    "dark": true,
+    "method": "region"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 1920,
+    "h": 1080
+   },
+   "letterPx": 8,
+   "ms": {
+    "detect": 87,
+    "process": 121,
+    "ocr": 4184,
+    "det": 1732,
+    "rec": 2443,
+    "boxes": 14
+   },
+   "markup": "G\n\n(2,4)\n(0,3) [?Q?] [?(1,3)?]\n(3,3)\n(1,2)\n(4,2)\n(0,2)\n(0,1)\n\n(10) (0,0) (1,0) (2,0) (3,0) [?(40)?]",
+   "lines": [
+    {
+     "text": "G",
+     "x0": 162,
+     "y0": 561,
+     "x1": 256,
+     "y1": 672,
+     "conf": 100,
+     "words": [
+      {
+       "text": "G",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "(2,4)",
+     "x0": 956,
+     "y0": -7,
+     "x1": 1162,
+     "y1": 116,
+     "conf": 100,
+     "words": [
+      {
+       "text": "(2,4)",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "(0,3) Q (1,3)",
+     "x0": 429,
+     "y0": 180,
+     "x1": 770,
+     "y1": 352,
+     "conf": 80,
+     "words": [
+      {
+       "text": "(0,3)",
+       "conf": 99,
+       "mean": 100
+      },
+      {
+       "text": "Q",
+       "conf": 55,
+       "mean": 55
+      },
+      {
+       "text": "(1,3)",
+       "conf": 41,
+       "mean": 87
+      }
+     ]
+    },
+    {
+     "text": "(3,3)",
+     "x0": 1157,
+     "y0": 247,
+     "x1": 1331,
+     "y1": 380,
+     "conf": 100,
+     "words": [
+      {
+       "text": "(3,3)",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "(1,2)",
+     "x0": 774,
+     "y0": 387,
+     "x1": 931,
+     "y1": 508,
+     "conf": 95,
+     "words": [
+      {
+       "text": "(1,2)",
+       "conf": 82,
+       "mean": 95
+      }
+     ]
+    },
+    {
+     "text": "(4,2)",
+     "x0": 1396,
+     "y0": 349,
+     "x1": 1651,
+     "y1": 509,
+     "conf": 96,
+     "words": [
+      {
+       "text": "(4,2)",
+       "conf": 79,
+       "mean": 96
+      }
+     ]
+    },
+    {
+     "text": "(0,2)",
+     "x0": 448,
+     "y0": 469,
+     "x1": 567,
+     "y1": 557,
+     "conf": 100,
+     "words": [
+      {
+       "text": "(0,2)",
+       "conf": 99,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "(0,1)",
+     "x0": 471,
+     "y0": 624,
+     "x1": 575,
+     "y1": 696,
+     "conf": 99,
+     "words": [
+      {
+       "text": "(0,1)",
+       "conf": 96,
+       "mean": 99
+      }
+     ]
+    },
+    {
+     "text": "(10) (0,0) (1,0) (2,0) (3,0) (40)",
+     "x0": 319,
+     "y0": 867,
+     "x1": 1530,
+     "y1": 1042,
+     "conf": 96,
+     "words": [
+      {
+       "text": "(10)",
+       "conf": 99,
+       "mean": 100
+      },
+      {
+       "text": "(0,0)",
+       "conf": 96,
+       "mean": 99
+      },
+      {
+       "text": "(1,0)",
+       "conf": 99,
+       "mean": 100
+      },
+      {
+       "text": "(2,0)",
+       "conf": 99,
+       "mean": 100
+      },
+      {
+       "text": "(3,0)",
+       "conf": 94,
+       "mean": 99
+      },
+      {
+       "text": "(40)",
+       "conf": 52,
+       "mean": 88
+      }
+     ]
+    }
+   ],
+   "detIoU": 0.983,
+   "score": {
+    "refChars": 72,
+    "cer": 0.1111111111111111,
+    "wer": 0.2,
+    "edits": {
+     "sub": 0,
+     "del": 5,
+     "ins": 3
+    },
+    "refLines": 15,
+    "linesFound": 14,
+    "refWords": 15,
+    "refWordsCorrect": 13,
+    "missingWords": [
+     "(-1,0)"
+    ],
+    "hypWords": 16,
+    "hypCorrect": 14,
+    "invented": [
+     {
+      "text": "Q",
+      "marked": true
+     },
+     {
+      "text": "(10)",
+      "marked": false
+     }
+    ],
+    "inventedUnmarked": 1,
+    "inventedMarked": 1,
+    "wrong": [],
+    "wrongUnmarked": 0,
+    "wrongMarked": 0,
+    "markedCorrect": 2,
+    "placeholders": 0,
+    "patternChars": 0,
+    "structure": {
+     "merged": 6,
+     "crossRegion": 0,
+     "split": 0,
+     "orderPairs": 0,
+     "orderErrors": 0,
+     "order": 0
+    }
+   }
+  },
+  {
+   "id": "X03",
+   "tafel": "grün",
+   "abdeckung": [
+    "Einzelbuchstaben an einer Skizze",
+    "rote Kreide"
+   ],
+   "photo": {
+    "w": 1920,
+    "h": 1080
+   },
+   "det": {
+    "quad": [
+     [
+      0.0654,
+      0
+     ],
+     [
+      0.9309,
+      0
+     ],
+     [
+      0.9273,
+      0.9981
+     ],
+     [
+      0.0812,
+      0.9981
+     ]
+    ],
+    "kind": "green",
+    "dark": true,
+    "method": "region"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 1654,
+    "h": 1076
+   },
+   "letterPx": 28,
+   "ms": {
+    "detect": 90,
+    "process": 164,
+    "ocr": 2692,
+    "det": 2289,
+    "rec": 398,
+    "boxes": 5
+   },
+   "markup": "E\n\nB\n\nC\n\nG",
+   "lines": [
+    {
+     "text": "E",
+     "x0": 334,
+     "y0": 889,
+     "x1": 402,
+     "y1": 987,
+     "conf": 97,
+     "words": [
+      {
+       "text": "E",
+       "conf": 97,
+       "mean": 97
+      }
+     ]
+    },
+    {
+     "text": "B",
+     "x0": 743,
+     "y0": 26,
+     "x1": 812,
+     "y1": 118,
+     "conf": 100,
+     "words": [
+      {
+       "text": "B",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "5",
+     "x0": 745,
+     "y0": 631,
+     "x1": 930,
+     "y1": 797,
+     "conf": 4,
+     "words": [
+      {
+       "text": "5",
+       "conf": 4,
+       "mean": 4
+      }
+     ]
+    },
+    {
+     "text": "C",
+     "x0": 1377,
+     "y0": 12,
+     "x1": 1450,
+     "y1": 97,
+     "conf": 100,
+     "words": [
+      {
+       "text": "C",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "G",
+     "x0": 1443,
+     "y0": 684,
+     "x1": 1519,
+     "y1": 773,
+     "conf": 100,
+     "words": [
+      {
+       "text": "G",
+       "conf": 100,
+       "mean": 100
+      }
+     ]
+    }
+   ],
+   "detIoU": 0.994,
+   "score": {
+    "refChars": 8,
+    "cer": 0.5,
+    "wer": 0.5,
+    "edits": {
+     "sub": 0,
+     "del": 4,
+     "ins": 0
+    },
+    "refLines": 8,
+    "linesFound": 4,
+    "refWords": 8,
+    "refWordsCorrect": 4,
+    "missingWords": [
+     "A",
+     "D",
+     "F",
+     "H"
+    ],
+    "hypWords": 4,
+    "hypCorrect": 4,
+    "invented": [],
+    "inventedUnmarked": 0,
+    "inventedMarked": 0,
+    "wrong": [],
+    "wrongUnmarked": 0,
+    "wrongMarked": 0,
+    "markedCorrect": 0,
+    "placeholders": 0,
+    "patternChars": 0,
+    "structure": {
+     "merged": 0,
+     "crossRegion": 0,
+     "split": 0,
+     "orderPairs": 0,
+     "orderErrors": 0,
+     "order": 0
+    }
+   }
+  },
+  {
+   "id": "X04",
+   "tafel": "dunkelgrau",
+   "abdeckung": [
+    "dunkle Tafel",
+    "Formeln mit Indizes",
+    "Kreidereste",
+    "Rumänisch"
+   ],
+   "photo": {
+    "w": 1600,
+    "h": 968
+   },
+   "det": {
+    "quad": null,
+    "kind": "black",
+    "dark": true,
+    "method": "none"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 1575,
+    "h": 587
+   },
+   "letterPx": 8,
+   "ms": {
+    "detect": 90,
+    "process": 89,
+    "ocr": 6878,
+    "det": 1052,
+    "rec": 5823,
+    "boxes": 15
+   },
+   "markup": "211\nMN2=5g×2MSO2=1.5gSO2 [?1=1013bar,T1=300k?]\nm=1.25 2=V1/6Seiere\n[?17P2.√2.T22)L12.Q12?]\n[?KN2=1.4i?] [?K502=1/133?] [?Rim=8314.3J/kmol?] K\n[?MS02=64?] Mx2=28 kg/kmol\n\n[?M=100ga51=1,15.T1=3?]\n1) [?comp?] [?aduobata?] [?P2=7?]\n2) [?destisoferme?] [?ps=r?]\n[?()4.2)QQ2:?] L",
+   "lines": [
+    {
+     "text": "211",
+     "x0": 418,
+     "y0": 15,
+     "x1": 482,
+     "y1": 46,
+     "conf": 100,
+     "words": [
+      {
+       "text": "211",
+       "conf": 99,
+       "mean": 100
+      }
+     ]
+    },
+    {
+     "text": "MN2=5g×2MSO2=1.5gSO2 1=1013bar,T1=300k",
+     "x0": 49,
+     "y0": 53,
+     "x1": 963,
+     "y1": 150,
+     "conf": 89,
+     "words": [
+      {
+       "text": "MN2=5g×2MSO2=1.5gSO2",
+       "conf": 62,
+       "mean": 91
+      },
+      {
+       "text": "1=1013bar,T1=300k",
+       "conf": 5,
+       "mean": 86
+      }
+     ]
+    },
+    {
+     "text": "m=1.25 2=V1/6Seiere",
+     "x0": 59,
+     "y0": 130,
+     "x1": 617,
+     "y1": 194,
+     "conf": 95,
+     "words": [
+      {
+       "text": "m=1.25",
+       "conf": 77,
+       "mean": 95
+      },
+      {
+       "text": "2=V1/6Seiere",
+       "conf": 76,
+       "mean": 95
+      }
+     ]
+    },
+    {
+     "text": "17P2.√2.T22)L12.Q12",
+     "x0": 113,
+     "y0": 192,
+     "x1": 580,
+     "y1": 273,
+     "conf": 78,
+     "words": [
+      {
+       "text": "17P2.√2.T22)L12.Q12",
+       "conf": 17,
+       "mean": 78
+      }
+     ]
+    },
+    {
+     "text": "KN2=1.4i K502=1/133 Rim=8314.3J/kmol K",
+     "x0": 58,
+     "y0": 259,
+     "x1": 842,
+     "y1": 367,
+     "conf": 88,
+     "words": [
+      {
+       "text": "KN2=1.4i",
+       "conf": 41,
+       "mean": 92
+      },
+      {
+       "text": "K502=1/133",
+       "conf": 26,
+       "mean": 81
+      },
+      {
+       "text": "Rim=8314.3J/kmol",
+       "conf": 40,
+       "mean": 91
+      },
+      {
+       "text": "K",
+       "conf": 95,
+       "mean": 95
+      }
+     ]
+    },
+    {
+     "text": "MS02=64 Mx2=28 kg/kmol",
+     "x0": 61,
+     "y0": 332,
+     "x1": 404,
+     "y1": 485,
+     "conf": 88,
+     "words": [
+      {
+       "text": "MS02=64",
+       "conf": 49,
+       "mean": 80
+      },
+      {
+       "text": "Mx2=28",
+       "conf": 68,
+       "mean": 90
+      },
+      {
+       "text": "kg/kmol",
+       "conf": 73,
+       "mean": 92
+      }
+     ]
+    },
+    {
+     "text": "M=100ga51=1,15.T1=3",
+     "x0": 1108,
+     "y0": 68,
+     "x1": 1582,
+     "y1": 159,
+     "conf": 82,
+     "words": [
+      {
+       "text": "M=100ga51=1,15.T1=3",
+       "conf": 48,
+       "mean": 82
+      }
+     ]
+    },
+    {
+     "text": "1) comp aduobata P2=7",
+     "x0": 1193,
+     "y0": 148,
+     "x1": 1573,
+     "y1": 236,
+     "conf": 81,
+     "words": [
+      {
+       "text": "1)",
+       "conf": 76,
+       "mean": 88
+      },
+      {
+       "text": "comp",
+       "conf": 34,
+       "mean": 83
+      },
+      {
+       "text": "aduobata",
+       "conf": 49,
+       "mean": 87
+      },
+      {
+       "text": "P2=7",
+       "conf": 20,
+       "mean": 63
+      }
+     ]
+    },
+    {
+     "text": "2) destisoferme ps=r",
+     "x0": 1186,
+     "y0": 213,
+     "x1": 1578,
+     "y1": 299,
+     "conf": 85,
+     "words": [
+      {
+       "text": "2)",
+       "conf": 100,
+       "mean": 100
+      },
+      {
+       "text": "destisoferme",
+       "conf": 54,
+       "mean": 89
+      },
+      {
+       "text": "ps=r",
+       "conf": 46,
+       "mean": 68
+      }
+     ]
+    },
+    {
+     "text": "()4.2)QQ2: L",
+     "x0": 1137,
+     "y0": 339,
+     "x1": 1573,
+     "y1": 418,
+     "conf": 66,
+     "words": [
+      {
+       "text": "()4.2)QQ2:",
+       "conf": 33,
+       "mean": 65
+      },
+      {
+       "text": "L",
+       "conf": 76,
+       "mean": 76
+      }
+     ]
+    }
+   ],
+   "detIoU": 0.598,
+   "score": {
+    "refChars": 225,
+    "cer": 0.39555555555555555,
+    "wer": 0.9294117647058824,
+    "edits": {
+     "sub": 24,
+     "del": 47,
+     "ins": 18
+    },
+    "refLines": 20,
+    "linesFound": 17,
+    "refWords": 86,
+    "refWordsCorrect": 48,
+    "missingWords": [
+     "1)",
+     "p2,",
+     "kSO2",
+     "aer",
+     "bar;",
+     "p1",
+     "p1",
+     "3)",
+     "racire",
+     "izobara",
+     "1)",
+     "ΔU,",
+     "ΔS",
+     "Q1,"
+    ],
+    "hypWords": 23,
+    "hypCorrect": 6,
+    "invented": [
+     {
+      "text": "211",
+      "marked": false
+     },
+     {
+      "text": "K502=1/133",
+      "marked": true
+     }
+    ],
+    "inventedUnmarked": 1,
+    "inventedMarked": 1,
+    "wrong": [
+     {
+      "text": "MN2=5gx2MSO2=1.5gSO2",
+      "marked": false,
+      "ref": "mN2 N2"
+     },
+     {
+      "text": "1=1013bar,T1=300k",
+      "marked": true,
+      "ref": "p1 1,013 K"
+     },
+     {
+      "text": "m=1.25",
+      "marked": false,
+      "ref": "n 1,25"
+     },
+     {
+      "text": "2=V1/6Seiere",
+      "marked": false,
+      "ref": "V2"
+     },
+     {
+      "text": "17P2.√2.T22)L12.Q12",
+      "marked": true,
+      "ref": "17"
+     },
+     {
+      "text": "KN2=1.4i",
+      "marked": true,
+      "ref": "kN2 1,4; kSO2"
+     },
+     {
+      "text": "Rim=8314.3J/kmol",
+      "marked": true,
+      "ref": "8314,3"
+     },
+     {
+      "text": "MS02=64",
+      "marked": true,
+      "ref": "MSO2"
+     },
+     {
+      "text": "Mx2=28",
+      "marked": false,
+      "ref": "MN2"
+     },
+     {
+      "text": "M=100ga51=1,15.T1=3",
+      "marked": true,
+      "ref": "m aer"
+     },
+     {
+      "text": "aduobata",
+      "marked": true,
+      "ref": "adiabată p2 p1"
+     },
+     {
+      "text": "P2=7",
+      "marked": true,
+      "ref": "adiabată p2 p1"
+     },
+     {
+      "text": "destisoferme",
+      "marked": true,
+      "ref": "izotermă p3 p1"
+     },
+     {
+      "text": "ps=r",
+      "marked": true,
+      "ref": "izotermă p3 p1"
+     },
+     {
+      "text": "()4.2)QQ2:",
+      "marked": true,
+      "ref": "Q1,"
+     }
+    ],
+    "wrongUnmarked": 4,
+    "wrongMarked": 11,
+    "markedCorrect": 1,
+    "placeholders": 0,
+    "patternChars": 0,
+    "structure": {
+     "merged": 9,
+     "crossRegion": 0,
+     "split": 0,
+     "orderPairs": 88,
+     "orderErrors": 1,
+     "order": 0.011363636363636364
+    }
+   }
+  },
+  {
+   "id": "X12",
+   "tafel": "grün",
+   "abdeckung": [
+    "Zeichnung mit wenigen Beschriftungen",
+    "farbige Kreide",
+    "viele Linien"
+   ],
+   "photo": {
+    "w": 1920,
+    "h": 1080
+   },
+   "det": {
+    "quad": null,
+    "kind": "green",
+    "dark": true,
+    "method": "none"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 1920,
+    "h": 1080
+   },
+   "letterPx": 60,
+   "ms": {
+    "detect": 85,
+    "process": 112,
+    "ocr": 2539,
+    "det": 1787,
+    "rec": 746,
+    "boxes": 5
+   },
+   "markup": "V(z)\n\n2\n\n## V(2-4)\nP1",
+   "lines": [
+    {
+     "text": "V(z)",
+     "x0": 75,
+     "y0": 561,
+     "x1": 237,
+     "y1": 698,
+     "conf": 96,
+     "words": [
+      {
+       "text": "V(z)",
+       "conf": 87,
+       "mean": 96
+      }
+     ]
+    },
+    {
+     "text": "2",
+     "x0": 706,
+     "y0": -3,
+     "x1": 777,
+     "y1": 74,
+     "conf": 95,
+     "words": [
+      {
+       "text": "2",
+       "conf": 95,
+       "mean": 95
+      }
+     ]
+    },
+    {
+     "text": "V(2-4)",
+     "x0": 1414,
+     "y0": 222,
+     "x1": 1790,
+     "y1": 440,
+     "conf": 95,
+     "words": [
+      {
+       "text": "V(2-4)",
+       "conf": 78,
+       "mean": 95
+      }
+     ]
+    },
+    {
+     "text": "≤A",
+     "x0": 1484,
+     "y0": 385,
+     "x1": 1675,
+     "y1": 521,
+     "conf": 57,
+     "words": [
+      {
+       "text": "≤A",
+       "conf": 14,
+       "mean": 57
+      }
+     ]
+    },
+    {
+     "text": "P1",
+     "x0": 1444,
+     "y0": 483,
+     "x1": 1665,
+     "y1": 688,
+     "conf": 94,
+     "words": [
+      {
+       "text": "P1",
+       "conf": 92,
+       "mean": 94
+      }
+     ]
+    }
+   ],
+   "detIoU": 1,
+   "score": {
+    "refChars": 19,
+    "cer": 0.47368421052631576,
+    "wer": 0.8,
+    "edits": {
+     "sub": 1,
+     "del": 7,
+     "ins": 1
+    },
+    "refLines": 7,
+    "linesFound": 3,
+    "refWords": 10,
+    "refWordsCorrect": 3,
+    "missingWords": [
+     "z",
+     "y",
+     "x",
+     "≅",
+     "A"
+    ],
+    "hypWords": 4,
+    "hypCorrect": 3,
+    "invented": [],
+    "inventedUnmarked": 0,
+    "inventedMarked": 0,
+    "wrong": [
+     {
+      "text": "V(2-4)",
+      "marked": false,
+      "ref": "V(z 1/2)"
+     }
+    ],
+    "wrongUnmarked": 1,
+    "wrongMarked": 0,
+    "markedCorrect": 0,
+    "placeholders": 0,
+    "patternChars": 0,
+    "structure": {
+     "merged": 0,
+     "crossRegion": 0,
+     "split": 0,
+     "orderPairs": 0,
+     "orderErrors": 0,
+     "order": 0
+    }
+   }
+  }
+ ],
+ "summary": {
+  "images": 18,
+  "cerMean": 0.24104414792640064,
+  "cerChars": 0.3003723624327679,
+  "werMean": 0.5674014480158193,
+  "linesFound": 0.8257261410788381,
+  "missingWords": 181,
+  "refWords": 738,
+  "inventedUnmarked": 16,
+  "inventedMarked": 20,
+  "wrongUnmarked": 58,
+  "wrongMarked": 46,
+  "crossRegion": 7,
+  "merged": 59,
+  "split": 10,
+  "orderErrors": 72,
+  "orderPairs": 1011,
+  "msOcr": 6397.333333333333
+ },
+ "rescoredAt": "2026-12-07T07:17:05.697Z"
+}

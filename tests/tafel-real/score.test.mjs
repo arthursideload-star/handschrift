@@ -29,6 +29,14 @@ test('Referenz: Bereiche, optionale Zeilen, Muster, Varianten', () => {
   assert.equal(r.patterns.length, 1);
 });
 
+test('Referenz: \\{ \\} sind Mengenklammern, keine Varianten', () => {
+  const r = parseRef('L = \\{ x | x = γ (2 2 1) | γ∈R \\}\nL = \\{ \\} {a|b}');
+  assert.deepEqual(r.lines[0].variants, ['L = { x | x = γ (2 2 1) | γ∈R }']);
+  assert.deepEqual(r.lines[1].variants, ['L = { } a', 'L = { } b']);
+  // ohne Escape wäre die Mengenschreibweise in drei kurze „Varianten“ zerfallen
+  assert.equal(parseRef('L = { x | y }').lines[0].variants.length, 2);
+});
+
 test('lokale Ausrichtung findet das passende Stück', () => {
   const a = localAlign('Name', 'LampenfassungName');
   assert.equal(a.score, 4);
