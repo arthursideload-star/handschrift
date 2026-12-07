@@ -611,6 +611,7 @@ export function pageFields(page) {
     .map((s) => ({ ...s, ...classifySegment(s, lines, contentW) }))
     .filter((s) => !(s.kind === 'blank' && (POINTS.test(s.right || '') || /(punkte|pkt\.?|p\.)\s*:?\s*$/i.test(s.left || ''))))
     .filter((s) => !(s.kind === 'blank' && s.x1 - s.x0 > 0.6 * (page.wPt || 595))) // Trennlinie unter einer Überschrift
+    .filter((s) => !(s.kind === 'blank' && s.src === 'scan' && !s.box && s.x1 - s.x0 < 70 && roomAbove(page, s.x0, s.x1, s.y, 12) < 4)) // kurze Linie unten in einer Abbildung (Foto-Rauschen), kein Platz darüber
     .filter((s) => s.src === 'text' || ((s.kind === 'blank' || roomAbove(page, s.x0, s.x1, s.y, 12) >= 7) && (!filledBelow(page, s) || (s.label && /[=:]$/.test(s.label)))))
     // Trennlinie über der Fußzeile („Seite 1 – © …“) ist keine Schreiblinie
     .filter((s) => !(s.kind === 'line' && s.src !== 'text' && s.y > page.hPt * 0.9 && lines.some((l) => l.y0 > s.y && l.y0 < s.y + 30 && hasLetters(l.text))));
