@@ -23,7 +23,9 @@ for (const item of SITE) {
   else files['/' + item] = { t: TYPES[extname(item)] || 'application/octet-stream', b: readFileSync(p).toString('base64') };
 }
 // /api/tafel (Foto → Handschrift) bindet das Anthropic-SDK ein: echtes import, wrangler bündelt es (esbuild).
+// Seitenaufrufe für die Zentrale: scripts/pageviews.mjs (nur eine Zahl pro Stunde und Seite, keine Personendaten).
 const src = `import { handleTafel } from '../scripts/tafel-handler.mjs';
+import { countPageView } from '../scripts/pageviews.mjs';
 const FILES = ${JSON.stringify(files)};
 ${DOWNLOAD}
 const cache = new Map();
@@ -33,7 +35,7 @@ function body(f) {
   return u;
 }
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (url.pathname === '/_download') return handleDownload(req);
     if (url.pathname === '/api/tafel') return handleTafel(req, env);
@@ -45,9 +47,11 @@ export default {
     if (!f) {
       // Unbekannte Adresse: Seiten bekommen die eigene 404-Seite, Dateien (Bilder, Skripte …) nur kurzen Text.
       const page = (req.headers.get('accept') || '').includes('text/html');
+      if (page) countPageView(req, ctx, '404');
       const nf = page ? body(FILES['/404.html']) : 'Nicht gefunden';
       return new Response(req.method === 'HEAD' ? null : nf, { status: 404, headers: { 'content-type': page ? 'text/html; charset=utf-8' : 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex' } });
     }
+    if (path === '/index.html') countPageView(req, ctx, '/');
     const headers = { 'content-type': f.t, 'cache-control': 'public, max-age=0, must-revalidate', 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin' };
     if (path.startsWith('/dashboard/')) Object.assign(headers, { 'x-robots-tag': 'noindex, nofollow', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' });
     return new Response(req.method === 'HEAD' ? null : body(f), { headers });
