@@ -233,6 +233,39 @@ function step(a, b) {
   return null;
 }
 
+/**
+ * Überschriften „1. … 2. … 3. …“ mit je eigener Nummernfolge darunter („1. 2. 3. 4. 5.“, dann „1. 2. 3.“ …) → Abschnitte.
+ * Gibt Anker zurück (Überschriften „1“, „2“ …, Unterpunkte „1.1“, „1.2“ …) oder null.
+ */
+function restartSections(cands) {
+  const plain = cands.filter((c) => c.dot == null && !c.sub && !c.only && !c.weak).sort((a, b) => a.page - b.page || a.y0 - b.y0);
+  for (let st = 0; st < plain.length - 1; st++) {
+    if (plain[st].main !== 1 || plain[st + 1].main !== 1) continue;
+    const secs = [];
+    let idx = st, k = 1;
+    while (idx < plain.length && plain[idx].main === k) {
+      const head = plain[idx++];
+      const run = [];
+      while (idx < plain.length && plain[idx].main === run.length + 1) run.push(plain[idx++]);
+      if (!run.length) break;
+      secs.push({ head, run });
+      k++;
+    }
+    if (secs.length < 2) continue;
+    const all = secs.flatMap((x) => x.run);
+    if (all.length < 4) continue;
+    const hx = secs.map((x) => x.head.x0), rx = all.map((c) => c.x0);
+    if (Math.max(...hx) - Math.min(...hx) > 14 || Math.max(...rx) - Math.min(...rx) > 14) continue;
+    const out = [];
+    secs.forEach((x, si) => {
+      out.push({ ...x.head, main: si + 1, dot: null, sub: '' });
+      x.run.forEach((c, j) => out.push({ ...c, main: si + 1, dot: j + 1, sub: '' }));
+    });
+    return out;
+  }
+  return null;
+}
+
 /** Findet Aufgabenanfänge. pages: [{ lines }] → [{ id, main, sub, page, line, textX }] in Lesereihenfolge */
 export function detectAnchors(pages) {
   const cands = [];
@@ -241,9 +274,11 @@ export function detectAnchors(pages) {
     pg.lines.forEach((line, li) => {
       const c = candidateOf(line, pageW);
       // „1 Löse …“ (Zahl ohne Punkt) zählt nur als erste Aufgabe mit mindestens zwei Teilaufgaben a) b) darunter
-      if (c && c.main >= 1) cands.push({ ...c, page: pi, line: li, x0: line.x0 });
+      if (c && c.main >= 1) cands.push({ ...c, page: pi, line: li, x0: line.x0, y0: line.y0 });
     });
   });
+  // Nummerierung beginnt unter jeder Überschrift neu („1. Find out …“ → 1. 2. 3. 4. 5.; „2. Finish …“ → 1. 2. 3.): Abschnitte mit Unternummern 1.1, 1.2 …
+  const rs = restartSections(cands);
   // längste stimmige Folge (1, 2, 3 … oder 4, 5, 6 … oder 1.1, 1.2, 2.1 …) in derselben Spalte
   const n = cands.length;
   const best = new Array(n).fill(-Infinity), from = new Array(n).fill(-1);
@@ -272,6 +307,7 @@ export function detectAnchors(pages) {
     for (const l of pages[c0.page].lines) if (l.y0 > ln0.y0 && /^\(?[a-d]\)\s/.test(l.text)) subs++;
     if (chain.length > 1 || c0.main !== 1 || subs < 2) chain.length = 0;
   }
+  if (rs) (chain.length = 0), chain.push(...rs);
   // Weitere Spalten: „9. … 10. …“ rechts neben „1. … 8. …“ (gleiche Zeilenhöhe wie ein Anker links, Nummer = letzte + 1)
   if (chain.length >= 3) {
     const far = [];
@@ -969,6 +1005,7 @@ export function parseAnswers(raw, { known = null } = {}) {
   const out = [];
   let cur = null;
   let main = 0;
+  let sec = null, lastSub = 0;
   const open = (id, first, line0) => {
     cur = { id, lines: first ? [first] : [], raws: [first ? line0 : ''] };
     out.push(cur);
@@ -986,6 +1023,24 @@ export function parseAnswers(raw, { known = null } = {}) {
     const line0 = line00.replace(/(\d{1,2})️?⃣\s*/g, '$1. ').replace(/[\p{Extended_Pictographic}️‍]/gu, '').replace(/[ \t]+$/, '');
     const line = stripMd(line0).replace(new RegExp(`^\\s*([${CIRCLED}])`), (_, c) => `${CIRCLED.indexOf(c) + 1}. `);
     let m;
+    // Abschnitte mit eigener Nummerierung: „**2. Finish the sentences**“ (Überschrift) und darunter „1. … 2. …“ → 2.1, 2.2
+    if (known && (m = line.match(A_NUM))) {
+      const n = +m[1];
+      const kids = (x) => [...known].filter((k) => k.startsWith(`${x}.`) && /^\d+\.\d+$/.test(k)).length;
+      const bold = /^\s*(?:#{1,6}\s*)?(?:\*\*|__)/.test(line0);
+      if (sec != null && !bold && known.has(`${sec}.${n}`) && n === lastSub + 1) {
+        lastSub = n;
+        open(`${sec}.${n}`, line.slice(m[0].length).trim(), line0);
+        continue;
+      }
+      if (known.has(String(n)) && kids(n) > 0 && (bold || n === (sec || 0) + 1)) {
+        sec = n;
+        lastSub = 0;
+        main = n;
+        open(String(n), '', line0); // Überschrift: der Titel ist keine Antwort
+        continue;
+      }
+    }
     // „**1 Berechne.**“, „**2 – Lückentext**“: fette Überschrift mit Nummer ohne Punkt; der Titel ist keine Antwort
     const bm = known && !/^\s*(?:#{1,6}\s*)?(?:\*\*|__)\s*\d{1,2}\s*[.)]/.test(line0) && line0.match(/^\s*(?:#{1,6}\s*)?(?:\*\*|__)\s*(\d{1,2})\s*(?:[–—-]\s*|:\s*|\s)(?=[^\s*_])/);
     if ((m = line.match(A_WORD)) && ok(m[2] ? `${m[1]}.${m[2]}` : m[3] ? `${m[1]}${m[3].toLowerCase()}` : m[1], true)) {
