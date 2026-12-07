@@ -267,3 +267,25 @@ test('splitCloze: Tabelle „Lücke | Buchstabe | Wort“ – Zeile je Lücke ü
   const bl = [['lie', ''], ['der Za', 'fen'], ['tau', '']].map(([left, right]) => ({ left, right, x0: 0, x1: 26 }));
   assert.deepEqual(splitCloze(raw, raw, bl, '').items, ['b', 'p', 'b']);
 });
+
+test('findRings: Auswahlkreise ○ werden erkannt, ausgefüllte Punkte und Buchstaben nicht', async () => {
+  const { findRings } = await import('../js/ws-scan.js');
+  const w = 200, h = 80, bin = new Uint8Array(w * h);
+  const disc = (cx, cy, r0, r1) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const d = Math.hypot(x - cx, y - cy); if (d <= r1 && d >= r0) bin[y * w + x] = 1; } };
+  disc(30, 30, 8, 10);   // Ring
+  disc(80, 30, 0, 10);   // gefüllter Punkt
+  disc(130, 30, 8, 10);  // zweiter Ring
+  for (let y = 10; y < 50; y++) bin[y * w + 170] = bin[y * w + 171] = 1; // Strich
+  const rings = findRings(bin, w, h, 0.5); // 1 px = 0,5 pt → Ring ≈ 10 pt
+  assert.equal(rings.length, 2);
+  assert.ok(rings.every((r) => r.ring && Math.abs(r.x1 - r.x0 - 10) < 1.5));
+});
+
+test('splitCloze: Rechenzeile „A + B + C = D“ → ein Summand je Lücke; gedrucktes Beispiel wird übersprungen', async () => {
+  const { splitCloze } = await import('../js/worksheet.js');
+  const bl = [0, 1, 2, 3].map(() => ({ left: '', right: '', x0: 0, x1: 20, line: '' }));
+  assert.deepEqual(splitCloze('Überschlag: 1 € + 3 € + 2 € + 3 € = 9 €', 'Überschlag: 1 € + 3 € + 2 € + 3 € = 9 €', bl, '').items, ['1 €', '3 €', '2 €', '3 €']);
+  const bl2 = [{ line: 'er fa t an sie vergisst' }, { line: 'er wu te' }, { line: 'er lä t ein' }].map((b) => ({ left: '', right: '', x0: 0, x1: 20, ...b }));
+  const txt = '- sie vergisst\n- er fasst an\n- er wusste\n- er lässt ein';
+  assert.deepEqual(splitCloze(txt, txt, bl2, '').items, ['er fasst an', 'er wusste', 'er lässt ein']);
+});

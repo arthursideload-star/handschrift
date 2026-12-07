@@ -676,7 +676,7 @@ export function pageFields(page) {
     const area = Math.max(1, (w - 2 * ins) * (h - 2 * ins));
     const occ = page.scan.occ ? occCount(page.scan.occ, c.x0 + ins, c.y0 + ins, c.x1 - ins, c.y1 - ins) : 0;
     const dark = page.scan.dark ? occCount(page.scan.dark, c.x0 + ins, c.y0 + ins, c.x1 - ins, c.y1 - ins) : occ;
-    const empty = !inner.length && dark <= Math.max(2, 0.004 * w * h) && occ <= 0.25 * area;
+    const empty = c.ring ? !inner.length : !inner.length && dark <= Math.max(2, 0.004 * w * h) && occ <= 0.25 * area;
     const check = w >= 7 && w <= 22 && h >= 7 && h <= 22 && Math.abs(w - h) < 0.35 * Math.max(w, h);
     return { ...c, w, h, empty, check, text: inner.map((l) => l.text).join(' '), noInk: !inner.length && dark <= Math.max(2, 0.004 * w * h) };
   }).filter((c) => c.check || (c.w >= 14 && c.h >= 9)).filter((c) => !lineBoxes(page).some((b) => c.x0 > b.x0 - 4 && c.x1 < b.x1 + 4 && c.y0 > b.y0 - 4 && c.y1 < b.y1 + 4));
@@ -1356,6 +1356,12 @@ function gapOnly(t, b) {
     if (R2.length >= 4 && k === R2.length && tEnd.slice(j).replace(/\s+/g, '') === R2 && j > a) z = j;
     else if (rt.length >= 1 && /^[a-zäöüß]/i.test(rt) && lo.slice(a).endsWith(rt) && lo.length - rt.length > a) z = t.length - rt.length;
   }
+  if (a === 0 && z === t.length && t.split(/\s+/).length >= 4) {
+    // ganzer Satz, hinter der Lücke steht nur eine Einheit („… beträgt 9 €“ ↔ „____ €.“): die Zahl davor genügt
+    const unit = String(b.right || '').trim().replace(/[.,;:!?]+$/, '');
+    const m = /^(€|%|°C?|[a-zµ²³]{1,3})$/i.test(unit) && t.replace(/[.\s]+$/, '').match(/(-?\d+(?:[.,]\d+)*)\s*(?:€|%|°C?|[a-zµ²³]{1,3})?$/i);
+    if (m) return m[1];
+  }
   const out = t.slice(a, z).trim();
   return out && (a > 0 || z < t.length) && out.length < t.length ? out : t;
 }
@@ -1477,7 +1483,19 @@ export function splitCloze(raw, text, blanks, question = '') {
     }
     if (bestCells) return done(bestCells.map(stripEnd));
   }
-  const lines = text.split('\n').filter((l) => !CHAT_LINE(l) || /\S\s*:\s*\S/.test(l)).map((l) => l.replace(/^\s*(?:[-*•]|\d{1,2}[.)]|\(?[a-z]\))\s+/, '').trim()).filter(Boolean);
+  let lines = text.split('\n').filter((l) => !CHAT_LINE(l) || /\S\s*:\s*\S/.test(l)).map((l) => l.replace(/^\s*(?:[-*•]|\d{1,2}[.)]|\(?[a-z]\))\s+/, '').trim()).filter(Boolean);
+  // eine Rechenzeile „Überschlag: 1 € + 3 € + 2 € + 3 € = 9 €“ bei vier Lücken: jeder Summand in seine Lücke
+  if (n >= 2 && lines.length === 1) {
+    const terms = lines[0].replace(/^[^:=+]{0,40}:\s*/, '').split(/\s*\+\s*/).map((x) => x.split(/\s*=\s*/)[0].trim());
+    if (terms.length === n && terms.every((x) => x && x.length <= 14)) return done(terms);
+  }
+  // Beispiel schon gedruckt („sie vergisst“ steht auf der ersten Linie): diese Antwort weglassen, wenn danach genau die Lückenzahl übrig bleibt
+  if (n >= 3 && lines.length > n) {
+    const k = (x) => String(x || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+    const printed = blanks.map((b) => k(b.line)).join('|');
+    const keep = lines.filter((l) => !(k(l).length >= 6 && printed.includes(k(l))));
+    if (keep.length === n) lines = keep;
+  }
   // Teil-Wort-Lücken („Wei____en“) und Liste ganzer Wörter: jedes Wort in die Lücke, deren Wortanfang/-ende passt (Reihenfolge egal)
   if (n > 3 && lines.length >= 3) {
     const frag = (b) => ({ l: String(b.left || '').trim().split(/\s+/).pop().toLowerCase(), r: String(b.right || '').trim().split(/\s+/)[0].replace(/[.,;:!?)»“"]+$/, '').toLowerCase(), full: String(b.left || '').trim().toLowerCase() });
@@ -1638,6 +1656,8 @@ export function pickChecks(text, checks) {
     if (l.trim().length < 2) return false;
     if (t.includes(l)) return true;
     const lw = l.trim().split(' ').filter((w) => w.length > 2 && !/^(und|oder|der|die|das|ein|eine)$/.test(w));
+    // Zahlen der Beschriftung müssen alle in der Antwort stehen („3 h 40 min“ ≠ „3 h 30 min“)
+    if (/\d/.test(l)) return false; // Beschriftungen mit Zahlen: nur die ganze Beschriftung zählt (sonst „30 min“ ↔ „17:30 Uhr … 45 min“)
     return lw.length > 0 && lw.every((w) => t.includes(` ${w} `));
   });
 }
@@ -1976,10 +1996,13 @@ function fieldBlocks(pages) {
     for (const r of rs) out.push({ page: pi, region: r });
   });
   // Weder Linien noch Lücken noch Kästen (z. B. Blätter mit Bleistift-Symbol und freier Fläche): die freie Fläche unter jedem Aufgabentext
-  if (!out.length) {
+  // (gibt es schon Felder, nur unter Fragen („…?“), unter denen noch kein Feld liegt)
+  {
+    const had = out.length > 0;
     pages.forEach((page, pi) => {
       const F = pageFields(page);
       for (const z of textZones(page)) {
+        if (had && (!/\?/.test(z.text) || out.some((b) => b.page === pi && b.region.y1 > z.y0 - 2 && b.region.y0 < z.y1 + 2))) continue;
         let rects = [];
         for (const dx of [0, 30, 60]) {
           rects = freeRects(page, F, z.x + dx, z.right, z.y0, z.y1);
@@ -1988,9 +2011,11 @@ function fieldBlocks(pages) {
         }
         if (!rects.length) continue;
         const r = rects.reduce((a, b) => (b.y1 - b.y0 > a.y1 - a.y0 ? b : a));
+        if (had && r.y1 - r.y0 < 28) continue;
         out.push({ page: pi, region: region({ id: '', kind: 'free', rects: [r], anchor: null, x: r.x0, right: r.x1, qBottom: z.y0, question: z.text, zone: { y0: z.y0, y1: z.y1 }, baselines: null, spacing: null }, [r]) });
       }
     });
+    if (had) out.sort((a, b) => a.page - b.page || a.region.y0 - b.region.y0);
   }
   out.forEach((b, i) => (b.region.id = String(i + 1)));
   return out;
@@ -2162,6 +2187,44 @@ export function fillSheet(sheet, analysis, raw, base) {
         notes.push('Auf dem Blatt stehen keine Aufgabennummern – die Tabelle wurde über die Lückenwörter den Lücken zugeordnet.');
         return out;
       }
+    }
+    // Antwort in Abschnitte mit fetter Überschrift („**Einkauf**“), die auch gedruckt auf dem Blatt steht: Abschnitt → Felder darunter
+    const bySection = (() => {
+      const nm = (x) => String(x || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+      const secs = [];
+      for (const ln of String(raw).replace(/\r/g, '').split('\n')) {
+        const m = ln.match(/^\s*(?:#{1,4}\s*)?\*\*([^*]{2,60}?)\*\*:?\s*$/) || ln.match(/^\s*#{1,4}\s+(.{2,60}?)\s*$/);
+        if (m) secs.push({ title: m[1], lines: [] });
+        else if (secs.length) secs[secs.length - 1].lines.push(ln);
+      }
+      const use = secs.filter((q) => q.lines.join('').trim());
+      if (use.length < 2 || use.length >= blocks.length) return null;
+      const heads = use.map((q) => {
+        const t = nm(q.title);
+        if (t.length < 3) return null;
+        for (const b of blocks) {
+          const pg = sheet.pages[b.page];
+          const h = pg.lines.filter((l) => nm(l.text) === t && l.y1 <= b.region.y0 + 2).sort((x, y) => y.y1 - x.y1)[0];
+          if (h) return { page: b.page, y: h.y1 };
+        }
+        return null;
+      });
+      if (heads.some((h) => !h) || new Set(heads.map((h) => `${h.page}:${h.y}`)).size !== use.length) return null;
+      const order = use.map((_, i) => i).sort((i, j) => heads[i].page - heads[j].page || heads[i].y - heads[j].y);
+      const res = blocks.map(() => null);
+      order.forEach((si, k) => {
+        const h = heads[si], nx = heads[order[k + 1]];
+        const mine = blocks.map((b, bi) => [b, bi]).filter(([b]) => (b.page > h.page || (b.page === h.page && b.region.y0 >= h.y - 2)) && !(nx && (b.page > nx.page || (b.page === nx.page && b.region.y0 >= nx.y - 2))));
+        const text = use[si].lines.join('\n').trim();
+        const paras = text.split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean);
+        mine.forEach(([b, bi], j) => (res[bi] = mine.length === 1 ? text : paras.length >= mine.length ? (j === mine.length - 1 ? paras.slice(j).join('\n') : paras[j]) : j === 0 ? text : ''));
+      });
+      return res.every((r) => r != null) ? res : null;
+    })();
+    if (bySection) {
+      blocks.forEach((b, i) => bySection[i] && put(b.region.id, normalizeText(bySection[i], { stripMd: base.stripMd }), bySection[i]));
+      notes.push('Die Antworten wurden über die Überschriften auf dem Blatt den Feldern zugeordnet.');
+      return out;
     }
     // Eine Wortliste (Aufzählung) und ein Lückenfeld mit etwa gleich vielen Lücken: die ganze Liste gehört in dieses Feld
     {
