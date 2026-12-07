@@ -495,7 +495,10 @@ function lineBoxes(page) {
     if (y1 - y0 > 55) continue;
     // Text auf gleicher Höhe, links oder rechts direkt daneben
     const inline = page.lines.some((l) => l.y0 < y1 && l.y1 > y0 + 3 && l.y1 < y1 + 8 && ((l.x1 <= a.x0 + 2 && l.x1 > a.x0 - 40) || (l.x0 >= a.x1 - 2 && l.x0 < a.x1 + 40)) && !/[_…]{3,}/.test(l.text));
-    if (!inline) continue;
+    // Schreiblineatur (4 Linien im Abstand von ~9–11 pt, Grundlinie = dritte): auch ohne Text daneben
+    const gaps = chain.slice(1).map((c, i) => c.y - chain[i].y);
+    const lineatur = chain.length >= 4 && Math.max(...gaps) <= 11.5 && Math.max(...gaps) - Math.min(...gaps) <= 1.8 && a.x1 - a.x0 >= 120;
+    if (!inline && !lineatur) continue;
     chain.forEach((c) => used.add(c));
     boxes.push({ x0: a.x0, x1: a.x1, y0, y1, y: chain[chain.length - 2].y });
   }
@@ -856,11 +859,11 @@ export function computeRegions(page, anchors) {
       // (stehen mehrere Spalten in einer Zeile: Ende des Textes in der eigenen Spalte)
       const own = (start.parts || []).filter((q) => q.x0 < colRight - 2 && q.x1 > start.x0);
       const endOwn = own.length ? Math.max(...own.map((q) => Math.min(q.x1, colRight))) : start.x1;
-      const x1e = Math.min(colRight, ...next.filter((v) => v > endOwn).map((v) => v - 5));
+      const x1e = Math.min(colRight, page.wPt - 12, ...next.filter((v) => v > endOwn).map((v) => v - 5));
       const x0e = endOwn + 10;
       const busy = page.scan && page.scan.occ ? occCount(page.scan.occ, x0e, start.y0 + 1, Math.min(x1e, x0e + 30), start.y1 - 1) : 0;
       if (zone.y1 - qBottom < 1.7 * rowH && x1e - x0e >= 17 && busy <= 2) {
-        regions.push(region({ ...base, kind: 'free', rects: [{ x0: x0e, x1: x1e, y0: start.y0 - 2, y1: start.y1 + 2 }] }, [{ x0: x0e, x1: x1e, y0: start.y0 - 2, y1: start.y1 + 2 }]));
+        regions.push(region({ ...base, kind: 'free', rowEnd: true, rects: [{ x0: x0e, x1: x1e, y0: start.y0 - 2, y1: start.y1 + 2 }] }, [{ x0: x0e, x1: x1e, y0: start.y0 - 2, y1: start.y1 + 2 }]));
         continue;
       }
     }
@@ -871,7 +874,7 @@ export function computeRegions(page, anchors) {
       regions.push(region({ ...base, kind: 'free', rects }, rects));
       continue;
     }
-    regions.push({ ...base, kind: 'free', y0: qBottom, y1: Math.max(qBottom, zone.y1), rects: [{ x0: x, x1: right, y0: qBottom, y1: Math.max(qBottom + 20, zone.y1) }], baselines: null, spacing: null });
+    regions.push({ ...base, kind: 'free', noRoom: true, y0: qBottom, y1: Math.max(qBottom, zone.y1), rects: [{ x0: x, x1: right, y0: qBottom, y1: Math.max(qBottom + 20, zone.y1) }], baselines: null, spacing: null });
   }
   return regions;
 }
@@ -1005,7 +1008,7 @@ const stripMd = (s) =>
   s
     .replace(/^\s{0,3}#{1,6}\s+/, '')
     .replace(/\*\*|__|`/g, '')
-    .replace(/^\s*[-*•]\s+(?=(?:\d{1,2}\s*[.)]|[a-z]\)|\(?[a-z]\)|Aufgabe))/i, '');
+    .replace(new RegExp(`^\\s*[-*•]\\s+(?=(?:\\d{1,2}\\s*[.)]|[a-z]\\)|\\(?[a-z]\\)|${WORD}\\s?\\d|Aufgabe))`, 'i'), '');
 
 const A_WORD = new RegExp(`^\\s*${WORD}\\s*(\\d{1,2})(?:\\.(\\d{1,2})(?!\\d))?\\s*(?:([a-z])(?:\\)|(?=[\\s:.)]|$)))?\\s*[:.)\\-–]?\\s*`, 'i');
 const A_DOT = /^\s*\(?(\d{1,2})\.(\d{1,2})\.?\)?(?:\s*[:)\-–])?\s+/;
@@ -2151,7 +2154,7 @@ function fillKeyedRows(sheet, raw, regions) {
  * @param base     { font, size, messiness, slant, letterSpacing, wordSpacing, seed, cursive, stripMd }
  * @returns {{ layouts: Map<string, object>, notes: string[], missing: Set<string>, regions: object[][] }}
  */
-export function fillSheet(sheet, analysis, raw, base) {
+function fillSheetCore(sheet, analysis, raw, base, pending) {
   const layouts = new Map();
   const notes = [];
   const missing = new Set();
@@ -2170,8 +2173,11 @@ export function fillSheet(sheet, analysis, raw, base) {
     });
     if (!region || region.done) return;
     const t = region.kind === 'cloze' || region.kind === 'checks' || region.kind === 'cells' ? text : dropQuestion(text, region.question);
-    const lay = layoutAnswer(region, t, { ...pageOpts(sheet.pages[pageIdx]), raw: rawText });
+    const opts = { ...pageOpts(sheet.pages[pageIdx]), raw: rawText };
+    const lay = layoutAnswer(region, t, opts);
     if (!lay) return;
+    // kein Platz an der Aufgabe (Zeilenende zu schmal / nichts frei): die Antwort mit Nummer in den größten freien Bereich der Seite
+    if (lay.overflow && region.kind === 'free' && (region.rowEnd || region.noRoom)) pending.push({ pageIdx, region, t, opts });
     lay.page = pageIdx;
     layouts.set(id, lay);
     lay.missing.forEach((c) => missing.add(c));
@@ -2382,10 +2388,72 @@ export function fillSheet(sheet, analysis, raw, base) {
   const doneIds = new Set(regions.flat().filter((r) => r.done).map((r) => r.id));
   const empty = ids.filter((id) => !layouts.has(id) && !doneIds.has(id) && !ids.some((o) => isSubOf(o, id) && layouts.has(o)));
   if (empty.length && layouts.size) notes.push(`Noch keine Antwort für: ${empty.join(', ')}.`);
-  const over = [...layouts.values()].filter((l) => l.overflow && l.kind !== 'checks').map((l) => l.id);
+  const over = [...layouts.values()].filter((l) => l.overflow && l.kind !== 'checks' && !pending.some((q) => q.region.id === l.id)).map((l) => l.id);
   if (over.length) notes.push(`Für Aufgabe ${over.join(', ')} ist auf dem Blatt wenig Platz. Die Schrift wurde verkleinert, schieb den Text bei Bedarf (✋ Verschieben).`);
   const noCross = [...layouts.values()].filter((l) => l.kind === 'checks' && !l.marked).map((l) => l.id);
   if (noCross.length) notes.push(`Bei Aufgabe ${noCross.join(', ')} passt keine Antwort zu einem Kästchen. Schreib die angekreuzte Antwort so, wie sie auf dem Blatt steht.`);
+  return out;
+}
+
+/** Bringt Antworten ohne Platz an der Aufgabe (Zeilenende zu schmal, nichts frei) mit Nummer in einen freien Bereich der Seite. */
+function relocatePending(sheet, out, pending) {
+  const pools = new Map();
+  const done = [];
+  for (const { pageIdx, region, t, opts } of pending) {
+    const page = sheet.pages[pageIdx];
+    if (!pools.has(pageIdx)) {
+      const lx = page.lines.length ? Math.min(...page.lines.map((l) => l.x0)) : 30;
+      const F = pageFields(page);
+      const x = Math.max(14, Math.min(lx, page.wPt * 0.25)), right = page.wPt - 14;
+      let rs = freeRects(page, F, x, right, 8, page.hPt - 8);
+      if (!rs.length && page.scan) rs = freeRects(page, F, x, right, 8, page.hPt - 8, true);
+      // schon geschriebene Antworten dieser Seite sperren
+      const bbs = [...out.layouts.values()].filter((l) => l.page === pageIdx && l.bb && !pending.some((q) => q.region.id === l.id)).map((l) => ({ y0: l.bb.y0 * PT_MM - 2, y1: l.bb.y1 * PT_MM + 3 }));
+      // Antwortfelder der anderen Aufgaben (Linien, Kästen, Lücken) sind nicht frei
+      for (const r of out.regions[pageIdx] || []) {
+        if (r.done || pending.some((q) => q.region.id === r.id) || r.y1 == null || r.y0 == null || !(r.y1 > r.y0)) continue;
+        if (r.kind === 'free' && !(r.rects && r.rects.length && r.y1 - r.y0 > 6)) continue;
+        bbs.push({ y0: r.y0 - 2, y1: r.y1 + 2 });
+      }
+      let cur = rs;
+      for (const b of bbs) {
+        const nx = [];
+        for (const r of cur) {
+          if (b.y1 <= r.y0 || b.y0 >= r.y1) nx.push(r);
+          else {
+            if (b.y0 - r.y0 >= 16) nx.push({ ...r, y1: b.y0 });
+            if (r.y1 - b.y1 >= 16) nx.push({ ...r, y0: b.y1 });
+          }
+        }
+        cur = nx;
+      }
+      pools.set(pageIdx, cur);
+    }
+    const pool = pools.get(pageIdx);
+    const order = pool.map((r, i) => [r, i]).sort((a, b) => (b[0].x1 - b[0].x0) * (b[0].y1 - b[0].y0) - (a[0].x1 - a[0].x0) * (a[0].y1 - a[0].y0));
+    for (const [r, i] of order.slice(0, 3)) {
+      const reg = { ...region, kind: 'free', rowEnd: false, noRoom: false, rects: [r], x: r.x0, right: r.x1, y0: r.y0, y1: r.y1, qBottom: r.y0 };
+      const lay = layoutAnswer(reg, `${region.id}) ${t}`, opts);
+      if (!lay || lay.overflow) continue;
+      lay.page = pageIdx;
+      lay.moved = true;
+      const usedY = lay.bb.y1 * PT_MM + 3;
+      pool.splice(i, 1);
+      if (r.y1 - usedY >= 16) pool.push({ ...r, y0: usedY });
+      out.layouts.set(region.id, lay);
+      done.push(region.id);
+      break;
+    }
+  }
+  const stay = pending.map((q) => q.region.id).filter((id) => !done.includes(id));
+  if (stay.length) out.notes.push(`Für Aufgabe ${stay.join(', ')} ist auf dem Blatt wenig Platz. Die Schrift wurde verkleinert, schieb den Text bei Bedarf (✋ Verschieben).`);
+  if (done.length) out.notes.push(`Für Aufgabe ${done.join(', ')} ist neben der Aufgabe kein Platz. Die Antwort steht mit Nummer an einer freien Stelle der Seite (✋ Verschieben).`);
+}
+
+export function fillSheet(sheet, analysis, raw, base) {
+  const pending = [];
+  const out = fillSheetCore(sheet, analysis, raw, base, pending);
+  if (pending.length) relocatePending(sheet, out, pending);
   return out;
 }
 
