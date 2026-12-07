@@ -95,6 +95,16 @@ function logExport(kind) {
 }
 
 export const getUser = () => user;
+/** Aktuelles Anmelde-Token (für eigene Server-Endpunkte wie /api/tafel) oder null. */
+export async function getAccessToken() {
+  if (!sb) return null;
+  try {
+    const { data } = await sb.auth.getSession();
+    return data?.session?.access_token || null;
+  } catch {
+    return null;
+  }
+}
 // Pause syncing (e.g. while the "Neues Passwort" screen is open), resume with holdSync(false) + syncNow().
 export const holdSync = (on) => (syncHeld = !!on);
 export const isConnected = () => !!sb;

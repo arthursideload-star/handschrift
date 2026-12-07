@@ -1,0 +1,17 @@
+# Geometrie-Aufgabe (Französisch), weiße und rote Kreide, Dreieck-Skizze, viel leere Tafel.
+## Bereich: Skizze (ungeordnet)
+? O
+? M
+? P
+## Bereich: Maße
+OM = 8,2 km
+MP = 14,9 km
+PO = 6,5 km
+## Bereich: Hinweis rot
+Dessin {d'après|d'aprés}
+une carte {d'état|d'etat} major
+(carte {géographique|geographique})
+## Bereich: Aufgabe
+1) Quel est le plus
+court chemin pour aller
+de M à P ?

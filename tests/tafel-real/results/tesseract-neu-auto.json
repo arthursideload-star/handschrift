@@ -1,0 +1,8401 @@
+{
+ "opt": {
+  "engine": "tesseract",
+  "det": "small",
+  "rec": "small",
+  "side": 1600,
+  "input": "gray",
+  "quad": "auto",
+  "stand": "neuer Stand, aber Tesseract statt PaddleOCR (Gegenprobe: was bringt die Tafelerkennung allein)"
+ },
+ "at": "2026-12-07T07:14:12.111Z",
+ "results": [
+  {
+   "id": "R01",
+   "tafel": "grün",
+   "abdeckung": [
+    "volle Tafel",
+    "zwei Tafeln übereinander",
+    "mehrere Bereiche",
+    "weiße und farbige Kreide",
+    "Skizzen"
+   ],
+   "photo": {
+    "w": 3840,
+    "h": 2744
+   },
+   "det": {
+    "quad": [
+     [
+      0.1187,
+      0
+     ],
+     [
+      0.9987,
+      0
+     ],
+     [
+      0.9987,
+      0.9974
+     ],
+     [
+      0.1119,
+      0.9974
+     ]
+    ],
+    "kind": "green",
+    "dark": true,
+    "method": "region"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 3200,
+    "h": 2572
+   },
+   "letterPx": 30,
+   "ms": {
+    "detect": 250,
+    "process": 1676,
+    "ocr": 2712
+   },
+   "markup": "\\| [?Holzplatfte?] /\n\\| [?L.?] [?KW?] A\n[?me?] [?heh?] [?ZA?]\nLampenfassun g [?Y?]\n\\| [?aM?]\n[?Ö?] [?Kchranben?] [?Hobbier»?] [?] |\n\\| 4 beilagschei ben Sprachen [?] [?u?] [?AL?] [?ee?]\n[?Me?] [?Grune?] [?FA?]\n[?N?]\n\nDas Wer Kstuck Die 0 [?ii?]\nAcım Scm [?KES?] [?\"Va?] [?pw?]\n\n## © [?0)?] [?]\nName [?] [?ZZ?] [?AB?] [?]\n[?bi.?] [?Bye?] [?AA?] -\n[?Zrich?] [?Schüler/m?]\n[?Hi?] [?A?] ) [?] |",
+   "lines": [
+    {
+     "text": "| Holzplatfte /",
+     "x0": 135,
+     "y0": 301,
+     "x1": 2759,
+     "y1": 451,
+     "conf": 58,
+     "words": [
+      {
+       "text": "|",
+       "conf": 75
+      },
+      {
+       "text": "Holzplatfte",
+       "conf": 49
+      },
+      {
+       "text": "/",
+       "conf": 51
+      }
+     ]
+    },
+    {
+     "text": "| L. KW A",
+     "x0": 109,
+     "y0": 458,
+     "x1": 2597,
+     "y1": 533,
+     "conf": 48,
+     "words": [
+      {
+       "text": "|",
+       "conf": 86
+      },
+      {
+       "text": "L.",
+       "conf": 23
+      },
+      {
+       "text": "KW",
+       "conf": 23
+      },
+      {
+       "text": "A",
+       "conf": 62
+      }
+     ]
+    },
+    {
+     "text": "me heh ZA",
+     "x0": 455,
+     "y0": 462,
+     "x1": 1850,
+     "y1": 592,
+     "conf": 0,
+     "words": [
+      {
+       "text": "me",
+       "conf": 0
+      },
+      {
+       "text": "heh",
+       "conf": 0
+      },
+      {
+       "text": "ZA",
+       "conf": 6
+      }
+     ]
+    },
+    {
+     "text": "Lampenfassun g Y",
+     "x0": 377,
+     "y0": 592,
+     "x1": 1311,
+     "y1": 760,
+     "conf": 55,
+     "words": [
+      {
+       "text": "Lampenfassun",
+       "conf": 81
+      },
+      {
+       "text": "g",
+       "conf": 65
+      },
+      {
+       "text": "Y",
+       "conf": 20
+      }
+     ]
+    },
+    {
+     "text": "| aM",
+     "x0": 110,
+     "y0": 704,
+     "x1": 1461,
+     "y1": 752,
+     "conf": 36,
+     "words": [
+      {
+       "text": "|",
+       "conf": 51
+      },
+      {
+       "text": "aM",
+       "conf": 21
+      }
+     ]
+    },
+    {
+     "text": "Ö Kchranben Hobbier» 3 |",
+     "x0": 376,
+     "y0": 742,
+     "x1": 2756,
+     "y1": 886,
+     "conf": 25,
+     "words": [
+      {
+       "text": "Ö",
+       "conf": 27
+      },
+      {
+       "text": "Kchranben",
+       "conf": 0
+      },
+      {
+       "text": "Hobbier»",
+       "conf": 58
+      },
+      {
+       "text": "3",
+       "conf": 19
+      },
+      {
+       "text": "|",
+       "conf": 67
+      }
+     ]
+    },
+    {
+     "text": "| 4 beilagschei ben Sprachen ; u AL ee",
+     "x0": 111,
+     "y0": 863,
+     "x1": 2453,
+     "y1": 986,
+     "conf": 44,
+     "words": [
+      {
+       "text": "|",
+       "conf": 77
+      },
+      {
+       "text": "4",
+       "conf": 92
+      },
+      {
+       "text": "beilagschei",
+       "conf": 75
+      },
+      {
+       "text": "ben",
+       "conf": 96
+      },
+      {
+       "text": "Sprachen",
+       "conf": 77
+      },
+      {
+       "text": ";",
+       "conf": 0
+      },
+      {
+       "text": "u",
+       "conf": 21
+      },
+      {
+       "text": "AL",
+       "conf": 0
+      },
+      {
+       "text": "ee",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "Me Grune FA",
+     "x0": 389,
+     "y0": 971,
+     "x1": 2713,
+     "y1": 1094,
+     "conf": 17,
+     "words": [
+      {
+       "text": "Me",
+       "conf": 26
+      },
+      {
+       "text": "Grune",
+       "conf": 0
+      },
+      {
+       "text": "FA",
+       "conf": 26
+      }
+     ]
+    },
+    {
+     "text": "N",
+     "x0": 1238,
+     "y0": 1067,
+     "x1": 1441,
+     "y1": 1166,
+     "conf": 26,
+     "words": [
+      {
+       "text": "N",
+       "conf": 26
+      }
+     ]
+    },
+    {
+     "text": "Das Wer Kstuck Die 0 ii",
+     "x0": 418,
+     "y0": 1409,
+     "x1": 2829,
+     "y1": 1554,
+     "conf": 68,
+     "words": [
+      {
+       "text": "Das",
+       "conf": 85
+      },
+      {
+       "text": "Wer",
+       "conf": 81
+      },
+      {
+       "text": "Kstuck",
+       "conf": 81
+      },
+      {
+       "text": "Die",
+       "conf": 94
+      },
+      {
+       "text": "0",
+       "conf": 67
+      },
+      {
+       "text": "ii",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "Acım Scm KES \"Va pw",
+     "x0": 223,
+     "y0": 1631,
+     "x1": 2227,
+     "y1": 1717,
+     "conf": 30,
+     "words": [
+      {
+       "text": "Acım",
+       "conf": 76
+      },
+      {
+       "text": "Scm",
+       "conf": 79
+      },
+      {
+       "text": "KES",
+       "conf": 0
+      },
+      {
+       "text": "\"Va",
+       "conf": 36
+      },
+      {
+       "text": "pw",
+       "conf": 49
+      }
+     ]
+    },
+    {
+     "text": "© 0) A",
+     "x0": 117,
+     "y0": 1828,
+     "x1": 1869,
+     "y1": 2059,
+     "conf": 30,
+     "words": [
+      {
+       "text": "©",
+       "conf": 55
+      },
+      {
+       "text": "0)",
+       "conf": 36
+      },
+      {
+       "text": "A",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "Name » ZZ AB ‚",
+     "x0": 488,
+     "y0": 1980,
+     "x1": 2317,
+     "y1": 2096,
+     "conf": 21,
+     "words": [
+      {
+       "text": "Name",
+       "conf": 89
+      },
+      {
+       "text": "»",
+       "conf": 0
+      },
+      {
+       "text": "ZZ",
+       "conf": 52
+      },
+      {
+       "text": "AB",
+       "conf": 9
+      },
+      {
+       "text": "‚",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "bi. Bye AA -",
+     "x0": 691,
+     "y0": 2114,
+     "x1": 3162,
+     "y1": 2230,
+     "conf": 29,
+     "words": [
+      {
+       "text": "bi.",
+       "conf": 17
+      },
+      {
+       "text": "Bye",
+       "conf": 13
+      },
+      {
+       "text": "AA",
+       "conf": 37
+      },
+      {
+       "text": "-",
+       "conf": 51
+      }
+     ]
+    },
+    {
+     "text": "Zrich Schüler/m",
+     "x0": 460,
+     "y0": 2229,
+     "x1": 1797,
+     "y1": 2299,
+     "conf": 9,
+     "words": [
+      {
+       "text": "Zrich",
+       "conf": 0
+      },
+      {
+       "text": "Schüler/m",
+       "conf": 34
+      }
+     ]
+    },
+    {
+     "text": "Hi A ) x |",
+     "x0": 464,
+     "y0": 2319,
+     "x1": 3145,
+     "y1": 2421,
+     "conf": 39,
+     "words": [
+      {
+       "text": "Hi",
+       "conf": 43
+      },
+      {
+       "text": "A",
+       "conf": 35
+      },
+      {
+       "text": ")",
+       "conf": 45
+      },
+      {
+       "text": "x",
+       "conf": 19
+      },
+      {
+       "text": "|",
+       "conf": 53
+      }
+     ]
+    }
+   ],
+   "detIoU": 0.758,
+   "score": {
+    "refChars": 188,
+    "cer": 0.75,
+    "wer": 1.5151515151515151,
+    "edits": {
+     "sub": 4,
+     "del": 76,
+     "ins": 61
+    },
+    "refLines": 24,
+    "linesFound": 14,
+    "refWords": 33,
+    "refWordsCorrect": 9,
+    "missingWords": [
+     "Lämpchen",
+     "4",
+     "Batterie",
+     "ca.",
+     "2",
+     "Kästchen",
+     "Ziel",
+     "8cm",
+     "1cm",
+     "Hobbies",
+     "Ziel",
+     "Grund",
+     "Öse",
+     "Physik-",
+     "&",
+     "Chemiesaal"
+    ],
+    "hypWords": 57,
+    "hypCorrect": 15,
+    "invented": [
+     {
+      "text": "L.",
+      "marked": true
+     },
+     {
+      "text": "KW",
+      "marked": true
+     },
+     {
+      "text": "A",
+      "marked": false
+     },
+     {
+      "text": "ZA",
+      "marked": true
+     },
+     {
+      "text": "Y",
+      "marked": true
+     },
+     {
+      "text": "aM",
+      "marked": true
+     },
+     {
+      "text": "Ö",
+      "marked": true
+     },
+     {
+      "text": "u",
+      "marked": true
+     },
+     {
+      "text": "AL",
+      "marked": true
+     },
+     {
+      "text": "Me",
+      "marked": true
+     },
+     {
+      "text": "FA",
+      "marked": true
+     },
+     {
+      "text": "0",
+      "marked": false
+     },
+     {
+      "text": "ii",
+      "marked": true
+     },
+     {
+      "text": "Acım",
+      "marked": false
+     },
+     {
+      "text": "KES",
+      "marked": true
+     },
+     {
+      "text": "\"Va",
+      "marked": true
+     },
+     {
+      "text": "pw",
+      "marked": true
+     },
+     {
+      "text": "0)",
+      "marked": true
+     },
+     {
+      "text": "ZZ",
+      "marked": true
+     },
+     {
+      "text": "AB",
+      "marked": true
+     },
+     {
+      "text": "Bye",
+      "marked": true
+     },
+     {
+      "text": "Hi",
+      "marked": true
+     },
+     {
+      "text": "A",
+      "marked": true
+     }
+    ],
+    "inventedUnmarked": 3,
+    "inventedMarked": 20,
+    "wrong": [
+     {
+      "text": "Holzplatfte",
+      "marked": true,
+      "ref": "Holzplatte"
+     },
+     {
+      "text": "heh",
+      "marked": true,
+      "ref": "Lämpchen"
+     },
+     {
+      "text": "Kchranben",
+      "marked": true,
+      "ref": "4 Schrauben"
+     },
+     {
+      "text": "Hobbier\"",
+      "marked": true,
+      "ref": "Hobbies"
+     },
+     {
+      "text": "beilagschei",
+      "marked": false,
+      "ref": "Beilagscheiben"
+     },
+     {
+      "text": "Grune",
+      "marked": true,
+      "ref": "Grund"
+     },
+     {
+      "text": "Kstuck",
+      "marked": false,
+      "ref": "Werkstuck"
+     },
+     {
+      "text": "Scm",
+      "marked": false,
+      "ref": "1cm"
+     },
+     {
+      "text": "bi.",
+      "marked": true,
+      "ref": "Hobbies"
+     },
+     {
+      "text": "Zrich",
+      "marked": true,
+      "ref": "Ziel"
+     }
+    ],
+    "wrongUnmarked": 3,
+    "wrongMarked": 7,
+    "markedCorrect": 5,
+    "placeholders": 6,
+    "patternChars": 0,
+    "structure": {
+     "merged": 6,
+     "crossRegion": 6,
+     "split": 0,
+     "orderPairs": 25,
+     "orderErrors": 4,
+     "order": 0.16
+    }
+   }
+  },
+  {
+   "id": "R02",
+   "tafel": "grün",
+   "abdeckung": [
+    "Maße/Formeln",
+    "Skizze",
+    "rote Kreide",
+    "Französisch"
+   ],
+   "photo": {
+    "w": 1669,
+    "h": 1033
+   },
+   "det": {
+    "quad": null,
+    "kind": "green",
+    "dark": true,
+    "method": "none"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 1669,
+    "h": 1033
+   },
+   "letterPx": 35,
+   "ms": {
+    "detect": 158,
+    "process": 322,
+    "ocr": 520
+   },
+   "markup": "[?AR?] = [?4,5?] [?cm?] ß [?X?]\nBC= 4,5 Om\n[?ACC?] [?Da?] ©\nA [?]\n\n## !) [?Deferminex?] [?[a?] [?on?] [?Auer?] [?Ad?]\n[?eb?] pls [?cat?] Chemin [?Par?]\n[?al?] [?de?] [?ART?]",
+   "lines": [
+    {
+     "text": "AR = 4,5 cm ß X",
+     "x0": 208,
+     "y0": 221,
+     "x1": 1345,
+     "y1": 326,
+     "conf": 39,
+     "words": [
+      {
+       "text": "AR",
+       "conf": 30
+      },
+      {
+       "text": "=",
+       "conf": 30
+      },
+      {
+       "text": "4,5",
+       "conf": 42
+      },
+      {
+       "text": "cm",
+       "conf": 42
+      },
+      {
+       "text": "ß",
+       "conf": 60
+      },
+      {
+       "text": "X",
+       "conf": 30
+      }
+     ]
+    },
+    {
+     "text": "BC= 4,5 Om",
+     "x0": 207,
+     "y0": 336,
+     "x1": 558,
+     "y1": 408,
+     "conf": 73,
+     "words": [
+      {
+       "text": "BC=",
+       "conf": 81
+      },
+      {
+       "text": "4,5",
+       "conf": 75
+      },
+      {
+       "text": "Om",
+       "conf": 64
+      }
+     ]
+    },
+    {
+     "text": "ACC Da ©",
+     "x0": 206,
+     "y0": 422,
+     "x1": 1283,
+     "y1": 489,
+     "conf": 24,
+     "words": [
+      {
+       "text": "ACC",
+       "conf": 27
+      },
+      {
+       "text": "Da",
+       "conf": 10
+      },
+      {
+       "text": "©",
+       "conf": 34
+      }
+     ]
+    },
+    {
+     "text": "A a.",
+     "x0": 322,
+     "y0": 545,
+     "x1": 926,
+     "y1": 631,
+     "conf": 45,
+     "words": [
+      {
+       "text": "A",
+       "conf": 95
+      },
+      {
+       "text": "a.",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "!) Deferminex [a on Auer Ad",
+     "x0": 74,
+     "y0": 618,
+     "x1": 1328,
+     "y1": 814,
+     "conf": 44,
+     "words": [
+      {
+       "text": "!)",
+       "conf": 75
+      },
+      {
+       "text": "Deferminex",
+       "conf": 47
+      },
+      {
+       "text": "[a",
+       "conf": 55
+      },
+      {
+       "text": "on",
+       "conf": 40
+      },
+      {
+       "text": "Auer",
+       "conf": 12
+      },
+      {
+       "text": "Ad",
+       "conf": 34
+      }
+     ]
+    },
+    {
+     "text": "eb pls cat Chemin Par",
+     "x0": 247,
+     "y0": 802,
+     "x1": 1360,
+     "y1": 931,
+     "conf": 39,
+     "words": [
+      {
+       "text": "eb",
+       "conf": 9
+      },
+      {
+       "text": "pls",
+       "conf": 71
+      },
+      {
+       "text": "cat",
+       "conf": 4
+      },
+      {
+       "text": "Chemin",
+       "conf": 73
+      },
+      {
+       "text": "Par",
+       "conf": 40
+      }
+     ]
+    },
+    {
+     "text": "al de ART",
+     "x0": 264,
+     "y0": 886,
+     "x1": 958,
+     "y1": 1006,
+     "conf": 26,
+     "words": [
+      {
+       "text": "al",
+       "conf": 48
+      },
+      {
+       "text": "de",
+       "conf": 26
+      },
+      {
+       "text": "ART",
+       "conf": 3
+      }
+     ]
+    }
+   ],
+   "detIoU": 1,
+   "score": {
+    "refChars": 118,
+    "cer": 0.8305084745762712,
+    "wer": 0.8648648648648649,
+    "edits": {
+     "sub": 5,
+     "del": 69,
+     "ins": 24
+    },
+    "refLines": 8,
+    "linesFound": 3,
+    "refWords": 38,
+    "refWordsCorrect": 9,
+    "missingWords": [
+     "le",
+     "dessin",
+     "n'est",
+     "pas",
+     "en",
+     "vraie",
+     "grandeur",
+     "=",
+     "9",
+     "cm",
+     "BI",
+     "2)",
+     "Quel",
+     "est",
+     "le",
+     "court",
+     "pour",
+     "aller",
+     "à",
+     "C",
+     "?"
+    ],
+    "hypWords": 26,
+    "hypCorrect": 10,
+    "invented": [
+     {
+      "text": "ß",
+      "marked": false
+     },
+     {
+      "text": "X",
+      "marked": true
+     },
+     {
+      "text": "Da",
+      "marked": true
+     },
+     {
+      "text": "[?[a?]",
+      "marked": false
+     },
+     {
+      "text": "Ad",
+      "marked": true
+     },
+     {
+      "text": "eb",
+      "marked": true
+     },
+     {
+      "text": "Par",
+      "marked": true
+     },
+     {
+      "text": "ART",
+      "marked": true
+     }
+    ],
+    "inventedUnmarked": 2,
+    "inventedMarked": 6,
+    "wrong": [
+     {
+      "text": "AR",
+      "marked": true,
+      "ref": "AB"
+     },
+     {
+      "text": "Om",
+      "marked": false,
+      "ref": "cm"
+     },
+     {
+      "text": "ACC",
+      "marked": true,
+      "ref": "= 9 cm"
+     },
+     {
+      "text": "!)",
+      "marked": false,
+      "ref": "1) Déterminez la"
+     },
+     {
+      "text": "Deferminex",
+      "marked": true,
+      "ref": "1) Déterminez la"
+     },
+     {
+      "text": "Auer",
+      "marked": true,
+      "ref": "1) Déterminez la"
+     },
+     {
+      "text": "Chemin",
+      "marked": false,
+      "ref": "2) Quel est"
+     }
+    ],
+    "wrongUnmarked": 3,
+    "wrongMarked": 4,
+    "markedCorrect": 6,
+    "placeholders": 1,
+    "patternChars": 0,
+    "structure": {
+     "merged": 1,
+     "crossRegion": 0,
+     "split": 1,
+     "orderPairs": 6,
+     "orderErrors": 0,
+     "order": 0
+    }
+   }
+  },
+  {
+   "id": "R03",
+   "tafel": "grün",
+   "abdeckung": [
+    "Maße",
+    "Skizze",
+    "viel Leerfläche",
+    "rote Kreide",
+    "Französisch"
+   ],
+   "photo": {
+    "w": 2046,
+    "h": 1485
+   },
+   "det": {
+    "quad": [
+     [
+      0,
+      0.0093
+     ],
+     [
+      0.9989,
+      0.0678
+     ],
+     [
+      0.9989,
+      0.9996
+     ],
+     [
+      0,
+      0.9996
+     ]
+    ],
+    "kind": "green",
+    "dark": true,
+    "method": "region"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 2045,
+    "h": 1470
+   },
+   "letterPx": 16,
+   "ms": {
+    "detect": 141,
+    "process": 718,
+    "ocr": 721
+   },
+   "markup": "O [?Os?] [?8,8?] km\n[?HP?] [?AMOS?] [?Km?]\n\n## [?M?] [?PO?] [?] [?68?] kim\n[?Desin?] [?d?] [?Apres?]\nA) a at le [?plus?] ß [?Ne?] CAMe [?d?] [?hl?] [?MO)?] N\n[?Curt?] [?Cchemin?] [?PO?] aller [?(arte?] [?A?] [?oarach?] [?ie)?] [?6?]\nde [?MAP?] [?] [?NE?]",
+   "lines": [
+    {
+     "text": "O Os 8,8 km",
+     "x0": 723,
+     "y0": 178,
+     "x1": 1540,
+     "y1": 283,
+     "conf": 59,
+     "words": [
+      {
+       "text": "O",
+       "conf": 66
+      },
+      {
+       "text": "Os",
+       "conf": 46
+      },
+      {
+       "text": "8,8",
+       "conf": 59
+      },
+      {
+       "text": "km",
+       "conf": 66
+      }
+     ]
+    },
+    {
+     "text": "HP AMOS Km",
+     "x0": 1125,
+     "y0": 307,
+     "x1": 1545,
+     "y1": 409,
+     "conf": 43,
+     "words": [
+      {
+       "text": "HP",
+       "conf": 40
+      },
+      {
+       "text": "AMOS",
+       "conf": 37
+      },
+      {
+       "text": "Km",
+       "conf": 53
+      }
+     ]
+    },
+    {
+     "text": "M PO = 68 kim",
+     "x0": 214,
+     "y0": 419,
+     "x1": 1534,
+     "y1": 595,
+     "conf": 37,
+     "words": [
+      {
+       "text": "M",
+       "conf": 55
+      },
+      {
+       "text": "PO",
+       "conf": 1
+      },
+      {
+       "text": "=",
+       "conf": 1
+      },
+      {
+       "text": "68",
+       "conf": 54
+      },
+      {
+       "text": "kim",
+       "conf": 75
+      }
+     ]
+    },
+    {
+     "text": "Desin d Apres",
+     "x0": 1174,
+     "y0": 608,
+     "x1": 1560,
+     "y1": 680,
+     "conf": 50,
+     "words": [
+      {
+       "text": "Desin",
+       "conf": 39
+      },
+      {
+       "text": "d",
+       "conf": 52
+      },
+      {
+       "text": "Apres",
+       "conf": 58
+      }
+     ]
+    },
+    {
+     "text": "A) a at le plus ß Ne CAMe d hl MO) N",
+     "x0": 234,
+     "y0": 684,
+     "x1": 1817,
+     "y1": 840,
+     "conf": 63,
+     "words": [
+      {
+       "text": "A)",
+       "conf": 82
+      },
+      {
+       "text": "a",
+       "conf": 62
+      },
+      {
+       "text": "at",
+       "conf": 76
+      },
+      {
+       "text": "le",
+       "conf": 83
+      },
+      {
+       "text": "plus",
+       "conf": 39
+      },
+      {
+       "text": "ß",
+       "conf": 77
+      },
+      {
+       "text": "Ne",
+       "conf": 29
+      },
+      {
+       "text": "CAMe",
+       "conf": 65
+      },
+      {
+       "text": "d",
+       "conf": 48
+      },
+      {
+       "text": "hl",
+       "conf": 51
+      },
+      {
+       "text": "MO)",
+       "conf": 42
+      },
+      {
+       "text": "N",
+       "conf": 96
+      }
+     ]
+    },
+    {
+     "text": "Curt Cchemin PO aller (arte A oarach ie) 6",
+     "x0": 336,
+     "y0": 806,
+     "x1": 1779,
+     "y1": 933,
+     "conf": 34,
+     "words": [
+      {
+       "text": "Curt",
+       "conf": 39
+      },
+      {
+       "text": "Cchemin",
+       "conf": 47
+      },
+      {
+       "text": "PO",
+       "conf": 30
+      },
+      {
+       "text": "aller",
+       "conf": 86
+      },
+      {
+       "text": "(arte",
+       "conf": 35
+      },
+      {
+       "text": "A",
+       "conf": 27
+      },
+      {
+       "text": "oarach",
+       "conf": 0
+      },
+      {
+       "text": "ie)",
+       "conf": 24
+      },
+      {
+       "text": "6",
+       "conf": 34
+      }
+     ]
+    },
+    {
+     "text": "de MAP ! NE",
+     "x0": 346,
+     "y0": 909,
+     "x1": 1661,
+     "y1": 1021,
+     "conf": 21,
+     "words": [
+      {
+       "text": "de",
+       "conf": 61
+      },
+      {
+       "text": "MAP",
+       "conf": 42
+      },
+      {
+       "text": "!",
+       "conf": 0
+      },
+      {
+       "text": "NE",
+       "conf": 24
+      }
+     ]
+    }
+   ],
+   "detIoU": 0.878,
+   "score": {
+    "refChars": 117,
+    "cer": 0.8290598290598291,
+    "wer": 0.9090909090909091,
+    "edits": {
+     "sub": 8,
+     "del": 54,
+     "ins": 35
+    },
+    "refLines": 9,
+    "linesFound": 5,
+    "refWords": 34,
+    "refWordsCorrect": 9,
+    "missingWords": [
+     "OM",
+     "=",
+     "=",
+     "14,9",
+     "km",
+     "PO",
+     "=",
+     "6,5",
+     "km",
+     "une",
+     "carte",
+     "d'état",
+     "major",
+     "1)",
+     "Quel",
+     "est",
+     "?"
+    ],
+    "hypWords": 37,
+    "hypCorrect": 12,
+    "invented": [
+     {
+      "text": "O",
+      "marked": false
+     },
+     {
+      "text": "Os",
+      "marked": true
+     },
+     {
+      "text": "AMOS",
+      "marked": true
+     },
+     {
+      "text": "Km",
+      "marked": true
+     },
+     {
+      "text": "PO",
+      "marked": true
+     },
+     {
+      "text": "68",
+      "marked": true
+     },
+     {
+      "text": "kim",
+      "marked": false
+     },
+     {
+      "text": "A)",
+      "marked": false
+     },
+     {
+      "text": "a",
+      "marked": false
+     },
+     {
+      "text": "at",
+      "marked": false
+     },
+     {
+      "text": "ß",
+      "marked": false
+     },
+     {
+      "text": "Ne",
+      "marked": true
+     },
+     {
+      "text": "CAMe",
+      "marked": false
+     },
+     {
+      "text": "hl",
+      "marked": true
+     },
+     {
+      "text": "MO)",
+      "marked": true
+     },
+     {
+      "text": "N",
+      "marked": false
+     },
+     {
+      "text": "NE",
+      "marked": true
+     }
+    ],
+    "inventedUnmarked": 8,
+    "inventedMarked": 9,
+    "wrong": [
+     {
+      "text": "8,8",
+      "marked": true,
+      "ref": "OM = 8,2"
+     },
+     {
+      "text": "Apres",
+      "marked": true,
+      "ref": "Dessin d'après"
+     },
+     {
+      "text": "Curt",
+      "marked": true,
+      "ref": "court pour"
+     },
+     {
+      "text": "Cchemin",
+      "marked": true,
+      "ref": "court pour"
+     },
+     {
+      "text": "PO",
+      "marked": true,
+      "ref": "court pour"
+     },
+     {
+      "text": "A",
+      "marked": true,
+      "ref": "(carte géographique)"
+     },
+     {
+      "text": "oarach",
+      "marked": true,
+      "ref": "(carte géographique)"
+     },
+     {
+      "text": "MAP",
+      "marked": true,
+      "ref": "à ?"
+     }
+    ],
+    "wrongUnmarked": 0,
+    "wrongMarked": 8,
+    "markedCorrect": 8,
+    "placeholders": 2,
+    "patternChars": 0,
+    "structure": {
+     "merged": 2,
+     "crossRegion": 2,
+     "split": 0,
+     "orderPairs": 7,
+     "orderErrors": 0,
+     "order": 0
+    }
+   }
+  },
+  {
+   "id": "R04",
+   "tafel": "grün",
+   "abdeckung": [
+    "Schreibschrift",
+    "große Schrift",
+    "nah fotografiert"
+   ],
+   "photo": {
+    "w": 1920,
+    "h": 893
+   },
+   "det": {
+    "quad": null,
+    "kind": "green",
+    "dark": true,
+    "method": "none"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 1920,
+    "h": 893
+   },
+   "letterPx": 12,
+   "ms": {
+    "detect": 86,
+    "process": 357,
+    "ocr": 429
+   },
+   "markup": "[?Herzlich?] [?An?]\nWilkommen",
+   "lines": [
+    {
+     "text": "Herzlich An",
+     "x0": 170,
+     "y0": 114,
+     "x1": 1806,
+     "y1": 360,
+     "conf": 3,
+     "words": [
+      {
+       "text": "Herzlich",
+       "conf": 4
+      },
+      {
+       "text": "An",
+       "conf": 1
+      }
+     ]
+    },
+    {
+     "text": "Wilkommen",
+     "x0": 23,
+     "y0": 429,
+     "x1": 1788,
+     "y1": 774,
+     "conf": 69,
+     "words": [
+      {
+       "text": "Wilkommen",
+       "conf": 69
+      }
+     ]
+    }
+   ],
+   "detIoU": 1,
+   "score": {
+    "refChars": 19,
+    "cer": 0.21052631578947367,
+    "wer": 1,
+    "edits": {
+     "sub": 0,
+     "del": 2,
+     "ins": 2
+    },
+    "refLines": 2,
+    "linesFound": 2,
+    "refWords": 2,
+    "refWordsCorrect": 1,
+    "missingWords": [],
+    "hypWords": 3,
+    "hypCorrect": 2,
+    "invented": [
+     {
+      "text": "An",
+      "marked": true
+     }
+    ],
+    "inventedUnmarked": 0,
+    "inventedMarked": 1,
+    "wrong": [],
+    "wrongUnmarked": 0,
+    "wrongMarked": 0,
+    "markedCorrect": 1,
+    "placeholders": 0,
+    "patternChars": 0,
+    "structure": {
+     "merged": 0,
+     "crossRegion": 0,
+     "split": 0,
+     "orderPairs": 1,
+     "orderErrors": 0,
+     "order": 0
+    }
+   }
+  },
+  {
+   "id": "R05",
+   "tafel": "grün",
+   "abdeckung": [
+    "Großbuchstaben",
+    "schräg fotografiert",
+    "Lichtreflex",
+    "Schreibfehler wortgetreu"
+   ],
+   "photo": {
+    "w": 2560,
+    "h": 1920
+   },
+   "det": {
+    "quad": [
+     [
+      0.1486,
+      0.0403
+     ],
+     [
+      0.8823,
+      0
+     ],
+     [
+      0.8658,
+      0.9975
+     ],
+     [
+      0.1469,
+      0.9008
+     ]
+    ],
+    "kind": "green",
+    "dark": true,
+    "method": "region"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 1879,
+    "h": 1915
+   },
+   "letterPx": 12,
+   "ms": {
+    "detect": 185,
+    "process": 1025,
+    "ocr": 367
+   },
+   "markup": "\\| Lafel diente\n[?AS?] — [?Pluhldungsrutie?] |",
+   "lines": [
+    {
+     "text": "| Lafel diente",
+     "x0": 850,
+     "y0": 0,
+     "x1": 1555,
+     "y1": 124,
+     "conf": 78,
+     "words": [
+      {
+       "text": "|",
+       "conf": 78
+      },
+      {
+       "text": "Lafel",
+       "conf": 82
+      },
+      {
+       "text": "diente",
+       "conf": 73
+      }
+     ]
+    },
+    {
+     "text": "AS — Pluhldungsrutie |",
+     "x0": 0,
+     "y0": 145,
+     "x1": 1688,
+     "y1": 414,
+     "conf": 39,
+     "words": [
+      {
+       "text": "AS",
+       "conf": 19
+      },
+      {
+       "text": "—",
+       "conf": 81
+      },
+      {
+       "text": "Pluhldungsrutie",
+       "conf": 0
+      },
+      {
+       "text": "|",
+       "conf": 77
+      }
+     ]
+    }
+   ],
+   "detIoU": 0.703,
+   "score": {
+    "refChars": 26,
+    "cer": 1.5769230769230769,
+    "wer": 1.6666666666666667,
+    "edits": {
+     "sub": 0,
+     "del": 26,
+     "ins": 15
+    },
+    "refLines": 3,
+    "linesFound": 0,
+    "refWords": 3,
+    "refWordsCorrect": 0,
+    "missingWords": [
+     "HERZLCH",
+     "WILLKOMMEN",
+     "WIKIPEDIA"
+    ],
+    "hypWords": 5,
+    "hypCorrect": 0,
+    "invented": [
+     {
+      "text": "AS",
+      "marked": true
+     },
+     {
+      "text": "Pluhldungsrutie",
+      "marked": true
+     }
+    ],
+    "inventedUnmarked": 0,
+    "inventedMarked": 2,
+    "wrong": [],
+    "wrongUnmarked": 0,
+    "wrongMarked": 0,
+    "markedCorrect": 0,
+    "placeholders": 0,
+    "patternChars": 0,
+    "structure": {
+     "merged": 0,
+     "crossRegion": 0,
+     "split": 0,
+     "orderPairs": 0,
+     "orderErrors": 0,
+     "order": 0
+    }
+   }
+  },
+  {
+   "id": "R06",
+   "tafel": "grün",
+   "abdeckung": [
+    "blasse Kreide",
+    "ungleichmäßiges Licht",
+    "große Tafel",
+    "Schreibschrift"
+   ],
+   "photo": {
+    "w": 1920,
+    "h": 1280
+   },
+   "det": {
+    "quad": null,
+    "kind": "black",
+    "dark": true,
+    "method": "none"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 1920,
+    "h": 1280
+   },
+   "letterPx": 12,
+   "ms": {
+    "detect": 131,
+    "process": 665,
+    "ocr": 845
+   },
+   "markup": "[?DA?] [?a?]\n\n## [?8?] |\n[?AT?] Chen\n\n## [?OS?] LEBENS | [?] [?N?]\n[?lt“?]",
+   "lines": [
+    {
+     "text": "DA a",
+     "x0": 82,
+     "y0": 139,
+     "x1": 1829,
+     "y1": 195,
+     "conf": 40,
+     "words": [
+      {
+       "text": "DA",
+       "conf": 43
+      },
+      {
+       "text": "a",
+       "conf": 37
+      }
+     ]
+    },
+    {
+     "text": "8 |",
+     "x0": 35,
+     "y0": 203,
+     "x1": 1864,
+     "y1": 425,
+     "conf": 59,
+     "words": [
+      {
+       "text": "8",
+       "conf": 24
+      },
+      {
+       "text": "|",
+       "conf": 93
+      }
+     ]
+    },
+    {
+     "text": "AT Chen",
+     "x0": 109,
+     "y0": 376,
+     "x1": 437,
+     "y1": 451,
+     "conf": 66,
+     "words": [
+      {
+       "text": "AT",
+       "conf": 50
+      },
+      {
+       "text": "Chen",
+       "conf": 81
+      }
+     ]
+    },
+    {
+     "text": "OS LEBENS | & N",
+     "x0": 66,
+     "y0": 553,
+     "x1": 1633,
+     "y1": 728,
+     "conf": 49,
+     "words": [
+      {
+       "text": "OS",
+       "conf": 56
+      },
+      {
+       "text": "LEBENS",
+       "conf": 67
+      },
+      {
+       "text": "|",
+       "conf": 62
+      },
+      {
+       "text": "&",
+       "conf": 15
+      },
+      {
+       "text": "N",
+       "conf": 45
+      }
+     ]
+    },
+    {
+     "text": "lt“",
+     "x0": 67,
+     "y0": 739,
+     "x1": 1841,
+     "y1": 796,
+     "conf": 31,
+     "words": [
+      {
+       "text": "lt“",
+       "conf": 31
+      }
+     ]
+    }
+   ],
+   "detIoU": 0.423,
+   "score": {
+    "refChars": 43,
+    "cer": 1.0465116279069768,
+    "wer": 1.375,
+    "edits": {
+     "sub": 0,
+     "del": 32,
+     "ins": 13
+    },
+    "refLines": 4,
+    "linesFound": 1,
+    "refWords": 8,
+    "refWordsCorrect": 0,
+    "missingWords": [
+     "1.",
+     "Angucken",
+     "Was",
+     "ist",
+     "Gestein?",
+     "Material"
+    ],
+    "hypWords": 11,
+    "hypCorrect": 2,
+    "invented": [
+     {
+      "text": "DA",
+      "marked": true
+     },
+     {
+      "text": "a",
+      "marked": true
+     },
+     {
+      "text": "8",
+      "marked": true
+     },
+     {
+      "text": "Chen",
+      "marked": false
+     },
+     {
+      "text": "N",
+      "marked": true
+     },
+     {
+      "text": "lt\"",
+      "marked": true
+     }
+    ],
+    "inventedUnmarked": 1,
+    "inventedMarked": 5,
+    "wrong": [
+     {
+      "text": "LEBENS",
+      "marked": false,
+      "ref": "TOTES LEBEN?"
+     }
+    ],
+    "wrongUnmarked": 1,
+    "wrongMarked": 0,
+    "markedCorrect": 2,
+    "placeholders": 1,
+    "patternChars": 0,
+    "structure": {
+     "merged": 0,
+     "crossRegion": 0,
+     "split": 0,
+     "orderPairs": 1,
+     "orderErrors": 0,
+     "order": 0
+    }
+   }
+  },
+  {
+   "id": "R07",
+   "tafel": "grün",
+   "abdeckung": [
+    "farbige Kreide",
+    "Pfeile",
+    "Graffiti über der Schrift"
+   ],
+   "photo": {
+    "w": 1920,
+    "h": 1280
+   },
+   "det": {
+    "quad": [
+     [
+      0.284,
+      0.12
+     ],
+     [
+      0.7718,
+      0.1556
+     ],
+     [
+      0.7489,
+      0.7267
+     ],
+     [
+      0.2772,
+      0.7101
+     ]
+    ],
+    "kind": "green",
+    "dark": true,
+    "method": "region"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 937,
+    "h": 755
+   },
+   "letterPx": 26,
+   "ms": {
+    "detect": 95,
+    "process": 251,
+    "ocr": 527
+   },
+   "markup": "[?Will?] [?Kommen?] in deu [?Ußetuckas?] |\n[?eILUSIONS-bonesa?] [?eu?] [?]\n[?j?] [?Studio?] 14\n€ [?Funnells4?] Cafe [?Hixen?] | [?Hof?]\n[?iS?] [?lag?] [?cdAes?] offenen [?Deaukmals?] [?af?]\n\n## [?LE?] [?An?] [?zwi?]\n\n## [?ON?] [?SAucdio4?]\n[?DW).?] [?Ubrshuids.com?] [?7?]",
+   "lines": [
+    {
+     "text": "Will Kommen in deu Ußetuckas |",
+     "x0": 94,
+     "y0": 45,
+     "x1": 873,
+     "y1": 130,
+     "conf": 51,
+     "words": [
+      {
+       "text": "Will",
+       "conf": 0
+      },
+      {
+       "text": "Kommen",
+       "conf": 0
+      },
+      {
+       "text": "in",
+       "conf": 90
+      },
+      {
+       "text": "deu",
+       "conf": 93
+      },
+      {
+       "text": "Ußetuckas",
+       "conf": 39
+      },
+      {
+       "text": "|",
+       "conf": 88
+      }
+     ]
+    },
+    {
+     "text": "eILUSIONS-bonesa eu S",
+     "x0": 44,
+     "y0": 143,
+     "x1": 837,
+     "y1": 240,
+     "conf": 0,
+     "words": [
+      {
+       "text": "eILUSIONS-bonesa",
+       "conf": 0
+      },
+      {
+       "text": "eu",
+       "conf": 14
+      },
+      {
+       "text": "S",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "j Studio 14",
+     "x0": 448,
+     "y0": 235,
+     "x1": 937,
+     "y1": 319,
+     "conf": 49,
+     "words": [
+      {
+       "text": "j",
+       "conf": 43
+      },
+      {
+       "text": "Studio",
+       "conf": 10
+      },
+      {
+       "text": "14",
+       "conf": 94
+      }
+     ]
+    },
+    {
+     "text": "€ Funnells4 Cafe Hixen | Hof",
+     "x0": 0,
+     "y0": 305,
+     "x1": 937,
+     "y1": 384,
+     "conf": 43,
+     "words": [
+      {
+       "text": "€",
+       "conf": 42
+      },
+      {
+       "text": "Funnells4",
+       "conf": 0
+      },
+      {
+       "text": "Cafe",
+       "conf": 90
+      },
+      {
+       "text": "Hixen",
+       "conf": 55
+      },
+      {
+       "text": "|",
+       "conf": 51
+      },
+      {
+       "text": "Hof",
+       "conf": 51
+      }
+     ]
+    },
+    {
+     "text": "iS lag cdAes offenen Deaukmals af",
+     "x0": 0,
+     "y0": 406,
+     "x1": 894,
+     "y1": 484,
+     "conf": 25,
+     "words": [
+      {
+       "text": "iS",
+       "conf": 0
+      },
+      {
+       "text": "lag",
+       "conf": 32
+      },
+      {
+       "text": "cdAes",
+       "conf": 5
+      },
+      {
+       "text": "offenen",
+       "conf": 86
+      },
+      {
+       "text": "Deaukmals",
+       "conf": 3
+      },
+      {
+       "text": "af",
+       "conf": 36
+      }
+     ]
+    },
+    {
+     "text": "LE An zwi",
+     "x0": 44,
+     "y0": 465,
+     "x1": 825,
+     "y1": 586,
+     "conf": 21,
+     "words": [
+      {
+       "text": "LE",
+       "conf": 39
+      },
+      {
+       "text": "An",
+       "conf": 15
+      },
+      {
+       "text": "zwi",
+       "conf": 9
+      }
+     ]
+    },
+    {
+     "text": "ON SAucdio4",
+     "x0": 146,
+     "y0": 508,
+     "x1": 876,
+     "y1": 628,
+     "conf": 24,
+     "words": [
+      {
+       "text": "ON",
+       "conf": 20
+      },
+      {
+       "text": "SAucdio4",
+       "conf": 27
+      }
+     ]
+    },
+    {
+     "text": "DW). Ubrshuids.com 7",
+     "x0": 0,
+     "y0": 654,
+     "x1": 659,
+     "y1": 722,
+     "conf": 21,
+     "words": [
+      {
+       "text": "DW).",
+       "conf": 44
+      },
+      {
+       "text": "Ubrshuids.com",
+       "conf": 0
+      },
+      {
+       "text": "7",
+       "conf": 34
+      }
+     ]
+    }
+   ],
+   "detIoU": 0.966,
+   "score": {
+    "refChars": 161,
+    "cer": 0.7080745341614907,
+    "wer": 0.8181818181818182,
+    "edits": {
+     "sub": 15,
+     "del": 61,
+     "ins": 38
+    },
+    "refLines": 9,
+    "linesFound": 7,
+    "refWords": 33,
+    "refWordsCorrect": 7,
+    "missingWords": [
+     "Uferstudios!",
+     "←",
+     "&",
+     "keys",
+     "←",
+     "Hof",
+     "←",
+     "SKRB",
+     "(CARE)",
+     "three",
+     "shift",
+     "SYSTEM",
+     "→"
+    ],
+    "hypWords": 31,
+    "hypCorrect": 7,
+    "invented": [
+     {
+      "text": "eu",
+      "marked": true
+     },
+     {
+      "text": "j",
+      "marked": true
+     },
+     {
+      "text": "iS",
+      "marked": true
+     },
+     {
+      "text": "af",
+      "marked": true
+     },
+     {
+      "text": "LE",
+      "marked": true
+     },
+     {
+      "text": "An",
+      "marked": true
+     },
+     {
+      "text": "zwi",
+      "marked": true
+     },
+     {
+      "text": "ON",
+      "marked": true
+     },
+     {
+      "text": "SAucdio4",
+      "marked": true
+     },
+     {
+      "text": "DW).",
+      "marked": true
+     }
+    ],
+    "inventedUnmarked": 0,
+    "inventedMarked": 10,
+    "wrong": [
+     {
+      "text": "Kommen",
+      "marked": true,
+      "ref": "Willkommen den Uferstudios!"
+     },
+     {
+      "text": "deu",
+      "marked": false,
+      "ref": "Willkommen den Uferstudios!"
+     },
+     {
+      "text": "Ußetuckas",
+      "marked": true,
+      "ref": "Willkommen den Uferstudios!"
+     },
+     {
+      "text": "eILUSIONS-bonesa",
+      "marked": true,
+      "ref": "← ILLUSIONS_bones &"
+     },
+     {
+      "text": "€",
+      "marked": false,
+      "ref": "← Funkelfest Café"
+     },
+     {
+      "text": "Funnells4",
+      "marked": true,
+      "ref": "← Funkelfest Café"
+     },
+     {
+      "text": "Cafe",
+      "marked": false,
+      "ref": "← Funkelfest Café"
+     },
+     {
+      "text": "Hixen",
+      "marked": true,
+      "ref": "← Funkelfest Café"
+     },
+     {
+      "text": "lag",
+      "marked": true,
+      "ref": "← Tag Denkmals"
+     },
+     {
+      "text": "cdAes",
+      "marked": true,
+      "ref": "← Tag Denkmals"
+     },
+     {
+      "text": "Deaukmals",
+      "marked": true,
+      "ref": "← Tag Denkmals"
+     },
+     {
+      "text": "Ubrshuids.com",
+      "marked": true,
+      "ref": "→ www.uferstudios.com ←"
+     },
+     {
+      "text": "7",
+      "marked": true,
+      "ref": "→ www.uferstudios.com ←"
+     }
+    ],
+    "wrongUnmarked": 3,
+    "wrongMarked": 10,
+    "markedCorrect": 3,
+    "placeholders": 1,
+    "patternChars": 0,
+    "structure": {
+     "merged": 0,
+     "crossRegion": 0,
+     "split": 0,
+     "orderPairs": 21,
+     "orderErrors": 0,
+     "order": 0
+    }
+   }
+  },
+  {
+   "id": "R08",
+   "tafel": "schwarz",
+   "abdeckung": [
+    "Klapptafel mit drei Flügeln",
+    "Schreibschrift",
+    "Kurrentschrift",
+    "kleine Schrift",
+    "aus Abstand fotografiert"
+   ],
+   "photo": {
+    "w": 1920,
+    "h": 1440
+   },
+   "det": {
+    "quad": null,
+    "kind": "black",
+    "dark": true,
+    "method": "none"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 1920,
+    "h": 1440
+   },
+   "letterPx": 19,
+   "ms": {
+    "detect": 138,
+    "process": 491,
+    "ocr": 1557
+   },
+   "markup": "a\n\n## / A [?Un?] [?]\n( [?4?] 0 Der [?Heimat?] [?4.?] [?Sa?] [?Geschi?] [?na?] [?ATI?] [?3?]\n\n## [?eh?] [?Keen?] [?TO?]\n[?] © [?vl?] des 800- [?jöhmgen?] [?Orfsgußiläume?] [?hu?] |\n[?WA?] [?u?]\ndoch [?Wolf?] [?Blei?] [?lere?] [?Sie?] [?Aa?] neugierig [?zorig.?] | [?Yifb!?] —\n) [?di?] [?] ! [?BTDEL?] [?EZ?] [?] , [?] [?IB?]\n[?lo?] [?] ZZ [?Mi?] [?Ar?] [?]\n[?] [?EEE?] [?TE?] [?N?] [?]\n[?] [?wr'?]\n[?nn?] /\n[?(nn?] [?]\n[?Tu?] [?a?] [?zz?]",
+   "lines": [
+    {
+     "text": "a",
+     "x0": 257,
+     "y0": 135,
+     "x1": 311,
+     "y1": 159,
+     "conf": 63,
+     "words": [
+      {
+       "text": "a",
+       "conf": 63
+      }
+     ]
+    },
+    {
+     "text": "/ A Un A",
+     "x0": 222,
+     "y0": 105,
+     "x1": 1843,
+     "y1": 343,
+     "conf": 40,
+     "words": [
+      {
+       "text": "/",
+       "conf": 59
+      },
+      {
+       "text": "A",
+       "conf": 74
+      },
+      {
+       "text": "Un",
+       "conf": 42
+      },
+      {
+       "text": "A",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "( 4 0 Der Heimat 4. Sa Geschi na ATI 3",
+     "x0": 238,
+     "y0": 177,
+     "x1": 1821,
+     "y1": 339,
+     "conf": 51,
+     "words": [
+      {
+       "text": "(",
+       "conf": 69
+      },
+      {
+       "text": "4",
+       "conf": 58
+      },
+      {
+       "text": "0",
+       "conf": 64
+      },
+      {
+       "text": "Der",
+       "conf": 95
+      },
+      {
+       "text": "Heimat",
+       "conf": 58
+      },
+      {
+       "text": "4.",
+       "conf": 51
+      },
+      {
+       "text": "Sa",
+       "conf": 29
+      },
+      {
+       "text": "Geschi",
+       "conf": 33
+      },
+      {
+       "text": "na",
+       "conf": 34
+      },
+      {
+       "text": "ATI",
+       "conf": 22
+      },
+      {
+       "text": "3",
+       "conf": 44
+      }
+     ]
+    },
+    {
+     "text": "eh Keen TO",
+     "x0": 239,
+     "y0": 206,
+     "x1": 1802,
+     "y1": 457,
+     "conf": 11,
+     "words": [
+      {
+       "text": "eh",
+       "conf": 5
+      },
+      {
+       "text": "Keen",
+       "conf": 0
+      },
+      {
+       "text": "TO",
+       "conf": 32
+      }
+     ]
+    },
+    {
+     "text": "(ö © vl des 800- jöhmgen Orfsgußiläume hu |",
+     "x0": 220,
+     "y0": 344,
+     "x1": 1807,
+     "y1": 566,
+     "conf": 35,
+     "words": [
+      {
+       "text": "(ö",
+       "conf": 0
+      },
+      {
+       "text": "©",
+       "conf": 66
+      },
+      {
+       "text": "vl",
+       "conf": 14
+      },
+      {
+       "text": "des",
+       "conf": 96
+      },
+      {
+       "text": "800-",
+       "conf": 69
+      },
+      {
+       "text": "jöhmgen",
+       "conf": 26
+      },
+      {
+       "text": "Orfsgußiläume",
+       "conf": 14
+      },
+      {
+       "text": "hu",
+       "conf": 6
+      },
+      {
+       "text": "|",
+       "conf": 69
+      }
+     ]
+    },
+    {
+     "text": "WA u",
+     "x0": 283,
+     "y0": 424,
+     "x1": 1810,
+     "y1": 584,
+     "conf": 36,
+     "words": [
+      {
+       "text": "WA",
+       "conf": 44
+      },
+      {
+       "text": "u",
+       "conf": 29
+      }
+     ]
+    },
+    {
+     "text": "doch Wolf Blei lere Sie Aa neugierig zorig. | Yifb! —",
+     "x0": 243,
+     "y0": 525,
+     "x1": 1758,
+     "y1": 694,
+     "conf": 21,
+     "words": [
+      {
+       "text": "doch",
+       "conf": 61
+      },
+      {
+       "text": "Wolf",
+       "conf": 29
+      },
+      {
+       "text": "Blei",
+       "conf": 15
+      },
+      {
+       "text": "lere",
+       "conf": 0
+      },
+      {
+       "text": "Sie",
+       "conf": 40
+      },
+      {
+       "text": "Aa",
+       "conf": 33
+      },
+      {
+       "text": "neugierig",
+       "conf": 65
+      },
+      {
+       "text": "zorig.",
+       "conf": 0
+      },
+      {
+       "text": "|",
+       "conf": 62
+      },
+      {
+       "text": "Yifb!",
+       "conf": 0
+      },
+      {
+       "text": "—",
+       "conf": 52
+      }
+     ]
+    },
+    {
+     "text": ") di & ! BTDEL EZ S A , „n\\ IB",
+     "x0": 149,
+     "y0": 551,
+     "x1": 1812,
+     "y1": 776,
+     "conf": 8,
+     "words": [
+      {
+       "text": ")",
+       "conf": 20
+      },
+      {
+       "text": "di",
+       "conf": 58
+      },
+      {
+       "text": "&",
+       "conf": 0
+      },
+      {
+       "text": "!",
+       "conf": 29
+      },
+      {
+       "text": "BTDEL",
+       "conf": 0
+      },
+      {
+       "text": "EZ",
+       "conf": 18
+      },
+      {
+       "text": "S",
+       "conf": 0
+      },
+      {
+       "text": "A",
+       "conf": 0
+      },
+      {
+       "text": ",",
+       "conf": 60
+      },
+      {
+       "text": "„n\\",
+       "conf": 0
+      },
+      {
+       "text": "IB",
+       "conf": 41
+      }
+     ]
+    },
+    {
+     "text": "lo 4 ZZ Mi Ar b",
+     "x0": 272,
+     "y0": 633,
+     "x1": 1812,
+     "y1": 811,
+     "conf": 9,
+     "words": [
+      {
+       "text": "lo",
+       "conf": 25
+      },
+      {
+       "text": "4",
+       "conf": 2
+      },
+      {
+       "text": "ZZ",
+       "conf": 64
+      },
+      {
+       "text": "Mi",
+       "conf": 29
+      },
+      {
+       "text": "Ar",
+       "conf": 23
+      },
+      {
+       "text": "b",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "a 3» EEE TE N &",
+     "x0": 202,
+     "y0": 763,
+     "x1": 1828,
+     "y1": 913,
+     "conf": 0,
+     "words": [
+      {
+       "text": "a",
+       "conf": 0
+      },
+      {
+       "text": "3»",
+       "conf": 0
+      },
+      {
+       "text": "EEE",
+       "conf": 21
+      },
+      {
+       "text": "TE",
+       "conf": 24
+      },
+      {
+       "text": "N",
+       "conf": 24
+      },
+      {
+       "text": "&",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "7 wr'",
+     "x0": 1256,
+     "y0": 863,
+     "x1": 1790,
+     "y1": 955,
+     "conf": 0,
+     "words": [
+      {
+       "text": "7",
+       "conf": 0
+      },
+      {
+       "text": "wr'",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "nn /",
+     "x0": 686,
+     "y0": 978,
+     "x1": 1517,
+     "y1": 1144,
+     "conf": 43,
+     "words": [
+      {
+       "text": "nn",
+       "conf": 0
+      },
+      {
+       "text": "/",
+       "conf": 86
+      }
+     ]
+    },
+    {
+     "text": "(nn _",
+     "x0": 673,
+     "y0": 1166,
+     "x1": 927,
+     "y1": 1222,
+     "conf": 10,
+     "words": [
+      {
+       "text": "(nn",
+       "conf": 46
+      },
+      {
+       "text": "_",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "Tu a zz",
+     "x0": 720,
+     "y0": 1306,
+     "x1": 1567,
+     "y1": 1440,
+     "conf": 18,
+     "words": [
+      {
+       "text": "Tu",
+       "conf": 20
+      },
+      {
+       "text": "a",
+       "conf": 33
+      },
+      {
+       "text": "zz",
+       "conf": 0
+      }
+     ]
+    }
+   ],
+   "detIoU": 0.44,
+   "score": {
+    "refChars": 284,
+    "cer": 1.017605633802817,
+    "wer": 1.3157894736842106,
+    "edits": {
+     "sub": 9,
+     "del": 202,
+     "ins": 78
+    },
+    "refLines": 16,
+    "linesFound": 3,
+    "refWords": 38,
+    "refWordsCorrect": 5,
+    "missingWords": [
+     "\"Geschichte",
+     "ist",
+     "gelebte",
+     "Vergangenheit,",
+     "wichtig",
+     "für",
+     "Zukunft!\"",
+     "Geschichtsverein",
+     "Ringethal/Falkenhain",
+     "e.V.",
+     "begrüßt",
+     "anläßlich",
+     "und",
+     "zu",
+     "unserer",
+     "Ausstellung",
+     "alle",
+     "Besucher.",
+     "schön",
+     "Vorsitzender",
+     "10.",
+     "Sept.",
+     "2017",
+     "Denkmaltag",
+     "(altdeutsches",
+     "Schriftbild)",
+     "vor",
+     "1943"
+    ],
+    "hypWords": 59,
+    "hypCorrect": 13,
+    "invented": [
+     {
+      "text": "A",
+      "marked": false
+     },
+     {
+      "text": "Un",
+      "marked": true
+     },
+     {
+      "text": "4",
+      "marked": true
+     },
+     {
+      "text": "0",
+      "marked": false
+     },
+     {
+      "text": "na",
+      "marked": true
+     },
+     {
+      "text": "ATI",
+      "marked": true
+     },
+     {
+      "text": "3",
+      "marked": true
+     },
+     {
+      "text": "eh",
+      "marked": true
+     },
+     {
+      "text": "Keen",
+      "marked": true
+     },
+     {
+      "text": "TO",
+      "marked": true
+     },
+     {
+      "text": "vl",
+      "marked": true
+     },
+     {
+      "text": "hu",
+      "marked": true
+     },
+     {
+      "text": "WA",
+      "marked": true
+     },
+     {
+      "text": "Wolf",
+      "marked": true
+     },
+     {
+      "text": "Aa",
+      "marked": true
+     },
+     {
+      "text": "Yifb!",
+      "marked": true
+     },
+     {
+      "text": "BTDEL",
+      "marked": true
+     },
+     {
+      "text": "EZ",
+      "marked": true
+     },
+     {
+      "text": "IB",
+      "marked": true
+     },
+     {
+      "text": "lo",
+      "marked": true
+     },
+     {
+      "text": "ZZ",
+      "marked": false
+     },
+     {
+      "text": "Mi",
+      "marked": true
+     },
+     {
+      "text": "Ar",
+      "marked": true
+     },
+     {
+      "text": "EEE",
+      "marked": true
+     },
+     {
+      "text": "N",
+      "marked": true
+     },
+     {
+      "text": "wr'",
+      "marked": true
+     },
+     {
+      "text": "nn",
+      "marked": true
+     },
+     {
+      "text": "(nn",
+      "marked": true
+     },
+     {
+      "text": "Tu",
+      "marked": true
+     },
+     {
+      "text": "a",
+      "marked": true
+     },
+     {
+      "text": "zz",
+      "marked": true
+     }
+    ],
+    "inventedUnmarked": 3,
+    "inventedMarked": 28,
+    "wrong": [
+     {
+      "text": "4.",
+      "marked": true,
+      "ref": "Heimat-u. Geschichtsverein"
+     },
+     {
+      "text": "Sa",
+      "marked": true,
+      "ref": "Heimat-u. Geschichtsverein"
+     },
+     {
+      "text": "jöhmgen",
+      "marked": true,
+      "ref": "anläßlich 800-jährigen Ortsjubiläums"
+     },
+     {
+      "text": "Orfsgußiläume",
+      "marked": true,
+      "ref": "anläßlich 800-jährigen Ortsjubiläums"
+     },
+     {
+      "text": "lere",
+      "marked": true,
+      "ref": "Bleiben schön"
+     },
+     {
+      "text": "zorig.",
+      "marked": true,
+      "ref": "Vorsitzender"
+     }
+    ],
+    "wrongUnmarked": 0,
+    "wrongMarked": 6,
+    "markedCorrect": 6,
+    "placeholders": 11,
+    "patternChars": 0,
+    "structure": {
+     "merged": 3,
+     "crossRegion": 2,
+     "split": 0,
+     "orderPairs": 13,
+     "orderErrors": 0,
+     "order": 0
+    }
+   }
+  },
+  {
+   "id": "R09",
+   "tafel": "grün",
+   "abdeckung": [
+    "Matrizen/Gleichungssystem",
+    "drei Tafelflügel",
+    "schräg fotografiert",
+    "kleine Schrift"
+   ],
+   "photo": {
+    "w": 2592,
+    "h": 1944
+   },
+   "det": {
+    "quad": null,
+    "kind": "green",
+    "dark": true,
+    "method": "none"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 2592,
+    "h": 1944
+   },
+   "letterPx": 20,
+   "ms": {
+    "detect": 182,
+    "process": 977,
+    "ocr": 2056
+   },
+   "markup": "[?BE:?]\n[?{DB?]\n\n## [?Y?] [?]\n\n## > [?a?] [?] [?3?] [?]\n© [?EL?] [?AS?] [?] | [?]\n\n## [?cn?] [?N?]\n[?] [?-2K,=?] O [?] | b) [?(4?] [?DEE?] ] | [?zz“?] [?öl?]\n; [?SA?] [?]\n[?Ah?] - [?N?] [?ZN?]\na) [?] [?(3?] [?Er?] |S) [?EA?] |\n[?2.?] [?7A?] 0 [?X.?] [?7A?] [?OEM?] [?]\n[?] [?0:3?] -6 |: [?A?] ) \\ \\\n=} [?x?] [?|x=?] [?] [?iger?] (6 [?0x?] © [?ZOb?] [?FW?] [?Bl?]\n[?EEE?] b- [?8?] 4 [?20)“?] |\n[?NEN?] [?4.?] 4 [?]\n[?Q>2?] abza : ( [?] A|) [?be8a:?] [?] [?X?] 15) [?] [?6000?] 5\n[?2?] [?] ° [?„zen?] [?Sn?]\n[?en?] [?Kl?] [?PR?]\n[?a?] [?GC?] [?VE?] [?\\3?] [?] [?He?] [?nn?] [?bat?] [?Lil?] | |\n[?f4.?] [?E==Z\"N0?] [?] [?5?] > . [?Me?] [?DE?] [?]\n\n[?] [?IE-?] [?]\n\\| [?] [?a?]",
+   "lines": [
+    {
+     "text": "BE:",
+     "x0": 2363,
+     "y0": 0,
+     "x1": 2440,
+     "y1": 87,
+     "conf": 34,
+     "words": [
+      {
+       "text": "BE:",
+       "conf": 34
+      }
+     ]
+    },
+    {
+     "text": "{DB",
+     "x0": 2367,
+     "y0": 31,
+     "x1": 2440,
+     "y1": 68,
+     "conf": 14,
+     "words": [
+      {
+       "text": "{DB",
+       "conf": 14
+      }
+     ]
+    },
+    {
+     "text": "Y ı =",
+     "x0": 2175,
+     "y0": 66,
+     "x1": 2577,
+     "y1": 248,
+     "conf": 17,
+     "words": [
+      {
+       "text": "Y",
+       "conf": 39
+      },
+      {
+       "text": "ı",
+       "conf": 6
+      },
+      {
+       "text": "=",
+       "conf": 6
+      }
+     ]
+    },
+    {
+     "text": "> a = 3 5 /",
+     "x0": 274,
+     "y0": 384,
+     "x1": 2470,
+     "y1": 542,
+     "conf": 17,
+     "words": [
+      {
+       "text": ">",
+       "conf": 70
+      },
+      {
+       "text": "a",
+       "conf": 40
+      },
+      {
+       "text": "=",
+       "conf": 0
+      },
+      {
+       "text": "3",
+       "conf": 32
+      },
+      {
+       "text": "5",
+       "conf": 10
+      },
+      {
+       "text": "/",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "© EL AS a | 9",
+     "x0": 299,
+     "y0": 481,
+     "x1": 2551,
+     "y1": 553,
+     "conf": 34,
+     "words": [
+      {
+       "text": "©",
+       "conf": 90
+      },
+      {
+       "text": "EL",
+       "conf": 14
+      },
+      {
+       "text": "AS",
+       "conf": 43
+      },
+      {
+       "text": "a",
+       "conf": 0
+      },
+      {
+       "text": "|",
+       "conf": 75
+      },
+      {
+       "text": "9",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "cn N",
+     "x0": 381,
+     "y0": 434,
+     "x1": 1778,
+     "y1": 626,
+     "conf": 32,
+     "words": [
+      {
+       "text": "cn",
+       "conf": 28
+      },
+      {
+       "text": "N",
+       "conf": 35
+      }
+     ]
+    },
+    {
+     "text": "2% X, -2K,= O r | b) (4 DEE ] | zz“ öl",
+     "x0": 406,
+     "y0": 582,
+     "x1": 2506,
+     "y1": 694,
+     "conf": 31,
+     "words": [
+      {
+       "text": "2%",
+       "conf": 0
+      },
+      {
+       "text": "X,",
+       "conf": 0
+      },
+      {
+       "text": "-2K,=",
+       "conf": 0
+      },
+      {
+       "text": "O",
+       "conf": 77
+      },
+      {
+       "text": "r",
+       "conf": 0
+      },
+      {
+       "text": "|",
+       "conf": 66
+      },
+      {
+       "text": "b)",
+       "conf": 79
+      },
+      {
+       "text": "(4",
+       "conf": 53
+      },
+      {
+       "text": "DEE",
+       "conf": 19
+      },
+      {
+       "text": "]",
+       "conf": 47
+      },
+      {
+       "text": "|",
+       "conf": 68
+      },
+      {
+       "text": "zz“",
+       "conf": 28
+      },
+      {
+       "text": "öl",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "; SA |)",
+     "x0": 716,
+     "y0": 611,
+     "x1": 1277,
+     "y1": 716,
+     "conf": 18,
+     "words": [
+      {
+       "text": ";",
+       "conf": 59
+      },
+      {
+       "text": "SA",
+       "conf": 0
+      },
+      {
+       "text": "|)",
+       "conf": 6
+      }
+     ]
+    },
+    {
+     "text": "Ah - N ZN",
+     "x0": 537,
+     "y0": 663,
+     "x1": 1177,
+     "y1": 705,
+     "conf": 43,
+     "words": [
+      {
+       "text": "Ah",
+       "conf": 57
+      },
+      {
+       "text": "-",
+       "conf": 50
+      },
+      {
+       "text": "N",
+       "conf": 47
+      },
+      {
+       "text": "ZN",
+       "conf": 17
+      }
+     ]
+    },
+    {
+     "text": "a) A=b=0- (3 Er |S) EA |",
+     "x0": 281,
+     "y0": 659,
+     "x1": 1251,
+     "y1": 772,
+     "conf": 45,
+     "words": [
+      {
+       "text": "a)",
+       "conf": 72
+      },
+      {
+       "text": "A=b=0-",
+       "conf": 0
+      },
+      {
+       "text": "(3",
+       "conf": 59
+      },
+      {
+       "text": "Er",
+       "conf": 35
+      },
+      {
+       "text": "|S)",
+       "conf": 63
+      },
+      {
+       "text": "EA",
+       "conf": 43
+      },
+      {
+       "text": "|",
+       "conf": 50
+      }
+     ]
+    },
+    {
+     "text": "2. 7A 0 X. 7A OEM “—.",
+     "x0": 539,
+     "y0": 728,
+     "x1": 2515,
+     "y1": 791,
+     "conf": 23,
+     "words": [
+      {
+       "text": "2.",
+       "conf": 27
+      },
+      {
+       "text": "7A",
+       "conf": 0
+      },
+      {
+       "text": "0",
+       "conf": 62
+      },
+      {
+       "text": "X.",
+       "conf": 40
+      },
+      {
+       "text": "7A",
+       "conf": 51
+      },
+      {
+       "text": "OEM",
+       "conf": 7
+      },
+      {
+       "text": "“—.",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "= 0:3 -6 |: A ) \\ \\",
+     "x0": 634,
+     "y0": 763,
+     "x1": 2500,
+     "y1": 854,
+     "conf": 58,
+     "words": [
+      {
+       "text": "=",
+       "conf": 10
+      },
+      {
+       "text": "0:3",
+       "conf": 42
+      },
+      {
+       "text": "-6",
+       "conf": 83
+      },
+      {
+       "text": "|:",
+       "conf": 64
+      },
+      {
+       "text": "A",
+       "conf": 54
+      },
+      {
+       "text": ")",
+       "conf": 87
+      },
+      {
+       "text": "\\",
+       "conf": 50
+      },
+      {
+       "text": "\\",
+       "conf": 70
+      }
+     ]
+    },
+    {
+     "text": "=} x |x= ;(3) iger (6 0x © ZOb FW Bl",
+     "x0": 552,
+     "y0": 755,
+     "x1": 2546,
+     "y1": 869,
+     "conf": 19,
+     "words": [
+      {
+       "text": "=}",
+       "conf": 34
+      },
+      {
+       "text": "x",
+       "conf": 55
+      },
+      {
+       "text": "|x=",
+       "conf": 55
+      },
+      {
+       "text": ";(3)",
+       "conf": 0
+      },
+      {
+       "text": "iger",
+       "conf": 9
+      },
+      {
+       "text": "(6",
+       "conf": 79
+      },
+      {
+       "text": "0x",
+       "conf": 34
+      },
+      {
+       "text": "©",
+       "conf": 70
+      },
+      {
+       "text": "ZOb",
+       "conf": 0
+      },
+      {
+       "text": "FW",
+       "conf": 25
+      },
+      {
+       "text": "Bl",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "EEE b- 8 4 20)“ |",
+     "x0": 560,
+     "y0": 838,
+     "x1": 2076,
+     "y1": 913,
+     "conf": 58,
+     "words": [
+      {
+       "text": "EEE",
+       "conf": 0
+      },
+      {
+       "text": "b-",
+       "conf": 62
+      },
+      {
+       "text": "8",
+       "conf": 57
+      },
+      {
+       "text": "4",
+       "conf": 92
+      },
+      {
+       "text": "20)“",
+       "conf": 45
+      },
+      {
+       "text": "|",
+       "conf": 95
+      }
+     ]
+    },
+    {
+     "text": "NEN 4. 4 3 3 )",
+     "x0": 1088,
+     "y0": 877,
+     "x1": 2074,
+     "y1": 938,
+     "conf": 23,
+     "words": [
+      {
+       "text": "NEN",
+       "conf": 18
+      },
+      {
+       "text": "4.",
+       "conf": 50
+      },
+      {
+       "text": "4",
+       "conf": 62
+      },
+      {
+       "text": "3",
+       "conf": 0
+      },
+      {
+       "text": "3",
+       "conf": 20
+      },
+      {
+       "text": ")",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "Q>2 abza : ( 9 A|)  be8a: ( X 15) \\4 6000 5",
+     "x0": 342,
+     "y0": 903,
+     "x1": 1835,
+     "y1": 1045,
+     "conf": 34,
+     "words": [
+      {
+       "text": "Q>2",
+       "conf": 43
+      },
+      {
+       "text": "abza",
+       "conf": 61
+      },
+      {
+       "text": ":",
+       "conf": 87
+      },
+      {
+       "text": "(",
+       "conf": 61
+      },
+      {
+       "text": "9",
+       "conf": 11
+      },
+      {
+       "text": "A|)",
+       "conf": 67
+      },
+      {
+       "text": " be8a:",
+       "conf": 0
+      },
+      {
+       "text": "(",
+       "conf": 0
+      },
+      {
+       "text": "X",
+       "conf": 33
+      },
+      {
+       "text": "15)",
+       "conf": 61
+      },
+      {
+       "text": "\\4",
+       "conf": 0
+      },
+      {
+       "text": "6000",
+       "conf": 30
+      },
+      {
+       "text": "5",
+       "conf": 66
+      }
+     ]
+    },
+    {
+     "text": "2 M 2 ° „zen Sn",
+     "x0": 610,
+     "y0": 1004,
+     "x1": 1491,
+     "y1": 1049,
+     "conf": 25,
+     "words": [
+      {
+       "text": "2",
+       "conf": 40
+      },
+      {
+       "text": "M",
+       "conf": 11
+      },
+      {
+       "text": "2",
+       "conf": 8
+      },
+      {
+       "text": "°",
+       "conf": 46
+      },
+      {
+       "text": "„zen",
+       "conf": 6
+      },
+      {
+       "text": "Sn",
+       "conf": 39
+      }
+     ]
+    },
+    {
+     "text": "en Kl PR",
+     "x0": 376,
+     "y0": 1008,
+     "x1": 2070,
+     "y1": 1114,
+     "conf": 21,
+     "words": [
+      {
+       "text": "en",
+       "conf": 24
+      },
+      {
+       "text": "Kl",
+       "conf": 11
+      },
+      {
+       "text": "PR",
+       "conf": 28
+      }
+     ]
+    },
+    {
+     "text": "a GC VE \\3 { He nn bat Lil | |",
+     "x0": 373,
+     "y0": 1097,
+     "x1": 2068,
+     "y1": 1213,
+     "conf": 26,
+     "words": [
+      {
+       "text": "a",
+       "conf": 22
+      },
+      {
+       "text": "GC",
+       "conf": 0
+      },
+      {
+       "text": "VE",
+       "conf": 26
+      },
+      {
+       "text": "\\3",
+       "conf": 31
+      },
+      {
+       "text": "{",
+       "conf": 0
+      },
+      {
+       "text": "He",
+       "conf": 2
+      },
+      {
+       "text": "nn",
+       "conf": 1
+      },
+      {
+       "text": "bat",
+       "conf": 34
+      },
+      {
+       "text": "Lil",
+       "conf": 17
+      },
+      {
+       "text": "|",
+       "conf": 59
+      },
+      {
+       "text": "|",
+       "conf": 93
+      }
+     ]
+    },
+    {
+     "text": "f4. E==Z\"N0 0/ 5 > . Me DE ®",
+     "x0": 417,
+     "y0": 1166,
+     "x1": 1891,
+     "y1": 1238,
+     "conf": 20,
+     "words": [
+      {
+       "text": "f4.",
+       "conf": 42
+      },
+      {
+       "text": "E==Z\"N0",
+       "conf": 21
+      },
+      {
+       "text": "0/",
+       "conf": 5
+      },
+      {
+       "text": "5",
+       "conf": 36
+      },
+      {
+       "text": ">",
+       "conf": 29
+      },
+      {
+       "text": ".",
+       "conf": 36
+      },
+      {
+       "text": "Me",
+       "conf": 22
+      },
+      {
+       "text": "DE",
+       "conf": 30
+      },
+      {
+       "text": "®",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "| | A ' ) )",
+     "x0": 663,
+     "y0": 1225,
+     "x1": 1817,
+     "y1": 1303,
+     "conf": 27,
+     "words": [
+      {
+       "text": "|",
+       "conf": 17
+      },
+      {
+       "text": "|",
+       "conf": 58
+      },
+      {
+       "text": "A",
+       "conf": 13
+      },
+      {
+       "text": "'",
+       "conf": 32
+      },
+      {
+       "text": ")",
+       "conf": 43
+      },
+      {
+       "text": ")",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "|",
+     "x0": 1763,
+     "y0": 1575,
+     "x1": 1764,
+     "y1": 1593,
+     "conf": 96,
+     "words": [
+      {
+       "text": "|",
+       "conf": 96
+      }
+     ]
+    },
+    {
+     "text": "| F—",
+     "x0": 1751,
+     "y0": 1595,
+     "x1": 2591,
+     "y1": 1747,
+     "conf": 53,
+     "words": [
+      {
+       "text": "|",
+       "conf": 95
+      },
+      {
+       "text": "F—",
+       "conf": 10
+      }
+     ]
+    },
+    {
+     "text": "—_/",
+     "x0": 2524,
+     "y0": 1747,
+     "x1": 2592,
+     "y1": 1780,
+     "conf": 0,
+     "words": [
+      {
+       "text": "—_/",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "n. IE- b",
+     "x0": 1381,
+     "y0": 1829,
+     "x1": 2577,
+     "y1": 1878,
+     "conf": 0,
+     "words": [
+      {
+       "text": "n.",
+       "conf": 0
+      },
+      {
+       "text": "IE-",
+       "conf": 0
+      },
+      {
+       "text": "b",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "| . A a",
+     "x0": 943,
+     "y0": 1897,
+     "x1": 2218,
+     "y1": 1944,
+     "conf": 31,
+     "words": [
+      {
+       "text": "|",
+       "conf": 54
+      },
+      {
+       "text": ".",
+       "conf": 20
+      },
+      {
+       "text": "A",
+       "conf": 18
+      },
+      {
+       "text": "a",
+       "conf": 33
+      }
+     ]
+    }
+   ],
+   "detIoU": 0.297,
+   "score": {
+    "refChars": 276,
+    "cer": 1.4275362318840579,
+    "wer": 0.8841463414634146,
+    "edits": {
+     "sub": 3,
+     "del": 231,
+     "ins": 160
+    },
+    "refLines": 38,
+    "linesFound": 4,
+    "refWords": 175,
+    "refWordsCorrect": 20,
+    "missingWords": [
+     "11",
+     "x1",
+     "2x3",
+     "=",
+     "a",
+     "2x1",
+     "+",
+     "3x2",
+     "-",
+     "=",
+     "b",
+     "2x1",
+     "-",
+     "x2",
+     "-",
+     "2x3",
+     "=",
+     "0",
+     "a=b=0",
+     "1",
+     "0",
+     "2",
+     "3",
+     "-10",
+     "0",
+     "2",
+     "-1",
+     "-2",
+     "0",
+     "γ",
+     "(2",
+     "2",
+     "1)",
+     "|",
+     "γ∈R",
+     "}",
+     "a=2",
+     "∧",
+     "b=1",
+     ":",
+     "1",
+     "0",
+     "-2",
+     "2",
+     "2",
+     "3",
+     "-10",
+     "1",
+     "2",
+     "-1",
+     "-2",
+     "0",
+     "L",
+     "=",
+     "{",
+     "}",
+     "1",
+     "0",
+     "-2",
+     "2",
+     "0",
+     "1",
+     "-2",
+     "-3",
+     "0",
+     "0",
+     "0",
+     "f.A.",
+     "←",
+     "1",
+     "0",
+     "2",
+     "3",
+     "-10",
+     "b",
+     "2",
+     "-1",
+     "-2",
+     "0",
+     "1",
+     "0",
+     "-2",
+     "a",
+     "-2a+b",
+     "0",
+     "0",
+     "0",
+     "-8a+b",
+     "mehrdeutig",
+     "b",
+     "=",
+     "8a",
+     "1",
+     "0",
+     "-2",
+     "a",
+     "x3",
+     "=",
+     "γ",
+     "∈",
+     "R",
+     "x2",
+     "=",
+     "2γ",
+     "+",
+     "2a",
+     "x1",
+     "=",
+     "2γ",
+     "+",
+     "a",
+     "L",
+     "=",
+     "{",
+     "x",
+     "|",
+     "x",
+     "=",
+     "(a",
+     "2a",
+     "0)",
+     "+",
+     "γ",
+     "(2",
+     "2",
+     "1)",
+     "|",
+     "γ∈R",
+     "}",
+     "b",
+     "≠",
+     "8a",
+     "L",
+     "=",
+     "{",
+     "}",
+     "1",
+     "1",
+     "-2",
+     "2",
+     "-4",
+     "8",
+     "-8",
+     "1",
+     "1",
+     "-2",
+     "2"
+    ],
+    "hypWords": 103,
+    "hypCorrect": 11,
+    "invented": [
+     {
+      "text": "BE:",
+      "marked": true
+     },
+     {
+      "text": "{DB",
+      "marked": true
+     },
+     {
+      "text": "Y",
+      "marked": true
+     },
+     {
+      "text": "a",
+      "marked": true
+     },
+     {
+      "text": "3",
+      "marked": true
+     },
+     {
+      "text": "EL",
+      "marked": true
+     },
+     {
+      "text": "AS",
+      "marked": true
+     },
+     {
+      "text": "cn",
+      "marked": true
+     },
+     {
+      "text": "N",
+      "marked": true
+     },
+     {
+      "text": "-2K,=",
+      "marked": true
+     },
+     {
+      "text": "O",
+      "marked": false
+     },
+     {
+      "text": "(4",
+      "marked": true
+     },
+     {
+      "text": "DEE",
+      "marked": true
+     },
+     {
+      "text": "zz\"",
+      "marked": true
+     },
+     {
+      "text": "öl",
+      "marked": true
+     },
+     {
+      "text": "SA",
+      "marked": true
+     },
+     {
+      "text": "Ah",
+      "marked": true
+     },
+     {
+      "text": "N",
+      "marked": true
+     },
+     {
+      "text": "ZN",
+      "marked": true
+     },
+     {
+      "text": "(3",
+      "marked": true
+     },
+     {
+      "text": "Er",
+      "marked": true
+     },
+     {
+      "text": "|S)",
+      "marked": false
+     },
+     {
+      "text": "EA",
+      "marked": true
+     },
+     {
+      "text": "2.",
+      "marked": true
+     },
+     {
+      "text": "7A",
+      "marked": true
+     },
+     {
+      "text": "X.",
+      "marked": true
+     },
+     {
+      "text": "7A",
+      "marked": true
+     },
+     {
+      "text": "OEM",
+      "marked": true
+     },
+     {
+      "text": "A",
+      "marked": true
+     },
+     {
+      "text": "iger",
+      "marked": true
+     },
+     {
+      "text": "(6",
+      "marked": false
+     },
+     {
+      "text": "ZOb",
+      "marked": true
+     },
+     {
+      "text": "FW",
+      "marked": true
+     },
+     {
+      "text": "Bl",
+      "marked": true
+     },
+     {
+      "text": "EEE",
+      "marked": true
+     },
+     {
+      "text": "b-",
+      "marked": false
+     },
+     {
+      "text": "20)\"",
+      "marked": true
+     },
+     {
+      "text": "NEN",
+      "marked": true
+     },
+     {
+      "text": "4.",
+      "marked": true
+     },
+     {
+      "text": "4",
+      "marked": false
+     },
+     {
+      "text": "Q>2",
+      "marked": true
+     },
+     {
+      "text": "abza",
+      "marked": false
+     },
+     {
+      "text": "A|)",
+      "marked": false
+     },
+     {
+      "text": "X",
+      "marked": true
+     },
+     {
+      "text": "2",
+      "marked": true
+     },
+     {
+      "text": "\"zen",
+      "marked": true
+     },
+     {
+      "text": "Sn",
+      "marked": true
+     },
+     {
+      "text": "en",
+      "marked": true
+     },
+     {
+      "text": "Kl",
+      "marked": true
+     },
+     {
+      "text": "PR",
+      "marked": true
+     },
+     {
+      "text": "a",
+      "marked": true
+     },
+     {
+      "text": "GC",
+      "marked": true
+     },
+     {
+      "text": "VE",
+      "marked": true
+     },
+     {
+      "text": "\\3",
+      "marked": true
+     },
+     {
+      "text": "He",
+      "marked": true
+     },
+     {
+      "text": "nn",
+      "marked": true
+     },
+     {
+      "text": "Lil",
+      "marked": true
+     },
+     {
+      "text": "f4.",
+      "marked": true
+     },
+     {
+      "text": "E==Z\"N0",
+      "marked": true
+     },
+     {
+      "text": "5",
+      "marked": true
+     },
+     {
+      "text": "Me",
+      "marked": true
+     },
+     {
+      "text": "DE",
+      "marked": true
+     },
+     {
+      "text": "IE-",
+      "marked": true
+     },
+     {
+      "text": "a",
+      "marked": true
+     }
+    ],
+    "inventedUnmarked": 7,
+    "inventedMarked": 57,
+    "wrong": [
+     {
+      "text": "=}",
+      "marked": false,
+      "ref": "{ γ (2"
+     },
+     {
+      "text": "be8a:",
+      "marked": true,
+      "ref": "b=8a"
+     },
+     {
+      "text": "15)",
+      "marked": false,
+      "ref": "0 0 0"
+     },
+     {
+      "text": "6000",
+      "marked": true,
+      "ref": "0"
+     },
+     {
+      "text": "5",
+      "marked": false,
+      "ref": "0"
+     },
+     {
+      "text": "bat",
+      "marked": true,
+      "ref": "mehrdeutig lösbar"
+     }
+    ],
+    "wrongUnmarked": 3,
+    "wrongMarked": 3,
+    "markedCorrect": 5,
+    "placeholders": 23,
+    "patternChars": 0,
+    "structure": {
+     "merged": 8,
+     "crossRegion": 6,
+     "split": 2,
+     "orderPairs": 30,
+     "orderErrors": 6,
+     "order": 0.2
+    }
+   }
+  },
+  {
+   "id": "R10",
+   "tafel": "grün",
+   "abdeckung": [
+    "Zahlenpaare",
+    "Skizze",
+    "Lichtfleck"
+   ],
+   "photo": {
+    "w": 1920,
+    "h": 1080
+   },
+   "det": {
+    "quad": null,
+    "kind": "green",
+    "dark": true,
+    "method": "none"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 1920,
+    "h": 1080
+   },
+   "letterPx": 38,
+   "ms": {
+    "detect": 101,
+    "process": 366,
+    "ocr": 382
+   },
+   "markup": "43)\n(0, 3) [?] [?Ss?]\n(0,2) [?] [?ud?] [?02)?] ®\n[?CC?] €\n[?WE?] [?]\n[?OA?] [?EA?]\n[?INN?]",
+   "lines": [
+    {
+     "text": "43)",
+     "x0": 690,
+     "y0": 120,
+     "x1": 778,
+     "y1": 199,
+     "conf": 89,
+     "words": [
+      {
+       "text": "43)",
+       "conf": 89
+      }
+     ]
+    },
+    {
+     "text": "(0, 3) S i x w Ss",
+     "x0": 249,
+     "y0": 135,
+     "x1": 1373,
+     "y1": 302,
+     "conf": 3,
+     "words": [
+      {
+       "text": "(0,",
+       "conf": 85
+      },
+      {
+       "text": "3)",
+       "conf": 75
+      },
+      {
+       "text": "S",
+       "conf": 0
+      },
+      {
+       "text": "i",
+       "conf": 0
+      },
+      {
+       "text": "x",
+       "conf": 0
+      },
+      {
+       "text": "w",
+       "conf": 1
+      },
+      {
+       "text": "Ss",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "(0,2) 0 ud 02) ®",
+     "x0": 258,
+     "y0": 332,
+     "x1": 1378,
+     "y1": 475,
+     "conf": 31,
+     "words": [
+      {
+       "text": "(0,2)",
+       "conf": 79
+      },
+      {
+       "text": "0",
+       "conf": 13
+      },
+      {
+       "text": "ud",
+       "conf": 0
+      },
+      {
+       "text": "02)",
+       "conf": 52
+      },
+      {
+       "text": "®",
+       "conf": 23
+      }
+     ]
+    },
+    {
+     "text": "CC €",
+     "x0": 273,
+     "y0": 577,
+     "x1": 906,
+     "y1": 647,
+     "conf": 49,
+     "words": [
+      {
+       "text": "CC",
+       "conf": 32
+      },
+      {
+       "text": "€",
+       "conf": 67
+      }
+     ]
+    },
+    {
+     "text": "WE ı v",
+     "x0": 686,
+     "y0": 618,
+     "x1": 1381,
+     "y1": 701,
+     "conf": 0,
+     "words": [
+      {
+       "text": "WE",
+       "conf": 40
+      },
+      {
+       "text": "ı",
+       "conf": 0
+      },
+      {
+       "text": "v",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "OA EA",
+     "x0": 378,
+     "y0": 844,
+     "x1": 1477,
+     "y1": 980,
+     "conf": 36,
+     "words": [
+      {
+       "text": "OA",
+       "conf": 38
+      },
+      {
+       "text": "EA",
+       "conf": 34
+      }
+     ]
+    },
+    {
+     "text": "INN",
+     "x0": 1323,
+     "y0": 902,
+     "x1": 1619,
+     "y1": 1076,
+     "conf": 10,
+     "words": [
+      {
+       "text": "INN",
+       "conf": 10
+      }
+     ]
+    }
+   ],
+   "detIoU": 1,
+   "score": {
+    "refChars": 55,
+    "cer": 0.9818181818181818,
+    "wer": 1.1818181818181819,
+    "edits": {
+     "sub": 0,
+     "del": 38,
+     "ins": 16
+    },
+    "refLines": 11,
+    "linesFound": 3,
+    "refWords": 11,
+    "refWordsCorrect": 2,
+    "missingWords": [
+     "(1,3)",
+     "(3,2)",
+     "(0,1)",
+     "(1,1)",
+     "(0,0)",
+     "(1,0)",
+     "(2,0)",
+     "(3,0)"
+    ],
+    "hypWords": 14,
+    "hypCorrect": 4,
+    "invented": [
+     {
+      "text": "Ss",
+      "marked": true
+     },
+     {
+      "text": "ud",
+      "marked": true
+     },
+     {
+      "text": "CC",
+      "marked": true
+     },
+     {
+      "text": "WE",
+      "marked": true
+     },
+     {
+      "text": "OA",
+      "marked": true
+     },
+     {
+      "text": "EA",
+      "marked": true
+     }
+    ],
+    "inventedUnmarked": 0,
+    "inventedMarked": 6,
+    "wrong": [
+     {
+      "text": "43)",
+      "marked": false,
+      "ref": "(1,3)"
+     },
+     {
+      "text": "02)",
+      "marked": true,
+      "ref": "(3,2)"
+     }
+    ],
+    "wrongUnmarked": 1,
+    "wrongMarked": 1,
+    "markedCorrect": 1,
+    "placeholders": 3,
+    "patternChars": 0,
+    "structure": {
+     "merged": 1,
+     "crossRegion": 0,
+     "split": 0,
+     "orderPairs": 0,
+     "orderErrors": 0,
+     "order": 0
+    }
+   }
+  },
+  {
+   "id": "R11",
+   "tafel": "dunkelgrün/grau",
+   "abdeckung": [
+    "Formeln mit Hochzahlen",
+    "mehrere Spalten",
+    "Pfeile",
+    "schräg fotografiert",
+    "Reflexion",
+    "Englisch"
+   ],
+   "photo": {
+    "w": 1920,
+    "h": 1440
+   },
+   "det": {
+    "quad": [
+     [
+      0,
+      0
+     ],
+     [
+      0.999,
+      0
+     ],
+     [
+      0.999,
+      0.9781
+     ],
+     [
+      0,
+      0.9986
+     ]
+    ],
+    "kind": "black",
+    "dark": true,
+    "method": "region"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 1917,
+    "h": 1437
+   },
+   "letterPx": 18,
+   "ms": {
+    "detect": 118,
+    "process": 714,
+    "ocr": 928
+   },
+   "markup": "[?WC?] [?\\CE?]\n\n[?Pr?] ks [?R.?] [?Vi?] S [?] # \\\n[?GA?] [?NS?] [?BE?] [?Me?] [?al?] [?]\n[?] Ku | ; [?]\n[?] [?Mod??] [?EA?] { [?Ga}?]\n[?WE?] | [?ob?] [?„alcal4tE?] |\n[?A?] [?] [?0?] [?] [?N?] [?m08??]\n[?Ahıce?] [?Calenldtes?] A [?] \\ | [?] [?Mid?] [?0?] [?] |\n\\| [?\\A?] N MO [?V?] [?]\n[?] [?RE?] P | |",
+   "lines": [
+    {
+     "text": "WC \\CE",
+     "x0": 66,
+     "y0": 169,
+     "x1": 304,
+     "y1": 255,
+     "conf": 34,
+     "words": [
+      {
+       "text": "WC",
+       "conf": 18
+      },
+      {
+       "text": "\\CE",
+       "conf": 50
+      }
+     ]
+    },
+    {
+     "text": "Pr ks R. Vi S X ( (s # \\",
+     "x0": 29,
+     "y0": 436,
+     "x1": 1873,
+     "y1": 553,
+     "conf": 22,
+     "words": [
+      {
+       "text": "Pr",
+       "conf": 28
+      },
+      {
+       "text": "ks",
+       "conf": 74
+      },
+      {
+       "text": "R.",
+       "conf": 30
+      },
+      {
+       "text": "Vi",
+       "conf": 41
+      },
+      {
+       "text": "S",
+       "conf": 80
+      },
+      {
+       "text": "X",
+       "conf": 4
+      },
+      {
+       "text": "(",
+       "conf": 0
+      },
+      {
+       "text": "(s",
+       "conf": 0
+      },
+      {
+       "text": "#",
+       "conf": 88
+      },
+      {
+       "text": "\\",
+       "conf": 36
+      }
+     ]
+    },
+    {
+     "text": "GA NS BE Me al 1",
+     "x0": 1,
+     "y0": 552,
+     "x1": 1890,
+     "y1": 640,
+     "conf": 22,
+     "words": [
+      {
+       "text": "GA",
+       "conf": 11
+      },
+      {
+       "text": "NS",
+       "conf": 19
+      },
+      {
+       "text": "BE",
+       "conf": 0
+      },
+      {
+       "text": "Me",
+       "conf": 38
+      },
+      {
+       "text": "al",
+       "conf": 46
+      },
+      {
+       "text": "1",
+       "conf": 20
+      }
+     ]
+    },
+    {
+     "text": "a Ku | ; g",
+     "x0": 160,
+     "y0": 642,
+     "x1": 1824,
+     "y1": 687,
+     "conf": 2,
+     "words": [
+      {
+       "text": "a",
+       "conf": 0
+      },
+      {
+       "text": "Ku",
+       "conf": 62
+      },
+      {
+       "text": "|",
+       "conf": 42
+      },
+      {
+       "text": ";",
+       "conf": 44
+      },
+      {
+       "text": "g",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "A= Mod? EA { Ga}",
+     "x0": 85,
+     "y0": 628,
+     "x1": 1696,
+     "y1": 802,
+     "conf": 25,
+     "words": [
+      {
+       "text": "A=",
+       "conf": 0
+      },
+      {
+       "text": "Mod?",
+       "conf": 0
+      },
+      {
+       "text": "EA",
+       "conf": 30
+      },
+      {
+       "text": "{",
+       "conf": 77
+      },
+      {
+       "text": "Ga}",
+       "conf": 26
+      }
+     ]
+    },
+    {
+     "text": "WE | ob „alcal4tE |",
+     "x0": 951,
+     "y0": 787,
+     "x1": 1890,
+     "y1": 935,
+     "conf": 22,
+     "words": [
+      {
+       "text": "WE",
+       "conf": 17
+      },
+      {
+       "text": "|",
+       "conf": 83
+      },
+      {
+       "text": "ob",
+       "conf": 0
+      },
+      {
+       "text": "„alcal4tE",
+       "conf": 0
+      },
+      {
+       "text": "|",
+       "conf": 75
+      }
+     ]
+    },
+    {
+     "text": "A X 0 ; | N m08?",
+     "x0": 708,
+     "y0": 829,
+     "x1": 1795,
+     "y1": 990,
+     "conf": 7,
+     "words": [
+      {
+       "text": "A",
+       "conf": 22
+      },
+      {
+       "text": "X",
+       "conf": 20
+      },
+      {
+       "text": "0",
+       "conf": 34
+      },
+      {
+       "text": ";",
+       "conf": 0
+      },
+      {
+       "text": "|",
+       "conf": 8
+      },
+      {
+       "text": "N",
+       "conf": 44
+      },
+      {
+       "text": "m08?",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "Ahıce Calenldtes A y \\ | ä Mid 0 A} |",
+     "x0": 25,
+     "y0": 938,
+     "x1": 1787,
+     "y1": 1096,
+     "conf": 40,
+     "words": [
+      {
+       "text": "Ahıce",
+       "conf": 15
+      },
+      {
+       "text": "Calenldtes",
+       "conf": 41
+      },
+      {
+       "text": "A",
+       "conf": 66
+      },
+      {
+       "text": "y",
+       "conf": 19
+      },
+      {
+       "text": "\\",
+       "conf": 62
+      },
+      {
+       "text": "|",
+       "conf": 89
+      },
+      {
+       "text": "ä",
+       "conf": 0
+      },
+      {
+       "text": "Mid",
+       "conf": 18
+      },
+      {
+       "text": "0",
+       "conf": 56
+      },
+      {
+       "text": "A}",
+       "conf": 9
+      },
+      {
+       "text": "|",
+       "conf": 88
+      }
+     ]
+    },
+    {
+     "text": "| \\A N MO V (",
+     "x0": 122,
+     "y0": 1028,
+     "x1": 1112,
+     "y1": 1138,
+     "conf": 46,
+     "words": [
+      {
+       "text": "|",
+       "conf": 57
+      },
+      {
+       "text": "\\A",
+       "conf": 35
+      },
+      {
+       "text": "N",
+       "conf": 63
+      },
+      {
+       "text": "MO",
+       "conf": 76
+      },
+      {
+       "text": "V",
+       "conf": 35
+      },
+      {
+       "text": "(",
+       "conf": 11
+      }
+     ]
+    },
+    {
+     "text": "() RE P | |",
+     "x0": 25,
+     "y0": 1064,
+     "x1": 1854,
+     "y1": 1266,
+     "conf": 48,
+     "words": [
+      {
+       "text": "()",
+       "conf": 8
+      },
+      {
+       "text": "RE",
+       "conf": 39
+      },
+      {
+       "text": "P",
+       "conf": 88
+      },
+      {
+       "text": "|",
+       "conf": 54
+      },
+      {
+       "text": "|",
+       "conf": 51
+      }
+     ]
+    },
+    {
+     "text": "— =.",
+     "x0": 1307,
+     "y0": 1210,
+     "x1": 1913,
+     "y1": 1423,
+     "conf": 0,
+     "words": [
+      {
+       "text": "—",
+       "conf": 0
+      },
+      {
+       "text": "=.",
+       "conf": 0
+      }
+     ]
+    }
+   ],
+   "detIoU": 0.959,
+   "score": {
+    "refChars": 213,
+    "cer": 1.187793427230047,
+    "wer": 0.9701492537313433,
+    "edits": {
+     "sub": 7,
+     "del": 181,
+     "ins": 65
+    },
+    "refLines": 25,
+    "linesFound": 3,
+    "refWords": 67,
+    "refWordsCorrect": 2,
+    "missingWords": [
+     "Alice",
+     "Picks",
+     "Calculates",
+     "A",
+     "=",
+     "ga",
+     "p",
+     "Alice",
+     "(B')a",
+     "mod",
+     "p",
+     "Post",
+     "office",
+     "(Mallory)",
+     "Agree",
+     "on",
+     "p,",
+     "g.",
+     "Picks",
+     "b'",
+     "B'",
+     "=",
+     "gb'",
+     "mod",
+     "p",
+     "Picks",
+     "a'",
+     "A'",
+     "=",
+     "ga'",
+     "mod",
+     "p",
+     "Sends",
+     "A",
+     "Sends",
+     "B",
+     "Swaps",
+     "A",
+     "for",
+     "A'",
+     "swaps",
+     "B",
+     "for",
+     "B'",
+     "Ab'",
+     "mod",
+     "p",
+     "Ba'",
+     "mod",
+     "p",
+     "Bob",
+     "Pick",
+     "b",
+     "Calculate",
+     "B",
+     "=",
+     "gb",
+     "mod",
+     "p.",
+     "(A')b",
+     "mod",
+     "p"
+    ],
+    "hypWords": 47,
+    "hypCorrect": 3,
+    "invented": [
+     {
+      "text": "WC",
+      "marked": true
+     },
+     {
+      "text": "\\CE",
+      "marked": true
+     },
+     {
+      "text": "Pr",
+      "marked": true
+     },
+     {
+      "text": "R.",
+      "marked": true
+     },
+     {
+      "text": "Vi",
+      "marked": true
+     },
+     {
+      "text": "S",
+      "marked": false
+     },
+     {
+      "text": "GA",
+      "marked": true
+     },
+     {
+      "text": "NS",
+      "marked": true
+     },
+     {
+      "text": "BE",
+      "marked": true
+     },
+     {
+      "text": "Me",
+      "marked": true
+     },
+     {
+      "text": "Ku",
+      "marked": false
+     },
+     {
+      "text": "EA",
+      "marked": true
+     },
+     {
+      "text": "Ga}",
+      "marked": true
+     },
+     {
+      "text": "WE",
+      "marked": true
+     },
+     {
+      "text": "A",
+      "marked": true
+     },
+     {
+      "text": "0",
+      "marked": true
+     },
+     {
+      "text": "N",
+      "marked": true
+     },
+     {
+      "text": "m08?",
+      "marked": true
+     },
+     {
+      "text": "Ahıce",
+      "marked": true
+     },
+     {
+      "text": "A",
+      "marked": false
+     },
+     {
+      "text": "Mid",
+      "marked": true
+     },
+     {
+      "text": "0",
+      "marked": true
+     },
+     {
+      "text": "\\A",
+      "marked": true
+     },
+     {
+      "text": "N",
+      "marked": false
+     },
+     {
+      "text": "MO",
+      "marked": false
+     },
+     {
+      "text": "V",
+      "marked": true
+     },
+     {
+      "text": "RE",
+      "marked": true
+     },
+     {
+      "text": "P",
+      "marked": false
+     }
+    ],
+    "inventedUnmarked": 6,
+    "inventedMarked": 22,
+    "wrong": [
+     {
+      "text": "Mod?",
+      "marked": true,
+      "ref": "(Mallory)"
+     },
+     {
+      "text": "\"alcal4tE",
+      "marked": true,
+      "ref": "calculates"
+     },
+     {
+      "text": "Calenldtes",
+      "marked": true,
+      "ref": "Alice calculates"
+     }
+    ],
+    "wrongUnmarked": 0,
+    "wrongMarked": 3,
+    "markedCorrect": 2,
+    "placeholders": 12,
+    "patternChars": 0,
+    "structure": {
+     "merged": 0,
+     "crossRegion": 0,
+     "split": 0,
+     "orderPairs": 6,
+     "orderErrors": 0,
+     "order": 0
+    }
+   }
+  },
+  {
+   "id": "R13",
+   "tafel": "dunkel (Schiefer)",
+   "abdeckung": [
+    "dunkle Tafel (Kontrolle)",
+    "farbige Kreide",
+    "Preisangabe"
+   ],
+   "photo": {
+    "w": 1920,
+    "h": 619
+   },
+   "det": {
+    "quad": [
+     [
+      0.0727,
+      0
+     ],
+     [
+      0.9248,
+      0
+     ],
+     [
+      0.922,
+      0.9951
+     ],
+     [
+      0.0758,
+      0.9951
+     ]
+    ],
+    "kind": "black",
+    "dark": true,
+    "method": "region"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 1635,
+    "h": 615
+   },
+   "letterPx": 9,
+   "ms": {
+    "detect": 92,
+    "process": 208,
+    "ocr": 591
+   },
+   "markup": "[?] [?A?] [?SS?] [?LE?] [?JENE?] [?at?] [?]\n[?KaiserschMmar?] [?tn?] [?Mi?] [?7?]\n\n## [?NS?] |",
+   "lines": [
+    {
+     "text": "j 0 A SS LE JENE at 1",
+     "x0": 151,
+     "y0": 0,
+     "x1": 1630,
+     "y1": 85,
+     "conf": 13,
+     "words": [
+      {
+       "text": "j",
+       "conf": 1
+      },
+      {
+       "text": "0",
+       "conf": 0
+      },
+      {
+       "text": "A",
+       "conf": 28
+      },
+      {
+       "text": "SS",
+       "conf": 19
+      },
+      {
+       "text": "LE",
+       "conf": 10
+      },
+      {
+       "text": "JENE",
+       "conf": 22
+      },
+      {
+       "text": "at",
+       "conf": 47
+      },
+      {
+       "text": "1",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "KaiserschMmar tn Mi 7",
+     "x0": 74,
+     "y0": 86,
+     "x1": 1628,
+     "y1": 299,
+     "conf": 14,
+     "words": [
+      {
+       "text": "KaiserschMmar",
+       "conf": 0
+      },
+      {
+       "text": "tn",
+       "conf": 0
+      },
+      {
+       "text": "Mi",
+       "conf": 46
+      },
+      {
+       "text": "7",
+       "conf": 42
+      }
+     ]
+    },
+    {
+     "text": "NS |",
+     "x0": 12,
+     "y0": 263,
+     "x1": 1632,
+     "y1": 615,
+     "conf": 41,
+     "words": [
+      {
+       "text": "NS",
+       "conf": 28
+      },
+      {
+       "text": "|",
+       "conf": 53
+      }
+     ]
+    }
+   ],
+   "detIoU": 0.929,
+   "score": {
+    "refChars": 30,
+    "cer": 1.0333333333333334,
+    "wer": 1.8333333333333333,
+    "edits": {
+     "sub": 3,
+     "del": 13,
+     "ins": 15
+    },
+    "refLines": 2,
+    "linesFound": 1,
+    "refWords": 6,
+    "refWordsCorrect": 0,
+    "missingWords": [
+     "Apfelmuss",
+     "€",
+     "9",
+     "90"
+    ],
+    "hypWords": 11,
+    "hypCorrect": 0,
+    "invented": [
+     {
+      "text": "A",
+      "marked": true
+     },
+     {
+      "text": "SS",
+      "marked": true
+     },
+     {
+      "text": "LE",
+      "marked": true
+     },
+     {
+      "text": "JENE",
+      "marked": true
+     },
+     {
+      "text": "at",
+      "marked": true
+     },
+     {
+      "text": "NS",
+      "marked": true
+     }
+    ],
+    "inventedUnmarked": 0,
+    "inventedMarked": 6,
+    "wrong": [
+     {
+      "text": "KaiserschMmar",
+      "marked": true,
+      "ref": "Kaiserschmarrn mit"
+     },
+     {
+      "text": "tn",
+      "marked": true,
+      "ref": "Kaiserschmarrn mit"
+     },
+     {
+      "text": "Mi",
+      "marked": true,
+      "ref": "Kaiserschmarrn mit"
+     },
+     {
+      "text": "7",
+      "marked": true,
+      "ref": "Kaiserschmarrn mit"
+     }
+    ],
+    "wrongUnmarked": 0,
+    "wrongMarked": 4,
+    "markedCorrect": 0,
+    "placeholders": 2,
+    "patternChars": 0,
+    "structure": {
+     "merged": 0,
+     "crossRegion": 0,
+     "split": 0,
+     "orderPairs": 0,
+     "orderErrors": 0,
+     "order": 0
+    }
+   }
+  },
+  {
+   "id": "R14",
+   "tafel": "schwarz",
+   "abdeckung": [
+    "schwarze Tafel (Kontrolle)",
+    "Kreidereste",
+    "Großbuchstaben"
+   ],
+   "photo": {
+    "w": 1920,
+    "h": 1378
+   },
+   "det": {
+    "quad": [
+     [
+      0.0379,
+      0
+     ],
+     [
+      0.995,
+      0
+     ],
+     [
+      0.994,
+      0.7804
+     ],
+     [
+      0.0369,
+      0.8671
+     ]
+    ],
+    "kind": "black",
+    "dark": true,
+    "method": "region"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 1840,
+    "h": 1194
+   },
+   "letterPx": 11,
+   "ms": {
+    "detect": 144,
+    "process": 483,
+    "ocr": 947
+   },
+   "markup": "[?6?] [?RE?] [?TE?]\n[?8?] [?FA?] [?VEN?]\n[?AN?]\n\n## [?HMRGESSEN?] [?FOR)?] |",
+   "lines": [
+    {
+     "text": "6 RE TE",
+     "x0": 30,
+     "y0": 0,
+     "x1": 1405,
+     "y1": 136,
+     "conf": 37,
+     "words": [
+      {
+       "text": "6",
+       "conf": 57
+      },
+      {
+       "text": "RE",
+       "conf": 30
+      },
+      {
+       "text": "TE",
+       "conf": 25
+      }
+     ]
+    },
+    {
+     "text": "8 FA VEN",
+     "x0": 59,
+     "y0": 38,
+     "x1": 1840,
+     "y1": 251,
+     "conf": 37,
+     "words": [
+      {
+       "text": "8",
+       "conf": 39
+      },
+      {
+       "text": "FA",
+       "conf": 48
+      },
+      {
+       "text": "VEN",
+       "conf": 24
+      }
+     ]
+    },
+    {
+     "text": "AN",
+     "x0": 225,
+     "y0": 230,
+     "x1": 740,
+     "y1": 458,
+     "conf": 27,
+     "words": [
+      {
+       "text": "AN",
+       "conf": 27
+      }
+     ]
+    },
+    {
+     "text": "HMRGESSEN FOR) |",
+     "x0": 24,
+     "y0": 512,
+     "x1": 1840,
+     "y1": 849,
+     "conf": 26,
+     "words": [
+      {
+       "text": "HMRGESSEN",
+       "conf": 0
+      },
+      {
+       "text": "FOR)",
+       "conf": 40
+      },
+      {
+       "text": "|",
+       "conf": 65
+      }
+     ]
+    }
+   ],
+   "detIoU": 0.913,
+   "score": {
+    "refChars": 29,
+    "cer": 1.3448275862068966,
+    "wer": 2.5,
+    "edits": {
+     "sub": 1,
+     "del": 20,
+     "ins": 18
+    },
+    "refLines": 3,
+    "linesFound": 1,
+    "refWords": 4,
+    "refWordsCorrect": 0,
+    "missingWords": [
+     "Sonntag's",
+     "DAHOAM"
+    ],
+    "hypWords": 10,
+    "hypCorrect": 0,
+    "invented": [
+     {
+      "text": "6",
+      "marked": true
+     },
+     {
+      "text": "RE",
+      "marked": true
+     },
+     {
+      "text": "TE",
+      "marked": true
+     },
+     {
+      "text": "8",
+      "marked": true
+     },
+     {
+      "text": "FA",
+      "marked": true
+     },
+     {
+      "text": "VEN",
+      "marked": true
+     },
+     {
+      "text": "AN",
+      "marked": true
+     }
+    ],
+    "inventedUnmarked": 0,
+    "inventedMarked": 7,
+    "wrong": [
+     {
+      "text": "HMRGESSEN",
+      "marked": true,
+      "ref": "MITTAGESSEN FÜR"
+     },
+     {
+      "text": "FOR)",
+      "marked": true,
+      "ref": "MITTAGESSEN FÜR"
+     }
+    ],
+    "wrongUnmarked": 0,
+    "wrongMarked": 2,
+    "markedCorrect": 0,
+    "placeholders": 0,
+    "patternChars": 0,
+    "structure": {
+     "merged": 0,
+     "crossRegion": 0,
+     "split": 0,
+     "orderPairs": 0,
+     "orderErrors": 0,
+     "order": 0
+    }
+   }
+  },
+  {
+   "id": "R16",
+   "tafel": "grün",
+   "abdeckung": [
+    "sehr dichte Formeln",
+    "kleine Schrift",
+    "Brüche und Wurzeln",
+    "Baskisch"
+   ],
+   "photo": {
+    "w": 1920,
+    "h": 1440
+   },
+   "det": {
+    "quad": [
+     [
+      0.0397,
+      0.2653
+     ],
+     [
+      0.999,
+      0.273
+     ],
+     [
+      0.999,
+      0.8782
+     ],
+     [
+      0,
+      0.8676
+     ]
+    ],
+    "kind": "green",
+    "dark": true,
+    "method": "region"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 1917,
+    "h": 871
+   },
+   "letterPx": 22,
+   "ms": {
+    "detect": 141,
+    "process": 441,
+    "ocr": 1372
+   },
+   "markup": "[?n?]\n[?Ks?] [?ER?] [?X?] [?] [?Au?] N [?(Me?] [?] [?0b)?]\n[?] [?Ce?] [?AB?] [?] [?iz?] [?>0M?]\n[?Ss?] [?Ran?] indap [?]\n[?F(mmlukos?] [?3?] [?En?] [?] [?A?] [?] \\ [?A?] [?] [?Dr?] [?de?]\n[?Are!?] [?] [?1*?] [?] [?A.?]\n[?bern?] [?ÜAlena?] x — [?o0U«40))?] _ > \\ [?0?] [?Beitritt?] [?rien?]\n[?freblawa.?] [?rC?] [?Ku>x?] [?Sr?] [?Ye)?] =\n[?] [?CS?] [?23)?] [?gan?] - [?20er?] [?ln?] [?-80=0?]\n[?] [?BE?] | [?gm?] [?A000,?] [?Pa?]\n[?] [?‘A?] [?DS?] [?] [?IE?] [?A?] [?VE?]\n\\| [?AB?] [?]",
+   "lines": [
+    {
+     "text": "n",
+     "x0": 462,
+     "y0": 26,
+     "x1": 481,
+     "y1": 45,
+     "conf": 60,
+     "words": [
+      {
+       "text": "n",
+       "conf": 60
+      }
+     ]
+    },
+    {
+     "text": "Ks ER X =>: Au N (Me 0-6, 0b)",
+     "x0": 177,
+     "y0": 22,
+     "x1": 1535,
+     "y1": 136,
+     "conf": 26,
+     "words": [
+      {
+       "text": "Ks",
+       "conf": 0
+      },
+      {
+       "text": "ER",
+       "conf": 52
+      },
+      {
+       "text": "X",
+       "conf": 23
+      },
+      {
+       "text": "=>:",
+       "conf": 17
+      },
+      {
+       "text": "Au",
+       "conf": 33
+      },
+      {
+       "text": "N",
+       "conf": 97
+      },
+      {
+       "text": "(Me",
+       "conf": 23
+      },
+      {
+       "text": "0-6,",
+       "conf": 0
+      },
+      {
+       "text": "0b)",
+       "conf": 6
+      }
+     ]
+    },
+    {
+     "text": "N Ce AB Ü iz >0M",
+     "x0": 170,
+     "y0": 109,
+     "x1": 1478,
+     "y1": 234,
+     "conf": 0,
+     "words": [
+      {
+       "text": "N",
+       "conf": 0
+      },
+      {
+       "text": "Ce",
+       "conf": 29
+      },
+      {
+       "text": "AB",
+       "conf": 38
+      },
+      {
+       "text": "Ü",
+       "conf": 0
+      },
+      {
+       "text": "iz",
+       "conf": 4
+      },
+      {
+       "text": ">0M",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "Ss Ran indap N A Y",
+     "x0": 467,
+     "y0": 175,
+     "x1": 1780,
+     "y1": 241,
+     "conf": 18,
+     "words": [
+      {
+       "text": "Ss",
+       "conf": 43
+      },
+      {
+       "text": "Ran",
+       "conf": 17
+      },
+      {
+       "text": "indap",
+       "conf": 61
+      },
+      {
+       "text": "N",
+       "conf": 3
+      },
+      {
+       "text": "A",
+       "conf": 8
+      },
+      {
+       "text": "Y",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "F(mmlukos 3 En f 4 - A . \\ A (2 Dr de",
+     "x0": 63,
+     "y0": 151,
+     "x1": 1872,
+     "y1": 332,
+     "conf": 19,
+     "words": [
+      {
+       "text": "F(mmlukos",
+       "conf": 0
+      },
+      {
+       "text": "3",
+       "conf": 52
+      },
+      {
+       "text": "En",
+       "conf": 0
+      },
+      {
+       "text": "f",
+       "conf": 0
+      },
+      {
+       "text": "4",
+       "conf": 13
+      },
+      {
+       "text": "-",
+       "conf": 13
+      },
+      {
+       "text": "A",
+       "conf": 46
+      },
+      {
+       "text": ".",
+       "conf": 0
+      },
+      {
+       "text": "\\",
+       "conf": 63
+      },
+      {
+       "text": "A",
+       "conf": 36
+      },
+      {
+       "text": "(2",
+       "conf": 15
+      },
+      {
+       "text": "Dr",
+       "conf": 10
+      },
+      {
+       "text": "de",
+       "conf": 44
+      }
+     ]
+    },
+    {
+     "text": "Are! {X 6” 1* [> >] A.",
+     "x0": 115,
+     "y0": 260,
+     "x1": 1846,
+     "y1": 410,
+     "conf": 17,
+     "words": [
+      {
+       "text": "Are!",
+       "conf": 32
+      },
+      {
+       "text": "{X",
+       "conf": 19
+      },
+      {
+       "text": "6”",
+       "conf": 16
+      },
+      {
+       "text": "1*",
+       "conf": 26
+      },
+      {
+       "text": "[>",
+       "conf": 0
+      },
+      {
+       "text": ">]",
+       "conf": 0
+      },
+      {
+       "text": "A.",
+       "conf": 33
+      }
+     ]
+    },
+    {
+     "text": "bern ÜAlena x — o0U«40)) _ > \\ 0 Beitritt rien",
+     "x0": 458,
+     "y0": 376,
+     "x1": 1857,
+     "y1": 438,
+     "conf": 37,
+     "words": [
+      {
+       "text": "bern",
+       "conf": 30
+      },
+      {
+       "text": "ÜAlena",
+       "conf": 0
+      },
+      {
+       "text": "x",
+       "conf": 72
+      },
+      {
+       "text": "—",
+       "conf": 78
+      },
+      {
+       "text": "o0U«40))",
+       "conf": 0
+      },
+      {
+       "text": "_",
+       "conf": 81
+      },
+      {
+       "text": ">",
+       "conf": 57
+      },
+      {
+       "text": "\\",
+       "conf": 46
+      },
+      {
+       "text": "0",
+       "conf": 32
+      },
+      {
+       "text": "Beitritt",
+       "conf": 32
+      },
+      {
+       "text": "rien",
+       "conf": 9
+      }
+     ]
+    },
+    {
+     "text": "freblawa. rC Ku>x Sr Ye) =",
+     "x0": 156,
+     "y0": 379,
+     "x1": 1101,
+     "y1": 507,
+     "conf": 18,
+     "words": [
+      {
+       "text": "freblawa.",
+       "conf": 0
+      },
+      {
+       "text": "rC",
+       "conf": 0
+      },
+      {
+       "text": "Ku>x",
+       "conf": 5
+      },
+      {
+       "text": "Sr",
+       "conf": 32
+      },
+      {
+       "text": "Ye)",
+       "conf": 36
+      },
+      {
+       "text": "=",
+       "conf": 97
+      }
+     ]
+    },
+    {
+     "text": "; ; CS 23) gan - 20er ln -80=0",
+     "x0": 67,
+     "y0": 479,
+     "x1": 1642,
+     "y1": 588,
+     "conf": 23,
+     "words": [
+      {
+       "text": ";",
+       "conf": 10
+      },
+      {
+       "text": ";",
+       "conf": 8
+      },
+      {
+       "text": "CS",
+       "conf": 49
+      },
+      {
+       "text": "23)",
+       "conf": 48
+      },
+      {
+       "text": "gan",
+       "conf": 0
+      },
+      {
+       "text": "-",
+       "conf": 67
+      },
+      {
+       "text": "20er",
+       "conf": 0
+      },
+      {
+       "text": "ln",
+       "conf": 22
+      },
+      {
+       "text": "-80=0",
+       "conf": 18
+      }
+     ]
+    },
+    {
+     "text": "A R BE | gm A000, Pa",
+     "x0": 151,
+     "y0": 534,
+     "x1": 1904,
+     "y1": 665,
+     "conf": 17,
+     "words": [
+      {
+       "text": "A",
+       "conf": 18
+      },
+      {
+       "text": "R",
+       "conf": 0
+      },
+      {
+       "text": "BE",
+       "conf": 39
+      },
+      {
+       "text": "|",
+       "conf": 52
+      },
+      {
+       "text": "gm",
+       "conf": 24
+      },
+      {
+       "text": "A000,",
+       "conf": 13
+      },
+      {
+       "text": "Pa",
+       "conf": 38
+      }
+     ]
+    },
+    {
+     "text": "f' ‘A DS } IE A VE",
+     "x0": 76,
+     "y0": 578,
+     "x1": 1914,
+     "y1": 722,
+     "conf": 15,
+     "words": [
+      {
+       "text": "f'",
+       "conf": 0
+      },
+      {
+       "text": "‘A",
+       "conf": 29
+      },
+      {
+       "text": "DS",
+       "conf": 23
+      },
+      {
+       "text": "}",
+       "conf": 0
+      },
+      {
+       "text": "IE",
+       "conf": 25
+      },
+      {
+       "text": "A",
+       "conf": 41
+      },
+      {
+       "text": "VE",
+       "conf": 25
+      }
+     ]
+    },
+    {
+     "text": "| AB 7",
+     "x0": 587,
+     "y0": 650,
+     "x1": 1864,
+     "y1": 768,
+     "conf": 36,
+     "words": [
+      {
+       "text": "|",
+       "conf": 75
+      },
+      {
+       "text": "AB",
+       "conf": 34
+      },
+      {
+       "text": "7",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "A",
+     "x0": 11,
+     "y0": 778,
+     "x1": 208,
+     "y1": 799,
+     "conf": 14,
+     "words": [
+      {
+       "text": "A",
+       "conf": 14
+      }
+     ]
+    }
+   ],
+   "detIoU": 0.862,
+   "score": {
+    "refChars": 534,
+    "cer": 1.0411985018726593,
+    "wer": 0.9575757575757575,
+    "edits": {
+     "sub": 8,
+     "del": 461,
+     "ins": 87
+    },
+    "refLines": 37,
+    "linesFound": 3,
+    "refWords": 167,
+    "refWordsCorrect": 12,
+    "missingWords": [
+     ">",
+     "30",
+     "X40",
+     "=",
+     "X1",
+     "+",
+     "X2",
+     "+",
+     "+",
+     "X40.",
+     "⇒",
+     "LTZ",
+     ":",
+     "X40",
+     "~",
+     "=",
+     "0'71",
+     "x",
+     "σ",
+     "=",
+     "√0'51",
+     "x",
+     "iraupena",
+     "elkar.",
+     "bateria",
+     "bakoitzaren",
+     "iraupena",
+     ":",
+     "Exp(λ",
+     "=",
+     "1'4)",
+     "μ",
+     "=",
+     "1",
+     "/",
+     "1'4",
+     "=",
+     "0'71",
+     "egun",
+     "σ2",
+     "=",
+     "1",
+     "/",
+     "1'42",
+     "=",
+     "0'51",
+     "ez",
+     "da",
+     "betetzen",
+     "helburua",
+     "→",
+     "soluzioa",
+     "da",
+     "txikiagoa",
+     "P[nahikoa",
+     "24",
+     "egunetarako]",
+     "=",
+     "P[X40",
+     "24]",
+     "=",
+     "P[Z",
+     ">",
+     "24",
+     "-",
+     "0'71x40",
+     "/",
+     "√0'51x40.]",
+     "=",
+     "P[Z",
+     ">",
+     "-0'97]",
+     "=",
+     "P[Z",
+     "<",
+     "0'97]",
+     "=",
+     "0'834",
+     "dualak",
+     "40",
+     "baterien",
+     "iraupena",
+     "P[X40",
+     "=",
+     "P(Z",
+     ">",
+     "x",
+     "-",
+     "0'71x40",
+     "/",
+     "√0'51x40)",
+     "=",
+     "0'99",
+     "soluzioa",
+     "x",
+     "=",
+     "17'92",
+     "egun",
+     "-2'33",
+     "0'71n",
+     "2'06",
+     "√0'51",
+     "(x",
+     "=",
+     "√n)",
+     "0'71x2",
+     "-",
+     "2'06",
+     "√0'51",
+     "=",
+     "0",
+     "x",
+     "=",
+     "11'65",
+     "→",
+     "n",
+     "=",
+     "x2",
+     "=",
+     "11'652",
+     "=",
+     "136'84",
+     "136",
+     "137",
+     "ziur,",
+     "motz",
+     "ez",
+     "geratzeko",
+     "P[nahikoa]",
+     "=",
+     "P[Xn",
+     ">",
+     "80]",
+     "=",
+     "P[Z",
+     ">",
+     "80",
+     "-",
+     "0'71n",
+     "/",
+     "√0'51xn]",
+     "=",
+     "0'98",
+     "-2'06"
+    ],
+    "hypWords": 62,
+    "hypCorrect": 11,
+    "invented": [
+     {
+      "text": "Ks",
+      "marked": true
+     },
+     {
+      "text": "ER",
+      "marked": true
+     },
+     {
+      "text": "X",
+      "marked": true
+     },
+     {
+      "text": "Au",
+      "marked": true
+     },
+     {
+      "text": "(Me",
+      "marked": true
+     },
+     {
+      "text": "Ce",
+      "marked": true
+     },
+     {
+      "text": "AB",
+      "marked": true
+     },
+     {
+      "text": "Ss",
+      "marked": true
+     },
+     {
+      "text": "F(mmlukos",
+      "marked": true
+     },
+     {
+      "text": "3",
+      "marked": true
+     },
+     {
+      "text": "En",
+      "marked": true
+     },
+     {
+      "text": "A",
+      "marked": true
+     },
+     {
+      "text": "A",
+      "marked": true
+     },
+     {
+      "text": "Dr",
+      "marked": true
+     },
+     {
+      "text": "de",
+      "marked": true
+     },
+     {
+      "text": "Are!",
+      "marked": true
+     },
+     {
+      "text": "1*",
+      "marked": true
+     },
+     {
+      "text": "A.",
+      "marked": true
+     },
+     {
+      "text": "ÜAlena",
+      "marked": true
+     },
+     {
+      "text": "0",
+      "marked": true
+     },
+     {
+      "text": "rC",
+      "marked": true
+     },
+     {
+      "text": "Ku>x",
+      "marked": true
+     },
+     {
+      "text": "Sr",
+      "marked": true
+     },
+     {
+      "text": "Ye)",
+      "marked": true
+     },
+     {
+      "text": "CS",
+      "marked": true
+     },
+     {
+      "text": "23)",
+      "marked": true
+     },
+     {
+      "text": "BE",
+      "marked": true
+     },
+     {
+      "text": "gm",
+      "marked": true
+     },
+     {
+      "text": "Pa",
+      "marked": true
+     },
+     {
+      "text": "'A",
+      "marked": true
+     },
+     {
+      "text": "DS",
+      "marked": true
+     },
+     {
+      "text": "IE",
+      "marked": true
+     },
+     {
+      "text": "A",
+      "marked": true
+     },
+     {
+      "text": "VE",
+      "marked": true
+     },
+     {
+      "text": "AB",
+      "marked": true
+     }
+    ],
+    "inventedUnmarked": 0,
+    "inventedMarked": 35,
+    "wrong": [
+     {
+      "text": "0b)",
+      "marked": true,
+      "ref": "40 baterien"
+     },
+     {
+      "text": ">0M",
+      "marked": true,
+      "ref": "24 egunetarako] ="
+     },
+     {
+      "text": "Ran",
+      "marked": true,
+      "ref": "soluzioa izango da"
+     },
+     {
+      "text": "indap",
+      "marked": false,
+      "ref": "suposatu elkar. indep"
+     },
+     {
+      "text": "bern",
+      "marked": true,
+      "ref": "geratzeko"
+     },
+     {
+      "text": "o0U\"40))",
+      "marked": true,
+      "ref": "0'71x2 - 2'06"
+     },
+     {
+      "text": "Beitritt",
+      "marked": true,
+      "ref": "bakoitzaren"
+     },
+     {
+      "text": "freblawa.",
+      "marked": true,
+      "ref": "problema"
+     },
+     {
+      "text": "gan",
+      "marked": true,
+      "ref": "bateria"
+     },
+     {
+      "text": "A000,",
+      "marked": true,
+      "ref": "0"
+     }
+    ],
+    "wrongUnmarked": 1,
+    "wrongMarked": 9,
+    "markedCorrect": 6,
+    "placeholders": 15,
+    "patternChars": 0,
+    "structure": {
+     "merged": 10,
+     "crossRegion": 0,
+     "split": 6,
+     "orderPairs": 78,
+     "orderErrors": 33,
+     "order": 0.4230769230769231
+    }
+   }
+  },
+  {
+   "id": "X02",
+   "tafel": "grün",
+   "abdeckung": [
+    "Zahlenpaare",
+    "farbige Kreide",
+    "Skizze"
+   ],
+   "photo": {
+    "w": 1920,
+    "h": 1080
+   },
+   "det": {
+    "quad": [
+     [
+      0,
+      0
+     ],
+     [
+      0.999,
+      0
+     ],
+     [
+      0.999,
+      0.9981
+     ],
+     [
+      0.0331,
+      0.9981
+     ]
+    ],
+    "kind": "green",
+    "dark": true,
+    "method": "region"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 1917,
+    "h": 1079
+   },
+   "letterPx": 38,
+   "ms": {
+    "detect": 121,
+    "process": 499,
+    "ocr": 506
+   },
+   "markup": "% [?(2,4)?] [?Re?]\n\n## [?] ; [?(35)?] [?fl?] ;\n\n## [?(0)?] / [?]\n[?FAR?] [?Öl?]\n[?] (02)\n[?SZ?]\n\n[?Go)?] [?00)?] [?10)?] Go) [?G6)?] [?]",
+   "lines": [
+    {
+     "text": "% (2,4) Re",
+     "x0": 893,
+     "y0": 0,
+     "x1": 1433,
+     "y1": 158,
+     "conf": 35,
+     "words": [
+      {
+       "text": "%",
+       "conf": 68
+      },
+      {
+       "text": "(2,4)",
+       "conf": 59
+      },
+      {
+       "text": "Re",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "U ; (35) fl ;",
+     "x0": 648,
+     "y0": 192,
+     "x1": 1917,
+     "y1": 472,
+     "conf": 23,
+     "words": [
+      {
+       "text": "U",
+       "conf": 0
+      },
+      {
+       "text": ";",
+       "conf": 26
+      },
+      {
+       "text": "(35)",
+       "conf": 0
+      },
+      {
+       "text": "fl",
+       "conf": 39
+      },
+      {
+       "text": ";",
+       "conf": 52
+      }
+     ]
+    },
+    {
+     "text": "(0) / E",
+     "x0": 434,
+     "y0": 166,
+     "x1": 1507,
+     "y1": 475,
+     "conf": 0,
+     "words": [
+      {
+       "text": "(0)",
+       "conf": 29
+      },
+      {
+       "text": "/",
+       "conf": 35
+      },
+      {
+       "text": "E",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "FAR Öl",
+     "x0": 790,
+     "y0": 416,
+     "x1": 1411,
+     "y1": 506,
+     "conf": 22,
+     "words": [
+      {
+       "text": "FAR",
+       "conf": 39
+      },
+      {
+       "text": "Öl",
+       "conf": 6
+      }
+     ]
+    },
+    {
+     "text": "° (02)",
+     "x0": 346,
+     "y0": 473,
+     "x1": 530,
+     "y1": 538,
+     "conf": 42,
+     "words": [
+      {
+       "text": "°",
+       "conf": 17
+      },
+      {
+       "text": "(02)",
+       "conf": 67
+      }
+     ]
+    },
+    {
+     "text": "SZ",
+     "x0": 140,
+     "y0": 563,
+     "x1": 538,
+     "y1": 678,
+     "conf": 24,
+     "words": [
+      {
+       "text": "SZ",
+       "conf": 24
+      }
+     ]
+    },
+    {
+     "text": "| (%)",
+     "x0": 1018,
+     "y0": 905,
+     "x1": 1496,
+     "y1": 984,
+     "conf": 63,
+     "words": [
+      {
+       "text": "|",
+       "conf": 43
+      },
+      {
+       "text": "(%)",
+       "conf": 82
+      }
+     ]
+    },
+    {
+     "text": "Go) 00) 10) Go) G6) &@",
+     "x0": 301,
+     "y0": 891,
+     "x1": 1469,
+     "y1": 1018,
+     "conf": 48,
+     "words": [
+      {
+       "text": "Go)",
+       "conf": 43
+      },
+      {
+       "text": "00)",
+       "conf": 53
+      },
+      {
+       "text": "10)",
+       "conf": 58
+      },
+      {
+       "text": "Go)",
+       "conf": 67
+      },
+      {
+       "text": "G6)",
+       "conf": 47
+      },
+      {
+       "text": "&@",
+       "conf": 18
+      }
+     ]
+    }
+   ],
+   "detIoU": 0.983,
+   "score": {
+    "refChars": 72,
+    "cer": 1.1111111111111112,
+    "wer": 1,
+    "edits": {
+     "sub": 0,
+     "del": 53,
+     "ins": 27
+    },
+    "refLines": 15,
+    "linesFound": 3,
+    "refWords": 15,
+    "refWordsCorrect": 2,
+    "missingWords": [
+     "(1,3)",
+     "(0,3)",
+     "(3,3)",
+     "(1,2)",
+     "(4,2)",
+     "(0,1)",
+     "(-1,0)",
+     "(0,0)",
+     "(1,0)",
+     "(2,0)",
+     "(3,0)",
+     "(4,0)"
+    ],
+    "hypWords": 18,
+    "hypCorrect": 3,
+    "invented": [
+     {
+      "text": "Re",
+      "marked": true
+     },
+     {
+      "text": "(35)",
+      "marked": true
+     },
+     {
+      "text": "fl",
+      "marked": true
+     },
+     {
+      "text": "FAR",
+      "marked": true
+     },
+     {
+      "text": "Öl",
+      "marked": true
+     },
+     {
+      "text": "SZ",
+      "marked": true
+     },
+     {
+      "text": "Go)",
+      "marked": true
+     },
+     {
+      "text": "Go)",
+      "marked": false
+     },
+     {
+      "text": "G6)",
+      "marked": true
+     }
+    ],
+    "inventedUnmarked": 1,
+    "inventedMarked": 8,
+    "wrong": [
+     {
+      "text": "(0)",
+      "marked": true,
+      "ref": "(0,3)"
+     },
+     {
+      "text": "00)",
+      "marked": true,
+      "ref": "(-1,0)"
+     }
+    ],
+    "wrongUnmarked": 0,
+    "wrongMarked": 2,
+    "markedCorrect": 2,
+    "placeholders": 4,
+    "patternChars": 0,
+    "structure": {
+     "merged": 2,
+     "crossRegion": 0,
+     "split": 0,
+     "orderPairs": 0,
+     "orderErrors": 0,
+     "order": 0
+    }
+   }
+  },
+  {
+   "id": "X03",
+   "tafel": "grün",
+   "abdeckung": [
+    "Einzelbuchstaben an einer Skizze",
+    "rote Kreide"
+   ],
+   "photo": {
+    "w": 1920,
+    "h": 1080
+   },
+   "det": {
+    "quad": [
+     [
+      0.0654,
+      0
+     ],
+     [
+      0.9309,
+      0
+     ],
+     [
+      0.9273,
+      0.9981
+     ],
+     [
+      0.0812,
+      0.9981
+     ]
+    ],
+    "kind": "green",
+    "dark": true,
+    "method": "region"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 1661,
+    "h": 1077
+   },
+   "letterPx": 21,
+   "ms": {
+    "detect": 114,
+    "process": 395,
+    "ocr": 402
+   },
+   "markup": "C\n\n## [?Sad?]\n[?] G |\n[?Pa?]\n[?1?]",
+   "lines": [
+    {
+     "text": "C",
+     "x0": 1387,
+     "y0": 21,
+     "x1": 1442,
+     "y1": 86,
+     "conf": 83,
+     "words": [
+      {
+       "text": "C",
+       "conf": 83
+      }
+     ]
+    },
+    {
+     "text": "Sad",
+     "x0": 600,
+     "y0": 301,
+     "x1": 1661,
+     "y1": 578,
+     "conf": 28,
+     "words": [
+      {
+       "text": "Sad",
+       "conf": 28
+      }
+     ]
+    },
+    {
+     "text": "9 G |",
+     "x0": 697,
+     "y0": 630,
+     "x1": 1661,
+     "y1": 813,
+     "conf": 58,
+     "words": [
+      {
+       "text": "9",
+       "conf": 0
+      },
+      {
+       "text": "G",
+       "conf": 79
+      },
+      {
+       "text": "|",
+       "conf": 95
+      }
+     ]
+    },
+    {
+     "text": "Pa",
+     "x0": 354,
+     "y0": 829,
+     "x1": 671,
+     "y1": 972,
+     "conf": 17,
+     "words": [
+      {
+       "text": "Pa",
+       "conf": 17
+      }
+     ]
+    },
+    {
+     "text": "1",
+     "x0": 1073,
+     "y0": 946,
+     "x1": 1661,
+     "y1": 1077,
+     "conf": 43,
+     "words": [
+      {
+       "text": "1",
+       "conf": 43
+      }
+     ]
+    }
+   ],
+   "detIoU": 0.994,
+   "score": {
+    "refChars": 8,
+    "cer": 1.625,
+    "wer": 0.75,
+    "edits": {
+     "sub": 0,
+     "del": 6,
+     "ins": 7
+    },
+    "refLines": 8,
+    "linesFound": 2,
+    "refWords": 8,
+    "refWordsCorrect": 2,
+    "missingWords": [
+     "B",
+     "A",
+     "D",
+     "F",
+     "E",
+     "H"
+    ],
+    "hypWords": 6,
+    "hypCorrect": 2,
+    "invented": [
+     {
+      "text": "Sad",
+      "marked": true
+     },
+     {
+      "text": "Pa",
+      "marked": true
+     },
+     {
+      "text": "1",
+      "marked": true
+     }
+    ],
+    "inventedUnmarked": 0,
+    "inventedMarked": 3,
+    "wrong": [],
+    "wrongUnmarked": 0,
+    "wrongMarked": 0,
+    "markedCorrect": 0,
+    "placeholders": 1,
+    "patternChars": 0,
+    "structure": {
+     "merged": 0,
+     "crossRegion": 0,
+     "split": 0,
+     "orderPairs": 0,
+     "orderErrors": 0,
+     "order": 0
+    }
+   }
+  },
+  {
+   "id": "X04",
+   "tafel": "dunkelgrau",
+   "abdeckung": [
+    "dunkle Tafel",
+    "Formeln mit Indizes",
+    "Kreidereste",
+    "Rumänisch"
+   ],
+   "photo": {
+    "w": 1600,
+    "h": 968
+   },
+   "det": {
+    "quad": null,
+    "kind": "black",
+    "dark": true,
+    "method": "none"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 1600,
+    "h": 968
+   },
+   "letterPx": 11,
+   "ms": {
+    "detect": 108,
+    "process": 403,
+    "ocr": 1591
+   },
+   "markup": "[?] [?en?] [?MEN?] [?Pe?] [?TA?] [?] [?x?] [?en?] [?fl?] [?] [?v0?]\n[?] [?N?] [?län?] [?] [?EEE?] [?] [?VE?]\n[?[im?] [?] ;\n[?(Wyz_?] > [?Sa?] [?AL?] [?Ms?] [?] [?six?] Soz [?] [?No?] [?ba?] [?Tau?] [?zeop?] | [?1?] = [?log?] [?rer?] [?Plan?] [?Ta?] [?3?]\n[?Mais?] [?VE?] [?] Se [?ir?] | Y [?Coup?] [?aduläkt?]\n[?Ya?] [?2705?] [?LE?] | | | [?BO?]\n\\\\ ) [?IS?] [?te?] ) [?AZ,?] [?DZ?] — [?il?] | [?3?] As} [?Aaoferunc?] [?Ps?]\n[?FE?] [?Kae?] [?KSOEE?] [?15?] [?LM?] [?act?] [?obae?]\n[?a?] [?Ge?] [?SS?] [?Que?] [?By?] [?A/kwn®,?] [?] [?Il?] [?A?] >) [?do?]\n[?] [?Mu-22?] [?bleu?] |] [?)au,?] as [?I3Q.&:L?]\n[?Mc?] [?ak?] [?] [?UM?]\n[?urn?] [?(Il?]\n[?] [?EEE?] [?BE?] [?] [?EEE?] [?] [?ak?] [?SE?] [?a?] [?X?] [?] [?AFIERG?] [?LE?] [?EST?] [?una?]\n= [?] [?mm?]",
+   "lines": [
+    {
+     "text": "S en MEN Pe TA A x en fl i v0",
+     "x0": 42,
+     "y0": 5,
+     "x1": 1485,
+     "y1": 61,
+     "conf": 0,
+     "words": [
+      {
+       "text": "S",
+       "conf": 0
+      },
+      {
+       "text": "en",
+       "conf": 16
+      },
+      {
+       "text": "MEN",
+       "conf": 33
+      },
+      {
+       "text": "Pe",
+       "conf": 0
+      },
+      {
+       "text": "TA",
+       "conf": 0
+      },
+      {
+       "text": "A",
+       "conf": 9
+      },
+      {
+       "text": "x",
+       "conf": 31
+      },
+      {
+       "text": "en",
+       "conf": 0
+      },
+      {
+       "text": "fl",
+       "conf": 5
+      },
+      {
+       "text": "i",
+       "conf": 0
+      },
+      {
+       "text": "v0",
+       "conf": 23
+      }
+     ]
+    },
+    {
+     "text": ": N län ; EEE A VE",
+     "x0": 82,
+     "y0": 40,
+     "x1": 1447,
+     "y1": 93,
+     "conf": 4,
+     "words": [
+      {
+       "text": ":",
+       "conf": 0
+      },
+      {
+       "text": "N",
+       "conf": 33
+      },
+      {
+       "text": "län",
+       "conf": 0
+      },
+      {
+       "text": ";",
+       "conf": 0
+      },
+      {
+       "text": "EEE",
+       "conf": 30
+      },
+      {
+       "text": "A",
+       "conf": 0
+      },
+      {
+       "text": "VE",
+       "conf": 23
+      }
+     ]
+    },
+    {
+     "text": "[im . ;",
+     "x0": 195,
+     "y0": 132,
+     "x1": 1544,
+     "y1": 184,
+     "conf": 23,
+     "words": [
+      {
+       "text": "[im",
+       "conf": 35
+      },
+      {
+       "text": ".",
+       "conf": 0
+      },
+      {
+       "text": ";",
+       "conf": 43
+      }
+     ]
+    },
+    {
+     "text": "(Wyz_ > Sa AL Ms o> six Soz > No ba Tau zeop | 1 = log rer Plan Ta 3",
+     "x0": 81,
+     "y0": 165,
+     "x1": 1599,
+     "y1": 245,
+     "conf": 22,
+     "words": [
+      {
+       "text": "(Wyz_",
+       "conf": 0
+      },
+      {
+       "text": ">",
+       "conf": 86
+      },
+      {
+       "text": "Sa",
+       "conf": 56
+      },
+      {
+       "text": "AL",
+       "conf": 39
+      },
+      {
+       "text": "Ms",
+       "conf": 0
+      },
+      {
+       "text": "o>",
+       "conf": 0
+      },
+      {
+       "text": "six",
+       "conf": 0
+      },
+      {
+       "text": "Soz",
+       "conf": 64
+      },
+      {
+       "text": ">",
+       "conf": 0
+      },
+      {
+       "text": "No",
+       "conf": 24
+      },
+      {
+       "text": "ba",
+       "conf": 0
+      },
+      {
+       "text": "Tau",
+       "conf": 0
+      },
+      {
+       "text": "zeop",
+       "conf": 0
+      },
+      {
+       "text": "|",
+       "conf": 83
+      },
+      {
+       "text": "1",
+       "conf": 24
+      },
+      {
+       "text": "=",
+       "conf": 51
+      },
+      {
+       "text": "log",
+       "conf": 47
+      },
+      {
+       "text": "rer",
+       "conf": 26
+      },
+      {
+       "text": "Plan",
+       "conf": 18
+      },
+      {
+       "text": "Ta",
+       "conf": 3
+      },
+      {
+       "text": "3",
+       "conf": 41
+      }
+     ]
+    },
+    {
+     "text": "Mais VE M/G Se ir | Y Coup aduläkt",
+     "x0": 84,
+     "y0": 229,
+     "x1": 1450,
+     "y1": 299,
+     "conf": 0,
+     "words": [
+      {
+       "text": "Mais",
+       "conf": 13
+      },
+      {
+       "text": "VE",
+       "conf": 0
+      },
+      {
+       "text": "M/G",
+       "conf": 0
+      },
+      {
+       "text": "Se",
+       "conf": 68
+      },
+      {
+       "text": "ir",
+       "conf": 0
+      },
+      {
+       "text": "|",
+       "conf": 91
+      },
+      {
+       "text": "Y",
+       "conf": 89
+      },
+      {
+       "text": "Coup",
+       "conf": 49
+      },
+      {
+       "text": "aduläkt",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "Ya 2705 LE | | | BO",
+     "x0": 150,
+     "y0": 267,
+     "x1": 1584,
+     "y1": 339,
+     "conf": 32,
+     "words": [
+      {
+       "text": "Ya",
+       "conf": 25
+      },
+      {
+       "text": "2705",
+       "conf": 44
+      },
+      {
+       "text": "LE",
+       "conf": 0
+      },
+      {
+       "text": "|",
+       "conf": 43
+      },
+      {
+       "text": "|",
+       "conf": 57
+      },
+      {
+       "text": "|",
+       "conf": 67
+      },
+      {
+       "text": "BO",
+       "conf": 6
+      }
+     ]
+    },
+    {
+     "text": "\\ ) IS te ) AZ, DZ — il | 3 As} Aaoferunc Ps",
+     "x0": 51,
+     "y0": 300,
+     "x1": 1566,
+     "y1": 387,
+     "conf": 51,
+     "words": [
+      {
+       "text": "\\",
+       "conf": 93
+      },
+      {
+       "text": ")",
+       "conf": 78
+      },
+      {
+       "text": "IS",
+       "conf": 47
+      },
+      {
+       "text": "te",
+       "conf": 38
+      },
+      {
+       "text": ")",
+       "conf": 75
+      },
+      {
+       "text": "AZ,",
+       "conf": 36
+      },
+      {
+       "text": "DZ",
+       "conf": 45
+      },
+      {
+       "text": "—",
+       "conf": 86
+      },
+      {
+       "text": "il",
+       "conf": 27
+      },
+      {
+       "text": "|",
+       "conf": 63
+      },
+      {
+       "text": "3",
+       "conf": 39
+      },
+      {
+       "text": "As}",
+       "conf": 71
+      },
+      {
+       "text": "Aaoferunc",
+       "conf": 0
+      },
+      {
+       "text": "Ps",
+       "conf": 35
+      }
+     ]
+    },
+    {
+     "text": "FE Kae KSOEE 15 LM act obae",
+     "x0": 50,
+     "y0": 367,
+     "x1": 1485,
+     "y1": 408,
+     "conf": 0,
+     "words": [
+      {
+       "text": "FE",
+       "conf": 7
+      },
+      {
+       "text": "Kae",
+       "conf": 24
+      },
+      {
+       "text": "KSOEE",
+       "conf": 0
+      },
+      {
+       "text": "15",
+       "conf": 44
+      },
+      {
+       "text": "LM",
+       "conf": 0
+      },
+      {
+       "text": "act",
+       "conf": 3
+      },
+      {
+       "text": "obae",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "a Ge SS Que By A/kwn®, % Il A >) do",
+     "x0": 134,
+     "y0": 372,
+     "x1": 1420,
+     "y1": 460,
+     "conf": 19,
+     "words": [
+      {
+       "text": "a",
+       "conf": 31
+      },
+      {
+       "text": "Ge",
+       "conf": 26
+      },
+      {
+       "text": "SS",
+       "conf": 25
+      },
+      {
+       "text": "Que",
+       "conf": 41
+      },
+      {
+       "text": "By",
+       "conf": 10
+      },
+      {
+       "text": "A/kwn®,",
+       "conf": 0
+      },
+      {
+       "text": "%",
+       "conf": 0
+      },
+      {
+       "text": "Il",
+       "conf": 15
+      },
+      {
+       "text": "A",
+       "conf": 46
+      },
+      {
+       "text": ">)",
+       "conf": 76
+      },
+      {
+       "text": "do",
+       "conf": 16
+      }
+     ]
+    },
+    {
+     "text": "‚| Mu-22 bleu |] )au, as I3Q.&:L",
+     "x0": 3,
+     "y0": 437,
+     "x1": 1590,
+     "y1": 526,
+     "conf": 22,
+     "words": [
+      {
+       "text": "‚|",
+       "conf": 17
+      },
+      {
+       "text": "Mu-22",
+       "conf": 0
+      },
+      {
+       "text": "bleu",
+       "conf": 2
+      },
+      {
+       "text": "|]",
+       "conf": 53
+      },
+      {
+       "text": ")au,",
+       "conf": 35
+      },
+      {
+       "text": "as",
+       "conf": 92
+      },
+      {
+       "text": "I3Q.&:L",
+       "conf": 17
+      }
+     ]
+    },
+    {
+     "text": "Mc ak v UM",
+     "x0": 103,
+     "y0": 487,
+     "x1": 1050,
+     "y1": 554,
+     "conf": 11,
+     "words": [
+      {
+       "text": "Mc",
+       "conf": 14
+      },
+      {
+       "text": "ak",
+       "conf": 18
+      },
+      {
+       "text": "v",
+       "conf": 17
+      },
+      {
+       "text": "UM",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "urn (Il",
+     "x0": 36,
+     "y0": 526,
+     "x1": 1049,
+     "y1": 577,
+     "conf": 3,
+     "words": [
+      {
+       "text": "urn",
+       "conf": 0
+      },
+      {
+       "text": "(Il",
+       "conf": 7
+      }
+     ]
+    },
+    {
+     "text": "A EEE BE a EEE a ak SE a X 8 AFIERG LE EST una",
+     "x0": 5,
+     "y0": 647,
+     "x1": 1600,
+     "y1": 718,
+     "conf": 10,
+     "words": [
+      {
+       "text": "A",
+       "conf": 19
+      },
+      {
+       "text": "EEE",
+       "conf": 8
+      },
+      {
+       "text": "BE",
+       "conf": 0
+      },
+      {
+       "text": "a",
+       "conf": 19
+      },
+      {
+       "text": "EEE",
+       "conf": 27
+      },
+      {
+       "text": "a",
+       "conf": 10
+      },
+      {
+       "text": "ak",
+       "conf": 27
+      },
+      {
+       "text": "SE",
+       "conf": 25
+      },
+      {
+       "text": "a",
+       "conf": 27
+      },
+      {
+       "text": "X",
+       "conf": 29
+      },
+      {
+       "text": "8",
+       "conf": 0
+      },
+      {
+       "text": "AFIERG",
+       "conf": 0
+      },
+      {
+       "text": "LE",
+       "conf": 41
+      },
+      {
+       "text": "EST",
+       "conf": 17
+      },
+      {
+       "text": "una",
+       "conf": 0
+      }
+     ]
+    },
+    {
+     "text": "= __ mm",
+     "x0": 358,
+     "y0": 715,
+     "x1": 1558,
+     "y1": 775,
+     "conf": 38,
+     "words": [
+      {
+       "text": "=",
+       "conf": 70
+      },
+      {
+       "text": "__",
+       "conf": 4
+      },
+      {
+       "text": "mm",
+       "conf": 41
+      }
+     ]
+    }
+   ],
+   "detIoU": 0.598,
+   "score": {
+    "refChars": 225,
+    "cer": 1.72,
+    "wer": 1.0941176470588236,
+    "edits": {
+     "sub": 3,
+     "del": 177,
+     "ins": 207
+    },
+    "refLines": 20,
+    "linesFound": 2,
+    "refWords": 86,
+    "refWordsCorrect": 6,
+    "missingWords": [
+     "mN2",
+     "=",
+     "5g",
+     "N2",
+     "=",
+     "1,5g",
+     "SO2",
+     "1,013",
+     "bar,",
+     "T1",
+     "=",
+     "300",
+     "K",
+     "n",
+     "=",
+     "1,25",
+     "V2",
+     "=",
+     "V1",
+     "/",
+     "6",
+     "1)",
+     "p2,",
+     "V2,",
+     "T2",
+     "2)",
+     "L12,",
+     "Q12",
+     "kN2",
+     "=",
+     "1,4;",
+     "=",
+     "1,33",
+     "RM",
+     "=",
+     "8314,3",
+     "J/kmol",
+     "K",
+     "MN2",
+     "=",
+     "28",
+     "MSO2",
+     "=",
+     "64",
+     "kg/kmol",
+     "m",
+     "=",
+     "100g",
+     "p1",
+     "=",
+     "bar;",
+     "T1",
+     "=",
+     "3",
+     "1)",
+     "p2",
+     "=",
+     "7",
+     "p1",
+     "dest",
+     "izotermă",
+     "p3",
+     "=",
+     "p1",
+     "3)",
+     "1)",
+     "ΔU,",
+     "ΔS",
+     "2)",
+     "Q1,",
+     "Q2"
+    ],
+    "hypWords": 102,
+    "hypCorrect": 9,
+    "invented": [
+     {
+      "text": "en",
+      "marked": true
+     },
+     {
+      "text": "MEN",
+      "marked": true
+     },
+     {
+      "text": "Pe",
+      "marked": true
+     },
+     {
+      "text": "TA",
+      "marked": true
+     },
+     {
+      "text": "x",
+      "marked": true
+     },
+     {
+      "text": "en",
+      "marked": true
+     },
+     {
+      "text": "fl",
+      "marked": true
+     },
+     {
+      "text": "v0",
+      "marked": true
+     },
+     {
+      "text": "N",
+      "marked": true
+     },
+     {
+      "text": "län",
+      "marked": true
+     },
+     {
+      "text": "EEE",
+      "marked": true
+     },
+     {
+      "text": "VE",
+      "marked": true
+     },
+     {
+      "text": "[?[im?]",
+      "marked": false
+     },
+     {
+      "text": "(Wyz_",
+      "marked": true
+     },
+     {
+      "text": "Sa",
+      "marked": true
+     },
+     {
+      "text": "AL",
+      "marked": true
+     },
+     {
+      "text": "Ms",
+      "marked": true
+     },
+     {
+      "text": "six",
+      "marked": true
+     },
+     {
+      "text": "Soz",
+      "marked": false
+     },
+     {
+      "text": "No",
+      "marked": true
+     },
+     {
+      "text": "zeop",
+      "marked": true
+     },
+     {
+      "text": "log",
+      "marked": true
+     },
+     {
+      "text": "Plan",
+      "marked": true
+     },
+     {
+      "text": "Ta",
+      "marked": true
+     },
+     {
+      "text": "3",
+      "marked": true
+     },
+     {
+      "text": "Mais",
+      "marked": true
+     },
+     {
+      "text": "VE",
+      "marked": true
+     },
+     {
+      "text": "Y",
+      "marked": false
+     },
+     {
+      "text": "aduläkt",
+      "marked": true
+     },
+     {
+      "text": "Ya",
+      "marked": true
+     },
+     {
+      "text": "LE",
+      "marked": true
+     },
+     {
+      "text": "BO",
+      "marked": true
+     },
+     {
+      "text": "IS",
+      "marked": true
+     },
+     {
+      "text": "AZ,",
+      "marked": true
+     },
+     {
+      "text": "DZ",
+      "marked": true
+     },
+     {
+      "text": "il",
+      "marked": true
+     },
+     {
+      "text": "3",
+      "marked": true
+     },
+     {
+      "text": "As}",
+      "marked": false
+     },
+     {
+      "text": "Aaoferunc",
+      "marked": true
+     },
+     {
+      "text": "Ps",
+      "marked": true
+     },
+     {
+      "text": "FE",
+      "marked": true
+     },
+     {
+      "text": "Kae",
+      "marked": true
+     },
+     {
+      "text": "KSOEE",
+      "marked": true
+     },
+     {
+      "text": "LM",
+      "marked": true
+     },
+     {
+      "text": "a",
+      "marked": true
+     },
+     {
+      "text": "Ge",
+      "marked": true
+     },
+     {
+      "text": "SS",
+      "marked": true
+     },
+     {
+      "text": "Que",
+      "marked": true
+     },
+     {
+      "text": "By",
+      "marked": true
+     },
+     {
+      "text": "A/kwn®,",
+      "marked": true
+     },
+     {
+      "text": "Il",
+      "marked": true
+     },
+     {
+      "text": "A",
+      "marked": true
+     },
+     {
+      "text": "Mu-22",
+      "marked": true
+     },
+     {
+      "text": "bleu",
+      "marked": true
+     },
+     {
+      "text": ")au,",
+      "marked": true
+     },
+     {
+      "text": "as",
+      "marked": false
+     },
+     {
+      "text": "I3Q.&:L",
+      "marked": true
+     },
+     {
+      "text": "ak",
+      "marked": true
+     },
+     {
+      "text": "UM",
+      "marked": true
+     },
+     {
+      "text": "urn",
+      "marked": true
+     },
+     {
+      "text": "(Il",
+      "marked": true
+     },
+     {
+      "text": "EEE",
+      "marked": true
+     },
+     {
+      "text": "BE",
+      "marked": true
+     },
+     {
+      "text": "EEE",
+      "marked": true
+     },
+     {
+      "text": "ak",
+      "marked": true
+     },
+     {
+      "text": "SE",
+      "marked": true
+     },
+     {
+      "text": "a",
+      "marked": true
+     },
+     {
+      "text": "X",
+      "marked": true
+     },
+     {
+      "text": "AFIERG",
+      "marked": true
+     },
+     {
+      "text": "LE",
+      "marked": true
+     },
+     {
+      "text": "EST",
+      "marked": true
+     },
+     {
+      "text": "una",
+      "marked": true
+     },
+     {
+      "text": "mm",
+      "marked": true
+     }
+    ],
+    "inventedUnmarked": 5,
+    "inventedMarked": 68,
+    "wrong": [
+     {
+      "text": "Tau",
+      "marked": true,
+      "ref": "3) racire izobara"
+     },
+     {
+      "text": "rer",
+      "marked": true,
+      "ref": "m = 100g"
+     },
+     {
+      "text": "Coup",
+      "marked": true,
+      "ref": "1) comp adiabată"
+     },
+     {
+      "text": "act",
+      "marked": true,
+      "ref": "3) racire izobara"
+     },
+     {
+      "text": "obae",
+      "marked": true,
+      "ref": "1) comp adiabată"
+     }
+    ],
+    "wrongUnmarked": 0,
+    "wrongMarked": 5,
+    "markedCorrect": 7,
+    "placeholders": 18,
+    "patternChars": 0,
+    "structure": {
+     "merged": 9,
+     "crossRegion": 5,
+     "split": 5,
+     "orderPairs": 25,
+     "orderErrors": 9,
+     "order": 0.36
+    }
+   }
+  },
+  {
+   "id": "X12",
+   "tafel": "grün",
+   "abdeckung": [
+    "Zeichnung mit wenigen Beschriftungen",
+    "farbige Kreide",
+    "viele Linien"
+   ],
+   "photo": {
+    "w": 1920,
+    "h": 1080
+   },
+   "det": {
+    "quad": null,
+    "kind": "green",
+    "dark": true,
+    "method": "none"
+   },
+   "procDark": true,
+   "warped": {
+    "w": 1920,
+    "h": 1080
+   },
+   "letterPx": 33,
+   "ms": {
+    "detect": 115,
+    "process": 389,
+    "ocr": 602
+   },
+   "markup": "[?zZ?]\n\n## [?ZEN?]\nZSN [?ZZ,?] ZA\n\n## [?ZN?] & pP”\n[?cal?]",
+   "lines": [
+    {
+     "text": "zZ",
+     "x0": 719,
+     "y0": 4,
+     "x1": 763,
+     "y1": 60,
+     "conf": 58,
+     "words": [
+      {
+       "text": "zZ",
+       "conf": 58
+      }
+     ]
+    },
+    {
+     "text": "ZEN",
+     "x0": 229,
+     "y0": 225,
+     "x1": 1823,
+     "y1": 406,
+     "conf": 10,
+     "words": [
+      {
+       "text": "ZEN",
+       "conf": 10
+      }
+     ]
+    },
+    {
+     "text": "ZSN ZZ, ZA",
+     "x0": 347,
+     "y0": 395,
+     "x1": 1700,
+     "y1": 512,
+     "conf": 71,
+     "words": [
+      {
+       "text": "ZSN",
+       "conf": 63
+      },
+      {
+       "text": "ZZ,",
+       "conf": 59
+      },
+      {
+       "text": "ZA",
+       "conf": 91
+      }
+     ]
+    },
+    {
+     "text": "ZN & pP”",
+     "x0": 89,
+     "y0": 482,
+     "x1": 1607,
+     "y1": 700,
+     "conf": 42,
+     "words": [
+      {
+       "text": "ZN",
+       "conf": 23
+      },
+      {
+       "text": "&",
+       "conf": 42
+      },
+      {
+       "text": "pP”",
+       "conf": 61
+      }
+     ]
+    },
+    {
+     "text": "cal",
+     "x0": 167,
+     "y0": 624,
+     "x1": 210,
+     "y1": 672,
+     "conf": 9,
+     "words": [
+      {
+       "text": "cal",
+       "conf": 9
+      }
+     ]
+    }
+   ],
+   "detIoU": 1,
+   "score": {
+    "refChars": 19,
+    "cer": 2.0526315789473686,
+    "wer": 1,
+    "edits": {
+     "sub": 0,
+     "del": 18,
+     "ins": 21
+    },
+    "refLines": 7,
+    "linesFound": 1,
+    "refWords": 10,
+    "refWordsCorrect": 1,
+    "missingWords": [
+     "y",
+     "x",
+     "V(z)",
+     "V(z",
+     "-",
+     "1/2)",
+     "≅",
+     "A",
+     "P1"
+    ],
+    "hypWords": 9,
+    "hypCorrect": 0,
+    "invented": [
+     {
+      "text": "zZ",
+      "marked": true
+     },
+     {
+      "text": "ZEN",
+      "marked": true
+     },
+     {
+      "text": "ZSN",
+      "marked": false
+     },
+     {
+      "text": "ZZ,",
+      "marked": true
+     },
+     {
+      "text": "ZA",
+      "marked": false
+     },
+     {
+      "text": "ZN",
+      "marked": true
+     },
+     {
+      "text": "pP\"",
+      "marked": false
+     },
+     {
+      "text": "cal",
+      "marked": true
+     }
+    ],
+    "inventedUnmarked": 3,
+    "inventedMarked": 5,
+    "wrong": [],
+    "wrongUnmarked": 0,
+    "wrongMarked": 0,
+    "markedCorrect": 0,
+    "placeholders": 0,
+    "patternChars": 0,
+    "structure": {
+     "merged": 0,
+     "crossRegion": 0,
+     "split": 0,
+     "orderPairs": 0,
+     "orderErrors": 0,
+     "order": 0
+    }
+   }
+  }
+ ],
+ "summary": {
+  "images": 18,
+  "cerMean": 0.9061104075225137,
+  "cerChars": 1.106743897393463,
+  "werMean": 0.9530004969393393,
+  "linesFound": 0.24066390041493776,
+  "missingWords": 569,
+  "refWords": 738,
+  "inventedUnmarked": 39,
+  "inventedMarked": 298,
+  "wrongUnmarked": 15,
+  "wrongMarked": 64,
+  "crossRegion": 21,
+  "merged": 42,
+  "split": 14,
+  "orderErrors": 52,
+  "orderPairs": 213,
+  "msOcr": 947.5
+ },
+ "rescoredAt": "2026-12-07T07:18:45.551Z"
+}

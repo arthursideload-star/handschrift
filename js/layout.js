@@ -14,6 +14,12 @@ const clean = (strokes) => {
   return c;
 };
 import { COMPOSE } from './charset.js';
+import { symbolStrokes } from './symbols.js';
+
+// Inline-Stile je UTF-16-Einheit von `text` (o.styles), Bits wie in js/board-doc.js
+const SUP = 1, SUB = 2, UNDER = 4, STRIKE = 8;
+const SCRIPT = 0.62; // Größe hoch-/tiefgestellter Zeichen
+const SUP_RAISE = 0.46, SUB_DROP = 0.2; // in Großbuchstabenhöhen
 
 const DEG = Math.PI / 180;
 
@@ -127,14 +133,21 @@ const scaleStrokes = (strokes, f) => (f === 1 ? strokes : strokes.map((st) => st
  * @param {object} o     { page:{w,h}, geo:{spacing,left,right,bottom,firstBaseline},
  *                         capHeight, messiness(0..1), slant(deg), letterSpacing, wordSpacing, seed,
  *                         align?: 'left'|'center'|'right' (within geo.left..geo.right),
- *                         cursive?: true → Schreibschrift: font.cursive.glyphs, letters joined }
- * @returns {{ pages: { strokes: number[][] }[], missing: Set<string>, lines: number }}
+ *                         cursive?: true → Schreibschrift: font.cursive.glyphs, letters joined,
+ *                         styles?: Uint8Array je UTF-16-Einheit von text (SUP/SUB/UNDER/STRIKE, s. board-doc.js),
+ *                         symbols?: true → fehlende Formelzeichen (→ × ≈ π …) aus eigenen Glyphen/Ersatzformen }
+ * @returns {{ pages: { strokes: number[][] }[], missing: Set<string>, lines: number,
+ *             rows: { y, x0, x1, page, strokes }[], substituted: Set<string>, placed: number }}
+ *          substituted = Zeichen in Ersatzform (nicht ganz aus eigenen Glyphen), placed = gesetzte Zeichen
  */
 export function layoutText(text, font, o) {
   const rng = mulberry32(o.seed || 1);
   const m = o.messiness;
   const cap = o.capHeight;
   const missing = new Set();
+  const substituted = new Set();
+  let placed = 0;
+  const styles = o.styles && o.styles.length >= text.length ? o.styles : null;
   const lastVariant = new Map();
   const slantTan = Math.tan((o.slant || 0) * DEG);
   // Schreibschrift uses its own glyph set; digits, punctuation and letters not drawn
@@ -216,16 +229,32 @@ export function layoutText(text, font, o) {
         return [...b, ...moved];
       }
     }
+    if (o.symbols) {
+      // Formelzeichen aus den eigenen Glyphen zusammensetzen (→ aus „-“ und „>“ …), sonst Ersatzform
+      const own = (c) => {
+        const l = glyphs[c] && glyphs[c].length ? glyphs[c] : font.glyphs[c];
+        return l && l.length ? clean(pickVariant(c, l).s) : null;
+      };
+      const r = symbolStrokes(ch, own);
+      if (r) {
+        if (!r.own) substituted.add(ch);
+        return r.strokes;
+      }
+    }
     return null;
   }
 
-  function makeGlyph(ch) {
+  /** st = Inline-Stil: SUP/SUB → kleiner und höher/tiefer gesetzt */
+  function makeGlyph(ch, style = 0) {
     const raw = rawStrokesFor(ch);
     if (!raw) {
       missing.add(ch);
       return null;
     }
-    const s = cap * (1 + (rng() - 0.5) * 2 * 0.06 * m);
+    placed++;
+    const sc = style & (SUP | SUB) ? SCRIPT : 1;
+    const lift = style & SUP ? -SUP_RAISE * cap : style & SUB ? SUB_DROP * cap : 0;
+    const s = cap * sc * (1 + (rng() - 0.5) * 2 * 0.06 * m);
     const rot = (rng() - 0.5) * 2 * 2.5 * DEG * m;
     const dy = (rng() - 0.5) * 2 * 0.035 * m; // in cap units
     const wob = wobble(rng, 0.018 * m);
@@ -240,14 +269,14 @@ export function layoutText(text, font, o) {
         x -= y * slantTan; // slant (y is negative above the baseline)
         const rx = x * cr - y * sr, ry = x * sr + y * cr;
         out[i] = rx * s;
-        out[i + 1] = ry * s;
+        out[i + 1] = lift ? ry * s + lift : ry * s;
         out[i + 2] = st[i + 2];
       }
       return out;
     });
     const bb = bbox(strokes);
     const g = { strokes, x0: bb.x0, x1: bb.x1 };
-    if (cursive && LETTER.test(ch)) Object.assign(g, joints(strokes, bb.x0, bb.x1, cap));
+    if (cursive && LETTER.test(ch) && !lift) Object.assign(g, joints(strokes, bb.x0, bb.x1, cap));
     return g;
   }
 
@@ -267,18 +296,41 @@ export function layoutText(text, font, o) {
   // Schreibschrift: letters sit closer, the join bridges the small gap
   const joinGap = () => cap * (0.07 * (o.letterSpacing ?? 1) + (rng() - 0.5) * 0.04 * m);
 
-  function buildWord(word) {
+  // Unter-/Durchstreichen: zusammenhängende Läufe (über Leerzeichen hinweg, wenn die mit gestylt sind)
+  let uRun = 0, uOpen = false, kRun = 0, kOpen = false;
+  const track = (st) => {
+    let u = 0, k = 0;
+    if (st & UNDER) {
+      if (!uOpen) (uRun++, (uOpen = true));
+      u = uRun;
+    } else uOpen = false;
+    if (st & STRIKE) {
+      if (!kOpen) (kRun++, (kOpen = true));
+      k = kRun;
+    } else kOpen = false;
+    return u || k ? [u, k] : null;
+  };
+
+  /** offset = Position des Worts in `text` (für o.styles) */
+  function buildWord(word, offset = 0) {
     const items = [];
     let x = 0;
     let prev = null; // previous item, if the next letter may join it
+    let k = offset;
     for (const ch of word) {
-      const g = makeGlyph(ch);
+      const style = styles ? styles[k] : 0;
+      k += ch.length;
+      const deco = styles ? track(style) : null;
+      const g = makeGlyph(ch, style);
       if (!g) {
-        x += cap * 0.55;
+        x += cap * 0.55 * (style & (SUP | SUB) ? SCRIPT : 1);
         prev = null;
         continue;
       }
-      let shift = (items.length ? x + letterGap() : x) - g.x0;
+      // Wechsel normal ↔ hoch/tief: nicht verbinden, etwas enger setzen
+      if (prev && styles && (prev.style & (SUP | SUB)) !== (style & (SUP | SUB))) prev = null;
+      const gap = items.length ? letterGap() * (style & (SUP | SUB) ? 0.6 : 1) : 0;
+      let shift = x + gap - g.x0;
       let join = null;
       if (prev && prev.g.exit && g.entry) {
         const ex = prev.shift + prev.g.exit.x;
@@ -288,7 +340,7 @@ export function layoutText(text, font, o) {
         const b = { ...g.entry, x: g.entry.x + shift };
         if (Math.hypot(b.x - a.x, b.y - a.y) > cap * 0.02) join = joinStroke(a, b);
       }
-      const it = { g, shift, join };
+      const it = { g, shift, join, style, deco };
       items.push(it);
       x = shift + g.x1;
       prev = it;
@@ -298,8 +350,39 @@ export function layoutText(text, font, o) {
 
   // ---- place lines
   let lineItems = [];
+  /** Hand-gezogene Linie unter/durch einen Lauf (Wortkoordinaten der Zeile, y relativ zur Grundlinie). */
+  function handLine(x0, x1, y) {
+    const n = Math.max(3, Math.ceil((x1 - x0) / 1.6));
+    const tilt = (rng() - 0.5) * 0.06 * cap;
+    const out = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      out.push(x0 + (x1 - x0) * t, y + tilt * (t - 0.5) + (rng() - 0.5) * 0.035 * cap * (0.4 + m), 0.5);
+    }
+    return out;
+  }
+  function decorate() {
+    const runs = new Map();
+    for (const it of lineItems) {
+      if (!it.deco) continue;
+      it.deco.forEach((id, j) => {
+        if (!id) return;
+        const key = j ? -id : id; // >0 unterstreichen, <0 durchstreichen
+        const r = runs.get(key);
+        if (r) (r.x0 = Math.min(r.x0, it.x0)), (r.x1 = Math.max(r.x1, it.x1)), (r.dy += it.dy), r.n++;
+        else runs.set(key, { x0: it.x0, x1: it.x1, dy: it.dy, n: 1 });
+      });
+    }
+    for (const [key, r] of runs) {
+      const y = key > 0 ? 0.17 * cap : -0.27 * cap;
+      const pad = cap * 0.06;
+      const line = handLine(r.x0 - pad, r.x1 + pad, y);
+      lineItems.push({ strokes: [line], dy: r.dy / r.n, x: 0, x0: r.x0 - pad, x1: r.x1 + pad });
+    }
+  }
   function flushLine() {
     if (!lineItems.length) return;
+    if (styles) decorate();
     const slope = (rng() - 0.5) * 2 * 0.012 * m * calm;
     const waveAmp = cap * 0.045 * m * calm;
     const waveLen = 60 + rng() * 80;
@@ -312,7 +395,8 @@ export function layoutText(text, font, o) {
       const free = rightEdge() - x1;
       if (free > 0) shift = o.align === 'center' ? free / 2 - (lineItems[0].x0 - left) / 2 : free;
     }
-    rows.push({ y: by, x0: Math.min(...lineItems.map((it) => it.x0)) + shift, x1: Math.max(...lineItems.map((it) => it.x1)) + shift, page: pages.length - 1 });
+    const row = { y: by, x0: Math.min(...lineItems.map((it) => it.x0)) + shift, x1: Math.max(...lineItems.map((it) => it.x1)) + shift, page: pages.length - 1, strokes: [] };
+    rows.push(row);
     for (const it of lineItems) {
       for (const st of it.strokes) {
         const out = new Array(st.length);
@@ -324,21 +408,36 @@ export function layoutText(text, font, o) {
           out[i + 2] = st[i + 2];
         }
         page.strokes.push(out);
+        row.strokes.push(out);
       }
     }
     lineItems = [];
   }
 
+  let pos = 0; // Position in `text` (für o.styles)
   const paragraphs = text.split('\n');
   paragraphs.forEach((para, pi) => {
     if (pi > 0) newLine();
+    const paraStart = pos;
+    pos += para.length + 1;
+    if (styles) track(0); // Läufe enden am Zeilenende
     lineCount++;
     let x = lineStart();
-    const words = para.split(/ +/);
     let first = true;
-    for (const word of words) {
-      if (!word) continue;
-      const w = buildWord(word);
+    let spaceStyle = 0;
+    const tokens = / +|[^ ]+/g;
+    for (let t; (t = tokens.exec(para)); ) {
+      const word = t[0];
+      if (word[0] === ' ') {
+        spaceStyle = styles ? styles[paraStart + t.index] : 0;
+        continue;
+      }
+      if (styles) {
+        if (first) track(0);
+        else track(spaceStyle);
+      }
+      spaceStyle = 0;
+      const w = buildWord(word, paraStart + t.index);
       const dy = wordShift();
       const gap = first ? 0 : spaceWidth();
       if (!first && x + gap + w.width > rightEdge()) {
@@ -364,10 +463,10 @@ export function layoutText(text, font, o) {
           // join strokes are in word coordinates
           let jx0 = Infinity, jx1 = -Infinity;
           for (let i = 0; i < it.join.length; i += 3) (jx0 = Math.min(jx0, it.join[i])), (jx1 = Math.max(jx1, it.join[i]));
-          lineItems.push({ strokes: [it.join], dy, x, x0: x + jx0, x1: x + jx1 });
+          lineItems.push({ strokes: [it.join], dy, x, x0: x + jx0, x1: x + jx1, deco: it.deco });
         }
         broke = false;
-        lineItems.push({ strokes: it.g.strokes, dy, x: x + it.shift, x0: x + it.shift + it.g.x0, x1: x + it.shift + it.g.x1 });
+        lineItems.push({ strokes: it.g.strokes, dy, x: x + it.shift, x0: x + it.shift + it.g.x0, x1: x + it.shift + it.g.x1, deco: it.deco });
       }
       x += w.width;
       first = false;
@@ -375,5 +474,5 @@ export function layoutText(text, font, o) {
     flushLine();
   });
 
-  return { pages, missing, lines: lineCount, rows };
+  return { pages, missing, lines: lineCount, rows, substituted, placed };
 }

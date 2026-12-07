@@ -1,0 +1,17 @@
+# Geometrie-Aufgabe (Französisch), weiße und rote Kreide, Dreieck-Skizze.
+## Bereich: Hinweis rot
+le dessin n'est pas
+en vraie grandeur
+## Bereich: Maße
+AB = 4,5 cm
+BC = 4,5 cm
+AC = 9 cm
+## Bereich: Skizze (ungeordnet)
+? B
+? C
+? A
+? I
+## Bereich: Aufgaben
+1) Déterminez la longueur BI
+2) Quel est le plus court chemin pour
+aller de A à C ?

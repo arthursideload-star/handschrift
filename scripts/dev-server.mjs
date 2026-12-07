@@ -22,6 +22,22 @@ const types = {
 http
   .createServer(async (req, res) => {
     try {
+      if (new URL(req.url, 'http://x').pathname === '/api/tafel') {
+        // KI-Erkennung (Foto → Handschrift): braucht npm install und ANTHROPIC_API_KEY in der Umgebung
+        const chunks = [];
+        for await (const c of req) chunks.push(c);
+        let r;
+        try {
+          const { handleTafel } = await import('./tafel-handler.mjs');
+          r = await handleTafel(new Request(`http://localhost:${port}${req.url}`, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks), duplex: 'half' }), process.env);
+        } catch (err) {
+          console.error('api/tafel', err);
+          r = new Response(JSON.stringify({ error: 'not_configured', message: 'Die KI-Erkennung ist auf diesem Server nicht eingerichtet.' }), { status: 503, headers: { 'content-type': 'application/json' } });
+        }
+        res.writeHead(r.status, Object.fromEntries(r.headers));
+        res.end(Buffer.from(await r.arrayBuffer()));
+        return;
+      }
       if (new URL(req.url, 'http://x').pathname === '/_download') {
         const chunks = [];
         for await (const c of req) chunks.push(c);

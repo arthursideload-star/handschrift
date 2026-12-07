@@ -1,0 +1,29 @@
+# Dunkle (nicht grüne) Doppeltafel, Thermodynamik-Aufgaben (Rumänisch), Indizes als normale Ziffern, Kreidereste.
+## Bereich: links
+mN2 = 5g N2
+mSO2 = 1,5g SO2
+p1 = 1,013 bar, T1 = 300 K
+n = 1,25
+V2 = V1 / 6
+Se cere:
+1) p2, V2, T2
+2) L12, Q12
+kN2 = 1,4; kSO2 = 1,33
+RM = 8314,3 J/kmol K
+MN2 = 28
+MSO2 = 64
+kg/kmol
+## Bereich: Kreidereste (ungeordnet)
+? 2 ''
+? 18:05
+? 17
+? 25
+? 18:25
+## Bereich: rechts
+m = 100g aer
+p1 = 1,15 bar; T1 = 3
+1) comp adiabată p2 = 7 p1
+2) dest {izotermă|izoterma} p3 = p1
+3) racire izobara
+1) ΔU, ΔS
+2) Q1, Q2 : L

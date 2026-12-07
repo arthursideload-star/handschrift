@@ -17,3 +17,12 @@ tests/bots/results.json
 # Gebauter Cloudflare Worker (scripts/build-worker.mjs)
 dist/
 .wrangler/
+
+# Lokale Worker-Secrets (wrangler dev)
+.dev.vars
+
+# Testbilder und Ergebnisse des Messlaufs mit echten Tafelfotos (tests/tafel-real/fetch.mjs lädt sie)
+tests/tafel-real/img/
+
+# Modelle der Erkennung auf dem Gerät (scripts/fetch-models.mjs) – werden als statische Dateien ausgeliefert, nicht ins Repository
+models/

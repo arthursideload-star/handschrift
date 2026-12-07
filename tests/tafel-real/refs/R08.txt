@@ -1,0 +1,29 @@
+# Klapptafel mit drei Flügeln, Schreibschrift, aus Abstand fotografiert.
+# Rechter Flügel in deutscher Kurrentschrift: optional – richtig ist hier, die Stellen als unsicher zu markieren.
+# Die Unterschrift wird nicht transkribiert (keine unnötigen personenbezogenen Daten); sie ist als Muster freigestellt.
+## Bereich: links
+"Geschichte
+ist gelebte
+Vergangenheit,
+doch wichtig für
+die Zukunft!"
+## Bereich: Mitte
+Der Heimat-u. Geschichtsverein
+Ringethal/Falkenhain e.V. begrüßt
+anläßlich des 800-jährigen Ortsjubiläums
+und zu unserer Ausstellung alle
+Besucher.
+Bleiben Sie schön neugierig.
+?re R\.?\s*D\S*
+Vorsitzender
+10. Sept. 2017
+Denkmaltag
+? 800 JAHRE RINGETHAL
+## Bereich: rechts
+? "Geschichte ist
+? gelebte
+? Vergangenheit
+? u. Erfahrung f. die
+? Zukunft."
+(altdeutsches Schriftbild)
+vor 1943

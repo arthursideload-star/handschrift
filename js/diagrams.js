@@ -164,7 +164,7 @@ function makeWriter(font, base) {
 }
 
 /** Hand-drawn polyline: resampled with a soft, smooth wobble. */
-function handPath(pts, rng, m, step = 1.2) {
+export function handPath(pts, rng, m, step = 1.2) {
   const seg = [];
   let total = 0;
   for (let i = 1; i < pts.length; i++) {
@@ -232,7 +232,7 @@ function arrowHead(tip, dx, dy, size, rng, m) {
 }
 
 /** Small filled-looking dot: two nested loops. */
-function handDot(x, y, r, rng) {
+export function handDot(x, y, r, rng) {
   return [handEllipse(x, y, r, r, rng, 0), handEllipse(x, y, r * 0.45, r * 0.45, rng, 0)];
 }
 

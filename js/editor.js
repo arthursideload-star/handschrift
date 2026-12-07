@@ -1,5 +1,5 @@
 // "Meine Schrift": draw each character a few times with Apple Pencil / mouse.
-import { GROUPS as ALL_GROUPS, HINTS } from './charset.js';
+import { GROUPS as ALL_GROUPS, EXTRA_GROUPS, EXTRA_CHARS, EXTRA_HINT, HINTS } from './charset.js';
 import { simplify, roundStroke, toQuads, cleanStroke } from './geom.js';
 import { toast } from './util.js';
 
@@ -212,14 +212,20 @@ export function createEditor({ getFont, saveFont, onChange }) {
     draw();
   }
 
+  // freiwillige Formelzeichen: nur in der Druckschrift, nicht im Fortschritt und nicht beim automatischen Weiterspringen
+  const extraGroups = () => (mode === 'print' ? EXTRA_GROUPS : []);
+  const isExtra = (ch) => mode === 'print' && EXTRA_CHARS.includes(ch) && !ALL_CHARS.includes(ch);
+
   function nextChar(dir, skipDone = false) {
     const font = getFont();
-    let i = ALL_CHARS.indexOf(current);
-    for (let k = 0; k < ALL_CHARS.length; k++) {
-      i = (i + dir + ALL_CHARS.length) % ALL_CHARS.length;
-      if (!skipDone || (font.glyphs[ALL_CHARS[i]] || []).length < TARGET_VARIANTS) return ALL_CHARS[i];
+    const list = skipDone || !isExtra(current) ? ALL_CHARS : [...ALL_CHARS, ...EXTRA_CHARS];
+    let i = list.indexOf(current);
+    if (i < 0) i = dir > 0 ? -1 : list.length;
+    for (let k = 0; k < list.length; k++) {
+      i = (i + dir + list.length) % list.length;
+      if (!skipDone || (font.glyphs[list[i]] || []).length < TARGET_VARIANTS) return list[i];
     }
-    return ALL_CHARS[(ALL_CHARS.indexOf(current) + dir + ALL_CHARS.length) % ALL_CHARS.length];
+    return list[(Math.max(0, list.indexOf(current)) + dir + list.length) % list.length];
   }
 
   function select(ch) {
@@ -231,6 +237,7 @@ export function createEditor({ getFont, saveFont, onChange }) {
         ? `Schreibschrift: ${/[A-ZÄÖÜ]/.test(ch) ? 'Großbuchstabe bis zur oberen Linie. ' : ''}Fang unten links mit dem Anstrich an und hör rechts mit dem Abstrich auf – wie im Heft. Die App verbindet die Buchstaben selbst.`
         : null) ||
       HINTS[ch] ||
+      (isExtra(ch) ? EXTRA_HINT : null) ||
       (/[A-ZÄÖÜ]/.test(ch)
         ? 'Großbuchstabe: von der dicken Grundlinie bis ganz nach oben zur oberen Linie – deutlich größer als die Kleinbuchstaben.'
         : TALL.has(ch)
@@ -303,18 +310,19 @@ export function createEditor({ getFont, saveFont, onChange }) {
     const font = getFont();
     charsetEl.innerHTML = '';
     let done = 0;
-    for (const g of GROUPS) {
+    for (const g of [...GROUPS, ...extraGroups()]) {
       const h = document.createElement('h4');
       h.textContent = g.name;
+      if (g.optional) h.className = 'optional';
       const grid = document.createElement('div');
       grid.className = 'charset-grid';
       for (const ch of g.chars) {
         const n = (font.glyphs[ch] || []).length;
-        if (n) done++;
+        if (n && !g.optional) done++;
         const b = document.createElement('button');
         b.className = 'char' + (ch === current ? ' current' : '') + (n >= TARGET_VARIANTS ? ' done' : n ? ' partial' : '');
         b.innerHTML = `<span>${ch === '¨' ? '¨' : escapeHtml(ch)}</span>${n ? `<i>${n}</i>` : ''}`;
-        b.title = n ? `${n} Variante(n)` : 'noch nicht gezeichnet';
+        b.title = n ? `${n} Variante(n)` : g.optional ? 'freiwillig – sonst Ersatzform' : 'noch nicht gezeichnet';
         b.onclick = () => select(ch);
         grid.append(b);
       }

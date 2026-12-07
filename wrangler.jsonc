@@ -3,5 +3,11 @@
   "name": "handschrift",
   "main": "dist/worker.js",
   "compatibility_date": "2026-11-28",
+  // Foto → Handschrift (/api/tafel): Anthropic-SDK; Schlüssel als Secret: npx wrangler secret put ANTHROPIC_API_KEY
+  "compatibility_flags": ["nodejs_compat"],
+  // Erkennung auf dem Gerät: Laufzeit und Modelle als statische Dateien unter /models/ (scripts/build-worker.mjs füllt
+  // dist/static aus models/; node scripts/fetch-models.mjs lädt sie). Statische Dateien kosten bei Cloudflare nichts
+  // und rufen den Worker nicht auf; alle anderen Pfade gehen wie bisher an den Worker.
+  "assets": { "directory": "./dist/static" },
   "workers_dev": false
 }

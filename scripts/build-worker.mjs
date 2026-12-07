@@ -1,7 +1,8 @@
 // Builds the Cloudflare Worker that serves deinehandschrift.com: all site files are
-// inlined into one module (dist/worker.js). Deploy: node scripts/build-worker.mjs && npx wrangler deploy
+// inlined into one module (dist/worker.js); models for on-device OCR go to dist/static (Cloudflare static assets).
+// Deploy: node scripts/fetch-models.mjs && node scripts/build-worker.mjs && npx wrangler deploy
 // (The site lives ONLY on deinehandschrift.com – GitHub Pages is not used any more.)
-import { readdirSync, readFileSync, statSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, writeFileSync, mkdirSync, existsSync, rmSync, copyFileSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const DOWNLOAD = readFileSync(new URL('./download-handler.mjs', import.meta.url), 'utf8').replace('export async function', 'async function');
@@ -21,7 +22,9 @@ for (const item of SITE) {
   if (statSync(p).isDirectory()) walk(p, '/' + item);
   else files['/' + item] = { t: TYPES[extname(item)] || 'application/octet-stream', b: readFileSync(p).toString('base64') };
 }
-const src = `const FILES = ${JSON.stringify(files)};
+// /api/tafel (Foto → Handschrift) bindet das Anthropic-SDK ein: echtes import, wrangler bündelt es (esbuild).
+const src = `import { handleTafel } from '../scripts/tafel-handler.mjs';
+const FILES = ${JSON.stringify(files)};
 ${DOWNLOAD}
 const cache = new Map();
 function body(f) {
@@ -30,9 +33,10 @@ function body(f) {
   return u;
 }
 export default {
-  async fetch(req) {
+  async fetch(req, env) {
     const url = new URL(req.url);
     if (url.pathname === '/_download') return handleDownload(req);
+    if (url.pathname === '/api/tafel') return handleTafel(req, env);
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
     let path = decodeURIComponent(url.pathname);
     if (path === '/dashboard') return Response.redirect(url.origin + '/dashboard/', 301);
@@ -54,3 +58,24 @@ const out = join(ROOT, 'dist');
 if (!existsSync(out)) mkdirSync(out);
 writeFileSync(join(out, 'worker.js'), src);
 console.log(Object.keys(files).length, 'files', (src.length / 1024).toFixed(0), 'KB');
+
+// Erkennung auf dem Gerät: Laufzeit und Modelle (~46 MB, je Datei < 25 MiB) passen nicht in den Worker. Sie gehen als
+// statische Dateien zu Cloudflare (wrangler.jsonc → assets, kostenlos, ohne den Worker aufzurufen) unter /models/.
+// Quelle: models/ (node scripts/fetch-models.mjs). Fehlt der Ordner, lädt die App sie aus den öffentlichen Quellen.
+const STATIC = join(out, 'static');
+rmSync(STATIC, { recursive: true, force: true });
+mkdirSync(join(STATIC, 'models'), { recursive: true });
+const MODELS = join(ROOT, 'models');
+let modelBytes = 0;
+if (existsSync(MODELS)) {
+  for (const n of readdirSync(MODELS)) {
+    if (!/\.(onnx|wasm|mjs|txt)$/.test(n)) continue;
+    const size = statSync(join(MODELS, n)).size;
+    if (size > 25 * 1024 * 1024) throw new Error(`${n} ist größer als 25 MiB (Grenze für statische Dateien bei Cloudflare)`);
+    copyFileSync(join(MODELS, n), join(STATIC, 'models', n));
+    modelBytes += size;
+  }
+}
+writeFileSync(join(STATIC, '_headers'), '/models/*\n  Cache-Control: public, max-age=604800\n  X-Content-Type-Options: nosniff\n');
+if (modelBytes) console.log('Modelle für /models/:', (modelBytes / 1e6).toFixed(1), 'MB');
+else console.warn('Hinweis: models/ fehlt (node scripts/fetch-models.mjs) – die App lädt die Erkennung dann von jsDelivr/Hugging Face.');
