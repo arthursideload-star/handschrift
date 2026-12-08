@@ -142,7 +142,7 @@ try {
     if (PHOTO) {
       // Foto-Variante: erste Seite rendern und wie ein schiefes, schlecht beleuchtetes Handyfoto verfälschen
       const png = join(outDir, `${sh.name}-raw`);
-      execFileSync('pdftoppm', ['-r', '150', '-png', '-f', '1', '-l', '1', pdf, png]);
+      execFileSync('pdftoppm', ['-r', process.env.PHOTO_DPI || '150', '-png', '-f', '1', '-l', '1', pdf, png]);
       const rawPng = readFileSync(`${png}-1.png`);
       b64 = await app.evaluate(async ([pngB64, hard]) => {
         const img = new Image(); img.src = 'data:image/png;base64,' + pngB64; await img.decode();
