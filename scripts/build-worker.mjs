@@ -28,6 +28,8 @@ const src = `import { handleTafel } from '../scripts/tafel-handler.mjs';
 import { countPageView } from '../scripts/pageviews.mjs';
 const FILES = ${JSON.stringify(files)};
 ${DOWNLOAD}
+const ROBOTS = 'User-agent: *\\nAllow: /\\nDisallow: /dashboard/\\n';
+const ALIASES = { '/favicon.ico': '/icon-180.png', '/apple-touch-icon.png': '/icon-180.png', '/apple-touch-icon-precomposed.png': '/icon-180.png' };
 const cache = new Map();
 function body(f) {
   let u = cache.get(f);
@@ -37,12 +39,26 @@ function body(f) {
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
+    // Immer HTTPS: über http:// liefen weder Service Worker (Offline) noch sichere Browser-Funktionen. Ersetzt die
+    // Cloudflare-Einstellung „Always Use HTTPS“ (war aus). 308 behält Methode und Inhalt bei.
+    if (url.protocol === 'http:' && !/^(localhost|127\\.0\\.0\\.1)$/.test(url.hostname)) {
+      url.protocol = 'https:';
+      return Response.redirect(url.href, 308);
+    }
     if (url.pathname === '/_download') return handleDownload(req);
     if (url.pathname === '/api/tafel') return handleTafel(req, env);
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
-    let path = decodeURIComponent(url.pathname);
+    let path;
+    try {
+      path = decodeURIComponent(url.pathname);
+    } catch (_) {
+      path = url.pathname; // kaputte %-Folge: nicht abstürzen (sonst Cloudflare-Fehlerseite), sondern normale 404
+    }
     if (path === '/dashboard') return Response.redirect(url.origin + '/dashboard/', 301);
+    if (path === '/robots.txt') return new Response(req.method === 'HEAD' ? null : ROBOTS, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400' } });
     if (path.endsWith('/')) path += 'index.html';
+    // Browser fragen diese Symbole von selbst ab (ohne Link in der Seite) – bisher jedes Mal eine 404.
+    path = ALIASES[path] || path;
     const f = FILES[path];
     if (!f) {
       // Unbekannte Adresse: Seiten bekommen die eigene 404-Seite, Dateien (Bilder, Skripte …) nur kurzen Text.

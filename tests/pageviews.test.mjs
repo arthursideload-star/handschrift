@@ -16,7 +16,8 @@ test('echte Seitenaufrufe im Browser zählen', () => {
   assert.equal(isPageView(req(NAV)), true);
   assert.equal(isPageView(req({ ...NAV, 'user-agent': CHROME })), true);
   assert.equal(isPageView(req({ ...NAV, 'user-agent': TIKTOK })), true, 'In-App-Browser von TikTok');
-  assert.equal(isPageView(req({ 'user-agent': SAFARI, accept: HTML })), true, 'älterer Browser ohne Sec-Fetch');
+  assert.equal(isPageView(req({ 'user-agent': SAFARI, accept: HTML, 'accept-language': 'de-DE,de;q=0.9' })), true, 'älterer Browser ohne Sec-Fetch');
+  assert.equal(isPageView(req(NAV), '404'), true, 'Fehlerseite im echten Browser');
   // Service Worker holt die Seite für den Tab aus dem Netz: Sec-Fetch-Dest „empty“, aber Accept der Seite
   assert.equal(isPageView(req({ 'user-agent': CHROME, accept: HTML, 'sec-fetch-dest': 'empty', 'sec-fetch-mode': 'same-origin' })), true);
 });
@@ -99,9 +100,34 @@ test('Worker zählt Startseite und Fehlerseite, aber nicht Zentrale, Dateien ode
     assert.equal(await get('/css/app.css', { 'user-agent': SAFARI, accept: 'text/css,*/*;q=0.1', 'sec-fetch-dest': 'style' }), 200);
     assert.equal(await get('/', { ...NAV, 'user-agent': 'Googlebot/2.1' }), 200);
     assert.equal(await get('/bild-fehlt.png', { 'user-agent': SAFARI, accept: 'image/*', 'sec-fetch-dest': 'image' }), 404);
+    // Scanner sucht WordPress-Lücken: 404, aber kein „Aufruf der Fehlerseite“
+    assert.equal(await get('/wp-includes/wlwmanifest.xml', { 'user-agent': CHROME, accept: HTML }), 404);
+    assert.equal(await get('/%E0%A4%A'), 404, 'kaputte %-Folge stürzt nicht ab');
+    // Von Browsern selbst abgefragte Dateien gibt es jetzt
+    for (const p of ['/favicon.ico', '/apple-touch-icon.png', '/apple-touch-icon-precomposed.png', '/robots.txt']) {
+      assert.equal(await get(p, { 'user-agent': SAFARI, accept: '*/*', 'sec-fetch-dest': 'image' }), 200, p);
+    }
+    // Anmeldung: Supabase kommt von der eigenen Domain (eine Datei, keine Unter-Importe von /npm/…)
+    const sbRes = await worker.fetch(new Request('https://deinehandschrift.com/js/vendor/supabase.js'), {}, ctx);
+    assert.equal(sbRes.status, 200);
+    assert.match(sbRes.headers.get('content-type'), /javascript/);
+    assert.doesNotMatch(await sbRes.text(), /from\s*["']\/npm\//);
+    // http:// → https://
+    const http = await worker.fetch(new Request('http://deinehandschrift.com/?x=1', { headers: NAV }), {}, ctx);
+    assert.equal(http.status, 308);
+    assert.equal(http.headers.get('location'), 'https://deinehandschrift.com/?x=1');
     await Promise.all(waits);
-    assert.deepEqual(sent, ['/', '/', '404']);
+    assert.deepEqual(sent, ['/', '/', '404', '404'], 'Scanner nicht, kaputte Adresse im Browser schon');
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+test('Angriffs-Scanner (als Chrome getarnt, ohne Sec-Fetch) zählen nicht als Aufruf der Fehlerseite', () => {
+  const scanner = { 'user-agent': CHROME, accept: HTML };
+  assert.equal(isPageView(req(scanner), '404'), false);
+  assert.equal(isPageView(req({ ...scanner, 'accept-language': 'en-US' }), '404'), false, 'auch mit Accept-Language');
+  assert.equal(isPageView(req(scanner), '/'), false, 'Startseite ohne Accept-Language');
+  // Service Worker holt eine unbekannte Seite für den Tab: zählt weiter
+  assert.equal(isPageView(req({ 'user-agent': CHROME, accept: HTML, 'sec-fetch-dest': 'empty', 'sec-fetch-mode': 'same-origin' }), '404'), true);
 });

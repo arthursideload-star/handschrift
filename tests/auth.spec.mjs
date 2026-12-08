@@ -16,7 +16,7 @@ const root = join(here, '..');
 const PORT = Number(process.env.PORT || 4317);
 const BASE = `http://localhost:${PORT}/`;
 const SHOTS = join(here, 'screenshots');
-const CDN = /cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js/;
+const CDN = /\/js\/vendor\/supabase\.js/; // Supabase-Modul (selbst gehostet) → tests/fake-supabase.js
 const fakeSrc = await readFile(join(here, 'fake-supabase.js'), 'utf8');
 
 // ------------------------------------------------------------------ tiny runner

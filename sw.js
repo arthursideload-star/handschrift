@@ -1,7 +1,7 @@
 // Offline support: the app opens even without internet (e.g. bad school Wi-Fi).
 // Strategy: network first (always the newest version when online), cache only as
 // fallback when offline. Keep VERSION in sync with APP_VERSION in js/main.js.
-const VERSION = 'v37';
+const VERSION = 'v38';
 const CACHE = `handschrift-${VERSION}`;
 const SHELL = [
   './',
@@ -22,6 +22,7 @@ const SHELL = [
   './js/board-ui.js',
   './js/diagrams.js',
   './js/cloud.js',
+  './js/vendor/supabase.js',
   './js/sheet.js',
   './js/sheet-ui.js',
   './js/editor.js',

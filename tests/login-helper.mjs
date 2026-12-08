@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const CDN = /cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js/;
+const CDN = /\/js\/vendor\/supabase\.js/; // Supabase-Modul (selbst gehostet) → tests/fake-supabase.js
 const fakeSrc = readFileSync(fileURLToPath(new URL('./fake-supabase.js', import.meta.url)), 'utf8');
 
 // opts.tour: true = keep the first-visit tour (otherwise it is marked as seen).
