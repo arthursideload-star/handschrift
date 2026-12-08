@@ -10,7 +10,8 @@ import { templatesToColumn, templatesFromColumn, templatesSignature } from './te
 // Row Level Security in the database makes sure everybody only sees their own row.
 const SUPABASE_URL = 'https://bzoqgzvnoxiygxulncjp.supabase.co';
 const SUPABASE_KEY = 'sb_publishable__nme3P2nKV-ap1K1LQ-Ciw_7oDqcDYp';
-const SUPABASE_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1/+esm';
+// Von der eigenen Domain, als eine Datei ohne Unter-Importe (Grund: Kopf von js/vendor/supabase.js).
+const SUPABASE_JS = new URL('./vendor/supabase.js', import.meta.url).href;
 export const AUTH_STORAGE_KEY = 'handschrift.auth';
 
 const TABLE = 'fonts';
@@ -49,7 +50,7 @@ async function markDirty(localKey) {
 // ------------------------------------------------------------------ public API
 // `onEvent(type, payload)` tells the login gate what happens:
 //   'ready'        – Supabase client loaded
-//   'unavailable'  – Supabase JS could not be loaded (offline / CDN down), retries later
+//   'unavailable'  – Supabase JS could not be loaded (offline), retries later
 //   'auth'         – { event, user } after every auth change (user null = signed out)
 export function initCloud(onEvent) {
   if (onEvent) listener = onEvent;
