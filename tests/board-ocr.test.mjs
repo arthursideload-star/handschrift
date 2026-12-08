@@ -1,7 +1,8 @@
-// Tests der Erkennung auf dem Gerät: Ausweichkette PaddleOCR (1600 px) → PaddleOCR (1024 px, frischer Worker) → Tesseract
+// Tests der Erkennung auf dem Gerät: Ausweichkette PaddleOCR (1600 px, beide Erkenner) → PaddleOCR (1024 px, frischer
+// Worker, nur der schnelle Erkenner) → Tesseract
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readBoard, PADDLE_LOW_MEMORY_SIDE } from '../js/board-ocr.js';
+import { readBoard, PADDLE_LOW_MEMORY_SIDE, PADDLE_ILLEGIBLE_BELOW } from '../js/board-ocr.js';
 
 const LINE = (text, conf = 95) => ({ text, conf, x0: 0, y0: 0, x1: 100, y1: 20, region: 0, words: [{ text, conf }] });
 const proc = { canvas: {}, rawCanvas: { raw: true }, ocrCanvas: { gray: true }, dark: true };
@@ -15,10 +16,10 @@ function fakes(local) {
     deps: {
       supported: () => true,
       readLocal: async (canvas, o) => {
-        calls.push(['paddle', o.maxSide, canvas]);
+        calls.push(['paddle', o.maxSide, canvas, { lite: o.lite, dark: o.dark }]);
         const next = local.shift();
         if (next instanceof Error) throw next;
-        return { lines: next, ms: { det: 1, rec: 1 } };
+        return Array.isArray(next) ? { lines: next, ms: { det: 1, rec: 1 } } : next;
       },
       restart: () => calls.push(['restart']),
       tesseract: async (canvas) => {
@@ -29,13 +30,29 @@ function fakes(local) {
   };
 }
 
-test('PaddleOCR liest das nur entzerrte Bild mit Standardgröße', async () => {
+test('PaddleOCR liest das nur entzerrte Bild mit Standardgröße, beiden Erkennern und der Tafel-Polarität', async () => {
   const f = fakes([[LINE('Kreide')]]);
   const r = await readBoard(proc, {}, f.deps);
   assert.equal(r.info.engine, 'paddle');
   assert.equal(r.info.reduced, undefined);
   assert.equal(r.markup, 'Kreide');
-  assert.deepEqual(f.calls, [['paddle', undefined, proc.rawCanvas]]);
+  assert.deepEqual(f.calls, [['paddle', undefined, proc.rawCanvas, { lite: false, dark: true }]]);
+  const g = fakes([[LINE('Whiteboard')]]);
+  await readBoard({ ...proc, dark: false }, {}, g.deps);
+  assert.equal(g.calls[0][3].dark, false);
+});
+
+test('Fast sicher falsch gelesene Wörter werden [?]; Angaben zum zweiten Erkenner kommen an', async () => {
+  const words = [{ text: 'Kreide', conf: 96, mean: 98 }, { text: 'xq', conf: 30, mean: PADDLE_ILLEGIBLE_BELOW - 5 }];
+  const f = fakes([{ lines: [{ ...LINE('Kreide xq'), words }], ms: { det: 1, rec: 1, rec2: 2 }, second: { lines: 1, used: 1 } }]);
+  const r = await readBoard(proc, {}, f.deps);
+  assert.equal(r.markup, 'Kreide [?]');
+  assert.deepEqual(r.info.second, { lines: 1, used: 1 });
+  assert.equal(r.info.secondMissing, undefined);
+  const g = fakes([{ lines: [LINE('Tafel')], ms: { det: 1, rec: 1 }, second: null, rec2Error: 'HTTP 404' }]);
+  const r2 = await readBoard(proc, {}, g.deps);
+  assert.equal(r2.info.second, null);
+  assert.equal(r2.info.secondMissing, 'HTTP 404');
 });
 
 test('Absturz (Speicher): zweiter Versuch mit frischem Worker und kleinerer Eingabe', async () => {
@@ -46,6 +63,8 @@ test('Absturz (Speicher): zweiter Versuch mit frischem Worker und kleinerer Eing
     assert.equal(r.info.reduced, code);
     assert.equal(r.markup, '[?Tafel?]'); // Sicherheit 60 < 75 → markiert, auch im zweiten Versuch
     assert.deepEqual(f.calls.map((c) => c.slice(0, 2)), [['paddle', undefined], ['restart'], ['paddle', PADDLE_LOW_MEMORY_SIDE]]);
+    assert.equal(f.calls[0][3].lite, false);
+    assert.equal(f.calls[2][3].lite, true); // zweiter Versuch ohne den großen Erkenner
   }
 });
 

@@ -206,6 +206,19 @@ test('Tesseract-Zeilen → Markup: unsichere Wörter markiert, Überschrift, Sti
   assert.equal(md, '# Die Zelle\nZellen [?sind?] klein\n- Zellkern\n\nneuer Absatz');
 });
 
+test('Erkennung auf dem Gerät: fast sicher falsch gelesene Wörter (mittlere Sicherheit < illegibleBelow) werden zu [?]', () => {
+  const L = (y, words) => ({ text: words.map((w) => w.text).join(' '), x0: 10, x1: 300, y0: y, y1: y + 30, h: 30, region: 0, words });
+  const lines = [
+    L(10, [{ text: 'Kreide', conf: 95, mean: 98 }, { text: 'xq7', conf: 30, mean: 42 }, { text: 'Tafel', conf: 60, mean: 80 }]),
+    L(50, [{ text: 'Wq', conf: 20, mean: 35 }]), // nur Unleserliches → Zeile entfällt (wie bisher bei [?]-Zeilen)
+    L(90, [{ text: 'Zeile', conf: 90 }]), // ohne mean (Tesseract): Schwelle greift nicht
+  ];
+  // die entfallene Zeile hinterlässt eine Lücke → neuer Absatz (wie bei jeder größeren Lücke)
+  assert.equal(ocrLinesToMarkup(lines, { unsureBelow: 75, illegibleBelow: 50 }), 'Kreide [?] [?Tafel?]\n\nZeile');
+  // ohne Schwelle unverändert wie bisher
+  assert.equal(ocrLinesToMarkup(lines, { unsureBelow: 75 }), 'Kreide [?xq7?] [?Tafel?]\n[?Wq?]\nZeile');
+});
+
 test('Zeilen der Erkennung auf dem Gerät: Leerzeile zwischen Tafelbereichen, Schrifthöhe aus gedrehten Boxen', () => {
   const L = (text, region, y, h, extra = {}) => ({ text, region, x0: 10, x1: 300, y0: y, y1: y + 40, h, words: [{ text, conf: 95 }], ...extra });
   // linke Spalte (Bereich 0) und rechte Spalte (Bereich 1) auf gleicher Höhe: ohne Leerzeile verschwämmen sie

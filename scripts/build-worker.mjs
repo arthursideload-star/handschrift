@@ -54,7 +54,7 @@ if (!existsSync(out)) mkdirSync(out);
 writeFileSync(join(out, 'worker.js'), src);
 console.log(Object.keys(files).length, 'files', (src.length / 1024).toFixed(0), 'KB');
 
-// Erkennung auf dem Gerät: Laufzeit und Modelle (~46 MB, je Datei < 25 MiB) passen nicht in den Worker. Sie gehen als
+// Erkennung auf dem Gerät: Laufzeit und Modelle (~85 MB, je Datei < 25 MiB) passen nicht in den Worker. Sie gehen als
 // statische Dateien zu Cloudflare (wrangler.jsonc → assets, kostenlos, ohne den Worker aufzurufen) unter /models/.
 // Quelle: models/ (node scripts/fetch-models.mjs). Fehlt der Ordner, lädt die App sie aus den öffentlichen Quellen.
 const STATIC = join(out, 'static');
@@ -64,7 +64,7 @@ const MODELS = join(ROOT, 'models');
 let modelBytes = 0;
 if (existsSync(MODELS)) {
   for (const n of readdirSync(MODELS)) {
-    if (!/\.(onnx|wasm|mjs|txt)$/.test(n)) continue;
+    if (!/\.(onnx|wasm|mjs|txt|part\d+)$/.test(n)) continue;
     const size = statSync(join(MODELS, n)).size;
     if (size > 25 * 1024 * 1024) throw new Error(`${n} ist größer als 25 MiB (Grenze für statische Dateien bei Cloudflare)`);
     copyFileSync(join(MODELS, n), join(STATIC, 'models', n));

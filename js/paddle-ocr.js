@@ -1,7 +1,8 @@
 // Lokale Texterkennung mit PaddleOCR PP-OCRv6 (Apache-2.0) über ONNX Runtime.
 // Der Kern hier braucht kein DOM: er läuft im Browser (Web Worker, ONNX Runtime Web) und in Node (Tests).
-// Ablauf: Textzeilen finden (DB-Detektor) → jede Zeile ausschneiden und gerade ziehen → lesen (CTC-Erkenner)
-// → Zeilen in Lesereihenfolge bringen (Bereiche/Spalten der Tafel) → Wörter mit Sicherheitswerten.
+// Ablauf: Textzeilen finden (DB-Detektor, bei dunklen Tafeln auf dem invertierten Bild) → jede Zeile ausschneiden und
+// gerade ziehen → lesen (CTC-Erkenner; unsichere Zeilen liest ein zweiter, größerer Erkenner noch einmal, die sicherere
+// Lesung zählt) → Zeilen in Lesereihenfolge bringen (Bereiche/Spalten der Tafel) → Wörter mit Sicherheitswerten.
 // Es wird nichts erfunden: jedes Zeichen kommt aus dem Erkenner; unsichere Wörter behalten ihren Sicherheitswert,
 // damit die Gliederung sie als [?…?] markieren kann.
 
@@ -50,19 +51,22 @@ function sampleAffine(rgba, w, h, o, ex, ey, W, H, n, out, outW, offX, map) {
 const DET_MEAN = [0.406, 0.456, 0.485]; // in BGR-Reihenfolge (wie das Modell trainiert wurde)
 const DET_STD = [0.225, 0.224, 0.229];
 const detNorm = (v, c) => (v / 255 - DET_MEAN[c]) / DET_STD[c];
+const detNormInv = (v, c) => ((255 - v) / 255 - DET_MEAN[c]) / DET_STD[c];
 const recNorm = (v) => v / 127.5 - 1;
 
 /**
  * Detektor-Eingabe: Bild auf höchstens `maxSide` verkleinern, Seiten auf Vielfache von 32.
+ * `invert`: Farben umkehren (helle Kreide auf dunkler Tafel → dunkle Schrift auf hellem Grund, wie die Trainingsbilder
+ * des Detektors). An den 18 echten Tafelfotos fand der Detektor so deutlich mehr Zeilen (Zeichenfehler 25,2 → 21,2 %).
  * @returns {{ data: Float32Array, rw:number, rh:number, sx:number, sy:number }}
  */
-export function detInput(rgba, w, h, maxSide = 1600) {
+export function detInput(rgba, w, h, maxSide = 1600, { invert = false } = {}) {
   const k = Math.min(1, maxSide / Math.max(w, h));
   const rw = Math.max(32, Math.round((w * k) / 32) * 32);
   const rh = Math.max(32, Math.round((h * k) / 32) * 32);
   const data = new Float32Array(3 * rw * rh);
   const n = Math.max(1, Math.min(4, Math.ceil(Math.max(w / rw, h / rh) - 0.01)));
-  sampleAffine(rgba, w, h, [0, 0], [w / rw, 0], [0, h / rh], rw, rh, n, data, rw, 0, detNorm);
+  sampleAffine(rgba, w, h, [0, 0], [w / rw, 0], [0, h / rh], rw, rh, n, data, rw, 0, invert ? detNormInv : detNorm);
   return { data, rw, rh, sx: rw / w, sy: rh / h };
 }
 
@@ -436,17 +440,93 @@ export function assembleLines(items, { joinGap = 0.8, minGutter = 0.9, minBreak 
   return lines;
 }
 
+// ------------------------------------------------------------------ Zwei Detektionen bereichsweise zusammenführen
+/** Mittlere Zeichensicherheit einer Lesung (0…1; über alle Zeichen der Wörter). */
+function meanConf(it) {
+  let n = 0, s = 0;
+  for (const w of it.words || []) (n += w.text.length), (s += w.mean * w.text.length);
+  return n ? s / n : 0;
+}
+
+/**
+ * Textstellen aus zwei Detektionen desselben Bildes (z. B. Original und invertiert) bereichsweise wählen.
+ * Überlappende Stellen beider Seiten bilden eine Gruppe; je Gruppe gewinnt die Seite, die mehr sicher gelesene Zeichen
+ * liefert (Wörter mit mittlerer Sicherheit ≥ `good`), bei Gleichstand die erste. Stellen ohne Gegenstück zählen, wenn
+ * sie im Mittel mindestens `solo` sicher gelesen sind. Es wird nur ausgewählt – nichts verändert oder ergänzt.
+ * @param {{quad:number[][], text:string, words:{text:string, mean:number}[]}[]} a  Lesungen der ersten Detektion
+ * @param {typeof a} b  Lesungen der zweiten Detektion
+ * @returns {typeof a}
+ */
+export function chooseRegions(a, b, { cont = 0.3, solo = 0.5, good = 0.9 } = {}) {
+  const all = [...a.map((it) => ({ it, side: 0 })), ...b.map((it) => ({ it, side: 1 }))];
+  const bb = all.map((x) => box4(x.it.quad));
+  const area = (r) => Math.max(0, r.x1 - r.x0) * Math.max(0, r.y1 - r.y0);
+  const parent = all.map((_, i) => i);
+  const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  for (let i = 0; i < a.length; i++) {
+    for (let j = a.length; j < all.length; j++) {
+      const A = bb[i], B = bb[j];
+      const iw = Math.min(A.x1, B.x1) - Math.max(A.x0, B.x0), ih = Math.min(A.y1, B.y1) - Math.max(A.y0, B.y0);
+      if (iw <= 0 || ih <= 0) continue;
+      // Anteil der kleineren Box, der in der anderen liegt
+      if ((iw * ih) / (Math.min(area(A), area(B)) || 1) > cont) parent[find(i)] = find(j);
+    }
+  }
+  const groups = new Map();
+  all.forEach((x, i) => {
+    const r = find(i);
+    if (!groups.has(r)) groups.set(r, []);
+    groups.get(r).push(x);
+  });
+  const quality = (it) => (it.words || []).reduce((s, w) => s + (w.mean >= good ? w.text.length : 0), 0);
+  const out = [];
+  for (const g of groups.values()) {
+    const ga = g.filter((x) => x.side === 0), gb = g.filter((x) => x.side === 1);
+    if (!ga.length || !gb.length) {
+      for (const x of g) if (meanConf(x.it) >= solo) out.push(x.it);
+      continue;
+    }
+    const qa = ga.reduce((s, x) => s + quality(x.it), 0), qb = gb.reduce((s, x) => s + quality(x.it), 0);
+    for (const x of qb > qa ? gb : ga) out.push(x.it);
+  }
+  return out;
+}
+
 // ------------------------------------------------------------------ Motor
+/**
+ * Erkenner-Läufe je Zeile zusammenführen: die Lesung mit der höheren mittleren Zeichensicherheit gewinnt.
+ * Beide Lesungen stammen vom Bild (verschiedene Erkenner), es wird nichts gemischt oder ergänzt.
+ * @param {{text:string, conf:number}[]} first  Lesungen des ersten Erkenners (alle Zeilen)
+ * @param {number[]} idx  Zeilen, die der zweite Erkenner gelesen hat
+ * @param {{text:string, conf:number}[]} second  dessen Lesungen (gleiche Reihenfolge wie idx)
+ * @returns {number} wie oft die zweite Lesung übernommen wurde
+ */
+export function pickReadings(first, idx, second) {
+  let used = 0;
+  idx.forEach((i, k) => {
+    const b = second[k];
+    if (b && b.text && b.conf > first[i].conf) {
+      first[i] = b;
+      used++;
+    }
+  });
+  return used;
+}
+
 /**
  * @param {object} o
  * @param {any} o.ort  ONNX-Runtime-Modul (onnxruntime-web oder onnxruntime-node)
  * @param {any} o.det  InferenceSession des Detektors
  * @param {any} o.rec  InferenceSession des Erkenners
- * @param {string[]} o.dict  Zeichenliste des Erkenners
+ * @param {any} [o.rec2]  zweiter, größerer Erkenner (PP-OCRv6 medium): liest die Zeilen noch einmal, bei denen der
+ *   erste unter `rec2Below` mittlerer Sicherheit blieb; je Zeile zählt die sicherere Lesung (pickReadings)
+ * @param {string[]} o.dict  Zeichenliste des Erkenners (beide PP-OCRv6-Erkenner haben dieselbe)
+ * @param {number} [o.minRecW]  Zeilenbilder auf mindestens diese Breite auffüllen (wie PaddleOCR: 320 bei Höhe 48) –
+ *   kurze Wörter und Einzelzeichen werden so deutlich besser gelesen
  */
-export function createEngine({ ort, det, rec, dict, detOpts = {}, recBatch = 8, maxRecW = 2400, mask = latinMask(dict) }) {
-  async function detect(img, { maxSide = 1600 } = {}) {
-    const inp = detInput(img.data, img.width, img.height, maxSide);
+export function createEngine({ ort, det, rec, rec2 = null, dict, detOpts = {}, recBatch = 8, maxRecW = 2400, minRecW = 320, rec2Below = 0.98, mask = latinMask(dict) }) {
+  async function detect(img, { maxSide = 1600, invert = false } = {}) {
+    const inp = detInput(img.data, img.width, img.height, maxSide, { invert });
     const t = new ort.Tensor('float32', inp.data, [1, 3, inp.rh, inp.rw]);
     const res = await det.run({ [det.inputNames[0]]: t });
     const out = res[det.outputNames[0]];
@@ -458,19 +538,19 @@ export function createEngine({ ort, det, rec, dict, detOpts = {}, recBatch = 8, 
     return boxes.map((b) => ({ quad: rectCorners(b.rect).map(([x, y]) => [x * fx, y * fy]), score: b.score }));
   }
 
-  async function recognize(img, quads, { onProgress, signal } = {}) {
+  async function recognize(img, quads, { onProgress, signal, session = rec } = {}) {
     const crops = quads.map((q, i) => ({ i, q, ...recCrop(img.data, img.width, img.height, q, { maxW: maxRecW }) }));
     const order = crops.slice().sort((a, b) => a.W - b.W);
     const results = new Array(crops.length);
     for (let s = 0; s < order.length; s += recBatch) {
       if (signal && signal.aborted) throw Object.assign(new Error('abgebrochen'), { code: 'aborted' });
       const batch = order.slice(s, s + recBatch);
-      const maxW = Math.max(...batch.map((c) => c.W));
+      const maxW = Math.max(minRecW, ...batch.map((c) => c.W));
       const data = new Float32Array(batch.length * 3 * REC_H * maxW); // Rand = 0 (mittelgrau), wie PaddleOCR
       batch.forEach((c, k) => c.write(data.subarray(k * 3 * REC_H * maxW, (k + 1) * 3 * REC_H * maxW), maxW, 0));
       const t = new ort.Tensor('float32', data, [batch.length, 3, REC_H, maxW]);
-      const res = await rec.run({ [rec.inputNames[0]]: t });
-      const out = res[rec.outputNames[0]];
+      const res = await session.run({ [session.inputNames[0]]: t });
+      const out = res[session.outputNames[0]];
       const [, T, C] = out.dims;
       batch.forEach((c, k) => {
         const d = ctcDecode(out.data, T, C, dict, k * T * C, mask && mask.length === C ? mask : null);
@@ -484,16 +564,45 @@ export function createEngine({ ort, det, rec, dict, detOpts = {}, recBatch = 8, 
     return results;
   }
 
-  async function read(img, { maxSide = 1600, onProgress, signal } = {}) {
+  /**
+   * Ganzes Bild lesen. `dark` (helle Kreide auf dunkler Tafel): zusätzlich auf dem invertierten Bild suchen und je
+   * Bereich die besser lesbare Detektion nehmen (chooseRegions) – an den Tafelfotos fand mal die eine, mal die andere
+   * mehr Zeilen; beide zusammen waren auf beiden Fotosätzen besser als jede allein.
+   */
+  async function read(img, { maxSide = 1600, dark = false, onProgress, signal } = {}) {
     const t0 = Date.now();
-    const boxes = await detect(img, { maxSide });
+    const boxesO = await detect(img, { maxSide });
+    const boxesI = dark ? await detect(img, { maxSide, invert: true }) : [];
     const t1 = Date.now();
-    const items = await recognize(img, boxes.map((b) => b.quad), { onProgress, signal });
+    const nO = boxesO.length, nI = boxesI.length;
+    // Fortschritt über alle Leseschritte: der zweite Erkenner braucht je Zeile etwa viermal so lange wie der erste;
+    // bis feststeht, wie viele Zeilen er liest, wird mit 70 % gerechnet (Mittel an den Tafelfotos). Nie rückwärts.
+    let shown = 0, n2 = rec2 ? Math.ceil(nO * 0.7) : 0;
+    const report = (done1, done2) => {
+      const p = (done1 + 4 * done2) / Math.max(1, nO + nI + 4 * n2);
+      if (p > shown) shown = Math.min(1, p);
+      onProgress && onProgress(shown);
+    };
+    const itemsO = await recognize(img, boxesO.map((b) => b.quad), { signal, onProgress: (p) => report(p * nO, 0) });
+    const itemsI = nI ? await recognize(img, boxesI.map((b) => b.quad), { signal, onProgress: (p) => report(nO + p * nI, 0) }) : [];
+    const items = dark ? chooseRegions(itemsO, itemsI) : itemsO;
     const t2 = Date.now();
+    let second = null;
+    if (rec2) {
+      const idx = [];
+      items.forEach((it, i) => it.conf < rec2Below && idx.push(i));
+      n2 = idx.length;
+      const items2 = idx.length ? await recognize(img, idx.map((i) => items[i].quad), { signal, session: rec2, onProgress: (p) => report(nO + nI, p * n2) }) : [];
+      second = { lines: idx.length, used: pickReadings(items, idx, items2) };
+    }
+    report(nO + nI, n2);
+    const t3 = Date.now();
     // Sicherheit wie bei Tesseract in Prozent (0–100): Wort = schwächstes Zeichen, mean = Mittel der Zeichen
     const pct = (v) => Math.round(v * 1000) / 10;
     const lines = assembleLines(items).map((l) => ({ ...l, conf: pct(l.conf), words: l.words.map((w) => ({ ...w, conf: pct(w.conf), mean: w.mean == null ? undefined : pct(w.mean) })) }));
-    return { lines, items, boxes, ms: { det: t1 - t0, rec: t2 - t1 } };
+    // boxes: die gelesenen Textstellen (bei zwei Detektionen die gewählten)
+    const boxes = dark ? items.map((it) => ({ quad: it.quad })) : boxesO;
+    return { lines, items, boxes, second, ms: { det: t1 - t0, rec: t2 - t1, ...(rec2 ? { rec2: t3 - t2 } : {}) } };
   }
 
   return { detect, recognize, read };

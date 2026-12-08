@@ -2,7 +2,8 @@
 // laufende Kosten.
 //
 //   1. PaddleOCR PP-OCRv6 (local-ocr.js): Textzeilen finden und lesen – auch Kreide-Handschrift, Ziffern und viele
-//      Formelzeichen. Modelle werden einmalig geladen (~46 MB) und im Browser gespeichert.
+//      Formelzeichen; unsichere Zeilen liest ein zweiter, genauerer Erkenner noch einmal. Modelle werden einmalig
+//      geladen (~85 MB) und im Browser gespeichert.
 //   2. Ersatzweg Tesseract (ocr.js), wenn der Browser WebAssembly-SIMD nicht kann oder das Laden scheitert –
 //      so geht keine bisherige Funktion verloren.
 //
@@ -22,6 +23,13 @@ import { ocrCanvasFrom } from './board-image.js';
 export const PADDLE_UNSURE_BELOW = 75;
 
 /**
+ * Mittlere Zeichensicherheit (0–100), unter der ein Wort nicht ausgegeben, sondern als unleserlich [?] markiert wird:
+ * solche Lesungen waren an den Tafelfotos fast immer falsch (meist Kreidereste, Striche oder Zeichnungen, die wie
+ * Buchstaben aussehen). „Lieber eine unleserliche Stelle markieren, als einen falschen Inhalt zu produzieren.“
+ */
+export const PADDLE_ILLEGIBLE_BELOW = 50;
+
+/**
  * Welches Bild PaddleOCR bekommt: das nur entzerrte Foto (processBoard mit keepRaw). An den 18 echten Tafelfotos
  * war der Zeichenfehler darauf im Mittel 25,2 % gegenüber 28,8 % auf dem aufbereiteten und 34,7 % auf dem
  * Graustufenbild; Zeilen aus beiden zusammenführen brachte nichts (25,8 %) und kostet doppelte Zeit.
@@ -30,9 +38,9 @@ const paddleImage = (proc) => proc.rawCanvas || proc.canvas;
 
 /**
  * Zweiter Versuch, wenn der erste abstürzt oder beim Rechnen scheitert – meist zu wenig Arbeitsspeicher (ältere
- * iPhones): frischer Worker und Detektor-Eingabe höchstens 1024 statt 1600 Pixel. Gemessen: Detektor-Speicher für ein
- * 4:3-Tafelfoto ca. +140 statt +270–340 MB; Zeichenfehler an den 18 Tafelfotos 27,9 % statt 25,2 % – immer noch weit
- * besser als der Ersatzweg Tesseract (92,7 %).
+ * iPhones): frischer Worker, nur der schnelle Erkenner (ohne den zweiten, ~110 MB weniger) und Detektor-Eingabe
+ * höchstens 1024 statt 1600 Pixel (Detektor-Speicher für ein 4:3-Tafelfoto ca. +140 statt +270–340 MB). Immer noch
+ * weit besser als der Ersatzweg Tesseract (92,7 % Zeichenfehler).
  */
 export const PADDLE_LOW_MEMORY_SIDE = 1024;
 
@@ -46,7 +54,9 @@ const DEPS = { readLocal: readBoardLocal, supported: localOcrSupported, restart:
  *   cached?: boolean, progress?: number }) => void, signal?: AbortSignal, engine?: 'auto'|'paddle'|'tesseract' }} [o]
  * @param {typeof DEPS} [deps]  nur für Tests austauschbar
  * @returns {Promise<{ lines: object[], markup: string, info: { engine: 'paddle'|'tesseract', fallback?: string,
- *   reduced?: string, ms?: object } }>}  reduced = Fehlercode des ersten Versuchs, wenn mit kleinerer Eingabe gelesen wurde
+ *   reduced?: string, ms?: object, second?: {lines:number, used:number}|null, secondMissing?: string } }>}
+ *   reduced = Fehlercode des ersten Versuchs, wenn mit kleinerer Eingabe gelesen wurde; secondMissing = Grund, wenn der
+ *   zweite, genauere Erkenner nicht mitlesen konnte (Laden/Start gescheitert)
  */
 export async function readBoard(proc, { onProgress, signal, engine = 'auto' } = {}, deps = DEPS) {
   let fallback = '';
@@ -54,20 +64,21 @@ export async function readBoard(proc, { onProgress, signal, engine = 'auto' } = 
   if (engine !== 'tesseract') {
     if (!deps.supported()) fallback = 'unsupported';
     else {
-      const read = (maxSide) => deps.readLocal(paddleImage(proc), { signal, maxSide, onProgress: (p) => onProgress && onProgress({ engine: 'paddle', ...p }) });
+      const read = (maxSide, lite) => deps.readLocal(paddleImage(proc), { signal, maxSide, lite, dark: !!proc.dark, onProgress: (p) => onProgress && onProgress({ engine: 'paddle', ...p }) });
       try {
         let r, reduced;
         try {
-          r = await read(undefined);
+          r = await read(undefined, false);
         } catch (err) {
           // Laden gescheitert (offline …) oder nicht unterstützt: ein zweiter Versuch hilft nicht
           if (aborted(err) || (err.code !== 'crash' && err.code !== 'failed')) throw err;
           deps.restart(); // frischer Worker = frischer Speicher
           reduced = err.code;
-          r = await read(PADDLE_LOW_MEMORY_SIDE);
+          r = await read(PADDLE_LOW_MEMORY_SIDE, true);
         }
         const lines = r.lines || [];
-        return { lines, markup: ocrLinesToMarkup(lines, { unsureBelow: PADDLE_UNSURE_BELOW }), info: { engine: 'paddle', ms: r.ms, ...(reduced ? { reduced } : {}) } };
+        const info = { engine: 'paddle', ms: r.ms, ...(reduced ? { reduced } : {}), ...(r.second !== undefined ? { second: r.second } : {}), ...(r.rec2Error ? { secondMissing: r.rec2Error } : {}) };
+        return { lines, markup: ocrLinesToMarkup(lines, { unsureBelow: PADDLE_UNSURE_BELOW, illegibleBelow: PADDLE_ILLEGIBLE_BELOW }), info };
       } catch (err) {
         if (aborted(err) || engine === 'paddle') throw err;
         fallback = err.code || 'failed';

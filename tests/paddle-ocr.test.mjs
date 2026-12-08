@@ -3,7 +3,7 @@
 // Das Zusammenspiel mit den echten Modellen prüfen tests/board.e2e.mjs (im Browser) und tests/tafel-real/ (18 Fotos).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { detInput, convexHull, minAreaRect, rectCorners, dbBoxes, ctcDecode, charsToWords, latinMask, assembleLines, recCrop, REC_H } from '../js/paddle-ocr.js';
+import { detInput, convexHull, minAreaRect, rectCorners, dbBoxes, ctcDecode, charsToWords, latinMask, assembleLines, recCrop, REC_H, chooseRegions, pickReadings, createEngine } from '../js/paddle-ocr.js';
 
 const close = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} statt ${b}`);
 
@@ -21,6 +21,16 @@ test('Detektor-Eingabe: verkleinert auf maxSide, Seiten Vielfache von 32, BGR un
   // kleine Bilder werden nicht vergrößert (nur auf 32 gerundet)
   const s = detInput(new Uint8ClampedArray(1000 * 500 * 4), 1000, 500, 1600);
   assert.deepEqual([s.rw, s.rh], [992, 512]);
+});
+
+test('Detektor-Eingabe invertiert (dunkle Tafel): helle Kreide wird dunkle Schrift auf hellem Grund', () => {
+  const w = 64, h = 32;
+  const rgba = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < rgba.length; i += 4) (rgba[i] = 255), (rgba[i + 3] = 255); // rot
+  const r = detInput(rgba, w, h, 1600, { invert: true });
+  const plane = r.rw * r.rh;
+  close(r.data[0], (1 - 0.406) / 0.225, 1e-3, 'Blau 0 → 255');
+  close(r.data[2 * plane], (0 - 0.485) / 0.229, 1e-3, 'Rot 255 → 0');
 });
 
 test('Geometrie: gedrehtes Rechteck aus Punkten zurückgewinnen, Ecken in fester Reihenfolge', () => {
@@ -114,4 +124,107 @@ test('Lesereihenfolge: Spalten nacheinander, Stücke einer Zeile verbunden, weit
   assert.equal(new Set(lines.slice(0, 3).map((l) => l.region)).size, 1);
   assert.notEqual(lines[0].region, lines[3].region);
   close(lines[0].h, 30, 2, 'Schrifthöhe aus der Box');
+});
+
+// ------------------------------------------------------------------ zwei Detektionen, zwei Erkenner
+const item = (x0, y0, x1, y1, words) => ({
+  quad: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]],
+  text: words.map((w) => w[0]).join(' '),
+  conf: words.length ? words.reduce((a, w) => a + w[1], 0) / words.length : 0,
+  words: words.map(([text, mean]) => ({ text, conf: mean, mean })),
+});
+
+test('Zwei Detektionen: je Bereich gewinnt die Seite mit mehr sicher gelesenen Zeichen, Einzelstellen nur wenn sicher', () => {
+  const a = [
+    item(0, 0, 200, 30, [['Kreide', 0.97], ['Tafel', 0.95]]), // Bereich 1: a liest sicher
+    item(0, 50, 200, 80, [['Xq', 0.4]]), // Bereich 2: a liest Unsinn …
+    item(0, 100, 100, 130, [['nur', 0.96]]), // nur in a
+    item(0, 150, 100, 180, [['rauschen', 0.3]]), // nur in a, unsicher → entfällt
+  ];
+  const b = [
+    item(5, 2, 190, 28, [['Kreicle', 0.6], ['Tafel', 0.94]]),
+    item(0, 48, 90, 82, [['Satz', 0.98]]), // … b liest in Bereich 2 zwei Stücke sicher
+    item(100, 48, 200, 82, [['zwei', 0.93]]),
+    item(300, 0, 400, 30, [['rechts', 0.92]]), // nur in b, sicher → bleibt
+  ];
+  const r = chooseRegions(a, b);
+  assert.deepEqual(r.map((it) => it.text).sort(), ['Kreide Tafel', 'Satz', 'nur', 'rechts', 'zwei']);
+  // bei Gleichstand gewinnt die erste Seite
+  const t = chooseRegions([item(0, 0, 100, 30, [['ab', 0.95]])], [item(0, 0, 100, 30, [['cd', 0.95]])]);
+  assert.deepEqual(t.map((it) => it.text), ['ab']);
+});
+
+test('Zweiter Erkenner: Lesung nur übernommen, wenn sicherer und nicht leer', () => {
+  const first = [{ text: 'Tafe1', conf: 0.7 }, { text: 'gut', conf: 0.99 }, { text: 'x', conf: 0.5 }];
+  const used = pickReadings(first, [0, 2], [{ text: 'Tafel', conf: 0.9 }, { text: '', conf: 0.9 }]);
+  assert.equal(used, 1);
+  assert.deepEqual(first.map((x) => x.text), ['Tafel', 'gut', 'x']);
+});
+
+/** Kleine Attrappe von ONNX Runtime: Detektor liefert eine feste Textfläche, Erkenner eine feste Lesung je Zeile. */
+function fakeOrt({ smallP, bigP }) {
+  const calls = { det: [], small: [], big: [] };
+  const Tensor = class {
+    constructor(type, data, dims) {
+      Object.assign(this, { type, data, dims });
+    }
+  };
+  const det = {
+    inputNames: ['x'],
+    outputNames: ['p'],
+    run: async ({ x }) => {
+      const [, , H, W] = x.dims;
+      calls.det.push(x.data[0]); // erster Wert: verrät, ob invertiert wurde
+      const prob = new Float32Array(W * H);
+      for (let y = 8; y < 24; y++) for (let k = 8; k < 120; k++) prob[y * W + k] = 0.9;
+      return { p: { dims: [1, 1, H, W], data: prob } };
+    },
+  };
+  // Wörterbuch a, b; Klassen: 0 = leer, 1 = a, 2 = b, 3 = Leerzeichen; T = Breite/8
+  const rec = (name, ch, p) => ({
+    inputNames: ['x'],
+    outputNames: ['y'],
+    run: async ({ x }) => {
+      const [B, , , W] = x.dims;
+      calls[name].push(W);
+      const T = W / 8, C = 4, data = new Float32Array(B * T * C);
+      for (let b = 0; b < B; b++) for (let t = 0; t < T; t++) data[(b * T + t) * C + (t === 1 ? ch : 0)] = t === 1 ? p : 1;
+      return { y: { dims: [B, T, C], data } };
+    },
+  });
+  return { ort: { Tensor }, det, small: rec('small', 1, smallP), big: rec('big', 2, bigP), calls };
+}
+const fakeImg = () => ({ data: new Uint8ClampedArray(128 * 32 * 4).fill(0), width: 128, height: 32 });
+
+test('Motor: kurze Zeilen auf 320 aufgefüllt; unsichere Zeilen liest der zweite Erkenner, sicherere Lesung zählt', async () => {
+  const f = fakeOrt({ smallP: 0.6, bigP: 0.97 });
+  const eng = createEngine({ ort: f.ort, det: f.det, rec: f.small, rec2: f.big, dict: ['a', 'b'] });
+  const r = await eng.read(fakeImg());
+  assert.ok(f.calls.small.every((W) => W >= 320), `Breiten ${f.calls.small}`);
+  assert.equal(f.calls.big.length, 1);
+  assert.deepEqual(r.second, { lines: 1, used: 1 });
+  assert.equal(r.lines[0].text, 'b');
+  assert.equal(f.calls.det.length, 1); // helle Tafel: nur eine Detektion
+  // sicher gelesen (≥ 98 %): kein zweiter Lauf
+  const g = fakeOrt({ smallP: 0.99, bigP: 0.999 });
+  const r2 = await createEngine({ ort: g.ort, det: g.det, rec: g.small, rec2: g.big, dict: ['a', 'b'] }).read(fakeImg());
+  assert.equal(g.calls.big.length, 0);
+  assert.deepEqual(r2.second, { lines: 0, used: 0 });
+  assert.equal(r2.lines[0].text, 'a');
+  // zweite Lesung unsicherer: erste bleibt
+  const h = fakeOrt({ smallP: 0.8, bigP: 0.5 });
+  const r3 = await createEngine({ ort: h.ort, det: h.det, rec: h.small, rec2: h.big, dict: ['a', 'b'] }).read(fakeImg());
+  assert.equal(r3.lines[0].text, 'a');
+  assert.deepEqual(r3.second, { lines: 1, used: 0 });
+});
+
+test('Motor: dunkle Tafel → zweite Detektion auf dem invertierten Bild; ohne zweiten Erkenner wie bisher', async () => {
+  const f = fakeOrt({ smallP: 0.9, bigP: 0.95 });
+  const r = await createEngine({ ort: f.ort, det: f.det, rec: f.small, dict: ['a', 'b'] }).read(fakeImg(), { dark: true });
+  assert.equal(f.calls.det.length, 2);
+  close(f.calls.det[0], (0 - 0.406) / 0.225, 1e-3, 'erste Detektion: Original');
+  close(f.calls.det[1], (1 - 0.406) / 0.225, 1e-3, 'zweite Detektion: invertiert');
+  assert.equal(r.second, null);
+  assert.equal(r.lines.length, 1, 'gleiche Stelle aus beiden Detektionen nur einmal');
+  assert.equal(r.lines[0].text, 'a');
 });

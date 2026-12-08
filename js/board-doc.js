@@ -394,11 +394,13 @@ export function aiToMarkup(data) {
 
 // ------------------------------------------------------------------ Tesseract-Zeilen → Markup
 /**
- * Erkennung auf dem Gerät (Tesseract): Wörter mit niedriger Sicherheit werden als [?…?] markiert,
- * Absätze nach Abständen getrennt, große Zeilen werden Überschriften, Aufzählungszeichen Stichpunkte.
- * @param {{text:string, x0,y0,x1,y1, conf?:number, words?:{text:string, conf?:number}[]}[]} lines
+ * Erkennung auf dem Gerät (PaddleOCR oder Tesseract): Wörter mit niedriger Sicherheit werden als [?…?] markiert,
+ * fast sicher falsch gelesene (mittlere Sicherheit unter illegibleBelow) als [?], Absätze nach Abständen getrennt,
+ * große Zeilen werden Überschriften, Aufzählungszeichen Stichpunkte.
+ * @param {{text:string, x0,y0,x1,y1, conf?:number, words?:{text:string, conf?:number, mean?:number}[]}[]} lines
+ * @param {{ unsureBelow?: number, illegibleBelow?: number }} [o]  Schwellen in Prozent (0–100)
  */
-export function ocrLinesToMarkup(lines, { unsureBelow = 60 } = {}) {
+export function ocrLinesToMarkup(lines, { unsureBelow = 60, illegibleBelow = 0 } = {}) {
   const ls = (lines || [])
     .map((l) => {
       const words = l.words && l.words.length ? l.words : [{ text: l.text, conf: l.conf }];
@@ -407,7 +409,10 @@ export function ocrLinesToMarkup(lines, { unsureBelow = 60 } = {}) {
         const t = clean(w.text);
         if (!t) continue;
         const conf = w.conf ?? 100;
-        if (conf < 20 && !/[\p{L}\p{N}]{2}/u.test(t)) parts.push('[?]');
+        // illegibleBelow: mittlere Zeichensicherheit (mean) so niedrig, dass die Lesung fast immer falsch ist → als
+        // unleserlich markieren statt einen geratenen Text auszugeben
+        if (w.mean != null && w.mean < illegibleBelow) parts.push('[?]');
+        else if (conf < 20 && !/[\p{L}\p{N}]{2}/u.test(t)) parts.push('[?]');
         else if (conf < unsureBelow && /[\p{L}\p{N}]/u.test(t)) parts.push(`[?${t.replace(/\?\]/g, '?')}?]`);
         else parts.push(t);
       }

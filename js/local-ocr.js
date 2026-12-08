@@ -1,5 +1,5 @@
 // Texterkennung auf dem Gerät: PP-OCRv6 (PaddleOCR, Apache-2.0) mit ONNX Runtime Web (MIT) in einem Web Worker.
-// Keine laufenden Kosten, kein Upload: Laufzeit (~15 MB, komprimiert ~3 MB) und Modelle (~31 MB) werden beim ersten
+// Keine laufenden Kosten, kein Upload: Laufzeit (~15 MB, komprimiert ~3 MB) und Modelle (~70 MB) werden beim ersten
 // Mal geladen, per SHA-256 geprüft und im Browser gespeichert. Danach funktioniert die Erkennung auch offline.
 //
 // Bezugsquellen (in dieser Reihenfolge): eigene Website (/models/…, siehe scripts/fetch-models.mjs) → öffentliche,
@@ -17,8 +17,20 @@ export const LOCAL_OCR = {
   wasm: { name: 'ONNX Runtime', bytes: 14848852, sha256: '4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d', urls: ['/models/ort-wasm-simd-threaded.wasm', `${JSD}ort-wasm-simd-threaded.wasm`] },
   det: { name: 'PP-OCRv6 small det', bytes: 9880512, sha256: 'd73e0058b7a8086bbd57f3d10b8bcd4ff95363f67e06e2762b5e814fe9c9410e', urls: ['/models/ppocrv6-small-det.onnx', HF('PP-OCRv6_small_det_onnx', '28fe5895c24fd108c19eb3e8479f4ab385fbfc62')] },
   rec: { name: 'PP-OCRv6 small rec', bytes: 21159378, sha256: '5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634', urls: ['/models/ppocrv6-small-rec.onnx', HF('PP-OCRv6_small_rec_onnx', 'b8f84f0b80c529de40b4fbb3544b84fa7233a513')] },
+  // Zweiter, genauerer Erkenner (PP-OCRv6 medium, 19 Mio. Parameter) für die unsicheren Zeilen. Von der eigenen Seite
+  // halb so groß: Gewichte als float16 gespeichert (scripts/onnx-fp16.mjs, deterministisch aus der Originaldatei; beim
+  // Laden wieder float32, gleiche Ergebnisse) und in zwei Teile < 25 MiB zerlegt (Grenze für statische Dateien bei
+  // Cloudflare). Ersatzquelle ist die unveränderte Originaldatei von Hugging Face (eigene Prüfsumme).
+  rec2: {
+    name: 'PP-OCRv6 medium rec',
+    bytes: 38427294,
+    sha256: 'f1e9fad5120debc391d31a5e5fb02a03afcbe9a4a1728ed4e7f915e91b76a761',
+    parts: ['/models/ppocrv6-medium-rec-fp16.part1', '/models/ppocrv6-medium-rec-fp16.part2'],
+    urls: [],
+    alt: { name: 'PP-OCRv6 medium rec (Original)', bytes: 76554979, sha256: '9c09abf0957f7968c7586464b7397b84ad2387a0497a351af40e9acc71b673ba', urls: [HF('PP-OCRv6_medium_rec_onnx', '50c7eacafc52fa7bcf4194e8cd08e46f8558504b')] },
+  },
 };
-const FILES = [LOCAL_OCR.ort, LOCAL_OCR.wasm, LOCAL_OCR.det, LOCAL_OCR.rec];
+const FILES = [LOCAL_OCR.ort, LOCAL_OCR.wasm, LOCAL_OCR.det, LOCAL_OCR.rec, LOCAL_OCR.rec2];
 /** Einmaliger Download in MB (danach aus dem Browser-Speicher). */
 export const LOCAL_OCR_MB = Math.round(FILES.reduce((a, f) => a + f.bytes, 0) / 1e6);
 
@@ -39,8 +51,8 @@ export async function localOcrCached() {
   try {
     if (!self.caches) return false;
     const c = await caches.open('ocr-modelle-v1');
-    const keys = FILES.map((f) => `https://ocr-modelle.invalid/${f.sha256}`);
-    return (await Promise.all(keys.map((k) => c.match(k)))).every(Boolean);
+    const has = async (f) => !!(await c.match(`https://ocr-modelle.invalid/${f.sha256}`)) || (!!f.alt && has(f.alt));
+    return (await Promise.all(FILES.map(has))).every(Boolean);
   } catch (_) {
     return false;
   }
@@ -119,24 +131,30 @@ function call(msg, transfer, signal) {
   });
 }
 
-function config() {
+/** lite: ohne den zweiten Erkenner (zweiter Versuch bei Speichermangel: braucht ~110 MB weniger). */
+function config({ lite = false } = {}) {
   const threads = self.crossOriginIsolated ? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)) : 1;
-  return { ...LOCAL_OCR, threads };
+  const { rec2, ...base } = LOCAL_OCR;
+  return { ...base, ...(lite ? {} : { rec2 }), threads };
 }
 
 /**
- * Text auf einem (entzerrten, aufbereiteten) Tafelbild erkennen.
+ * Text auf einem (entzerrten) Tafelbild erkennen.
  * @param {HTMLCanvasElement} canvas
- * @param {{ onProgress?:(p:{phase:'load'|'init'|'read', loaded?:number, total?:number, cached?:boolean, progress?:number})=>void, signal?:AbortSignal, maxSide?:number }} [o]
- * @returns {Promise<{ lines:{text:string, conf:number, x0:number,y0:number,x1:number,y1:number, region:number, words:{text:string, conf:number}[]}[], ms:{det:number, rec:number} }>}
+ * @param {{ onProgress?:(p:{phase:'load'|'init'|'read', loaded?:number, total?:number, cached?:boolean, progress?:number})=>void,
+ *   signal?:AbortSignal, maxSide?:number, dark?:boolean, lite?:boolean }} [o]  dark: helle Schrift auf dunkler Tafel;
+ *   lite: nur der schnelle Erkenner (weniger Speicher)
+ * @returns {Promise<{ lines:{text:string, conf:number, x0:number,y0:number,x1:number,y1:number, region:number, words:{text:string, conf:number, mean?:number}[]}[],
+ *   ms:{det:number, rec:number, rec2?:number}, boxes:number, second:{lines:number, used:number}|null, rec2Error?:string }>}
+ *   second: wie viele Zeilen der zweite Erkenner gelesen und wie viele er verbessert hat (null = nicht verfügbar)
  */
-export async function readBoardLocal(canvas, { onProgress, signal, maxSide = 1600 } = {}) {
+export async function readBoardLocal(canvas, { onProgress, signal, maxSide = 1600, dark = false, lite = false } = {}) {
   if (!localOcrSupported()) throw Object.assign(new Error('Dieser Browser unterstützt die Erkennung auf dem Gerät nicht (WebAssembly SIMD fehlt – bitte Browser/iOS aktualisieren).'), { code: 'unsupported' });
   const release = takeProgress(onProgress);
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const im = ctx.getImageData(0, 0, canvas.width, canvas.height);
   try {
-    return await call({ type: 'read', cfg: config(), image: { buffer: im.data.buffer, width: im.width, height: im.height }, opts: { maxSide } }, [im.data.buffer], signal);
+    return await call({ type: 'read', cfg: config({ lite }), image: { buffer: im.data.buffer, width: im.width, height: im.height }, opts: { maxSide, dark } }, [im.data.buffer], signal);
   } finally {
     release();
   }
