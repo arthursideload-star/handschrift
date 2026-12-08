@@ -1,0 +1,36 @@
+# Chemie-Tafel (Gymnasium), grüne Rastertafel, schräg fotografiert, weiße und rote Kreide, Strukturformeln.
+# Wortgetreu: „Benzylakohole“ und „Salycylsäure“ stehen so an der Tafel (die richtige Schreibung gilt auch).
+# Formelbeschriftungen mit normalen Ziffern (CH3, NO2). Links abgeschnittenes „Kunststoffe“ und das vom Wasserhahn
+# verdeckte „Schmerzmittel“ sind optional.
+## Bereich: Überschrift
+Übersicht Benzol und dessen Derivate
+## Bereich: Schema (ungeordnet)
+? unstoffe
+CH=CH2
+Styrol
+CH3
+Toluol
+CH3
+NO2
+NO2
+NO2
+TNT
+Sprengstoff
+Benzol
+CH2-OH
+{Benzylakohole|Benzylalkohole}
+COOH
+Benzoesäure
+COOH
+COOH
+SO3H
+Sulfonamide
+Arzneimittel
+OH
+Phenol
+Kunststoffe
+OH
+COOH
+{Salycylsäure|Salicylsäure}
+ASS
+? Schmerzmittel

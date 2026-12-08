@@ -1,0 +1,17 @@
+# Getränketafel (Bierliste), weiße und hellblaue Kreide, Aufzählungspunkte (dürfen fehlen); rechts weggewischte
+# Reste (optional). Einige Wörter sind in gemischten Groß-/Kleinbuchstaben geschrieben (Varianten).
+## Bereich: Tafel
+{•|} {Strawberry|STRAWBERRY|StRAWbeRRY|STRAWbERRY} Blonde
+{•|} {Backwoods|BackwoodS} Blonde
+{•|} {Amber|AmbER}
+{•|} {Arizona Trail Ale|ARIZONA Trail Ale|ARIZONA TRAIL ALE|ARizona Trail Ale}
+{•|} Road Rash IPA
+{•|} Monsoon Mud Stout
+{•|} Bearfoot Pale Ale
+{•|} {Perle|Perlé} Necklace
+{•|} Knotty Nut {Brown|BROWN|BRown}
+## Bereich: Reste (ungeordnet)
+? nde
+? Stout
+? IPA
+? Brown

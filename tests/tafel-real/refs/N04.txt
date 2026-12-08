@@ -1,0 +1,13 @@
+# Physik-Herleitung E = mc² auf einer Wandtafel; Brüche linear mit „/“, Hochzahlen und Indizes als normale Ziffern
+# (mc2, m0). Durchgestrichene Kürzungen (c2) zählen mit. Eingekreister Ausdruck und Pfeil ohne Text.
+## Bereich: Tafel
+E = mc2
+= \{ m = m0 / √1 - v2/c2 \}
+= m0c2 / √1 - v2/c2
+v/c = {γ|y} {≪|<<} 1
+{⇒|=>} (1 - {γ|y}2)-1/2
+{≈|~} 1 + {γ|y}2/2 + ...
+{⇒|=>} E {≈|~} m0c2 (1 + v2/c2 / 2)
+= m0c2 + m0c2v2 / 2c2
+= m0c2 + 1/2 m0v2
+QED

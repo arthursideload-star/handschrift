@@ -1,0 +1,13 @@
+# Niederländische Schulschreibschrift (Wochenplan einer Grundschule), weiße und gelbe Kreide; gelbe Karten rechts
+# ohne Text.
+## Bereich: Tafel
+maandag
+weekendkring
+dinsdag
+boekenkring
+woensdag
+hobbykring
+donderdag
+krantenkring
+vrijdag
+besprekingskring

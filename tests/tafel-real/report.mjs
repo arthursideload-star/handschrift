@@ -7,11 +7,12 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { errorSummary } from './score.mjs';
+import { loadSources } from './sets.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const [mode, ...names] = process.argv.slice(2);
 const load = (n) => JSON.parse(readFileSync(join(HERE, 'results', n.endsWith('.json') ? n : `${n}.json`), 'utf8'));
-const sources = JSON.parse(readFileSync(join(HERE, 'sources.json'), 'utf8'));
+const sources = loadSources('alle');
 const pc = (x, d = 1) => `${(x * 100).toFixed(d).replace('.', ',')} %`;
 const dec = (x) => x.toFixed(2).replace('.', ',');
 const esc = (s) => String(s).replace(/([\\|*_[\]<>`#])/g, '\\$1');

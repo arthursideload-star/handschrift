@@ -1,0 +1,758 @@
+[
+ {
+  "id": "N01",
+  "quelle": "Flickr",
+  "datei": "Mengenlehre",
+  "seite": "https://www.flickr.com/photos/15622444@N04/5022857234/",
+  "autor": "Herman",
+  "lizenz": "CC BY-SA 2.0",
+  "lizenz_url": "https://creativecommons.org/licenses/by-sa/2.0/",
+  "download": "https://live.staticflickr.com/4090/5022857234_8ee0b947f7_o.jpg",
+  "endung": ".jpg",
+  "breite": 1024,
+  "hoehe": 768,
+  "bytes": 255239,
+  "sha256": "2ce776f88802e30a410b9f74b148628a45f9b64de5677ca4a770bf2ec963036c",
+  "tafel": "schwarz (Graustufenfoto)",
+  "abdeckung": [
+   "Vorlesung",
+   "Person verdeckt Teil der Tafel",
+   "Formeln",
+   "Unterklammern"
+  ],
+  "ausschnitt": [
+   [
+    0.08,
+    0.15
+   ],
+   [
+    1.0,
+    0.02
+   ],
+   [
+    1.0,
+    0.77
+   ],
+   [
+    0.075,
+    0.78
+   ]
+  ]
+ },
+ {
+  "id": "N02",
+  "quelle": "Flickr",
+  "datei": "tafelanschrieb_chemie_markgroeningen_gymnasium",
+  "seite": "https://www.flickr.com/photos/60470735@N05/8508816461/",
+  "autor": "Chemie.BW - die Verbände der Chemie- und Pharmaindustrie Baden-Württemberg",
+  "lizenz": "CC BY 2.0",
+  "lizenz_url": "https://creativecommons.org/licenses/by/2.0/",
+  "download": "https://live.staticflickr.com/8099/8508816461_507f00c2c2_k.jpg",
+  "endung": ".jpg",
+  "breite": 2048,
+  "hoehe": 1701,
+  "bytes": 854432,
+  "sha256": "eb7bdfdc78c45cd6b661c9118e07f810a37833853e7cd96f48b856fe8819ad26",
+  "tafel": "grün mit Raster",
+  "abdeckung": [
+   "volle Tafel",
+   "schräg",
+   "weiße und rote Kreide",
+   "Strukturformeln",
+   "teilweise verdeckt"
+  ],
+  "ausschnitt": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    1.0,
+    0.22
+   ],
+   [
+    1.0,
+    0.94
+   ],
+   [
+    0.0,
+    1.0
+   ]
+  ]
+ },
+ {
+  "id": "N03",
+  "quelle": "Flickr",
+  "datei": "Wechselspannungsverläufe",
+  "seite": "https://www.flickr.com/photos/67305719@N07/6282681520/",
+  "autor": "Ütz",
+  "lizenz": "CC BY 2.0",
+  "lizenz_url": "https://creativecommons.org/licenses/by/2.0/",
+  "download": "https://live.staticflickr.com/6033/6282681520_108e7151c9_o.jpg",
+  "endung": ".jpg",
+  "breite": 1024,
+  "hoehe": 765,
+  "bytes": 114109,
+  "sha256": "3d30cb6b0bdc1304ac40297802a7d753fcbb903bd5334120118d90afa89a5185",
+  "tafel": "grün",
+  "abdeckung": [
+   "volle Tafel",
+   "Formeln",
+   "kleine Schrift",
+   "niedrige Auflösung"
+  ],
+  "ausschnitt": [
+   [
+    0.186,
+    0.242
+   ],
+   [
+    0.786,
+    0.17
+   ],
+   [
+    0.789,
+    0.837
+   ],
+   [
+    0.168,
+    0.8
+   ]
+  ]
+ },
+ {
+  "id": "N04",
+  "quelle": "Flickr",
+  "datei": "How to break in a new chalkboard",
+  "seite": "https://www.flickr.com/photos/23526149@N00/4798057548/",
+  "autor": "Antonio Zugaldia",
+  "lizenz": "CC BY 2.0",
+  "lizenz_url": "https://creativecommons.org/licenses/by/2.0/",
+  "download": "https://live.staticflickr.com/4134/4798057548_e0dc4a9009_k.jpg",
+  "endung": ".jpg",
+  "breite": 2048,
+  "hoehe": 1536,
+  "bytes": 549997,
+  "sha256": "ac4b59136cf4e1ff8910191d398c5359cd2ae679b559416572f56b2647d7fc28",
+  "tafel": "schwarz",
+  "abdeckung": [
+   "Formeln",
+   "Brüche und Wurzeln"
+  ],
+  "ausschnitt": [
+   [
+    0.114,
+    0.152
+   ],
+   [
+    0.85,
+    0.176
+   ],
+   [
+    0.843,
+    0.9
+   ],
+   [
+    0.106,
+    0.89
+   ]
+  ]
+ },
+ {
+  "id": "N05",
+  "quelle": "Flickr",
+  "datei": "Sums on a blackboard - Creative Commons Attribution Only",
+  "seite": "https://www.flickr.com/photos/145029563@N04/31182777235/",
+  "autor": "Educators .co.uk",
+  "lizenz": "CC BY 2.0",
+  "lizenz_url": "https://creativecommons.org/licenses/by/2.0/",
+  "download": "https://live.staticflickr.com/5766/31182777235_85b6c5b93f_k.jpg",
+  "endung": ".jpg",
+  "breite": 2048,
+  "hoehe": 1540,
+  "bytes": 492811,
+  "sha256": "0a9f15fcd8adae3230a517cff3aee02be0abb7e5db822106693f3bdb7ca9e954",
+  "tafel": "schwarz",
+  "abdeckung": [
+   "Grundschule",
+   "Wischspuren"
+  ],
+  "ausschnitt": [
+   [
+    0.161,
+    0.171
+   ],
+   [
+    0.871,
+    0.166
+   ],
+   [
+    0.871,
+    0.916
+   ],
+   [
+    0.171,
+    0.916
+   ]
+  ]
+ },
+ {
+  "id": "N06",
+  "quelle": "Flickr",
+  "datei": "spiritual help and gift shop",
+  "seite": "https://www.flickr.com/photos/68387408@N00/6865260998/",
+  "autor": "Erich Ferdinand",
+  "lizenz": "CC BY 2.0",
+  "lizenz_url": "https://creativecommons.org/licenses/by/2.0/",
+  "download": "https://live.staticflickr.com/7095/6865260998_099cbfc9a6_k.jpg",
+  "endung": ".jpg",
+  "breite": 2048,
+  "hoehe": 1536,
+  "bytes": 751005,
+  "sha256": "cc70b94a4597c1dafde0412731a7b29eb89cdd8d4bb8244f6fbac91b8692fa25",
+  "tafel": "grün",
+  "abdeckung": [
+   "Schild",
+   "farbige Kreide",
+   "schräger Zusatz",
+   "weggewischte Reste"
+  ],
+  "ausschnitt": [
+   [
+    0.07,
+    0.029
+   ],
+   [
+    0.721,
+    0.038
+   ],
+   [
+    0.718,
+    0.743
+   ],
+   [
+    0.068,
+    0.743
+   ]
+  ]
+ },
+ {
+  "id": "N07",
+  "quelle": "Flickr",
+  "datei": "Tafel",
+  "seite": "https://www.flickr.com/photos/82877584@N06/14519193141/",
+  "autor": "Simulina",
+  "lizenz": "CC BY 2.0",
+  "lizenz_url": "https://creativecommons.org/licenses/by/2.0/",
+  "download": "https://live.staticflickr.com/5527/14519193141_500cc605d1_h.jpg",
+  "endung": ".jpg",
+  "breite": 1187,
+  "hoehe": 1599,
+  "bytes": 347812,
+  "sha256": "b3c8b01f453ef838ac6b58c6f1a1bf327946c24919eada5dba39dd070430d531",
+  "tafel": "schwarz",
+  "abdeckung": [
+   "Speisetafel",
+   "Schreibschrift"
+  ],
+  "ausschnitt": null
+ },
+ {
+  "id": "N08",
+  "quelle": "Flickr",
+  "datei": "Kaiserschmarrn für Wahnsinnige",
+  "seite": "https://www.flickr.com/photos/67874429@N00/4552260012/",
+  "autor": "Kunstee",
+  "lizenz": "CC BY 2.0",
+  "lizenz_url": "https://creativecommons.org/licenses/by/2.0/",
+  "download": "https://live.staticflickr.com/3535/4552260012_ddec7b365b_h.jpg",
+  "endung": ".jpg",
+  "breite": 1600,
+  "hoehe": 1200,
+  "bytes": 343994,
+  "sha256": "316f090ab4c67c3f18e34a45afd3b869d315ef77fc60ed6faef0858b82534720",
+  "tafel": "blauschwarz",
+  "abdeckung": [
+   "Nahaufnahme",
+   "Schreibschrift",
+   "abgeschnittene Zeile"
+  ],
+  "ausschnitt": [
+   [
+    0.0,
+    0.1
+   ],
+   [
+    1.0,
+    0.1
+   ],
+   [
+    1.0,
+    1.0
+   ],
+   [
+    0.0,
+    1.0
+   ]
+  ]
+ },
+ {
+  "id": "N09",
+  "quelle": "Flickr",
+  "datei": "Bit too late",
+  "seite": "https://www.flickr.com/photos/51035698302@N01/13372508/",
+  "autor": "fihu",
+  "lizenz": "CC BY-SA 2.0",
+  "lizenz_url": "https://creativecommons.org/licenses/by-sa/2.0/",
+  "download": "https://live.staticflickr.com/10/13372508_c65d1e7fa4_h.jpg",
+  "endung": ".jpg",
+  "breite": 1024,
+  "hoehe": 1365,
+  "bytes": 279002,
+  "sha256": "4af76ab64c511fbc45fb1c058d7498f0f1122d61229ae442a11278de7f2dfeaf",
+  "tafel": "schwarz",
+  "abdeckung": [
+   "Schild",
+   "farbige Kreide",
+   "weggewischte Reste"
+  ],
+  "ausschnitt": [
+   [
+    0.148,
+    0.057
+   ],
+   [
+    0.94,
+    0.057
+   ],
+   [
+    0.92,
+    0.873
+   ],
+   [
+    0.148,
+    0.872
+   ]
+  ]
+ },
+ {
+  "id": "N10",
+  "quelle": "Flickr",
+  "datei": "The Return Of The Muffin",
+  "seite": "https://www.flickr.com/photos/68387408@N00/6658309999/",
+  "autor": "Erich Ferdinand",
+  "lizenz": "CC BY 2.0",
+  "lizenz_url": "https://creativecommons.org/licenses/by/2.0/",
+  "download": "https://live.staticflickr.com/7005/6658309999_89b4516bbb_k.jpg",
+  "endung": ".jpg",
+  "breite": 1536,
+  "hoehe": 2048,
+  "bytes": 459920,
+  "sha256": "d9d68f2f4f5537714c69e64d85ead01964b5e501d8da7cdde5380d7f1aea0303",
+  "tafel": "schwarz",
+  "abdeckung": [
+   "Kundenstopper",
+   "große Schrift"
+  ],
+  "ausschnitt": [
+   [
+    0.1,
+    0.054
+   ],
+   [
+    0.938,
+    0.057
+   ],
+   [
+    0.912,
+    1.0
+   ],
+   [
+    0.133,
+    1.0
+   ]
+  ]
+ },
+ {
+  "id": "N11",
+  "quelle": "Flickr",
+  "datei": "German prayer",
+  "seite": "https://www.flickr.com/photos/53326337@N00/4391207886/",
+  "autor": "Quinn Daedal",
+  "lizenz": "CC BY-SA 2.0",
+  "lizenz_url": "https://creativecommons.org/licenses/by-sa/2.0/",
+  "download": "https://live.staticflickr.com/2747/4391207886_94f6aeb160_k.jpg",
+  "endung": ".jpg",
+  "breite": 2044,
+  "hoehe": 2048,
+  "bytes": 641759,
+  "sha256": "d470e8b1de83e4893c21c93b430e31ebfa16785bac958bef5f7e6c17b91b95f5",
+  "tafel": "schwarz",
+  "abdeckung": [
+   "Schultafel",
+   "mehrzeiliger Text",
+   "Fehler an der Tafel"
+  ],
+  "ausschnitt": [
+   [
+    0.054,
+    0.054
+   ],
+   [
+    0.952,
+    0.054
+   ],
+   [
+    0.956,
+    0.896
+   ],
+   [
+    0.052,
+    0.896
+   ]
+  ]
+ },
+ {
+  "id": "N12",
+  "quelle": "Flickr",
+  "datei": "süßkartoffeln",
+  "seite": "https://www.flickr.com/photos/61732101@N00/5496254621/",
+  "autor": "Börkur Sigurbjörnsson",
+  "lizenz": "CC BY 2.0",
+  "lizenz_url": "https://creativecommons.org/licenses/by/2.0/",
+  "download": "https://live.staticflickr.com/5016/5496254621_d0fda49804_k.jpg",
+  "endung": ".jpg",
+  "breite": 2048,
+  "hoehe": 1536,
+  "bytes": 581817,
+  "sha256": "5e6cd3bd55c662ab9a28ba8fa3d0fbf916848134b01b9ac9ae1dd42dae857cb8",
+  "tafel": "schwarz",
+  "abdeckung": [
+   "Nahaufnahme",
+   "dicke Kreide"
+  ],
+  "ausschnitt": null
+ },
+ {
+  "id": "N13",
+  "quelle": "Flickr",
+  "datei": "Wir Wunschen Einen Schonen Tag (We Wish You A Lovely Day)",
+  "seite": "https://www.flickr.com/photos/89165847@N00/27590834871/",
+  "autor": "Michael Coghlan",
+  "lizenz": "CC BY-SA 2.0",
+  "lizenz_url": "https://creativecommons.org/licenses/by-sa/2.0/",
+  "download": "https://live.staticflickr.com/7781/27590834871_334dc0b2a1_h.jpg",
+  "endung": ".jpg",
+  "breite": 1200,
+  "hoehe": 1484,
+  "bytes": 448605,
+  "sha256": "8fa92c9cae582ddff7367751cbcd6528a17dfc2d36efebcd5229a79c4ddd595e",
+  "tafel": "schwarz",
+  "abdeckung": [
+   "Kundenstopper",
+   "Schreibschrift",
+   "Zeichnung"
+  ],
+  "ausschnitt": [
+   [
+    0.473,
+    0.261
+   ],
+   [
+    0.861,
+    0.261
+   ],
+   [
+    0.844,
+    0.85
+   ],
+   [
+    0.486,
+    0.846
+   ]
+  ]
+ },
+ {
+  "id": "N14",
+  "quelle": "Flickr",
+  "datei": "Ein Fest von 3",
+  "seite": "https://www.flickr.com/photos/8663137@N04/8728194064/",
+  "autor": "barockschloss",
+  "lizenz": "CC BY 2.0",
+  "lizenz_url": "https://creativecommons.org/licenses/by/2.0/",
+  "download": "https://live.staticflickr.com/7353/8728194064_e2a388218b_o.jpg",
+  "endung": ".jpg",
+  "breite": 1024,
+  "hoehe": 768,
+  "bytes": 209776,
+  "sha256": "7a95fda4afc3903ea5692135c4847f72f5797a0e100e61791382b0a3cfcba3a3",
+  "tafel": "schwarz",
+  "abdeckung": [
+   "Aufsteller",
+   "schräg von oben",
+   "kleine Schrift",
+   "niedrige Auflösung"
+  ],
+  "ausschnitt": [
+   [
+    0.278,
+    0.514
+   ],
+   [
+    0.481,
+    0.466
+   ],
+   [
+    0.493,
+    1.0
+   ],
+   [
+    0.293,
+    1.0
+   ]
+  ]
+ },
+ {
+  "id": "N15",
+  "quelle": "Flickr",
+  "datei": "München / Munich: Viktualienmarkt. Decorate your home with hops!",
+  "seite": "https://www.flickr.com/photos/54788366@N00/3951565410/",
+  "autor": "wwwuppertal",
+  "lizenz": "CC BY 2.0",
+  "lizenz_url": "https://creativecommons.org/licenses/by/2.0/",
+  "download": "https://live.staticflickr.com/3492/3951565410_3d838e7600_k.jpg",
+  "endung": ".jpg",
+  "breite": 1536,
+  "hoehe": 2048,
+  "bytes": 872589,
+  "sha256": "441f0f90b488189745ec3c5058d1ebe10baccdbdf26432fcb223d02d564ba734",
+  "tafel": "grün mit Linien",
+  "abdeckung": [
+   "Marktstand",
+   "dünne Kreide",
+   "teilweise verdeckt"
+  ],
+  "ausschnitt": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    0.805,
+    0.0
+   ],
+   [
+    0.81,
+    0.43
+   ],
+   [
+    0.0,
+    0.49
+   ]
+  ]
+ },
+ {
+  "id": "N16",
+  "quelle": "Flickr",
+  "datei": "I Must Try Harder w/o Hand",
+  "seite": "https://www.flickr.com/photos/126917537@N03/27928032743/",
+  "autor": "Jeff Djevdet",
+  "lizenz": "CC BY 2.0",
+  "lizenz_url": "https://creativecommons.org/licenses/by/2.0/",
+  "download": "https://live.staticflickr.com/8789/27928032743_fb00a6486c_k.jpg",
+  "endung": ".jpg",
+  "breite": 2048,
+  "hoehe": 1536,
+  "bytes": 332124,
+  "sha256": "a8f68314951e6f11bc4b149553b71a52f75fe5f74a627f9c96cec9f021fd69ca",
+  "tafel": "dunkelgrün",
+  "abdeckung": [
+   "Schultafel",
+   "weggewischte Reste"
+  ],
+  "ausschnitt": [
+   [
+    0.046,
+    0.043
+   ],
+   [
+    0.975,
+    0.038
+   ],
+   [
+    0.975,
+    1.0
+   ],
+   [
+    0.046,
+    1.0
+   ]
+  ]
+ },
+ {
+  "id": "N17",
+  "quelle": "Flickr",
+  "datei": "Beers on THAT Blackboard",
+  "seite": "https://www.flickr.com/photos/37996646802@N01/30608379480/",
+  "autor": "Alan Levine",
+  "lizenz": "CC0 1.0",
+  "lizenz_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "download": "https://live.staticflickr.com/5579/30608379480_2291c305c1_k.jpg",
+  "endung": ".jpg",
+  "breite": 2048,
+  "hoehe": 1536,
+  "bytes": 809122,
+  "sha256": "2135ca52a925464f5028584f13708e81ee98a43ab83b314ad3847b4f732af978",
+  "tafel": "schwarz",
+  "abdeckung": [
+   "Liste",
+   "farbige Kreide",
+   "weggewischte Reste",
+   "gemischte Groß-/Kleinbuchstaben"
+  ],
+  "ausschnitt": [
+   [
+    0.068,
+    0.057
+   ],
+   [
+    0.961,
+    0.067
+   ],
+   [
+    0.957,
+    0.938
+   ],
+   [
+    0.071,
+    0.938
+   ]
+  ]
+ },
+ {
+  "id": "N18",
+  "quelle": "Flickr",
+  "datei": "House rules",
+  "seite": "https://www.flickr.com/photos/30788482@N00/5609725646/",
+  "autor": "Andreas Klinke Johannsen",
+  "lizenz": "CC BY 2.0",
+  "lizenz_url": "https://creativecommons.org/licenses/by/2.0/",
+  "download": "https://live.staticflickr.com/5064/5609725646_71739444b2_k.jpg",
+  "endung": ".jpg",
+  "breite": 2048,
+  "hoehe": 1530,
+  "bytes": 703454,
+  "sha256": "02ff3f01184bcfdf97c0ce58b58a78ae7553bcb7cd27aa625ea1e273f648f06a",
+  "tafel": "dunkelviolett",
+  "abdeckung": [
+   "Klassenregeln",
+   "Dänisch"
+  ],
+  "ausschnitt": null
+ },
+ {
+  "id": "N19",
+  "quelle": "Flickr",
+  "datei": "Altrincham - Market Blackboard",
+  "seite": "https://www.flickr.com/photos/116240328@N03/15350084598/",
+  "autor": "Wayne WindowCo",
+  "lizenz": "CC BY 2.0",
+  "lizenz_url": "https://creativecommons.org/licenses/by/2.0/",
+  "download": "https://live.staticflickr.com/5598/15350084598_fe5b511d2f_k.jpg",
+  "endung": ".jpg",
+  "breite": 2048,
+  "hoehe": 1284,
+  "bytes": 465333,
+  "sha256": "f10447f6a10e9caeb6c4dac08e3d5d3c2b495caafff4dfa852221741f7f5078d",
+  "tafel": "schwarz",
+  "abdeckung": [
+   "Schild",
+   "stark schräg",
+   "Großbuchstaben",
+   "abgeschnitten"
+  ],
+  "ausschnitt": [
+   [
+    0.057,
+    0.33
+   ],
+   [
+    1.0,
+    0.0
+   ],
+   [
+    1.0,
+    0.955
+   ],
+   [
+    0.0,
+    0.955
+   ]
+  ]
+ },
+ {
+  "id": "N20",
+  "quelle": "Wikimedia Commons",
+  "datei": "Schoolbord Krijtbord Week.JPG",
+  "seite": "https://commons.wikimedia.org/wiki/File:Schoolbord_Krijtbord_Week.JPG",
+  "autor": "Onderwijsgek (Wikimedia Commons)",
+  "lizenz": "CC BY-SA 3.0",
+  "lizenz_url": "https://creativecommons.org/licenses/by-sa/3.0",
+  "download": "https://upload.wikimedia.org/wikipedia/commons/a/ac/Schoolbord_Krijtbord_Week.JPG",
+  "spiegel": "https://ftpmirror.your.org/pub/wikimedia/images/wikipedia/commons/a/ac/Schoolbord_Krijtbord_Week.JPG",
+  "endung": ".jpg",
+  "breite": 2848,
+  "hoehe": 4288,
+  "bytes": 3904634,
+  "sha256": "5ee4142ef80c2e202e941685c8dca8cac8dc5446a65ade46eb94ee578c43e688",
+  "tafel": "dunkelgrau",
+  "abdeckung": [
+   "Grundschule",
+   "Schulschreibschrift",
+   "weiße und gelbe Kreide",
+   "Niederländisch"
+  ],
+  "ausschnitt": null
+ },
+ {
+  "id": "N21",
+  "quelle": "Wikimedia Commons",
+  "datei": "Sirops.jpg",
+  "seite": "https://commons.wikimedia.org/wiki/File:Sirops.jpg",
+  "autor": "WereWolf74 (Wikimedia Commons)",
+  "lizenz": "gemeinfrei (Public Domain)",
+  "lizenz_url": null,
+  "download": "https://upload.wikimedia.org/wikipedia/commons/3/34/Sirops.jpg",
+  "spiegel": "https://ftpmirror.your.org/pub/wikimedia/images/wikipedia/commons/3/34/Sirops.jpg",
+  "endung": ".jpg",
+  "breite": 1200,
+  "hoehe": 1600,
+  "bytes": 692823,
+  "sha256": "d1fb2ca3535d2a76edcbd20aba8c42c782e32e53351926ffaf3fa9203009e645",
+  "tafel": "schwarz",
+  "abdeckung": [
+   "Speisetafel",
+   "verzierte Schrift",
+   "Französisch",
+   "weggewischte Reste"
+  ],
+  "ausschnitt": [
+   [
+    0.09,
+    0.061
+   ],
+   [
+    0.938,
+    0.061
+   ],
+   [
+    0.929,
+    0.918
+   ],
+   [
+    0.095,
+    0.921
+   ]
+  ]
+ }
+]

@@ -12,6 +12,8 @@
 //                              nur entzerrtes Foto ohne Aufbereitung                        (Standard: je Engine wie in der App)
 //     --quad manual|auto|full  Ausschnitt: von Hand gesetzt (sources.json, wie ein Nutzer ihn zieht), automatisch
 //                              erkannt (detectBoard) oder ganzes Foto                         (Standard: manual)
+//     --set alt|neu|alle       Bildsatz: Entwicklungssatz (sources.json), Kontrollsatz (sources-neu.json) oder beide
+//                                                                                              (Standard: alt)
 //     --only R01,R02           nur diese Bilder
 //     --tag name               Ergebnis nach tests/tafel-real/results/<name>.json schreiben
 //     --views ordner           aufbereitete Bilder und Markup zur Sichtprüfung speichern
@@ -26,6 +28,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { score, markupToLines, errorSummary, summarize, summaryLine } from './score.mjs';
 import { parseMarkup, renderInline } from '../../js/board-doc.js';
+import { loadSources } from './sets.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..', '..');
@@ -52,7 +55,8 @@ const IMG = join(HERE, 'img');
 const PORT = 4337;
 const BASE = `http://localhost:${PORT}/`;
 
-const sources = JSON.parse(readFileSync(join(HERE, 'sources.json'), 'utf8')).filter((s) => !ONLY || ONLY.includes(s.id));
+const SET = arg('--set', 'alt');
+const sources = loadSources(SET).filter((s) => !ONLY || ONLY.includes(s.id));
 for (const s of sources) {
   if (!existsSync(join(IMG, s.id + s.endung))) {
     console.error(`Bild fehlt: ${s.id}${s.endung} – zuerst  node tests/tafel-real/fetch.mjs`);
@@ -161,7 +165,7 @@ function quadIoU(a, b) {
 const server = spawn(process.execPath, ['scripts/dev-server.mjs', String(PORT)], { cwd: REPO, stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 800));
 const browser = await chromium.launch();
-const out = { opt: OPT, at: new Date().toISOString(), results: [] };
+const out = { opt: OPT, set: SET, at: new Date().toISOString(), results: [] };
 try {
   const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 } });
   const cdn = (u) => {

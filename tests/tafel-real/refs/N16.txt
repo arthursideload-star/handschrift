@@ -1,0 +1,10 @@
+# Strafarbeit-Satz an einer Tafel, weiße Kreide, gemischte Groß-/Kleinbuchstaben im „must“ (Varianten);
+# darunter weggewischtes „Spam Spam …“ (optional).
+## Bereich: Tafel
+I {must|Must|MUST|MUSt} try harder
+I {must|Must|MUST|MUSt} try harder
+I {must|Must|MUST|MUSt} try harder
+I {must|Must|MUST|MUSt} try hard
+## Bereich: Reste (ungeordnet)
+? Spam Spam Spam Spam
+? Spam Spam Spam Spam

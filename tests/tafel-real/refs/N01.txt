@@ -1,0 +1,18 @@
+# Vorlesung Mengenlehre (Deutsch), Graustufenfoto, weiße Kreide, Unterklammern; der Dozent verdeckt den rechten Teil.
+# Verdeckte oder abgeschnittene Stellen sind optional. Beschriftungen unter den Klammern als eigene Zeilen.
+## Bereich: Tafel
+3.24 c) Nachtrag:
+A = \{ x Hochschule | x steht in Berlin \}
+Grundmenge
+Prädikat
+Jede Menge ist Teil einer „einfachen“ Grundmenge
+(→Kontext). Das Elementprädikat „x∈A“ wird
+dabei „delegiert“ an das innere Prädik
+? ts:
+A = \{ x∈G | a(x) \}
+Grundm.
+Prädikat
+x∈A :{⇔|<=>} x∈G
+? „einfac
+## Bereich: rechts verdeckt (ungeordnet)
+? Wen

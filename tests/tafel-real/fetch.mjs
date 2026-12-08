@@ -1,7 +1,7 @@
-// Lädt die echten Tafelfotos für den Messlauf (Wikimedia Commons, freie Lizenzen – Autor, Lizenz und Quelle je Bild
-// in sources.json) nach tests/tafel-real/img/ (nicht im Repository).
+// Lädt die echten Tafelfotos für den Messlauf (Wikimedia Commons und Flickr, freie Lizenzen – Autor, Lizenz und Quelle
+// je Bild in sources.json bzw. sources-neu.json) nach tests/tafel-real/img/ (nicht im Repository).
 //
-//   node tests/tafel-real/fetch.mjs
+//   node tests/tafel-real/fetch.mjs [--set alt|neu|alle]      (Standard: alle)
 //
 // Höflich: allgemeiner User-Agent ohne persönliche Angaben, ein Bild nach dem anderen, Pausen, „Retry-After“ bei 429/503
 // wird abgewartet; bei Bedarf über den Spiegel (ftpmirror.your.org). Geprüft werden Bildgröße und SHA-256 – Vorschaubilder
@@ -10,11 +10,13 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadSources } from './sets.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const IMG = join(HERE, 'img');
 const UA = 'tafel-pruefstand/1.0 (OCR test script)';
-const sources = JSON.parse(readFileSync(join(HERE, 'sources.json'), 'utf8'));
+const args = process.argv.slice(2);
+const sources = loadSources(args.includes('--set') ? args[args.indexOf('--set') + 1] : 'alle');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 

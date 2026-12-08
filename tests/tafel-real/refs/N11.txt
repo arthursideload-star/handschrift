@@ -1,0 +1,12 @@
+# Text auf einer Schultafel (Deutsch als Fremdsprache). Wortgetreu mit den Fehlern an der Tafel („dieses Raum“,
+# „mein Erfolg“, „der Zeit“, „Ich“ groß, „dank“ klein) – die Erkennung darf nichts „verbessern“.
+## Bereich: Tafel
+Mein lieber Gott im Himmel,
+Für den Tag gebe ich
+Ihnen dank. Für dieses
+Raum gebe ich Ihnen dank.
+Für mein Erfolg gebe ich
+Ihnen dank. Für der Zeit
+gebe ich Ihnen dank. Für
+{alles|Alles}, gebe Ich Ihnen dank.
+- Ich

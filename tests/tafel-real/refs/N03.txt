@@ -1,0 +1,33 @@
+# Physik-Tafel Wechselspannung (Deutsch), grüne Tafel, kleine Schrift, Formeln; Foto nur 1024 px breit.
+# Hut (û) darf als u gelesen werden, Indizes als normale Ziffern (u0), φ ist an der Tafel wie ρ geschrieben.
+# Das Kästchen unten links (≙-Zeilen) und das ≡ am Rand sind optional.
+## Bereich: links
+{u|U} = {û|u|U} · sin(α)
+normal
+? ≡
+{u|U} = ±u0 + ({û|u} · sin(α))
+offset
+{u|U} = ({û|u} · sin(α)) ±u0
+u = {û|u} sin(α ± {φ|ρ})
+Phasenver.
+{U|u} = u0 + ({û|u} · sin(α ± {φ|ρ}))
+kombi
+## Bereich: rechts
+z.B.
+α = 60°
+{φ|ρ} = 10°
+{t|l|ℓ|L} = 10ms
+t0 = 2ms
+{x|X} = 1 π
+{x|X}0 = 1/6 π
+## Bereich: unten
+? u ≙ i ≙ p
+? û ≙ î ≙ p̂
+? u0 ≙ i0 ≙ p0
+sin(x) = cos(x - 90°)
+sin
+-sin
+cos
+-cos
+ω = 2 · π · f
+f = 1/T
