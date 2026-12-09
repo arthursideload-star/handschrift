@@ -434,7 +434,7 @@ const views = {
         }
         <p class="gate-msg" data-msg role="alert"></p>
         <button type="submit" class="btn primary gate-submit">${login ? 'Anmelden' : 'Konto erstellen'}</button>
-        ${login ? '' : `<p class="muted small">Mit dem Erstellen des Kontos stimmst du den <a href="/agb.html" target="_blank" rel="noopener">AGB</a> zu und bestätigst, dass du mindestens 16 bist (sonst mit Erlaubnis deiner Eltern). Infos zu deinen Daten: <a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutz</a>.</p>`}
+        ${login ? '' : `<p class="muted small">Mit dem Konto stimmst du den <a href="/agb.html" target="_blank" rel="noopener">AGB</a> zu (ab 16 Jahren, sonst mit Erlaubnis deiner Eltern).</p>`}
         ${login ? `<button type="button" class="link gate-forgot" data-act="forgot">Passwort vergessen?</button>` : ''}
       </form>
       <p class="muted small gate-legal"><a href="/impressum.html" target="_blank" rel="noopener">Impressum</a> · <a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutz</a> · <a href="/agb.html" target="_blank" rel="noopener">AGB</a></p>
