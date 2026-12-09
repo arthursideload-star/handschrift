@@ -295,3 +295,16 @@ test('parseAnswers: Aufzählungspunkt vor „V1 – …“ wird entfernt, die An
   const r = parseAnswers(raw, { known: new Set(['1', '2', '5', '6', '7']) });
   assert.deepEqual(r.filter((a) => a.id !== '0').map((a) => a.id), ['1', '5', '7']);
 });
+
+test('splitCloze: Liste „x = …“ kommt in die Lücken hinter „x =“ (Foto: „Xx=“), in Leserichtung', () => {
+  const bl = [];
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+    bl.push({ x0: 100 + c * 150, x1: 150 + c * 150, y: 80 + r * 50 + c * 2, left: '+ 1 =' });
+    bl.push({ x0: 100 + c * 150, x1: 150 + c * 150, y: 100 + r * 50 + c * 2, left: r === 1 ? 'Xx=' : 'x =' });
+  }
+  bl.sort((a, b) => a.y - b.y || a.x0 - b.x0);
+  const text = 'x = 6\nb) x = 1\nc) x = 3\nd) x = 4\ne) x = 2\nf) x = 5\ng) x = 4\nh) x = 4\ni) x = 4';
+  const items = splitCloze('', text, bl).items;
+  const got = bl.map((b, i) => (items[i] ? [Math.round(b.y), b.x0, items[i]] : null)).filter(Boolean).map((x) => x[2]);
+  assert.deepEqual(got, ['6', '1', '3', '4', '2', '5', '4', '4', '4']);
+});

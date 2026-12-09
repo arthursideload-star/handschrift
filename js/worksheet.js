@@ -1510,8 +1510,29 @@ export function splitCloze(raw, text, blanks, question = '') {
     const vm = !/\n/.test(one) && one.match(/(?:^|\s)([a-zA-Z])\s*=\s*([^=→⇒]*\S)\s*$/);
     if (vm) {
       let at = -1;
-      blanks.forEach((b, i) => { if (new RegExp(`(^|\\s)${vm[1]}\\s*=\\s*$`, 'i').test(String(b.left || '').trim())) at = i; });
+      blanks.forEach((b, i) => { const l = String(b.left || '').trim(), c = l.replace(/\s+/g, ''); if (new RegExp(`(^|\\s)${vm[1]}\\s*=\\s*$`, 'i').test(l) || (c.length <= 3 && new RegExp(`${vm[1]}=$`, 'i').test(c))) at = i; });
       if (at >= 0) return done(blanks.map((_, i) => (i === at ? stripEnd(vm[2]) : '')));
+    }
+  }
+  // Liste „a) x = 6, b) x = 1 …“ und viele Lücken (Rechenschritt-Raster): jeder Wert gehört in die Lücke hinter „x =“, in Leserichtung (Zeilen, dann Spalten)
+  if (n >= 6) {
+    const ls = String(text).split('\n').map((l) => l.replace(/^\s*[-•*]?\s*(?:\(?[a-z]\)\s*)?/i, '').trim()).filter(Boolean);
+    const ms = ls.map((l) => l.match(/^([a-zA-Z])\s*=\s*([^=→⇒]*\S)$/));
+    if (ls.length >= 3 && ms.every(Boolean) && new Set(ms.map((m) => m[1].toLowerCase())).size === 1) {
+      const v = ms[0][1];
+      // Foto: „x =“ wird oft als „Xx=“ gelesen – kurze Beschriftung, die auf „x =“ endet
+      const re = new RegExp(`${v}\\s*=\\s*$`, 'i');
+      const idx = blanks.map((b, i) => i).filter((i) => { const l = String(blanks[i].left || '').replace(/\s+/g, ''); return l.length <= 3 && re.test(l); });
+      // fehlen am Ende einzelne Lücken (Blattrand/Foto), die ersten Werte der Reihe nach
+      if (idx.length <= ls.length && idx.length >= Math.ceil(ls.length * 0.75)) {
+        // Zeilenbänder (Foto: leicht schief) bilden, darin von links nach rechts
+        const ys = idx.map((i) => blanks[i].y).sort((x, y) => x - y);
+        const bandOf = (y) => { let b = 0, last = ys[0]; for (const q of ys) { if (q - last > 14) b++; last = q; if (q >= y) break; } return b; };
+        idx.sort((i, j) => (bandOf(blanks[i].y) - bandOf(blanks[j].y)) || blanks[i].x0 - blanks[j].x0);
+        const res = blanks.map(() => '');
+        idx.forEach((bi, k) => { res[bi] = stripEnd(ms[k][2]); });
+        return done(res);
+      }
     }
   }
   // Liste von Rechnungen „7 : 4 = 1 Rest 3“, bei einem Teil der Lücken ist die gedruckte Rechnung nicht gelesen (Foto):
