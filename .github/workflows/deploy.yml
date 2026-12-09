@@ -30,7 +30,7 @@ jobs:
       - name: Seiten-Dateien sammeln
         run: |
           mkdir -p _site
-          cp -r index.html dashboard css js icon.svg icon-180.png icon-512.png manifest.webmanifest sw.js _site/
+          cp -r index.html dashboard css js templates icon.svg icon-180.png icon-512.png manifest.webmanifest sw.js _site/
           [ -d img ] && cp -r img _site/ || true
           [ -f 404.html ] && cp 404.html _site/ || true
           touch _site/.nojekyll

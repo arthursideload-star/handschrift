@@ -46,7 +46,7 @@ export const STEPS = [
     selector: '#tab-gn .row',
     tab: 'gn',
     title: 'GoodNotes-Vorlage',
-    text: 'Für „radierbar“ lädst du hier einmal eine leere GoodNotes-Notiz als Vorlage. Danach klappt es immer mit einem Klick.',
+    text: '„Radierbar“ für GoodNotes klappt sofort mit einem Klick – eine Standard-Vorlage ist eingebaut. Hier kannst du optional eigene Vorlagen (z. B. anderes Seitenformat) hinzufügen.',
   },
   {
     selector: '#account',

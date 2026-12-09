@@ -61,7 +61,7 @@ const DEFAULTS = {
 };
 
 // Shown next to the logo so you can see which version is running (keep in sync with sw.js).
-const APP_VERSION = 42;
+const APP_VERSION = 43;
 const SAMPLE_TEXT = 'Hallo! Das hier ist meine eigene Handschrift.';
 
 const DIAGRAM_KINDS = ['timeline', 'mindmap', 'table'];
@@ -132,6 +132,7 @@ const state = {
   font: { version: 1, glyphs: {} },
   settings: { ...DEFAULTS },
   templates: [], // GoodNotes templates: { id, name, kind, isDefault, buffer, tpl (analysis) | null, error }
+  builtin: null, // built-in Standard template (templates/standard.goodnotes), same shape + builtin: true; never saved or synced
   result: null,
 };
 
@@ -156,7 +157,7 @@ async function loadStored() {
   for (const k of DIAGRAM_KINDS) if (!PAPERS[state.settings[`${k}Paper`]]) state.settings[`${k}Paper`] = DEFAULTS[`${k}Paper`];
   if (!PAGE_SIZES[state.settings.pageFormat] && state.settings.pageFormat !== 'vorlage') state.settings.pageFormat = DEFAULTS.pageFormat;
   state.settings.gnPick = { ...DEFAULTS.gnPick, ...(state.settings.gnPick || {}) };
-  await loadTemplates(storedTemplates);
+  await Promise.all([loadTemplates(storedTemplates), loadBuiltinTemplate()]);
 }
 
 async function init() {
@@ -629,7 +630,7 @@ async function exportPdf(computeFn, name) {
 function writeForTemplate() {
   if (state.settings.pageFormat !== 'vorlage') {
     update({ pageFormat: 'vorlage' });
-    toast('Seitenformat an deine GoodNotes-Vorlage angepasst – für Bild/PDF kannst du es links wieder umstellen.');
+    toast('Seitenformat an die GoodNotes-Vorlage angepasst – für Bild/PDF kannst du es links wieder umstellen.');
   }
   return compute();
 }
@@ -637,7 +638,7 @@ function writeForTemplate() {
 async function exportGoodnotes(computeFn, name) {
   if (!usableTemplates().length) {
     showTab('gn');
-    toast('Für den radierbaren Export brauchst du einmal eine GoodNotes-Vorlage.');
+    toast('Die eingebaute GoodNotes-Vorlage konnte nicht geladen werden (offline?). Mit Internet neu laden oder unter „GoodNotes“ eine eigene Vorlage hinzufügen.', 'error', 7000);
     return;
   }
   const res = computeFn();
@@ -647,7 +648,7 @@ async function exportGoodnotes(computeFn, name) {
   const files = [];
   for (let i = 0; i < res.pages.length; i++) {
     let bg = null;
-    if (!state.settings.keepGnBackground) {
+    if (!state.settings.keepGnBackground || res.template.builtin) {
       bg = await buildPdf([
         {
           wPt: tpl.ptSize.w,
@@ -830,7 +831,12 @@ function renderDiagram(kind) {
 // (see templates.js); the old single template { name, buffer } is migrated on load.
 const TABS = ['write', ...DIAGRAM_KINDS];
 const paperKeyOf = (tab) => (tab === 'write' ? state.settings.paper : state.settings[`${tab}Paper`]);
-const usableTemplates = () => state.templates.filter((t) => t.tpl);
+const ownTemplates = () => state.templates.filter((t) => t.tpl);
+// Own templates win; without any, the built-in Standard template makes "GoodNotes radierbar" work for everyone.
+const usableTemplates = () => {
+  const own = ownTemplates();
+  return own.length ? own : state.builtin ? [state.builtin] : [];
+};
 
 /** Template for an export from this tab: own choice, else matching paper kind, else Standard. */
 function templateFor(tab) {
@@ -840,7 +846,7 @@ function templateFor(tab) {
 // With "Papier der Vorlage behalten" the text sits on the template's own ruling
 // (detected from its paper PDF) – as long as we write on the template's page.
 function paperFor(tab, item, onTemplatePage) {
-  const geo = item && item.tpl.paperGeo;
+  const geo = item && !item.builtin && item.tpl.paperGeo; // the built-in template's paper is always replaced by the chosen one
   if (state.settings.keepGnBackground && geo && onTemplatePage) return geo;
   return paperKeyOf(tab);
 }
@@ -862,6 +868,21 @@ async function analyzeItem(item) {
     item.error = err && err.message ? err.message : String(err);
   }
   return item;
+}
+
+// Built-in Standard template: a tiny real GoodNotes note (schema 24, one pen stroke). It only provides the file
+// skeleton – the paper is always drawn by the app. Offline/missing file → null, own templates still work.
+async function loadBuiltinTemplate() {
+  try {
+    const res = await fetch('templates/standard.goodnotes');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const buffer = await res.arrayBuffer();
+    const tpl = await analyzeTemplate(buffer);
+    state.builtin = { id: 'builtin', name: 'Standard-Vorlage', kind: '', isDefault: true, builtin: true, buffer, tpl, error: '' };
+  } catch (err) {
+    console.warn('Eingebaute GoodNotes-Vorlage nicht geladen', err);
+    state.builtin = null;
+  }
 }
 
 async function loadTemplates(stored) {
@@ -969,6 +990,8 @@ function renderTemplateList() {
   const list = $('gn-list');
   const has = usableTemplates().length > 0;
   document.querySelectorAll('#export-gn, [data-export="gn"]').forEach((b) => b.classList.toggle('needs-setup', !has));
+  const note = $('gn-builtin');
+  if (note) note.hidden = !(state.builtin && !ownTemplates().length);
   const mm = (v) => Math.round(v);
   const keepBg = state.settings.keepGnBackground;
   const kindOptions = (sel) =>
