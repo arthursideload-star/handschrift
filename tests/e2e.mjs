@@ -56,22 +56,22 @@ try {
   page.on('dialog', (d) => d.accept());
 
   const step = (msg) => console.log('•', msg);
-  const idb = (fn, arg) => page.evaluate(
-    ([src, a]) =>
-      new Promise((resolve, reject) => {
-        const req = indexedDB.open('handschrift', 1);
-        req.onupgradeneeded = () => req.result.createObjectStore('kv');
-        req.onsuccess = () => {
-          const db = req.result;
-          const tx = db.transaction('kv', 'readwrite');
-          const st = tx.objectStore('kv');
-          const r = new Function('st', 'a', src)(st, a);
-          tx.oncomplete = () => resolve(r && r.result !== undefined ? r.result : null);
-          tx.onerror = () => reject(tx.error);
-        };
-      }),
-    [fn, arg],
-  );
+  // Als Ausdruck (String) an die Seite geschickt statt per new Function in der Seite: die Content-Security-Policy der App
+  // verbietet eval, Playwright führt Ausdrücke dagegen über das Debug-Protokoll aus (ohne eval in der Seite).
+  const idb = (fn, arg) =>
+    page.evaluate(`new Promise((resolve, reject) => {
+      const req = indexedDB.open('handschrift', 1);
+      req.onupgradeneeded = () => req.result.createObjectStore('kv');
+      req.onsuccess = () => {
+        const db = req.result;
+        const tx = db.transaction('kv', 'readwrite');
+        const st = tx.objectStore('kv');
+        const a = ${JSON.stringify(arg === undefined ? null : arg)};
+        const r = (function (st, a) { ${fn} })(st, a);
+        tx.oncomplete = () => resolve(r && r.result !== undefined ? r.result : null);
+        tx.onerror = () => reject(tx.error);
+      };
+    })`);
 
   // ---- seed: font + OLD single template (version 1) → migration
   await page.goto(BASE);
