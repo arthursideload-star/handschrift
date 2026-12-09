@@ -169,7 +169,7 @@
             <label class="check small"><input type="checkbox" id="ws-debug"> Erkannte Aufgaben und Felder anzeigen</label>
             <button type="button" id="ws-reroll" class="btn small ghost wide">🎲 Neu würfeln</button>
           </details>
-          <p class="muted small">Stift, Farbe, Strichstärke und Unordentlichkeit stellst du unter „Schreiben“ ein. Für den GoodNotes-Export brauchst du eine Vorlage (Reiter „GoodNotes“).</p>
+          <p class="muted small">Stift, Farbe, Strichstärke und Unordentlichkeit stellst du unter „Schreiben“ ein. Der GoodNotes-Export funktioniert sofort mit der eingebauten Vorlage (Reiter „GoodNotes“: eigene Vorlagen sind optional).</p>
         </aside>
 
         <div class="preview-col">
@@ -443,7 +443,8 @@
       <div class="gn-layout">
         <div class="panel">
           <h2>Radierbar in GoodNotes</h2>
-          <p>Damit die Schrift in GoodNotes aus echten Stiftstrichen besteht (radierbar, verschiebbar, Farbe änderbar), braucht die App eine leere Notiz aus deinem GoodNotes als <b>Vorlage</b>. Am besten eine pro Papier: „Liniert“, „Kariert“, „Gepunktet“, „Leer“.</p>
+          <p>Damit die Schrift in GoodNotes aus echten Stiftstrichen besteht (radierbar, verschiebbar, Farbe änderbar), nutzt die App eine leere GoodNotes-Notiz als <b>Vorlage</b>. Eine <b>eingebaute Standard-Vorlage</b> ist schon dabei – das Papier (Liniert, Kariert, Gepunktet, Leer, Cornell) stellst du ganz normal bei „Papier“ ein. Eigene Vorlagen brauchst du nur, wenn die Seite ein anderes Format haben soll oder das Papier aus deinem GoodNotes stammen soll.</p>
+          <p class="muted small" id="gn-builtin" hidden>Du nutzt gerade die eingebaute Standard-Vorlage. Sobald du eine eigene hinzufügst, hat sie Vorrang.</p>
           <ol class="steps">
             <li>In GoodNotes ein <b>neues Notizbuch</b> mit dem Papier anlegen, z. B. <b>Kariert</b>, und es auch so nennen.</li>
             <li>Mit dem <b>Kugelschreiber</b> einen kleinen Strich machen.</li>

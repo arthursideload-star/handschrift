@@ -234,7 +234,7 @@ try {
     await checkGn(bytes, 'dots', STD, kind);
   }
 
-  step('delete all → GoodNotes button asks for a template again');
+  step('delete all → the built-in Standard template takes over (export still works)');
   await page.click('[data-tab="gn"]');
   while (await page.$('#gn-list .gn-del')) {
     const n = await page.$$eval('#gn-list .gn-item', (e) => e.length);
@@ -242,9 +242,16 @@ try {
     await page.waitForFunction((k) => document.querySelectorAll('#gn-list .gn-item').length === k - 1, n);
   }
   assert.equal(await idb(`return st.get('gnTemplate');`), null);
+  assert.equal(await page.isVisible('#gn-builtin'), true, 'hint: built-in template in use');
   await page.click('[data-tab="write"]');
   assert.equal(await page.isVisible('[data-gn-pick="write"]'), false);
-  assert.equal(await page.$eval('#export-gn', (b) => b.classList.contains('needs-setup')), true);
+  assert.equal(await page.$eval('#export-gn', (b) => b.classList.contains('needs-setup')), false);
+  await page.click('[data-tab="write"]');
+  await setPaper('kariert');
+  const builtinBytes = await download('#export-gn');
+  const builtinTpl = await analyzeTemplate(builtinBytes.buffer);
+  assert.equal(builtinTpl.version, 24);
+  assert.equal(builtinTpl.paperGeo && builtinTpl.paperGeo.kind, 'grid', 'chosen paper goes into the built-in template export');
 
   assert.deepEqual(errors, [], 'no console errors');
   console.log(`\nAlles ok. Screenshots: ${shots}`);

@@ -16,7 +16,7 @@ const walk = (dir, base = '') => {
   }
 };
 const ROOT = fileURLToPath(new URL('..', import.meta.url)); // .pathname ging unter Windows schief („/C:/…“)
-const SITE = ['index.html', '404.html', 'dashboard', 'css', 'js', 'img', 'icon.svg', 'icon-180.png', 'icon-512.png', 'manifest.webmanifest', 'sw.js'];
+const SITE = ['index.html', '404.html', 'dashboard', 'css', 'js', 'img', 'templates', 'icon.svg', 'icon-180.png', 'icon-512.png', 'manifest.webmanifest', 'sw.js'];
 for (const item of SITE) {
   const p = join(ROOT, item);
   if (statSync(p).isDirectory()) walk(p, '/' + item);

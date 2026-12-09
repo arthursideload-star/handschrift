@@ -256,3 +256,25 @@ test('analyzeTemplate: Datei ohne Seiten-Datei wird mit Hinweis abgelehnt', asyn
     /fehlt.*exportieren|unvollständig/s,
   );
 });
+
+// ------------------------------------------------------------ built-in Standard template
+test('eingebaute Standard-Vorlage: lesbar, mit Muster-Strich, Export für jedes Papier der App', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const file = await readFile(new URL('../templates/standard.goodnotes', import.meta.url));
+  const buffer = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);
+  const tpl = await analyzeTemplate(buffer);
+  assert.equal(tpl.version, 24);
+  assert.ok(tpl.sample, 'Muster-Strich vorhanden');
+  assert.ok(tpl.pdfAtt, 'Papier-PDF vorhanden');
+  assert.equal(tpl.pageCount, 1);
+  assert.ok(tpl.pageMm.w > 50 && tpl.pageMm.h > 50);
+  for (const key of ['leer', 'liniert', 'kariert', 'punkte', 'cornell']) {
+    const bg = await appPaperPdf(key, tpl.pageMm);
+    const out = await buildGoodnotes(tpl, [[20, 30, 0.5, 60, 32, 0.5, 100, 30, 0.5]], { color: '#1a237e', width: 0.6 }, bg, null).arrayBuffer();
+    const back = await analyzeTemplate(out);
+    assert.equal(back.version, 24, key);
+    assert.ok(back.paperGeo, `Papier ${key} erkannt`);
+    const nb = await readNotebook(out);
+    assert.equal(nb.pages[0].strokes.length, 1, key);
+  }
+});

@@ -632,7 +632,7 @@ async function exportGoodnotes() {
   const tpls = api.usableTemplates();
   if (!tpls.length) {
     api.showTab('gn');
-    toast('Für den radierbaren Export brauchst du einmal eine GoodNotes-Vorlage.');
+    toast('Die eingebaute GoodNotes-Vorlage konnte nicht geladen werden (offline?). Mit Internet neu laden oder unter „GoodNotes“ eine eigene Vorlage hinzufügen.', 'error', 7000);
     return;
   }
   ensureReady();
