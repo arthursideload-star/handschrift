@@ -343,7 +343,7 @@ function mount() {
       </section>
       <section class="gate-main" aria-live="polite"></section>
     </div>
-    ${landing ? `<footer class="lp-foot" data-lp><span>© Handschrift</span><span>Deine Texte bleiben auf deinem Gerät – gespeichert werden nur deine Buchstaben, Einstellungen und eine einfache Statistik (zuletzt online, Anzahl Exporte).</span></footer>` : ''}`;
+    ${landing ? `<footer class="lp-foot" data-lp><span>© Handschrift</span><span>Deine Texte bleiben auf deinem Gerät – gespeichert werden nur deine Buchstaben, Einstellungen und eine einfache Statistik (zuletzt online, Anzahl Exporte).</span><span class="lp-legal"><a href="/impressum.html" target="_blank" rel="noopener">Impressum</a> · <a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutz</a> · <a href="/agb.html" target="_blank" rel="noopener">AGB</a></span></footer>` : ''}`;
   document.body.append(root);
   startShow();
 }
@@ -432,9 +432,9 @@ const views = {
             : pwField({ id: 'gate-pw', label: 'Passwort', autocomplete: 'new-password', hint: `Mindestens ${PW_MIN} Zeichen.` }) +
               pwField({ id: 'gate-pw2', label: 'Passwort wiederholen', autocomplete: 'new-password', toggle: false })
         }
+        ${login ? '' : `<label class="gate-terms"><input type="checkbox" id="gate-terms" name="gate-terms" required> <span>Ich habe die <a href="/agb.html" target="_blank" rel="noopener">AGB</a> und die <a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a> gelesen und stimme den AGB zu. Bin ich unter 18, sind meine Eltern oder Sorgeberechtigten einverstanden.</span></label>`}
         <p class="gate-msg" data-msg role="alert"></p>
         <button type="submit" class="btn primary gate-submit">${login ? 'Anmelden' : 'Konto erstellen'}</button>
-        ${login ? '' : `<p class="muted small">Mit dem Konto stimmst du den <a href="/agb.html" target="_blank" rel="noopener">AGB</a> zu (ab 16 Jahren, sonst mit Erlaubnis deiner Eltern).</p>`}
         ${login ? `<button type="button" class="link gate-forgot" data-act="forgot">Passwort vergessen?</button>` : ''}
       </form>
       <p class="muted small gate-legal"><a href="/impressum.html" target="_blank" rel="noopener">Impressum</a> · <a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutz</a> · <a href="/agb.html" target="_blank" rel="noopener">AGB</a></p>
@@ -725,6 +725,7 @@ const submits = {
     if (!validEmail(email)) return invalid(form.email, 'Gib eine gültige E-Mail-Adresse ein.');
     if (pw.length < PW_MIN) return invalid(form['gate-pw'], `Das Passwort braucht mindestens ${PW_MIN} Zeichen.`);
     if (pw !== pw2) return invalid(form['gate-pw2'], 'Die beiden Passwörter sind nicht gleich.');
+    if (!form['gate-terms'].checked) return invalid(form['gate-terms'], 'Bitte stimme den AGB zu und bestätige, dass du die Datenschutzerklärung gelesen hast.');
     st.email = email;
     const done = busy(form, 'Konto wird erstellt …');
     say('');

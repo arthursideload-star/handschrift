@@ -221,3 +221,10 @@ body.auth-locked > main { visibility: hidden; }
 }
 .gate-legal { text-align: center; margin: 4px 0 0; font-size: 11px; opacity: 0.75; }
 .gate-legal a { color: var(--muted); }
+
+.gate-terms { display: flex; gap: 9px; align-items: flex-start; font-size: 13px; line-height: 1.4; color: #3d4352; }
+.gate-terms input { margin-top: 2px; width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
+.gate-terms input[aria-invalid="true"] { outline: 2px solid var(--danger); outline-offset: 2px; }
+
+.lp-legal { display: block; font-size: 11px; opacity: 0.75; }
+.lp-legal a { color: inherit; }
