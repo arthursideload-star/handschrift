@@ -57,6 +57,7 @@ jobs:
       - name: Worker bauen und hochladen
         if: env.CLOUDFLARE_API_TOKEN != ''
         run: |
+          npm ci --omit=dev   # Anthropic-SDK für /api/tafel (wird in den Worker gebündelt)
           node scripts/fetch-models.mjs || echo "Modelle nicht geladen – App nutzt jsDelivr/Hugging Face"
           node scripts/build-worker.mjs
           npx --yes wrangler deploy
