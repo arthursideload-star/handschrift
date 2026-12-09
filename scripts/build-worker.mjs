@@ -5,14 +5,27 @@
 import { readdirSync, readFileSync, statSync, writeFileSync, mkdirSync, existsSync, rmSync, copyFileSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { securityHeaders } from './security-headers.mjs';
 const DOWNLOAD = readFileSync(new URL('./download-handler.mjs', import.meta.url), 'utf8').replace('export async function', 'async function');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const files = {};
+// Sicherheits-Header (CSP, X-Frame-Options …) kommen aus scripts/security-headers.mjs und werden hier je Datei vorab
+// berechnet (die Hashes der Inline-Skripte aus dem echten HTML). Gleiche Header-Sätze werden nur einmal abgelegt (HEADERS),
+// jede Datei verweist per Index (h) darauf.
+const HEADERS = [];
+function addFile(rel, p, name) {
+  const buf = readFileSync(p);
+  const t = TYPES[extname(name)] || 'application/octet-stream';
+  const h = JSON.stringify(securityHeaders(rel, t, t.startsWith('text/html') ? buf.toString('utf8') : ''));
+  let i = HEADERS.indexOf(h);
+  if (i < 0) i = HEADERS.push(h) - 1;
+  files[rel] = { t, h: i, b: buf.toString('base64') };
+}
 const walk = (dir, base = '') => {
   for (const n of readdirSync(dir)) {
     const p = join(dir, n), rel = base + '/' + n;
     if (statSync(p).isDirectory()) walk(p, rel);
-    else files[rel] = { t: TYPES[extname(n)] || 'application/octet-stream', b: readFileSync(p).toString('base64') };
+    else addFile(rel, p, n);
   }
 };
 const ROOT = fileURLToPath(new URL('..', import.meta.url)); // .pathname ging unter Windows schief („/C:/…“)
@@ -20,7 +33,7 @@ const SITE = ['index.html', '404.html', 'impressum.html', 'datenschutz.html', 'a
 for (const item of SITE) {
   const p = join(ROOT, item);
   if (statSync(p).isDirectory()) walk(p, '/' + item);
-  else files['/' + item] = { t: TYPES[extname(item)] || 'application/octet-stream', b: readFileSync(p).toString('base64') };
+  else addFile('/' + item, p, item);
 }
 // /api/tafel (Foto → Handschrift) bindet das Anthropic-SDK ein: echtes import, wrangler bündelt es (esbuild).
 // Seitenaufrufe für die Zentrale: scripts/pageviews.mjs (nur eine Zahl pro Stunde und Seite, keine Personendaten).
@@ -28,6 +41,7 @@ const src = `import { handleTafel } from '../scripts/tafel-handler.mjs';
 import { handleKontakt } from '../scripts/kontakt-handler.mjs';
 import { countPageView } from '../scripts/pageviews.mjs';
 const FILES = ${JSON.stringify(files)};
+const HEADERS = ${JSON.stringify(HEADERS.map((h) => JSON.parse(h)))};
 ${DOWNLOAD}
 const cache = new Map();
 function body(f) {
@@ -51,11 +65,12 @@ export default {
       const page = (req.headers.get('accept') || '').includes('text/html');
       if (page) countPageView(req, ctx, '404');
       const nf = page ? body(FILES['/404.html']) : 'Nicht gefunden';
-      return new Response(req.method === 'HEAD' ? null : nf, { status: 404, headers: { 'content-type': page ? 'text/html; charset=utf-8' : 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex' } });
+      // Die 404-Seite bekommt dieselben Sicherheits-Header wie 404.html (CSP mit den Hashes ihrer Inline-Skripte, X-Frame-Options).
+      const sec = page ? HEADERS[FILES['/404.html'].h] : { 'x-content-type-options': 'nosniff' };
+      return new Response(req.method === 'HEAD' ? null : nf, { status: 404, headers: { ...sec, 'content-type': page ? 'text/html; charset=utf-8' : 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
     }
     if (path === '/index.html') countPageView(req, ctx, '/');
-    const headers = { 'content-type': f.t, 'cache-control': 'public, max-age=0, must-revalidate', 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin' };
-    if (path.startsWith('/dashboard/')) Object.assign(headers, { 'x-robots-tag': 'noindex, nofollow', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' });
+    const headers = { ...HEADERS[f.h], 'content-type': f.t, 'cache-control': 'public, max-age=0, must-revalidate' };
     return new Response(req.method === 'HEAD' ? null : body(f), { headers });
   },
 };

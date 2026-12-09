@@ -1,9 +1,10 @@
 // Tiny static dev server: node scripts/dev-server.mjs [port]
 import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
-import { extname, join, normalize } from 'node:path';
+import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handleDownload } from './download-handler.mjs';
+import { securityHeaders } from './security-headers.mjs';
 
 const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 const port = Number(process.argv[2] || 4200);
@@ -63,13 +64,19 @@ http
       if (!file.startsWith(root)) throw new Error('outside');
       const s = await stat(file);
       if (!s.isFile()) throw new Error('not a file');
-      res.writeHead(200, { 'content-type': types[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
-      res.end(await readFile(file));
+      // Dieselben Sicherheits-Header wie live (CSP mit Hashes der Inline-Skripte, X-Frame-Options); kein HSTS und kein
+      // upgrade-insecure-requests, damit http://localhost funktioniert. /api/* und /_download oben bleiben ohne.
+      const type = types[extname(file)] || 'application/octet-stream';
+      const data = await readFile(file);
+      const rel = '/' + file.slice(root.length + 1).split(sep).join('/');
+      res.writeHead(200, { ...securityHeaders(rel, type, type.startsWith('text/html') ? data.toString('utf8') : ''), 'content-type': type, 'cache-control': 'no-store' });
+      res.end(data);
     } catch {
       // wie im Worker: Seiten bekommen 404.html, alles andere kurzen Text
       if ((req.headers.accept || '').includes('text/html')) {
-        res.writeHead(404, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
-        res.end(await readFile(join(root, '404.html')).catch(() => 'not found'));
+        const nf = await readFile(join(root, '404.html')).catch(() => null);
+        res.writeHead(404, { ...(nf ? securityHeaders('/404.html', types['.html'], nf.toString('utf8')) : {}), 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+        res.end(nf || 'not found');
         return;
       }
       res.writeHead(404, { 'content-type': 'text/plain' });
