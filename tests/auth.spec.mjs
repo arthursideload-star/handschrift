@@ -98,6 +98,7 @@ async function fillSignup(page, email, pw, pw2 = pw) {
   await page.getByLabel('E-Mail').fill(email);
   await page.getByLabel('Passwort', { exact: true }).fill(pw);
   await page.getByLabel('Passwort wiederholen').fill(pw2);
+  await page.locator('#gate-terms').check();
 }
 
 async function fillLogin(page, email, pw) {
@@ -188,6 +189,23 @@ test('Check-Mail auf dem Handy, Andere E-Mail verwenden', async () => {
   await page.getByRole('heading', { name: 'Leg dein Konto an' }).waitFor();
   assert((await page.getByLabel('E-Mail').inputValue()) === '', 'email cleared');
   assert(!errors.length, errors.join('\n'));
+  await context.close();
+});
+
+test('Registrierung ohne Häkchen bei den AGB → Hinweis, kein Konto', async () => {
+  const { page, errors, context } = await open({ fake: { signUp: 'session' } });
+  await page.goto(BASE);
+  await fillSignup(page, 'ohne@example.com', 'geheim123');
+  await page.locator('#gate-terms').uncheck();
+  await page.getByRole('button', { name: 'Konto erstellen', exact: true }).click();
+  await page.getByText('Bitte stimme den AGB zu').waitFor();
+  await shot(page, 'gate-signup-agb-error');
+  assert((await page.locator('#gate-terms').getAttribute('aria-invalid')) === 'true', 'checkbox marked invalid');
+  assert(await page.locator('.gate').isVisible(), 'gate stays open without consent');
+  assert(await page.locator('.gate-terms a[href="/agb.html"]').count() === 1, 'AGB link next to the checkbox');
+  assert(await page.locator('.gate-legal a[href="/impressum.html"]').count() === 1, 'Impressum link on the gate');
+  assert(await page.locator('.lp-legal a').count() === 3, 'Impressum, Datenschutz, AGB on the landing page');
+  assert(errors.length === 0, 'no page errors: ' + errors.join('; '));
   await context.close();
 });
 

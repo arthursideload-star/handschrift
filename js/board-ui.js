@@ -38,7 +38,7 @@ const HTML = `
       <li>Ohne Blitz – Spiegelungen machen Kreide und Marker unlesbar.</li>
       <li>Sehr volle Tafel? Lieber zwei Fotos (links und rechts) nacheinander umwandeln.</li>
     </ul>
-    <p class="muted small bd-privacy">Datenschutz: Bei der Erkennung auf dem Gerät (Standard) verlässt das Foto dein Gerät nicht. Nur wenn du die KI-Erkennung wählst, schickt die App den zugeschnittenen, aufbereiteten Ausschnitt über unseren Server an die KI Claude (Anthropic); unser Server speichert das Foto nicht.</p>
+    <p class="muted small bd-privacy">Datenschutz: Bei der Erkennung auf dem Gerät (Standard) verlässt das Foto dein Gerät nicht. Nur wenn du die KI-Erkennung wählst, schickt die App den zugeschnittenen, aufbereiteten Ausschnitt über unseren Server an die KI Claude von Anthropic in den <b>USA</b>; unser Server speichert das Foto nicht. Bitte nur Fotos ohne erkennbare Personen schicken. Mehr dazu in der <a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a>.</p>
   </section>
 
   <section class="bd-pane" data-pane="crop" hidden>
