@@ -705,6 +705,33 @@ export function pageFields(page) {
     if (c.table && !c.empty && c.noInk && !c.check && c.w >= 14 && c.h >= 14) (c.empty = true), (c.tinted = true);
   }
   const right = Math.min((page.wPt || 595) - 14, Math.max(...lines.map((l) => l.x1), ...segs.map((s) => s.x1), (page.wPt || 595) * 0.7));
+  // Spalte gleich langer Linien im gleichmäßigen Abstand, von denen die meisten Lücken hinter einer Rechnung/einem Wort sind:
+  // die übrigen Linien sind auch Lücken (die Texterkennung hat die Zeile davor nur nicht gelesen – Fotos)
+  {
+    const cand = segs.filter((q) => q.kind === 'blank' || (q.kind === 'line' && q.src !== 'text'));
+    const used = new Set();
+    for (const a of cand) {
+      if (used.has(a)) continue;
+      const col = cand.filter((q) => !used.has(q) && Math.abs(q.x0 - a.x0) < 10 && Math.abs(q.x1 - a.x1) < 12).sort((u, v) => u.y - v.y);
+      col.forEach((q) => used.add(q));
+      if (col.length < 5) continue;
+      const nb = col.filter((q) => q.kind === 'blank').length;
+      if (nb < 2 || nb < 0.2 * col.length || nb === col.length) continue;
+      const d = col.slice(1).map((q, i) => q.y - col[i].y);
+      const med = median(d);
+      if (!(med >= 12 && med <= 60) || d.filter((v) => Math.abs(v - med) <= 0.2 * med + 3).length < 0.8 * d.length) continue;
+      for (const q of col) {
+        if (q.kind !== 'line') continue;
+        // nichts anderes als die Linie in der Zeile: links steht kein gelesener Text, also Lücke ohne bekannten Text davor
+        const same = lines.some((l) => (l.y0 + l.y1) / 2 > q.y - 12 && (l.y0 + l.y1) / 2 < q.y + 2 && l.x1 > q.x0 + 10 && l.x0 < q.x1 - 10);
+        if (same) continue;
+        q.kind = 'blank';
+        q.left = '';
+        q.right = '';
+        q.line = { text: '', parts: [], raw: '', x0: q.x0, x1: q.x0, y0: q.y - 10, y1: q.y, h: 10 };
+      }
+    }
+  }
   return (page._fields = { segs, cells, right });
 }
 
@@ -1404,7 +1431,12 @@ function gapOnly(t, b) {
 }
 function layoutCloze(region, text, o0, cap0) {
   let parts = null;
-  if (region.table) {
+  // Liste von Rechnungen („7 : 4 = 1 Rest 3“): kein Tabellenmodell, die Rechnungen werden über ihre Zahlen zugeordnet
+  const eqList = (() => {
+    const rows = String(text).split('\n').map((l) => l.trim()).filter(Boolean);
+    return rows.length >= 4 && rows.filter((l) => /^[-•*\s]*[\d\s.,+\-−·*:/×÷]+=\s*\S/.test(l)).length >= rows.length * 0.85;
+  })();
+  if (region.table && !eqList) {
     // Lücken in einer Tabelle: Antwort nach Spalten-/Zeilenbeschriftung einsetzen
     const fills = fillTable(o0.raw || text, region.table, { sequential: false }).filter((f) => f.cell.blankIdx != null);
     if (fills.length >= Math.ceil(region.blanks.length / 2)) {
@@ -1470,6 +1502,41 @@ export function splitCloze(raw, text, blanks, question = '') {
       let at = -1;
       blanks.forEach((b, i) => { if (new RegExp(`(^|\\s)${vm[1]}\\s*=\\s*$`, 'i').test(String(b.left || '').trim())) at = i; });
       if (at >= 0) return done(blanks.map((_, i) => (i === at ? stripEnd(vm[2]) : '')));
+    }
+  }
+  // Liste von Rechnungen „7 : 4 = 1 Rest 3“, bei einem Teil der Lücken ist die gedruckte Rechnung nicht gelesen (Foto):
+  // erkannte Rechnungen über die Ziffern zuordnen, die übrigen Lücken der Reihe nach (Spalten- oder Zeilenreihenfolge, wie die erkannten es zeigen)
+  if (n >= 5) {
+    const rows = String(text).split('\n').map((l) => l.replace(/^\s*[-•*]\s+/, '').trim()).filter(Boolean);
+    const eq = rows.map((l) => l.match(/^([\d\s.,+\-−·*:/×÷]+?)\s*=\s*(.+)$/));
+    const dig = (x) => String(x || '').replace(/[^\d]/g, '');
+    const unknown = blanks.filter((b) => dig(b.left).length < 2).length;
+    if (rows.length >= n * 0.8 && rows.length <= n * 1.1 && eq.filter(Boolean).length >= rows.length * 0.85 && unknown >= 1 && unknown < n) {
+      const lev1 = (a, b) => a === b || (Math.abs(a.length - b.length) <= 1 && (() => { let i = 0; while (i < a.length && a[i] === b[i]) i++; let j = 0; while (j < a.length - i && j < b.length - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++; return Math.max(a.length, b.length) - i - j <= 1; })());
+      const res = blanks.map(() => null);
+      const taken = new Set();
+      blanks.forEach((b, bi) => {
+        const d = dig(b.left);
+        if (d.length < 2) return;
+        const cand = eq.map((m, i) => (m && !taken.has(i) && dig(m[1]) === d ? i : -1)).filter((i) => i >= 0);
+        const cand2 = cand.length ? cand : eq.map((m, i) => (m && !taken.has(i) && lev1(dig(m[1]), d) ? i : -1)).filter((i) => i >= 0);
+        if (cand2.length === 1) (res[bi] = cand2[0]), taken.add(cand2[0]);
+      });
+      const colMajor = blanks.map((b, i) => i).sort((i, j) => (Math.abs(blanks[i].x0 - blanks[j].x0) > 40 ? blanks[i].x0 - blanks[j].x0 : blanks[i].y - blanks[j].y));
+      const rowMajor = blanks.map((b, i) => i).sort((i, j) => (Math.abs(blanks[i].y - blanks[j].y) > 3 ? blanks[i].y - blanks[j].y : blanks[i].x0 - blanks[j].x0));
+      const score = (ord) => { let c = 0; const k = ord.filter((bi) => res[bi] != null); for (let a = 1; a < k.length; a++) if (res[k[a]] > res[k[a - 1]]) c++; return c; };
+      // Blöcke (große Lücke zwischen den Zeilen): erst der Block, darin Spalte für Spalte
+      const ysorted = [...new Set(blanks.map((b) => Math.round(b.y)))].sort((a, b) => a - b);
+      const gaps = ysorted.slice(1).map((y, i) => y - ysorted[i]);
+      const pit = gaps.length ? median(gaps) : 0;
+      const blockOf = (b) => ysorted.filter((y, i) => i > 0 && y - ysorted[i - 1] > 1.8 * pit && y <= b.y + 2).length;
+      const blockCol = blanks.map((b, i) => i).sort((i, j) => (blockOf(blanks[i]) - blockOf(blanks[j])) || (Math.abs(blanks[i].x0 - blanks[j].x0) > 40 ? blanks[i].x0 - blanks[j].x0 : blanks[i].y - blanks[j].y));
+      let ord = rowMajor, bs = score(rowMajor);
+      for (const o of [colMajor, blockCol]) if (score(o) > bs) (ord = o), (bs = score(o));
+      const free = rows.map((_, i) => i).filter((i) => !taken.has(i));
+      let at = 0;
+      for (const bi of ord) if (res[bi] == null && at < free.length) res[bi] = free[at++];
+      return done(res.map((i) => (i == null || !eq[i] ? '' : stripEnd(eq[i][2]))));
     }
   }
   // Markdown-Tabelle als Antwort: die Zellen sind die Antworten (Kopfzeile, Zeilenbeschriftung oder eine Spalte weglassen, bis es passt)
