@@ -308,3 +308,13 @@ test('splitCloze: Liste „x = …“ kommt in die Lücken hinter „x =“ (Fot
   const got = bl.map((b, i) => (items[i] ? [Math.round(b.y), b.x0, items[i]] : null)).filter(Boolean).map((x) => x[2]);
   assert.deepEqual(got, ['6', '1', '3', '4', '2', '5', '4', '4', '4']);
 });
+
+test('Foto-Scan: eine helle Farbfläche (Lösungsspalte) ist keine Tinte, ein Kasten daneben bleibt Kasten', () => {
+  const c = canvas();
+  for (let y = 300 * K; y < 380 * K; y++) for (let x = 184 * K; x < 222 * K; x++) c.g[y * c.w + x] = 236; // Tönung
+  rect(c, 60, 300, 180, 340, { v: 60 });
+  const s = scanPage(c.g, c.w, c.h, 1 / K, { occThreshold: 238, lineContrast: 12, threshold: 238 });
+  const at = (x, y) => s.occ.data[Math.floor(y) * s.occ.w + Math.floor(x)];
+  assert.equal(at(200, 340), 0, 'Tönung darf nicht als belegt gelten');
+  assert.ok(s.cells.some((q) => Math.abs(q.x0 - 60) < 3 && Math.abs(q.x1 - 180) < 3), 'Kasten bleibt erkannt');
+});

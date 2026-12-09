@@ -300,6 +300,39 @@ function scanRuns(bin, ctx, w, h, { minLen, maxGap, minFill, maxThick, band, gra
   return out;
 }
 
+/** Öffnung (Erosion, dann Dilatation) mit Quadrat r: übrig bleibt nur, was dicker als 2r+1 ist. */
+function openSquare(bin, w, h, r) {
+  const pass = (src, horizontal, grow) => {
+    const out = new Uint8Array(src.length);
+    const L = horizontal ? w : h, N = horizontal ? h : w;
+    for (let n = 0; n < N; n++) {
+      const at = (i) => src[horizontal ? n * w + i : i * w + n];
+      let cnt = 0;
+      for (let i = 0; i < Math.min(L, r); i++) cnt += at(i);
+      for (let i = 0; i < L; i++) {
+        if (i + r < L) cnt += at(i + r);
+        if (i - r - 1 >= 0) cnt -= at(i - r - 1);
+        const lo = Math.max(0, i - r), hi = Math.min(L - 1, i + r);
+        const on = grow ? cnt > 0 : cnt === hi - lo + 1 && i - r >= 0 && i + r < L;
+        if (on) out[horizontal ? n * w + i : i * w + n] = 1;
+      }
+    }
+    return out;
+  };
+  return pass(pass(pass(pass(bin, true, false), false, false), true, true), false, true);
+}
+
+/** Helle, flächige Bereiche (dicker als Linien): Tönung, kein Strich. */
+function lightFills(bin, gray, w, h, r) {
+  const op = openSquare(bin, w, h, r);
+  let any = false;
+  for (let i = 0; i < op.length; i++) {
+    if (op[i] && gray[i] >= 200) any = true;
+    else op[i] = 0;
+  }
+  return any ? op : null;
+}
+
 /**
  * Ganze Seite auswerten.
  * @param gray Uint8Array (w*h), 0 = schwarz, 255 = Papier (am besten schon mit normalizeBackground)
@@ -319,6 +352,10 @@ export function scanPage(gray, w, h, ptPerPx, { threshold = 228, occThreshold = 
       if ((gray[i - 2 * w] >= 248 && gray[i + 2 * w] >= 248) || (gray[i - 2] >= 248 && gray[i + 2] >= 248)) bin[i] = 1;
     }
   }
+  // Fotos: die lockere Schwelle macht helle Farbflächen (Lösungsspalte, getönte Zellen) zu „Tinte“ –
+  // Flächen, die dicker als jede Linie sind und hell bleiben, sind Papierfarbe, keine Tinte
+  const flat = threshold > 228 ? lightFills(bin, gray, w, h, P(2)) : null;
+  if (flat) for (let i = 0; i < bin.length; i++) if (flat[i]) bin[i] = 0;
   const ctx = binarize(gray, w, h, Math.min(threshold, 200));
   const opts = { minLen: P(6), maxGap: P(3.6), minFill: 0.28, maxThick: P(3.2), band: P(2.8), gray, maxMean: lineMean, minContrast: lineContrast };
   const hRaw = scanRuns(bin, ctx, w, h, opts).filter((s) => s.above < 0.45 && s.below < 0.45);
@@ -344,6 +381,7 @@ export function scanPage(gray, w, h, ptPerPx, { threshold = 228, occThreshold = 
   const vsegs = vAll.filter((s) => s.y1 - s.y0 >= 18 || onCell(s, true));
   // Belegung ohne Linien – empfindlicher als die Linienerkennung: auch helle Bildflächen sind belegt
   const mask = binarize(gray, w, h, occThreshold);
+  if (flat) for (let i = 0; i < mask.length; i++) if (flat[i]) mask[i] = 0;
   const clear = (x0, y0, x1, y1) => {
     for (let y = Math.max(0, y0); y <= Math.min(h - 1, y1); y++) mask.fill(0, y * w + Math.max(0, x0), y * w + Math.min(w, x1 + 1));
   };
