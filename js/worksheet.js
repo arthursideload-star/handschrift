@@ -820,7 +820,7 @@ export function computeRegions(page, anchors) {
             const sz = Math.min(11, c.h - 5, c.w - 5), cx = (c.x0 + c.x1) / 2, cy = (c.y0 + c.y1) / 2;
             return { x0: cx - sz / 2, x1: cx + sz / 2, y0: cy - sz / 2, y1: cy + sz / 2, w: sz, h: sz, label: labels[i], check: true, empty: true };
           });
-          regions.push(region({ ...base, kind: 'checks', checks }, checks));
+          regions.push(region({ ...base, kind: 'checks', checks, altCells: tableOf(row) }, checks));
           continue;
         }
       }
@@ -1279,6 +1279,16 @@ export function layoutAnswer(region, text, o) {
   if (!clean.trim()) return null;
   const kind = region.kind || (region.spacing ? 'lines' : 'free');
   const cap0 = naturalCap(o.fsPt) * o.size;
+  // Optionstabelle, aber die Antwort ist Text statt einer Spaltenwahl (Sätze in den Zellen): Zellen beschriften
+  if (kind === 'checks' && region.altCells && !(region.checks || []).some((c) => c.label && clean.toLowerCase().includes(String(c.label).trim().toLowerCase().slice(0, 6))) && (/\|/.test(clean) || clean.split(/\s+/).length >= 3)) {
+    const rc = { ...region, kind: 'cells', cells: region.altCells };
+    // die gedruckte Zeilenbeschriftung („b) I / sleep |“) steht schon im Blatt: überzählige erste Teile weglassen
+    const nE = region.altCells.reduce((n, r) => n + r.cells.length, 0);
+    const parts = clean.replace(/^\s*\||\|\s*$/g, '').split('|').map((x) => x.trim());
+    const txt = parts.length > nE ? parts.slice(parts.length - nE).join(' | ') : clean;
+    const ra = layoutCells(rc, txt, o, cap0);
+    if (ra && ra.strokes.length) return { id: region.id, kind: 'cells', text: clean, ...ra, bb: bbox(ra.strokes) };
+  }
   const r = kind === 'cloze' ? layoutCloze(region, clean, o, cap0)
     : kind === 'checks' ? layoutChecks(region, clean, o)
     : kind === 'cells' ? layoutCells(region, clean, o, cap0)
@@ -2487,7 +2497,13 @@ function fillSheetCore(sheet, analysis, raw, base, pending) {
   // typische Einleitung („Hier ist die Lösung:“, „Klar! …“) wird stillschweigend weggelassen
   const chatty = intro && (intro.text.length < 90 && (/:\s*$/.test(intro.text.trim()) || /^(hier|klar|gern|gerne|natürlich|okay|ok|super|alles klar|na klar|sicher)\b/i.test(intro.text.trim())));
   if (intro && !chatty && !OUTRO.test(intro.text)) notes.push('Der Text vor der ersten Aufgabennummer wird nicht geschrieben. Gehört er zu einer Aufgabe, schreib die Nummer davor.');
-  for (const [id, text] of placed) put(id, text, raws.get(id));
+  // Hauptaufgabe mit Teilaufgaben, deren Text nur die Tabellenköpfe der Antworttabelle sind („| | will | going to |“): nicht schreiben
+  const isSub0 = (o, id) => o !== id && o.startsWith(id) && /^(\.\d+|[a-z])$/.test(o.slice(id.length));
+  for (const [id, text] of placed) {
+    const tl0 = text.split('\n').map((l) => l.trim()).filter((l) => l && l !== '|');
+    if (tl0.length && tl0.length <= 3 && tl0.every((l) => /^\|/.test(l)) && [...placed.keys()].some((o) => isSub0(o, id))) continue;
+    put(id, text, raws.get(id));
+  }
   // Hauptaufgaben mit Teilaufgaben (3 → 3a, 3b) brauchen keine eigene Antwort
   const isSubOf = (o, id) => o !== id && o.startsWith(id) && /^(\.\d+|[a-z])$/.test(o.slice(id.length));
   const doneIds = new Set(regions.flat().filter((r) => r.done).map((r) => r.id));
