@@ -204,7 +204,7 @@ test('Registrierung ohne Häkchen bei den AGB → Hinweis, kein Konto', async ()
   assert(await page.locator('.gate').isVisible(), 'gate stays open without consent');
   assert(await page.locator('.gate-terms a[href="/agb.html"]').count() === 1, 'AGB link next to the checkbox');
   assert(await page.locator('.gate-legal a[href="/impressum.html"]').count() === 1, 'Impressum link on the gate');
-  assert(await page.locator('.lp-legal a').count() === 3, 'Impressum, Datenschutz, AGB on the landing page');
+  assert(await page.locator('.lp-legal a').count() === 4, 'Impressum, Datenschutz, AGB, Kontakt on the landing page');
   assert(errors.length === 0, 'no page errors: ' + errors.join('; '));
   await context.close();
 });

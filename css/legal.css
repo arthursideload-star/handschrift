@@ -24,3 +24,29 @@ th { background: #f7f5ee; }
 /* Noch auszufüllende Stellen: absichtlich auffällig, damit sie nicht live gehen */
 mark.todo { background: #ffe58a; color: #5a3b00; padding: 0 3px; border-radius: 3px; font-weight: 600; }
 @media (max-width: 520px) { .legal-card { padding: 20px 16px; } h1 { font-size: 24px; } }
+
+/* Kontaktformular (kontakt.html) */
+.kontakt-form { margin-top: 14px; display: grid; gap: 14px; }
+.kontakt-form .field { display: grid; gap: 5px; }
+.kontakt-form label { font-weight: 600; font-size: 15px; }
+.kontakt-form .opt, .kontakt-form .req { font-weight: 400; color: var(--muted); font-size: 13px; }
+.kontakt-form input, .kontakt-form select, .kontakt-form textarea {
+  width: 100%; font: inherit; color: var(--ink); background: #fff; border: 1px solid #c9c4b6; border-radius: 9px; padding: 10px 12px;
+}
+.kontakt-form textarea { resize: vertical; min-height: 140px; line-height: 1.5; }
+.kontakt-form input:focus-visible, .kontakt-form select:focus-visible, .kontakt-form textarea:focus-visible,
+.kontakt-form button:focus-visible { outline: 3px solid rgba(43, 74, 203, .35); outline-offset: 1px; border-color: var(--accent); }
+.kontakt-form [aria-invalid] { border-color: #b3261e; }
+.field-err { margin: 0; color: #b3261e; font-size: 14px; }
+.field-count { margin: 0; color: var(--muted); font-size: 12.5px; text-align: right; }
+.privacy-note { margin: 2px 0 0; padding: 11px 13px; background: #f7f5ee; border: 1px solid var(--line); border-radius: 9px; font-size: 13.5px; color: #3c4456; }
+.kontakt-form .actions { display: flex; }
+.kontakt-form button { font: inherit; font-weight: 650; color: #fff; background: var(--accent); border: 0; border-radius: 9px; padding: 11px 20px; cursor: pointer; }
+.kontakt-form button:hover { filter: brightness(1.08); }
+.kontakt-form button:disabled { opacity: .6; cursor: progress; }
+.status { margin: 0; padding: 11px 13px; border-radius: 9px; font-size: 15px; }
+.status[hidden] { display: none; }
+.status-ok { background: #e6f4ea; border: 1px solid #a8d5b5; color: #14532d; }
+.status-err { background: #fdecea; border: 1px solid #f1b5b0; color: #7a1712; }
+/* Köder-Feld gegen Spam-Programme: für Menschen und Screenreader unsichtbar (nicht display:none, sonst überspringen es Programme) */
+.hp { position: absolute; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; }

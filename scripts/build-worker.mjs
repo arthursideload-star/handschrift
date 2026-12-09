@@ -16,7 +16,7 @@ const walk = (dir, base = '') => {
   }
 };
 const ROOT = fileURLToPath(new URL('..', import.meta.url)); // .pathname ging unter Windows schief („/C:/…“)
-const SITE = ['index.html', '404.html', 'impressum.html', 'datenschutz.html', 'agb.html', 'dashboard', 'css', 'js', 'img', 'templates', 'icon.svg', 'icon-180.png', 'icon-512.png', 'manifest.webmanifest', 'sw.js'];
+const SITE = ['index.html', '404.html', 'impressum.html', 'datenschutz.html', 'agb.html', 'kontakt.html', 'dashboard', 'css', 'js', 'img', 'templates', 'icon.svg', 'icon-180.png', 'icon-512.png', 'manifest.webmanifest', 'sw.js'];
 for (const item of SITE) {
   const p = join(ROOT, item);
   if (statSync(p).isDirectory()) walk(p, '/' + item);
@@ -25,6 +25,7 @@ for (const item of SITE) {
 // /api/tafel (Foto → Handschrift) bindet das Anthropic-SDK ein: echtes import, wrangler bündelt es (esbuild).
 // Seitenaufrufe für die Zentrale: scripts/pageviews.mjs (nur eine Zahl pro Stunde und Seite, keine Personendaten).
 const src = `import { handleTafel } from '../scripts/tafel-handler.mjs';
+import { handleKontakt } from '../scripts/kontakt-handler.mjs';
 import { countPageView } from '../scripts/pageviews.mjs';
 const FILES = ${JSON.stringify(files)};
 ${DOWNLOAD}
@@ -39,6 +40,7 @@ export default {
     const url = new URL(req.url);
     if (url.pathname === '/_download') return handleDownload(req);
     if (url.pathname === '/api/tafel') return handleTafel(req, env);
+    if (url.pathname === '/api/kontakt') return handleKontakt(req, env);
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
     let path = decodeURIComponent(url.pathname);
     if (path === '/dashboard') return Response.redirect(url.origin + '/dashboard/', 301);
