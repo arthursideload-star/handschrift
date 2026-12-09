@@ -1,6 +1,9 @@
 {
   // deinehandschrift.com + www (custom domains are set in Cloudflare)
   "name": "handschrift",
+  // Account-ID (kein Geheimnis): damit wrangler im Deploy-Workflow nicht selbst nach dem Konto fragen muss
+  // und ein Token ohne Leserecht auf Konten reicht.
+  "account_id": "ee8caafc8462c921b89e8c2afb7fa846",
   "main": "dist/worker.js",
   "compatibility_date": "2026-11-28",
   // Foto → Handschrift (/api/tafel): Anthropic-SDK; Schlüssel als Secret: npx wrangler secret put ANTHROPIC_API_KEY
