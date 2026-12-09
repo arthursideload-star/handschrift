@@ -219,3 +219,4 @@ body.auth-locked > main { visibility: hidden; }
   .gate-main { padding: 22px; min-height: 0; }
   .gate-main h2 { font-size: 21px; }
 }
+.gate-legal { text-align: center; margin: 4px 0 0; }
