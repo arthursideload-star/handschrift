@@ -12,5 +12,10 @@
   // dist/static aus models/; node scripts/fetch-models.mjs lädt sie). Statische Dateien kosten bei Cloudflare nichts
   // und rufen den Worker nicht auf; alle anderen Pfade gehen wie bisher an den Worker.
   "assets": { "directory": "./dist/static" },
+  // Kontaktformular (/api/kontakt, scripts/kontakt-handler.mjs): Mail über Cloudflare an eine bestätigte Adresse des Kontos.
+  // Die Zieladresse steht nicht hier (öffentliches Repository), sondern als Secret: npx wrangler secret put CONTACT_TO
+  "send_email": [{ "name": "EMAIL" }],
+  // höchstens 5 Absendungen pro Minute und Besucher (Schlüssel = IP-Adresse, wird nicht gespeichert)
+  "ratelimits": [{ "name": "CONTACT_LIMIT", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } }],
   "workers_dev": false
 }

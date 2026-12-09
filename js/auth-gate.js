@@ -343,7 +343,7 @@ function mount() {
       </section>
       <section class="gate-main" aria-live="polite"></section>
     </div>
-    ${landing ? `<footer class="lp-foot" data-lp><span>© Handschrift</span><span>Deine Texte bleiben auf deinem Gerät – gespeichert werden nur deine Buchstaben, Einstellungen und eine einfache Statistik (zuletzt online, Anzahl Exporte).</span><span class="lp-legal"><a href="/impressum.html" target="_blank" rel="noopener">Impressum</a> · <a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutz</a> · <a href="/agb.html" target="_blank" rel="noopener">AGB</a></span></footer>` : ''}`;
+    ${landing ? `<footer class="lp-foot" data-lp><span>© Handschrift</span><span>Deine Texte bleiben auf deinem Gerät – gespeichert werden nur deine Buchstaben, Einstellungen und eine einfache Statistik (zuletzt online, Anzahl Exporte).</span><span class="lp-legal"><a href="/impressum.html" target="_blank" rel="noopener">Impressum</a> · <a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutz</a> · <a href="/agb.html" target="_blank" rel="noopener">AGB</a> · <a href="/kontakt.html" target="_blank" rel="noopener">Kontakt</a></span></footer>` : ''}`;
   document.body.append(root);
   startShow();
 }
@@ -437,7 +437,7 @@ const views = {
         <button type="submit" class="btn primary gate-submit">${login ? 'Anmelden' : 'Konto erstellen'}</button>
         ${login ? `<button type="button" class="link gate-forgot" data-act="forgot">Passwort vergessen?</button>` : ''}
       </form>
-      <p class="muted small gate-legal"><a href="/impressum.html" target="_blank" rel="noopener">Impressum</a> · <a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutz</a> · <a href="/agb.html" target="_blank" rel="noopener">AGB</a></p>
+      <p class="muted small gate-legal"><a href="/impressum.html" target="_blank" rel="noopener">Impressum</a> · <a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutz</a> · <a href="/agb.html" target="_blank" rel="noopener">AGB</a> · <a href="/kontakt.html" target="_blank" rel="noopener">Kontakt</a></p>
       <p class="gate-net" data-net hidden>Du bist offline. Du brauchst einmal Internet zum Anmelden.</p>
       <p class="gate-local" data-local hidden></p>`;
   },

@@ -38,6 +38,17 @@ http
         res.end(Buffer.from(await r.arrayBuffer()));
         return;
       }
+      if (new URL(req.url, 'http://x').pathname === '/api/kontakt') {
+        // Kontaktformular lokal: die Mail wird nicht verschickt, sondern in der Konsole angezeigt
+        const chunks = [];
+        for await (const c of req) chunks.push(c);
+        const { handleKontakt } = await import('./kontakt-handler.mjs');
+        const mailer = { send: async (m) => { console.log('[Kontaktformular – nicht verschickt]', JSON.stringify({ to: m.to, replyTo: m.replyTo, subject: m.subject })); console.log(m.text); } };
+        const r = await handleKontakt(new Request(`http://localhost:${port}${req.url}`, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks), duplex: 'half' }), { CONTACT_TO: 'dev@localhost' }, { mailer });
+        res.writeHead(r.status, Object.fromEntries(r.headers));
+        res.end(Buffer.from(await r.arrayBuffer()));
+        return;
+      }
       if (new URL(req.url, 'http://x').pathname === '/_download') {
         const chunks = [];
         for await (const c of req) chunks.push(c);
