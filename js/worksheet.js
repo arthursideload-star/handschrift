@@ -2158,7 +2158,16 @@ function fillKeyedRows(sheet, raw, regions) {
   const body = tbl.header ? tbl.rows.slice(1) : tbl.rows;
   if (body.length < 4 || Math.max(...body.map((r) => r.length)) < 2) return null;
   const nm = (x) => String(x || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-  const rows = body.map((r) => ({ key: String(r[0] || '').trim(), val: r.slice(1).filter((c) => c && c.trim()).join(' ').trim() })).filter((r) => r.key && r.val);
+  // Spalten „Lücke | fehlender Buchstabe | ganzes Wort“: Buchstabe in die Lücke, das ganze Wort in die Zeile
+  const letterWord = (r) => {
+    const c = r.map((x) => String(x || '').trim());
+    if (c.length < 3 || !/^\p{L}{1,2}$/u.test(c[1])) return null;
+    const kn = c[0].toLowerCase().replace(/[^\p{L}]/gu, ''), wn = c[c.length - 1].toLowerCase().replace(/[^\p{L}]/gu, '');
+    if (kn.length + c[1].length !== wn.length) return null;
+    const w = c[c.length - 1];
+    return w.toLowerCase().includes(c[1].toLowerCase()) && w.length > c[1].length ? { letter: c[1], word: w } : null;
+  };
+  const rows = body.map((r) => { const lw = letterWord(r); return { key: String(r[0] || '').trim(), lw, val: lw ? lw.word : r.slice(1).filter((c) => c && c.trim()).join(' ').trim() }; }).filter((r) => r.key && r.val);
   if (rows.length < 4) return null;
   let best = null;
   sheet.pages.forEach((page, pi) => {
@@ -2208,6 +2217,16 @@ function fillKeyedRows(sheet, raw, regions) {
     const items = [];
     const made = [];
     for (const h of hits) {
+      // Schreiblinie dieser Zeile nicht erkannt (blass/unterbrochen), die Nachbarzeilen haben aber eine im gleichen Abstand: Linie ergänzen
+      if (!(bySeg.get(h.line) || []).some((sg) => sg.x0 > h.x1 - 2)) {
+        const tmpl = hits.map((q) => ({ q, sg: (bySeg.get(q.line) || []).find((sg) => sg.kind === 'line' && sg.x0 > q.x1 - 2) })).filter((t) => t.sg && t.q !== h);
+        if (tmpl.length >= 3) {
+          const offs = tmpl.map((t) => t.sg.y - keyY(t.q.line)).sort((u, v) => u - v);
+          const off = offs[Math.floor(offs.length / 2)];
+          const near = tmpl.filter((t) => Math.abs(t.sg.y - keyY(t.q.line) - off) < 3).sort((u, v) => Math.abs(keyY(u.q.line) - keyY(h.line)) - Math.abs(keyY(v.q.line) - keyY(h.line)))[0];
+          if (near) (bySeg.get(h.line) || bySeg.set(h.line, []).get(h.line)).push({ ...near.sg, y: keyY(h.line) + off, line: null });
+        }
+      }
       const sgs = (bySeg.get(h.line) || []).filter((sg) => sg.x0 > h.x1 - 2).sort((a, b) => (Math.abs(a.y - b.y) < 3 ? a.x0 - b.x0 : a.y - b.y));
       if (!sgs.length) continue;
       const strip = (t) => String(t || '').replace(new RegExp('^\\s*' + h.row.key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*', 'i'), '');
