@@ -16,7 +16,7 @@ const walk = (dir, base = '') => {
   }
 };
 const ROOT = fileURLToPath(new URL('..', import.meta.url)); // .pathname ging unter Windows schief („/C:/…“)
-const SITE = ['index.html', '404.html', 'dashboard', 'css', 'js', 'img', 'templates', 'icon.svg', 'icon-180.png', 'icon-512.png', 'manifest.webmanifest', 'sw.js'];
+const SITE = ['index.html', '404.html', 'impressum.html', 'datenschutz.html', 'agb.html', 'dashboard', 'css', 'js', 'img', 'templates', 'icon.svg', 'icon-180.png', 'icon-512.png', 'manifest.webmanifest', 'sw.js'];
 for (const item of SITE) {
   const p = join(ROOT, item);
   if (statSync(p).isDirectory()) walk(p, '/' + item);
@@ -43,7 +43,7 @@ export default {
     let path = decodeURIComponent(url.pathname);
     if (path === '/dashboard') return Response.redirect(url.origin + '/dashboard/', 301);
     if (path.endsWith('/')) path += 'index.html';
-    const f = FILES[path];
+    const f = FILES[path] || FILES[path + '.html']; // /impressum → impressum.html
     if (!f) {
       // Unbekannte Adresse: Seiten bekommen die eigene 404-Seite, Dateien (Bilder, Skripte …) nur kurzen Text.
       const page = (req.headers.get('accept') || '').includes('text/html');
