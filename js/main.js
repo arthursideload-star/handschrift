@@ -18,6 +18,8 @@ import { cleanFont } from './fontcheck.js';
 import { initBoard } from './board-ui.js';
 import { initWorksheet, renderWorksheet } from './worksheet-ui.js';
 import './tour.js'; // first-visit tour, starts on 'handschrift:authed'
+// Zack, das Maskottchen (schwebender Begleiter). Dynamisch geladen: fällt er aus, läuft die App trotzdem.
+import('./zack-companion.js').then((m) => m.initCompanion()).catch((err) => console.warn('Zack konnte nicht starten', err));
 import { debounce, randomSeed, deliverFiles, toast, uuidUpper } from './util.js';
 
 const DEFAULTS = {
@@ -61,7 +63,7 @@ const DEFAULTS = {
 };
 
 // Shown next to the logo so you can see which version is running (keep in sync with sw.js).
-const APP_VERSION = 47;
+const APP_VERSION = 49;
 const SAMPLE_TEXT = 'Hallo! Das hier ist meine eigene Handschrift.';
 
 const DIAGRAM_KINDS = ['timeline', 'mindmap', 'table'];
@@ -528,20 +530,28 @@ function showPages(wrap, res) {
     c.style.width = `${width}px`;
   });
   canvases.slice(res.pages.length).forEach((c) => c.remove());
+  // Zack (js/zack-companion.js) kann die erste Seite nach dem Einfügen eines Textes Strich für Strich neu schreiben
+  document.dispatchEvent(new CustomEvent('handschrift:preview', { detail: { res, canvas: wrap.querySelector('canvas'), wrap } }));
 }
 
 function showMissing(miss, res) {
   const glyphCount = Object.keys(state.font.glyphs).length;
   const mode = res.cursive ? 'cursive' : 'print';
+  // Zustand für Zack (js/zack-companion.js): kein Text parsen müssen
+  delete miss.dataset.chars;
   if (!glyphCount) {
+    miss.dataset.state = 'nofont';
     miss.hidden = false;
     miss.innerHTML = `Du hast noch keine Buchstaben gezeichnet. <button type="button" class="link" data-go="font">Jetzt deine Schrift anlegen →</button>`;
   } else if (res.cursive && !hasCursive()) {
+    miss.dataset.state = 'nocursive';
     miss.hidden = false;
     miss.innerHTML = `Du hast noch keine Schreibschrift gezeichnet – bis dahin siehst du deine Druckschrift. <button type="button" class="link" data-go="font">Schreibschrift anlegen →</button>`;
   } else if (res.missing.size || (res.substituted && res.substituted.size)) {
     miss.hidden = false;
     const chars = [...res.missing].sort((a, b) => ALL_CHARS.indexOf(a) - ALL_CHARS.indexOf(b));
+    miss.dataset.state = chars.length ? 'chars' : 'subst';
+    if (chars.length) miss.dataset.chars = chars.join('');
     const chip = (c) => `<button type="button" class="chip" data-char="${encodeURIComponent(c)}">${escapeHtml(c)}</button>`;
     const subst = [...(res.substituted || [])];
     const substHtml = subst.length
@@ -552,6 +562,7 @@ function showMissing(miss, res) {
       : '';
     miss.innerHTML = missHtml + substHtml;
   } else {
+    delete miss.dataset.state;
     miss.hidden = true;
   }
   miss.onclick = (e) => {

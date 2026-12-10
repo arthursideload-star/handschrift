@@ -279,7 +279,10 @@ function landingHtml() {
         <div class="lp-hero-visual" aria-hidden="true">
           <div class="lp-typed"><span class="lp-typed-label">Getippt</span><p>Der Herbst ist meine liebste Jahreszeit.<span class="lp-caret"></span></p></div>
           <svg class="lp-arrow" viewBox="0 0 60 60"><path d="M8 10c18 4 30 16 34 34m0 0-9-4m9 4 3-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <figure class="lp-sheet"><img src="${EXAMPLES[0].src}" alt="" width="888" height="396"><figcaption>Handgeschrieben</figcaption></figure>
+          <div class="lp-sheet-wrap">
+            <figure class="lp-sheet"><img src="${EXAMPLES[0].src}" alt="" width="888" height="396"><figcaption>Handgeschrieben</figcaption></figure>
+            <div class="zg zg-hero" data-zack-hero></div>
+          </div>
         </div>
       </header>
 
@@ -340,12 +343,15 @@ function mount() {
         </ol>
         <div class="gate-show" aria-hidden="true">${EXAMPLES.map((x, i) => `<img src="${x.src}" alt="" class="${i ? '' : 'on'}" loading="lazy">`).join('')}</div>
         <p class="gate-why">Mit deinem Konto ist deine Schrift auf jedem iPad da – du zeichnest sie nur einmal.</p>
+        <div class="zg zg-card" data-zack-gate></div>
       </section>
       <section class="gate-main" aria-live="polite"></section>
     </div>
     ${landing ? `<footer class="lp-foot" data-lp><span>© Handschrift</span><span>Deine Texte bleiben auf deinem Gerät – gespeichert werden nur deine Buchstaben, Einstellungen und eine einfache Statistik (zuletzt online, Anzahl Exporte).</span><span class="lp-legal"><a href="/impressum.html" target="_blank" rel="noopener">Impressum</a> · <a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutz</a> · <a href="/agb.html" target="_blank" rel="noopener">AGB</a> · <a href="/kontakt.html" target="_blank" rel="noopener">Kontakt</a></span></footer>` : ''}`;
   document.body.append(root);
   startShow();
+  // Zack ist Dekoration: lädt er nicht, bleibt die Anmeldung wie sie ist.
+  import('./zack-gate.js').then((m) => m.mountGateZack(root)).catch((err) => console.warn('Zack (Anmeldung) konnte nicht starten', err));
 }
 
 // Beispiele auf der linken Kartenseite wechseln langsam durch (nicht bei „Bewegung reduzieren“).

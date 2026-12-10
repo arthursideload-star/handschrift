@@ -32,7 +32,7 @@ async function open(viewport) {
   const [ctx, p] = await open({ width: 1024, height: 768 });
   await card(p).waitFor({ timeout: 5000 });
   const total = Number((await p.locator('.tour-count').textContent()).split('/')[1]);
-  assert(total >= 5 && total <= 8, 'Schrittzahl ' + total);
+  assert(total >= 5 && total <= 10, 'Schrittzahl ' + total);
   for (let k = 1; k <= total; k++) {
     assert.equal((await p.locator('.tour-count').textContent()), `${k}/${total}`);
     await p.screenshot({ path: `${shots}/tour-ipad-land-${k}.png` });

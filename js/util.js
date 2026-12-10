@@ -242,6 +242,7 @@ export function toast(msg, kind = 'info', ms = 3800) {
   el.textContent = msg;
   el.dataset.kind = kind;
   el.classList.add('show');
+  document.dispatchEvent(new CustomEvent('handschrift:toast', { detail: { msg, kind } })); // z. B. für Zack (js/zack-companion.js)
   clearTimeout(toast._t);
   toast._t = setTimeout(() => el.classList.remove('show'), ms);
 }
