@@ -38,42 +38,49 @@
   100% { transform: none; }
 }
 
-/* ------------------------------------------------------------ Begleiter unten rechts */
+/* ------------------------------------------------------------ Begleiter (läuft durch die App) */
+/* Der Kasten ist genau so groß wie die Figur; wohin er kommt, setzt js/zack-companion.js (left/top). Die Sprechblase hängt absolut daran. */
 .zc {
   --zc-size: 128px;
-  position: fixed; z-index: 20;
-  right: max(10px, env(safe-area-inset-right)); bottom: max(6px, env(safe-area-inset-bottom));
-  display: flex; flex-direction: column; align-items: flex-end; gap: 2px;
-  pointer-events: none; /* nur Zack selbst und die Sprechblase fangen Klicks, der Rest der Ecke bleibt benutzbar */
-  transition: transform .28s ease, opacity .28s ease;
+  position: fixed; z-index: 20; left: 0; top: 0;
+  width: var(--zc-size); height: var(--zc-size);
+  pointer-events: none; /* nur Zack selbst und die Sprechblase fangen Klicks, der Rest bleibt benutzbar */
+  transition: transform .28s ease, opacity .18s ease;
 }
 .zc[hidden] { display: none; }
 .zc.zc-away { transform: translateY(130%); opacity: 0; }
+.zc.zc-fade { opacity: 0; }
 body.auth-locked .zc { display: none; }
 .zc-btn {
-  all: unset; box-sizing: border-box; display: block; position: relative; width: var(--zc-size); border-radius: 22px; pointer-events: none;
+  all: unset; box-sizing: border-box; display: block; position: absolute; inset: 0; border-radius: 22px; pointer-events: none;
   -webkit-tap-highlight-color: transparent;
 }
 .zc-btn:focus-visible { outline: 3px solid var(--accent, #2b4acb); outline-offset: 2px; }
 .zc .zk-scale, .zc .zk-over { pointer-events: visiblePainted; cursor: pointer; }
-.zc-head { --zc-size: 76px; }
+
+/* Tinte auf der Seite: Spur beim Rennen, Kringel um das, worauf er zeigt (js/zack-doodle.js) */
+.zd { position: fixed; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 19; overflow: visible; }
 
 .zc-bubble {
-  position: relative; pointer-events: auto;
+  position: absolute; pointer-events: auto; width: max-content;
   max-width: min(320px, calc(100vw - 28px)); min-width: 120px;
-  margin: 0 4px 12px 0; padding: 9px 14px 11px;
+  padding: 9px 14px 11px;
   background: var(--zk-sky); color: var(--zk-ink);
-  border: 2.5px solid var(--zk-ink); border-radius: 18px 18px 4px 18px;
+  border: 2.5px solid var(--zk-ink); border-radius: 18px;
   box-shadow: 3px 3px 0 rgba(29, 36, 51, .16);
   font: 700 21px/1.12 var(--zk-hand); letter-spacing: .005em;
-  transform-origin: 85% 100%; animation: zc-pop .26s cubic-bezier(.2, 1.25, .4, 1) both;
+  animation: zc-pop .26s cubic-bezier(.2, 1.25, .4, 1) both;
 }
 .zc-bubble[hidden] { display: none; }
+/* Die Spitze zeigt auf Zack; data-side = auf welcher Seite der Figur die Blase liegt (js/zack-places.js, placeBubble) */
 .zc-bubble::after {
-  content: ""; position: absolute; right: calc(var(--zc-size) / 2 - 18px); bottom: -10.5px; width: 15px; height: 15px;
-  background: var(--zk-sky); border-right: 2.5px solid var(--zk-ink); border-bottom: 2.5px solid var(--zk-ink);
-  transform: rotate(45deg); border-radius: 0 0 4px 0;
+  content: ""; position: absolute; width: 15px; height: 15px;
+  background: var(--zk-sky); border: 0 solid var(--zk-ink);
 }
+.zc-bubble[data-side="up"]::after { left: var(--tx, 30px); bottom: -10.5px; border-right-width: 2.5px; border-bottom-width: 2.5px; transform: rotate(45deg); border-radius: 0 0 4px 0; }
+.zc-bubble[data-side="down"]::after { left: var(--tx, 30px); top: -10.5px; border-left-width: 2.5px; border-top-width: 2.5px; transform: rotate(45deg); border-radius: 4px 0 0 0; }
+.zc-bubble[data-side="right"]::after { left: -10.5px; top: var(--ty, 20px); border-left-width: 2.5px; border-top-width: 2.5px; transform: rotate(-45deg); border-radius: 4px 0 0 0; }
+.zc-bubble[data-side="left"]::after { right: -10.5px; top: var(--ty, 20px); border-right-width: 2.5px; border-bottom-width: 2.5px; transform: rotate(-45deg); border-radius: 0 0 4px 0; }
 .zc-title {
   margin: -2px 0 0; font-size: 31px; line-height: 1; letter-spacing: .02em; color: var(--zk-yellow);
   -webkit-text-stroke: 5px var(--zk-ink); paint-order: stroke fill; transform: rotate(-2.5deg); transform-origin: left center;
@@ -99,7 +106,7 @@ body.auth-locked .zc { display: none; }
 .zc-actions button:focus-visible, .zc-off:focus-visible { outline: 3px solid var(--accent, #2b4acb); outline-offset: 2px; }
 .zc-off { display: inline-block; margin-top: 6px; font-weight: 500; font-size: 12px; color: #4b5161; text-decoration: underline; text-underline-offset: 2px; }
 .zc-off[hidden] { display: none; }
-@keyframes zc-pop { from { opacity: 0; transform: translateY(8px) scale(.9); } }
+@keyframes zc-pop { from { opacity: 0; transform: scale(.9); } }
 
 /* Konfetti bei Erfolg (Farben aus der Figurenbibel) */
 .zc-confetti { position: absolute; left: 50%; bottom: 55%; width: 0; height: 0; pointer-events: none; }
@@ -116,15 +123,12 @@ body.auth-locked .zc { display: none; }
 @media (max-width: 560px) {
   .zc-bubble { font-size: 19px; }
 }
-@media (max-height: 520px) and (orientation: landscape) {
-  .zc { --zc-size: 96px; }
-}
 @media (prefers-reduced-motion: reduce) {
   .zk, .zk-svg, .zk-in, .zk-over, .zc-bubble, .zc-confetti i { animation: none !important; }
   .zc { transition: none; }
   .zc-confetti { display: none; }
 }
-@media print { .zc { display: none; } }
+@media print { .zc, .zd { display: none; } }
 
 /* ------------------------------------------------------------ Zack an festen Plätzen (Rundgang, Anmeldung, Startseite) */
 .zk-slot { display: block; position: relative; }
@@ -133,7 +137,10 @@ body.auth-locked .zc { display: none; }
 /* Startseite: Zack steht mit der Spitze auf der Oberkante des Beispielblatts */
 .zg { --zc-size: 112px; position: absolute; z-index: 2; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; width: max-content; max-width: min(320px, calc(100vw - 32px)); pointer-events: none; }
 .zg .zk-scale, .zg .zk-over { pointer-events: visiblePainted; cursor: pointer; }
-.zg .zc-bubble { margin-bottom: 10px; }
+/* Dort liegt die Sprechblase im Fluss über der Figur (nicht frei beweglich wie beim Begleiter) */
+.zg .zc-btn { position: relative; inset: auto; width: var(--zc-size); }
+.zg .zc-bubble { position: relative; width: auto; margin: 0 4px 10px 0; border-radius: 18px 18px 4px 18px; transform-origin: 85% 100%; }
+.zg .zc-bubble::after { left: auto; right: calc(var(--zc-size) / 2 - 18px); bottom: -10.5px; top: auto; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); border-radius: 0 0 4px 0; }
 .zg-hero { --zc-size: 150px; right: 14px; bottom: calc(100% - 14px); }
 .zg-hero .zc-btn { margin-right: -4px; }
 /* Anmeldekarte: rechts unten in der linken Spalte, im freien Platz über dem Satz „Mit deinem Konto …“ */
@@ -159,3 +166,14 @@ body.auth-locked .zc { display: none; }
   content: ""; position: absolute; left: -9px; top: 50%; width: 13px; height: 13px; margin-top: -6px;
   background: var(--zk-sky); border-left: 2.5px solid var(--zk-ink); border-bottom: 2.5px solid var(--zk-ink); transform: rotate(45deg); border-radius: 0 0 0 4px;
 }
+
+/* Rundgang: Zack als ganze Figur neben der Karte (js/tour.js), zeigt auf das hervorgehobene Element. Passt er nicht, bleibt der Kopf in der Karte. */
+.tour-fig { position: fixed; pointer-events: none; transition: left .38s cubic-bezier(.4, .1, .3, 1), top .38s cubic-bezier(.4, .1, .3, 1); }
+.tour-fig[hidden] { display: none; }
+.tour-calm .tour-fig { transition: none; }
+.tour-full .tour-zack { display: none; }
+.tour-full .tour-zack-row { margin-top: 0; }
+.tour-full[data-zside="right"] .tour-quip::before {
+  left: auto; right: -9px; border: 0 solid var(--zk-ink); border-top-width: 2.5px; border-right-width: 2.5px; border-radius: 0 4px 0 0;
+}
+@media (prefers-reduced-motion: reduce) { .tour-fig { transition: none; } }

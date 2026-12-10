@@ -56,6 +56,7 @@ def mouth(kind):
     if kind=='flat':  return f'<path d="M110 132H132" stroke="{INK}" stroke-width="5"/>'
     if kind=='sleep': return f'<path d="M113 132Q121 138 129 132" stroke="{INK}" stroke-width="4.5"/>'
     if kind=='smile': return f'<path d="M107 126Q121 140 135 126" stroke="{INK}" stroke-width="5"/>'
+    if kind=='yawn':  return f'<ellipse cx="121" cy="137" rx="11" ry="15" fill="{INK}" stroke="none"/><path d="M111 143Q121 133 131 143Q121 150 111 143Z" fill="{PINK}" stroke="none"/>'
     if kind=='tongue':return f'<path d="M103 125Q121 133 139 125" stroke="{INK}" stroke-width="5"/><path d="M114 128V138Q121 146 128 138V128Z" fill="{PINK}" stroke="{INK}" stroke-width="3.5"/>'
 CHEEKS=f'<ellipse cx="86" cy="126" rx="8" ry="5" fill="{PINK}" opacity=".8" stroke="none"/><ellipse cx="156" cy="126" rx="8" ry="5" fill="{PINK}" opacity=".8" stroke="none"/>'
 
@@ -132,8 +133,11 @@ P['dash']=pose(
   under=zig([(118,214),(96,206),(88,224),(60,214),(52,232),(24,222)],7), over=curl(86,196,-10,1)+curl(64,204,-30,.8)+bang("M30 156h-16M34 172h-22"),
   shadow_svg=shadow(120,236,40,.10))
 # 3 Zeigen
+ZEIGEN_BASE=arm("M72 122Q44 128 52 152",glove('fist',53,156))
+ZEIGEN_PTR=arm("M168 112Q186 106 198 108",glove('point',202,108,90))
+ZEIGEN_TICKS=bang("M238 94l8 -5M242 108h9M238 122l8 5")   # Strichlein an der Fingerspitze, falls der Arm gedreht wird
 P['zeigen']=pose(
-  arms=arm("M72 122Q44 128 52 152",glove('fist',53,156))+arm("M168 112Q186 106 198 108",glove('point',202,108,90)),
+  arms=ZEIGEN_BASE+ZEIGEN_PTR,
   face_svg=face('open','one','grin',look=(3,0)), rot=-3, dy=-4,
   over=bang("M222 84l8 -5M226 98h9M222 112l8 5"), shadow_svg=shadow(120,226,48,.14))
 # 4 Staunen
@@ -165,6 +169,17 @@ P['cool']=pose(
 P['jubeln']=pose(
   arms=arm("M72 112Q40 98 34 66",glove('fist',33,58,-10))+arm("M168 112Q200 98 206 66",glove('fist',207,58,10)),
   face_svg=face('happy','up','big'), rot=0, dy=-14, over=confetti()+bang("M98 226l-9 6M120 228v9M142 226l9 6",4), shadow_svg=shadow(120,232,30,.10))
+
+# 10 Gähnen (Schlafmütze wird wach: streckt sich)
+P['gaehnen']=pose(
+  arms=arm("M72 118Q46 100 48 72",glove('fist',48,66,-6))+arm("M168 118Q194 100 192 72",glove('fist',192,66,6)),
+  face_svg=face('closed','none','yawn',cheeks=True), rot=0, dy=-8,
+  over=bang("M26 92l-9 -5M22 110h-11")+bang("M214 92l9 -5M218 110h11")+bang("M170 40Q182 34 190 38",4), shadow_svg=shadow(120,230,38,.12))
+# 11 Spähen (guckt über eine Kante: nur Kopf und Hände sind zu sehen, der Rest verschwindet hinter der Kante)
+PEEK_CUT=188  # y in der viewBox, ab hier schneidet die Seite die Figur ab
+P['spaehen']=pose(
+  arms=arm("M74 130Q46 138 52 172",glove('open',51,177,-8))+arm("M166 130Q194 138 188 172",glove('open',189,177,8)),
+  face_svg=face('open','one','smirk',look=(3,0)), rot=0, dy=0, shadow_svg='')
 
 # Gesichter (Mimik-Blatt) ohne Arme
 F={}
@@ -201,9 +216,13 @@ FACE_ARGS = {
   # neu, nur aus vorhandenen Teilen: „Ich guck nicht“ (Passwortfeld) und Kichern (Kitzeln)
   'wegschauen':   dict(eyes='closed', brows='one', mouth_='smirk'),
   'kichern':      dict(eyes='happy', brows='up', mouth_='grin'),
+  # Runde 2: Gähnen, Spähen (Blick zur Seite, dreht mit dem Spiegeln), noch nicht ganz wach
+  'gaehnen':      dict(eyes='closed', brows='none', mouth_='yawn'),
+  'spaehen':      dict(eyes='open', brows='one', mouth_='smirk', look=(3,0)),
+  'benommen':     dict(eyes='focus', brows='none', mouth_='flat'),
 }
 POSE_FACE = {'hero':'hero','dash':'dash','zeigen':'zeigen','staunen':'staunen','winken':'offen','denken':'denken',
-             'schlafen':'muede','cool':'cool','jubeln':'begeistert'}
+             'schlafen':'muede','cool':'cool','jubeln':'begeistert','gaehnen':'gaehnen','spaehen':'spaehen'}
 
 def rig():
     global RIG_MODE
@@ -223,6 +242,8 @@ def rig():
     for name,ps in P.items():
         q=ps.parts
         poses[name]=dict(face=POSE_FACE[name], rot=q['rot'], dy=q['dy'], arms=q['arms'], under=q['under'], over=q['over'], shadow=q['shadow'])
+    poses['zeigen'].update(armsBase=ZEIGEN_BASE, ptr=ZEIGEN_PTR, ptrTicks=ZEIGEN_TICKS, ptrPivot=[168,112])
+    poses['spaehen']['cut']=PEEK_CUT
     return dict(viewBox='0 0 240 240', headViewBox='48 8 144 144', pivot=[120,208], scale=.92,
                 body=body(''), faces=faces, poses=poses,
                 colors=dict(ink=INK, blue=BLUE, blueLight=BLUE_L, pink=PINK, yellow=YEL, sky=SKY, cream=CREAM))

@@ -3,6 +3,8 @@
 //
 //   const z = mountZack(element, { pose: 'winken', track: true });
 //   z.setPose('jubeln'); z.setFace('zunge'); z.hop(); z.destroy();
+//   z.setMirror(true);      // schaut/zeigt nach links
+//   z.point(-30);           // Zeigearm um 30° nach oben drehen (Pose „zeigen“), z.point(null) = Arm wie im Bild
 //
 // Aussehen und Regeln: MASKOTTCHEN.md. Die Teile erzeugt scripts/maskottchen/zack.py (nicht von Hand ändern).
 // Bewegt wird nur über SVG-Attribute und das Umhüllende (nie CSS-Transforms auf SVG-Teilen), damit es auch in
@@ -64,8 +66,9 @@ export function mountZack(host, opts = {}) {
   const o = { pose: 'hero', face: null, trail: true, mirror: false, head: false, track: false, blink: true, bob: true, ...opts };
   const root = document.createElement('span');
   root.className = 'zk' + (o.bob ? ' zk-bob' : '');
-  const mirrorOpen = o.mirror ? `<g class="zk-flip" transform="translate(${RIG.viewBox.split(' ')[2]} 0) scale(-1 1)">` : '';
-  const mirrorClose = o.mirror ? '</g>' : '';
+  const flipAttr = `translate(${RIG.viewBox.split(' ')[2]} 0) scale(-1 1)`;
+  const mirrorOpen = `<g class="zk-flip"${o.mirror ? ` transform="${flipAttr}"` : ''}>`;
+  const mirrorClose = '</g>';
   root.innerHTML =
     `<svg class="zk-svg" viewBox="${RIG.viewBox}" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">` +
     mirrorOpen +
@@ -94,6 +97,9 @@ export function mountZack(host, opts = {}) {
   let anim = 0;
   let blinkTimer = 0;
   let blinkToken = 0;
+  let mirrored = !!o.mirror;
+  let pointCur = null; // Winkel des Zeigearms (null = Arm wie im Bild)
+  let pointAnim = 0;
   let tracking = !!o.track;
   let dead = false;
 
@@ -122,7 +128,11 @@ export function mountZack(host, opts = {}) {
   function applyGaze() {
     const f = RIG.faces[faceName];
     const baked = f && (f.look[0] || f.look[1]); // Gesichter mit festem Blick (zeigen, denken, oops) schauen immer dahin
-    const [x, y] = baked ? [0, 0] : gaze;
+    let [x, y] = baked ? [0, 0] : gaze;
+    if (baked && pointCur != null) { // beim Zeigen folgen die Augen dem Zeigearm
+      const a = (pointCur * Math.PI) / 180;
+      [x, y] = [Math.cos(a) * 2.6 - f.look[0], Math.sin(a) * 2.2 - f.look[1]];
+    }
     for (const l of looks) {
       if (x || y) l.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)})`);
       else l.removeAttribute('transform');
@@ -157,6 +167,8 @@ export function mountZack(host, opts = {}) {
     if (!p) return api;
     const changed = name !== poseName;
     poseName = name;
+    cancelAnimationFrame(pointAnim);
+    pointCur = null;
     root.dataset.pose = name;
     g.shadow.innerHTML = p.shadow;
     g.under.innerHTML = trail ? p.under : '';
@@ -165,6 +177,49 @@ export function mountZack(host, opts = {}) {
     if (changed) fadeIn(g.arms, g.under, g.over);
     setFace(face || p.face);
     moveTo(p.rot, p.dy);
+    return api;
+  }
+
+  const ptrEl = () => g.arms.querySelector('.zk-ptr');
+  const ptrAttr = (deg) => {
+    const [ox, oy] = RIG.poses.zeigen.ptrPivot;
+    return `rotate(${deg.toFixed(1)} ${ox} ${oy})`;
+  };
+  /** Zeigearm (nur Pose „zeigen“) um deg Grad drehen: 0 = waagerecht nach vorn, negativ = nach oben. null = Arm wie im Bild. */
+  function point(deg) {
+    const P = RIG.poses.zeigen;
+    if (deg == null) {
+      if (pointCur != null && poseName === 'zeigen') { g.arms.innerHTML = P.arms; g.over.innerHTML = P.over; }
+      cancelAnimationFrame(pointAnim);
+      pointCur = null;
+      applyGaze();
+      return api;
+    }
+    const to = clamp(deg, -85, 85);
+    if (poseName !== 'zeigen') setPose('zeigen', { face: faceName === 'zeigen' ? null : faceName });
+    if (pointCur == null) {
+      pointCur = 0;
+      g.arms.innerHTML = `${P.armsBase}<g class="zk-ptr" transform="${ptrAttr(0)}">${P.ptr}${P.ptrTicks}</g>`;
+      g.over.innerHTML = '';
+    }
+    cancelAnimationFrame(pointAnim);
+    const from = pointCur, t0 = performance.now(), ms = 280;
+    const set = (v) => { pointCur = v; ptrEl()?.setAttribute('transform', ptrAttr(v)); applyGaze(); };
+    if (reduced() || !root.isConnected || from === to) { set(to); return api; }
+    const step = (t) => {
+      const k = clamp((t - t0) / ms, 0, 1);
+      set(from + (to - from) * easeOutBack(k));
+      if (k < 1) pointAnim = requestAnimationFrame(step);
+    };
+    pointAnim = requestAnimationFrame(step);
+    return api;
+  }
+
+  function setMirror(on) {
+    mirrored = !!on;
+    const flip = svg.querySelector('.zk-flip');
+    if (mirrored) flip.setAttribute('transform', flipAttr); else flip.removeAttribute('transform');
+    root.dataset.mirror = mirrored ? '1' : '';
     return api;
   }
 
@@ -195,7 +250,7 @@ export function mountZack(host, opts = {}) {
 
   /** Blick um (x, y) Einheiten aus der Mitte verschieben (Pupille hat nur wenig Platz). */
   function look(x, y) {
-    const s = o.mirror ? -1 : 1;
+    const s = mirrored ? -1 : 1;
     gaze = [clamp(x * s, -2.6, 2.6), clamp(y, -1.4, 2)];
     applyGaze();
     return api;
@@ -246,6 +301,7 @@ export function mountZack(host, opts = {}) {
     dead = true;
     clearTimeout(blinkTimer);
     cancelAnimationFrame(anim);
+    cancelAnimationFrame(pointAnim);
     removeTracker(onTrack);
     root.remove();
   }
@@ -254,7 +310,9 @@ export function mountZack(host, opts = {}) {
     el: root,
     get pose() { return poseName; },
     get face() { return faceName; },
-    setPose, setFace, blink, hop, look, lookAt, setHead, trackPointer, destroy,
+    get mirrored() { return mirrored; },
+    get pointing() { return pointCur; },
+    setPose, setFace, setMirror, point, blink, hop, look, lookAt, setHead, trackPointer, destroy,
   };
 
   if (RIG.poses[o.pose]) ({ rot, dy } = RIG.poses[o.pose]); // Startpose steht sofort, ohne Einschwingen

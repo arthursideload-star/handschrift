@@ -12,12 +12,13 @@ const KEY = 'handschrift.tourDone';
  * selector: Element, das hervorgehoben wird (leer = Karte mittig, ohne Hervorhebung)
  * tab:      Tab, der vorher geöffnet wird (data-tab), optional
  * center:   true = Schritt trotzdem zeigen (mittig), wenn das Ziel fehlt
- * zack:     { face, say } – Gesicht und kurzer Spruch von Zack in der Karte (siehe MASKOTTCHEN.md, Stimme)
+ * zack:     { face, say, pose } – Gesicht und kurzer Spruch von Zack, dazu optional seine Pose (ohne Ziel: winken).
+ *            Mit Ziel steht Zack neben der Karte und zeigt mit dem Arm auf das hervorgehobene Element (siehe MASKOTTCHEN.md, Stimme)
  */
 export const STEPS = [
   {
     title: 'Willkommen bei Handschrift ✍️',
-    zack: { face: 'offen', say: 'Ich zeig dir alles. Dauert eine Minute.' },
+    zack: { face: 'offen', say: 'Ich zeig dir alles. Dauert eine Minute.', pose: 'winken' },
     text: 'Hier wird getippter Text zu deiner eigenen Handschrift. Der Rundgang dauert eine Minute – du kannst ihn jederzeit überspringen.',
   },
   {
@@ -35,11 +36,25 @@ export const STEPS = [
     text: 'Tipp deinen Text hier ein oder füg ihn aus ChatGPT ein. Papier, Stift und Ordentlichkeit stellst du daneben ein.',
   },
   {
+    selector: '#set-mess',
+    tab: 'write',
+    title: 'Wie ordentlich?',
+    zack: { face: 'zwinkern', say: 'Mehr Wackeln, mehr echt.' },
+    text: 'Mit „Unordentlichkeit“ schreibt die App mal größer, mal kleiner, mal schiefer – wie von Hand. Papier, Stift, Größe und Neigung stellst du daneben ein.',
+  },
+  {
     selector: '.tabs',
     tab: 'write',
     title: 'Zeitstrahl, Mindmap, Tabelle',
     zack: { face: 'staunen', say: 'Das kann ich auch. Sieht gut aus, oder?' },
     text: 'Aus Stichpunkten macht die App auch Zeitstrahl, Mindmap oder Tabelle – alles von Hand gezeichnet, in deiner Schrift.',
+  },
+  {
+    selector: '#ws-load',
+    tab: 'worksheet',
+    title: 'Arbeitsblatt',
+    zack: { face: 'begeistert', say: 'Blatt rein. Antworten drauf. Zack.' },
+    text: 'Lade ein Arbeitsblatt (PDF oder Foto) und füg die Lösung ein. Die App schreibt jede Antwort in das richtige Feld – auf Linien, in Lücken und in Kästen.',
   },
   {
     selector: '.export',
@@ -59,7 +74,7 @@ export const STEPS = [
     selector: '#account',
     center: true,
     title: 'Konto & fertig',
-    zack: { face: 'zwinkern', say: 'Viel Spaß. Ich bleib unten rechts.' },
+    zack: { face: 'zwinkern', say: 'Viel Spaß. Ich bin immer irgendwo in der Nähe.' },
     text: 'Mit einem Konto wird deine Schrift auf allen Geräten gesichert. Das war’s – viel Spaß! Den Rundgang findest du unten jederzeit wieder.',
     last: 'Los geht’s',
   },
@@ -107,6 +122,7 @@ export function startTour() {
   root.innerHTML = `
     <div class="tour-block"></div>
     <div class="tour-spot" hidden></div>
+    <div class="tour-fig" aria-hidden="true" hidden></div>
     <div class="tour-card" role="dialog" aria-modal="true" aria-labelledby="tour-title" tabindex="-1">
       <div class="tour-zack-row" aria-hidden="true"><div class="tour-zack zk-slot"></div><p class="tour-quip"></p></div>
       <div class="tour-count" aria-hidden="true"></div>
@@ -126,18 +142,99 @@ export function startTour() {
   const [elCount, elTitle, elText, elDots] = ['.tour-count', '.tour-title', '.tour-text', '.tour-dots'].map(q);
   const btnBack = q('.tour-back'), btnNext = q('.tour-next'), btnSkip = q('.tour-skip');
 
-  // Zack (nur Kopf) begleitet die Schritte. Lädt er nicht, bleibt die Zeile leer und wird ausgeblendet.
+  // Zack begleitet die Schritte: als ganze Figur neben der Karte (zeigt auf das Ziel), wo dafür kein Platz ist nur als Kopf in der Karte.
+  // Lädt er nicht, bleibt die Zeile leer und wird ausgeblendet.
   const elQuip = q('.tour-quip');
-  let zk = null;
+  const fig = q('.tour-fig');
+  let zk = null; // Kopf in der Karte
+  let zf = null; // ganze Figur
+  let places = null;
+  let figTok = 0;
+  let figAt = null;
+  const clampN = (v, a, b) => Math.min(b, Math.max(a, v));
   const applyZack = (s) => {
     if (!s) return;
     elQuip.textContent = s.zack?.say || '';
     zk?.setFace(s.zack?.face || 'smirk');
   };
+  /** Stellt die ganze Figur neben die Karte und dreht den Arm zum Ziel. Gibt false zurück, wenn kein Platz ist (dann Kopf in der Karte). */
+  function placeFig(newStep) {
+    if (!zf || !places) return false;
+    const vw = window.innerWidth, vh = window.innerHeight, m = 8;
+    const S = Math.round(clampN(Math.min(vw, vh) * 0.17, 92, 124));
+    const cr = card.getBoundingClientRect();
+    // Das Ziel selbst messen, nicht den Rahmen: der gleitet noch zum neuen Platz
+    const tr = target ? target.getBoundingClientRect() : null;
+    const sr = tr && { left: tr.left - 6, right: tr.right + 6, top: tr.top - 6, bottom: tr.bottom + 6, width: tr.width + 12, height: tr.height + 12 };
+    const y0 = !sr ? cr.top + (cr.height - S) / 2 : sr.bottom <= cr.top + 4 ? cr.top - 4 : sr.top >= cr.bottom - 4 ? cr.bottom - S + 4 : cr.top;
+    const y = clampN(y0, m, vh - S - m);
+    const tcx = sr ? sr.left + sr.width / 2 : cr.left + cr.width / 2;
+    let best = null;
+    for (const side of ['left', 'right']) {
+      const x = side === 'left' ? cr.left - S - 2 : cr.right + 2;
+      if (x < m || x + S > vw - m) continue;
+      let hit = 0;
+      if (sr) {
+        const ox = Math.max(0, Math.min(x + S * 0.9, sr.right) - Math.max(x + S * 0.1, sr.left));
+        const oy = Math.max(0, Math.min(y + S, sr.bottom) - Math.max(y, sr.top));
+        hit = ox * oy;
+      }
+      const score = hit * 4 + Math.abs(x + S / 2 - tcx) * 0.05;
+      if (hit < S * S * 0.12 && (!best || score < best.score)) best = { side, x, score };
+    }
+    if (!best) {
+      fig.hidden = true;
+      card.classList.remove('tour-full');
+      return false;
+    }
+    const box = { x: best.x, y, S };
+    const to = [best.x, y];
+    const moved = figAt && (Math.abs(figAt[0] - to[0]) > 4 || Math.abs(figAt[1] - to[1]) > 4);
+    const wasHidden = fig.hidden;
+    fig.hidden = false;
+    card.classList.add('tour-full');
+    card.dataset.zside = best.side;
+    fig.style.width = fig.style.height = S + 'px';
+    fig.style.left = to[0] + 'px';
+    fig.style.top = to[1] + 'px';
+    figAt = to;
+    zf.setHead(false);
+    const s = steps[i];
+    const face = s?.zack?.face || 'smirk';
+    const aim = () => {
+      if (!target || !sr) {
+        zf.setMirror(best.side === 'right');
+        zf.point(null);
+        zf.setPose(s?.zack?.pose || 'winken', { face, trail: false });
+        return;
+      }
+      const sr2 = target.getBoundingClientRect();
+      const mirror = sr2.left + sr2.width / 2 < box.x + S / 2;
+      zf.setMirror(mirror);
+      if (zf.pose !== 'zeigen') zf.setPose('zeigen', { face, trail: false });
+      else zf.setFace(face);
+      const tx = sr2.left + sr2.width / 2, ty = sr2.top + Math.min(sr2.height / 2, 80);
+      zf.point(places.pointAngle(box, mirror, tx, ty));
+      zf.lookAt(tx, ty);
+    };
+    const tok = ++figTok;
+    if (newStep && moved && !reduce && !wasHidden) { // läuft zum neuen Platz
+      zf.setMirror(to[0] < (fig._x ?? to[0]));
+      zf.setPose('dash', { trail: true });
+      setTimeout(() => { if (tok === figTok) { aim(); zf.hop(); } }, 400);
+    } else {
+      aim();
+      if (newStep && !reduce) zf.hop();
+    }
+    fig._x = to[0];
+    return true;
+  }
   q('.tour-zack-row').hidden = true;
-  import('./zack.js').then(({ mountZack }) => {
+  Promise.all([import('./zack.js'), import('./zack-places.js')]).then(([{ mountZack }, pl]) => {
     if (!root.isConnected) return;
+    places = pl;
     zk = mountZack(q('.tour-zack'), { head: true, track: true, bob: !reduce });
+    zf = mountZack(fig, { pose: 'zeigen', trail: false, track: false, bob: !reduce });
     q('.tour-zack-row').hidden = false;
     applyZack(steps[i]);
     place();
@@ -148,7 +245,7 @@ export function startTour() {
   let target = null;
   let token = 0;
 
-  function place() {
+  function place(newStep = false) {
     const vw = window.innerWidth, vh = window.innerHeight, m = 12;
     const cw = Math.min(340, vw - 2 * m);
     card.style.width = cw + 'px';
@@ -157,6 +254,7 @@ export function startTour() {
       spot.hidden = true;
       card.style.left = Math.max(m, (vw - cw) / 2) + 'px';
       card.style.top = Math.max(m, (vh - ch) / 2) + 'px';
+      placeFig(newStep);
       return;
     }
     const r = target.getBoundingClientRect();
@@ -177,6 +275,7 @@ export function startTour() {
     top = Math.min(Math.max(m, top), vh - ch - m);
     card.style.left = left + 'px';
     card.style.top = top + 'px';
+    placeFig(newStep);
   }
   let queued = false;
   const reflow = () => {
@@ -213,7 +312,7 @@ export function startTour() {
     btnNext.textContent = i === steps.length - 1 ? s.last || 'Fertig' : 'Weiter';
     card.setAttribute('aria-label', `Rundgang, Schritt ${i + 1} von ${steps.length}`);
     await raf2();
-    place();
+    place(true);
     btnNext.focus({ preventScroll: true });
   }
 
@@ -224,6 +323,7 @@ export function startTour() {
     window.removeEventListener('scroll', reflow, true);
     document.removeEventListener('keydown', onKey, true);
     zk?.destroy();
+    zf?.destroy();
     root.remove();
     active = null;
     document.dispatchEvent(new CustomEvent('handschrift:tour', { detail: { open: false, zackMet: !!zk } }));

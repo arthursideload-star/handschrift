@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { signedIn } from './login-helper.mjs';
-import { T } from '../js/zack-texts.js';
+import { T, tipText } from '../js/zack-texts.js';
 import { makeFont } from './fixtures.mjs';
 import { readFileSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -43,6 +43,9 @@ async function open({ viewport = { width: 1100, height: 760 }, reducedMotion = '
   }
   await p.waitForSelector('#app-version');
   await p.waitForSelector('#zack');
+  // Zack läuft beim Start noch kurz an seinen Platz: erst warten, bis er steht (sonst trifft ein Klick ins Leere)
+  await p.waitForFunction(() => window.handschriftZack && !window.handschriftZack.moving, null, { timeout: 5000 });
+  await p.waitForTimeout(450);
   return [ctx, p];
 }
 const bubble = (p) => p.evaluate(() => {
@@ -78,9 +81,10 @@ async function clickZack(p) {
   await clickZack(p);
   await waitBubble(p);
   const first = (await bubble(p)).text;
-  assert(Object.values(T.tips).flat().includes(first), 'Tipp stammt aus zack-texts.js: ' + first);
+  assert(Object.values(T.tips).flat().map(tipText).includes(first), 'Tipp stammt aus zack-texts.js: ' + first);
   assert.equal((await look(p)).pose, 'zeigen');
   await clickZack(p);
+  await p.waitForFunction((f) => { const b = document.querySelector('#zack .zc-bubble'); return b && !b.hidden && b.querySelector('.zc-text').textContent !== f; }, first, { timeout: 5000 });
   assert.notEqual((await bubble(p)).text, first, 'nächster Tipp ist ein anderer');
   await p.keyboard.press('Escape');
   assert.equal(await bubble(p), null);
@@ -160,7 +164,8 @@ async function clickZack(p) {
   assert.match(b.text, /^Mir fehlen noch: /);
   assert(b.text.includes('€') && b.text.includes('%'), b.text);
   assert.deepEqual(b.actions, [T.goFont]);
-  assert.deepEqual(await look(p), { pose: 'denken', face: 'oops' });
+  assert.equal((await look(p)).pose, 'zeigen', 'er zeigt hoch auf den Reiter „Meine Schrift“');
+  assert((await p.locator('.zd g').count()) > 0, 'und kringelt ihn ein');
   await p.click('#zack .zc-actions button');
   await p.waitForFunction(() => document.querySelector('#tab-font.active'));
   await ctx.close();
@@ -219,7 +224,7 @@ async function clickZack(p) {
   await p.waitForTimeout(2700); // Ruhezeit nach dem Start
   await p.click('[data-tab="mindmap"]');
   await waitBubble(p);
-  assert(T.tips.mindmap.includes((await bubble(p)).text), 'Mindmap-Tipp');
+  assert(T.tips.mindmap.map(tipText).includes((await bubble(p)).text), 'Mindmap-Tipp');
   await hide(p);
   await p.click('[data-tab="write"]');
   await p.click('[data-tab="mindmap"]');
@@ -250,13 +255,14 @@ async function clickZack(p) {
 {
   const [ctx, p] = await open({ tour: true });
   await p.waitForSelector('.tour-card');
-  await p.waitForSelector('.tour-zack .zk');
+  await p.waitForSelector('.tour-fig .zk', { state: 'visible' }); // breiter Bildschirm: Zack steht ganz neben der Karte (schmal: Kopf in der Karte)
   assert.equal(await p.locator('#zack.zc-away').count(), 1, 'Begleiter weg während des Rundgangs');
   assert((await p.locator('.tour-quip').textContent()).length > 3, 'Spruch in der Karte');
-  const f1 = (await p.locator('.tour-zack .zk').getAttribute('data-face'));
-  await p.click('.tour-next'); await p.waitForTimeout(500);
-  const f2 = (await p.locator('.tour-zack .zk').getAttribute('data-face'));
+  const f1 = (await p.locator('.tour-fig .zk').getAttribute('data-face'));
+  await p.click('.tour-next'); await p.waitForTimeout(900);
+  const f2 = (await p.locator('.tour-fig .zk').getAttribute('data-face'));
   assert.notEqual(f1, f2, 'Gesicht wechselt mit dem Schritt');
+  assert.equal(await p.locator('.tour-fig .zk').getAttribute('data-pose'), 'zeigen', 'er zeigt auf das Ziel des Schritts');
   await p.keyboard.press('Escape');
   await p.waitForFunction(() => !document.querySelector('.tour-card'));
   assert.equal(await p.locator('#zack.zc-away').count(), 0, 'Begleiter wieder da');
@@ -331,6 +337,112 @@ async function clickZack(p) {
   await p.waitForTimeout(900);
   assert.equal(await p.locator('[data-zack-gate] .zk').getAttribute('data-pose'), 'zeigen', 'zeigt aufs Postfach');
   assert.equal(await p.locator('[data-zack-gate] .zc-text').textContent(), T.gate.mail);
+  await ctx.close();
+}
+
+// 10) Jeder Bereich hat seinen Platz: Zack ist nicht immer am selben Fleck (Schreiben unten rechts, Mindmap späht über die Kante)
+{
+  const [ctx, p] = await open();
+  const place = (q) => q.evaluate(() => document.querySelector('#zack').dataset.place);
+  const settle = (q) => q.waitForFunction(() => !window.handschriftZack.moving, null, { timeout: 6000 }).then(() => q.waitForTimeout(300));
+  assert.equal(await place(p), 'br', 'Schreiben: unten rechts');
+  await p.waitForTimeout(2700);
+  await p.click('[data-tab="mindmap"]');
+  await p.waitForFunction(() => document.querySelector('#zack').dataset.place !== 'br', null, { timeout: 6000 });
+  await settle(p);
+  await hide(p); // der Erstbesuch-Tipp zeigt auf das Textfeld; danach geht Zack zu seinem Platz
+  await p.waitForFunction(() => document.querySelector('#zack').dataset.place.startsWith('peek'), null, { timeout: 8000 });
+  await p.click('[data-tab="write"]');
+  await p.waitForFunction(() => document.querySelector('#zack').dataset.place === 'br', null, { timeout: 6000 });
+  await ctx.close();
+}
+
+// 11) Versteckt: Zack späht über die Kante, wer ihn antippt, hat ihn „erwischt“
+{
+  const [ctx, p] = await open();
+  await p.evaluate(() => window.handschriftZack.go('peek-b2'));
+  await p.waitForFunction(() => !window.handschriftZack.moving && document.querySelector('#zack').dataset.place === 'peek-b2', null, { timeout: 6000 });
+  await p.waitForTimeout(400);
+  assert.equal((await look(p)).pose, 'spaehen');
+  const b = await p.locator('#zack .zk-scale').boundingBox();
+  await p.mouse.click(b.x + b.width / 2, b.y + b.height * 0.3);
+  await waitBubble(p);
+  assert(T.found.includes((await bubble(p)).text), 'Erwischt: ' + JSON.stringify(await bubble(p)));
+  await ctx.close();
+}
+
+// 12) Müde: ohne gezeichnete Zeichen schläft Zack in „Meine Schrift“ und wacht erst beim ersten Strich auf
+{
+  const [ctx, p] = await open({ font: false });
+  await p.click('[data-tab="font"]');
+  await p.waitForFunction(() => window.handschriftZack.state.asleep, null, { timeout: 9000 });
+  assert.equal((await look(p)).pose, 'schlafen');
+  await p.mouse.move(300, 300); // Mausbewegen weckt ihn hier nicht
+  await p.waitForTimeout(400);
+  assert.equal(await p.evaluate(() => window.handschriftZack.state.asleep), true, 'schläft weiter');
+  const pad = await p.locator('#pad').boundingBox();
+  await p.mouse.move(pad.x + 120, pad.y + 120);
+  await p.mouse.down();
+  await p.mouse.move(pad.x + 160, pad.y + 170, { steps: 6 });
+  await p.mouse.up();
+  await p.waitForFunction(() => !window.handschriftZack.state.asleep, null, { timeout: 3000 });
+  await waitBubble(p, 4000);
+  assert(T.wakeDraw.includes((await bubble(p)).text), 'weckt mit Spruch: ' + JSON.stringify(await bubble(p)));
+  await ctx.close();
+}
+
+// 13) Zack schreibt den Text: eingefügter Text entsteht Strich für Strich, das Ergebnis ist exakt die normale Seite
+{
+  const ink = (q) => q.evaluate(() => { const c = document.querySelector('#preview canvas, canvas'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 16) if (d[i] < 120 && d[i + 2] < 200) n++; return n; });
+  const png = (q) => q.evaluate(() => document.querySelector('#preview canvas, canvas').toDataURL());
+  const text = 'Liebe Oma, ich hoffe, es geht dir gut. Heute war ich im Park und habe ein Eichhörnchen gesehen. Es war ganz flink und hat eine Nuss vergraben. Bis bald, deine Zack.';
+  const paste = (q) => q.evaluate((t) => { const el = document.getElementById('text'); el.focus(); el.value = t; el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste', data: t })); }, text);
+  const [ctx, p] = await open();
+  await p.waitForTimeout(1500);
+  await paste(p);
+  await p.waitForFunction(() => window.handschriftZack.moving, null, { timeout: 4000 }); // Zack läuft zur ersten Zeile
+  const early = await ink(p);
+  await p.waitForFunction(() => { const z = window.handschriftZack; return !z.moving && document.querySelector('#zack').dataset.place === 'br'; }, null, { timeout: 12000 });
+  const done = await ink(p);
+  assert(done > 200, 'Seite ist fertig geschrieben: ' + done);
+  assert(early < done * 0.6, `beim Loslaufen steht noch (fast) nichts auf dem Blatt: ${early} von ${done}`);
+  await waitBubble(p, 5000);
+  assert(T.wrote.includes((await bubble(p)).text), 'Zack kommentiert: ' + JSON.stringify(await bubble(p)));
+  const written = await png(p);
+  await p.evaluate(() => { const el = document.getElementById('text'); el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: 'x' })); }); // normal neu zeichnen
+  await p.waitForTimeout(1500);
+  assert.equal(await png(p), written, 'Ergebnis ist Pixel für Pixel die normale Seite');
+  await ctx.close();
+
+  // Klick mittendrin: sofort fertig, Zack geht zurück
+  const [ctx2, p2] = await open();
+  await p2.waitForTimeout(1500);
+  await paste(p2);
+  await p2.waitForFunction(() => window.handschriftZack.moving, null, { timeout: 4000 });
+  await p2.waitForTimeout(900);
+  await p2.mouse.click(700, 500);
+  await p2.waitForTimeout(150);
+  const afterClick = await ink(p2);
+  assert(afterClick >= done * 0.9, `Klick schließt das Schreiben ab: ${afterClick} von ${done}`);
+  await p2.waitForFunction(() => !window.handschriftZack.moving, null, { timeout: 8000 });
+  await ctx2.close();
+
+  // „Bewegung reduzieren“: gleich fertig, Zack bleibt an seinem Platz
+  const [ctx3, p3] = await open({ reducedMotion: 'reduce' });
+  await p3.waitForTimeout(1500);
+  await paste(p3);
+  await p3.waitForTimeout(900);
+  assert((await ink(p3)) >= done * 0.9, 'ohne Animation sofort fertig');
+  assert.equal(await p3.evaluate(() => document.querySelector('#zack').dataset.place), 'br');
+  await ctx3.close();
+}
+
+// 14) Rundgang auf schmalem Bildschirm: Zack bleibt als Kopf in der Karte
+{
+  const [ctx, p] = await open({ tour: true, viewport: { width: 390, height: 780 } });
+  await p.waitForSelector('.tour-card');
+  await p.waitForSelector('.tour-zack .zk', { state: 'visible' });
+  assert.equal(await p.locator('.tour-fig .zk').isVisible().catch(() => false), false);
   await ctx.close();
 }
 

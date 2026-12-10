@@ -63,7 +63,7 @@ const DEFAULTS = {
 };
 
 // Shown next to the logo so you can see which version is running (keep in sync with sw.js).
-const APP_VERSION = 48;
+const APP_VERSION = 49;
 const SAMPLE_TEXT = 'Hallo! Das hier ist meine eigene Handschrift.';
 
 const DIAGRAM_KINDS = ['timeline', 'mindmap', 'table'];
@@ -530,6 +530,8 @@ function showPages(wrap, res) {
     c.style.width = `${width}px`;
   });
   canvases.slice(res.pages.length).forEach((c) => c.remove());
+  // Zack (js/zack-companion.js) kann die erste Seite nach dem Einfügen eines Textes Strich für Strich neu schreiben
+  document.dispatchEvent(new CustomEvent('handschrift:preview', { detail: { res, canvas: wrap.querySelector('canvas'), wrap } }));
 }
 
 function showMissing(miss, res) {

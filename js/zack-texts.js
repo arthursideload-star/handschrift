@@ -4,44 +4,45 @@
 
 export const T = {
   // Erstes Mal nach der Anmeldung (einmal pro Gerät)
-  intro: 'Hi, ich bin Zack. Ich bleib hier unten. Tipp mich an, wenn du was wissen willst.',
+  intro: 'Hi, ich bin Zack. Ich turne hier ein bisschen rum. Tipp mich an, wenn du was wissen willst.',
   back: 'Da bin ich wieder.',
 
   // Tipps beim Antippen, je Bereich der Reihe nach. Der erste Tipp kommt auch beim ersten Besuch des Bereichs.
+  // Ein Eintrag ist Text oder { t: Text, at: 'Selektor' }: dann läuft Zack hin, zeigt darauf und kringelt es ein (kind: 'underline' unterstreicht).
   tips: {
     write: [
-      'Tipp einen Text ein. Ich mach Handschrift draus.',
-      'Mehr Unordentlichkeit sieht echter aus. Probier’s.',
-      '„Neu würfeln“ schreibt alles noch mal. Jedes Mal ein bisschen anders.',
-      'Text aus ChatGPT? Einfügen. Die Sternchen nehme ich raus.',
-      'GoodNotes-Knopf: jeder Strich einzeln radierbar. Gummi wird neidisch.',
-      'Foto von Tafel oder Heft? Knopf mit der Kamera. Du prüfst, dann schreib ich’s ab.',
+      { t: 'Tipp einen Text ein. Ich mach Handschrift draus.', at: '#text' },
+      { t: 'Mehr Unordentlichkeit sieht echter aus. Probier’s.', at: '#set-mess', kind: 'underline' },
+      { t: '„Neu würfeln“ schreibt alles noch mal. Jedes Mal ein bisschen anders.', at: '#reroll' },
+      { t: 'Text aus ChatGPT? Einfügen. Die Sternchen nehme ich raus.', at: '#paste' },
+      { t: 'GoodNotes-Knopf: jeder Strich einzeln radierbar. Gummi wird neidisch.', at: '#export-gn' },
+      { t: 'Foto von Tafel oder Heft? Knopf mit der Kamera. Du prüfst, dann schreib ich’s ab.', at: '#photo-btn' },
     ],
     worksheet: [
-      'Blatt laden, Lösung einfügen. Jede Antwort landet im richtigen Feld.',
-      'Sitzt eine Antwort schief? Antippen, ziehen, fertig.',
-      'Foto vom Blatt: gerade von oben, gutes Licht. Mehr brauch ich nicht.',
-      'Vor jeder Antwort die Nummer: 1., 2., 3a). Sonst muss ich raten.',
+      { t: 'Blatt laden, Lösung einfügen. Jede Antwort landet im richtigen Feld.', at: '#ws-drop' },
+      { t: 'Sitzt eine Antwort schief? Antippen, ziehen, fertig.', at: '#ws-move' },
+      { t: 'Foto vom Blatt: gerade von oben, gutes Licht. Mehr brauch ich nicht.', at: '#ws-load' },
+      { t: 'Vor jeder Antwort die Nummer: 1., 2., 3a). Sonst muss ich raten.', at: '#ws-text', kind: 'underline' },
     ],
     timeline: [
-      'Eine Zeile pro Ereignis. Datum, Doppelpunkt, Ereignis.',
+      { t: 'Eine Zeile pro Ereignis. Datum, Doppelpunkt, Ereignis.', at: '#timeline-text' },
       'Waagerecht oder senkrecht? Such ich mir aus. Oder du.',
       'Bunt an: Daten und Punkte in Farbe.',
     ],
     mindmap: [
-      'Erste Zeile ist die Mitte. Darunter jeder Ast mit einem Strich.',
+      { t: 'Erste Zeile ist die Mitte. Darunter jeder Ast mit einem Strich.', at: '#mindmap-text' },
       'Eingerückt heißt Unterpunkt.',
       'Bunt an, und jeder Ast kriegt seine Farbe.',
     ],
     table: [
-      'Zellen mit | trennen. Tabellen aus ChatGPT gehen direkt.',
+      { t: 'Zellen mit | trennen. Tabellen aus ChatGPT gehen direkt.', at: '#table-text' },
       'Die erste Zeile ist die Kopfzeile. Die unterstreiche ich doppelt.',
     ],
     font: [
-      'Jeden Buchstaben dreimal. Danach geht’s von allein weiter.',
+      { t: 'Jeden Buchstaben dreimal. Danach geht’s von allein weiter.', at: '#pad' },
       'Schreibschrift: nur die Buchstaben, mit An- und Abstrich. Ziffern nehme ich aus der Druckschrift.',
       'Dauert ein paar Minuten. Danach ist die Schrift auf jedem iPad da.',
-      'Rechts siehst du, was noch fehlt.',
+      { t: 'Rechts siehst du, was noch fehlt.', at: '#font-progress' },
     ],
     gn: [
       'Eine Standard-Vorlage ist schon drin. Eigene brauchst du nur für andere Seitenformate.',
@@ -73,6 +74,10 @@ export const T = {
     full: 'Alle Zeichen. Das ist jetzt deine Schrift.',
   },
   wake: ['Hm? … Ach, du. Gib mir den Text.', 'Bin wach. War nur kurz weg.'],
+  wakeFont: 'Hm? Schon wach. Zeichne ein „a“, dann bin ich richtig da.',
+  wakeDraw: ['*gähn* Du zeichnest? Dann bin ich wach.', 'Oh. Es geht los. Ich guck zu.', 'Mmh … ja, genau so. Weiter.'],
+  wrote: ['Fertig. Alles von mir.', 'Zack. Geschrieben.', 'So. Wie von Hand.'],
+  found: ['Erwischt!', 'Hihi. Du hast mich gefunden.', 'Ich hab mich nur kurz versteckt.', 'Huch! Das war ein gutes Versteck.'],
   tickle: ['Hihi! Nicht an der Spitze!', 'Aua. Die Spitze!', 'Hey! Ich bin frisch gespitzt.'],
 
   // Knöpfe
@@ -100,6 +105,9 @@ export const T = {
     close: 'Sprechblase schließen',
   },
 };
+
+/** Text eines Tipps (Eintrag ist Text oder { t, at }). */
+export const tipText = (item) => (typeof item === 'string' ? item : item?.t || '');
 
 /** Reihum die nächste Variante aus einer Liste (Zähler pro Liste). */
 const counters = new WeakMap();
