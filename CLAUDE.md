@@ -10,3 +10,7 @@ Handschrift-App (reines HTML/CSS/JS, ES-Module, kein Build-Schritt). Überblick 
 - Keine Geheimnisse committen. Der Supabase-Schlüssel in `js/cloud.js` ist der öffentliche Anon-Key (Zugriff regelt Row Level Security).
 - Wird eine Datei geändert, die der Service Worker cached, die Cache-Version in `sw.js` erhöhen.
 - Texte in der App sind Deutsch.
+
+## Maskottchen
+- Hauptfigur der App ist **Zack** (Arbeitsname, vorher „Stifti“), ein blauer Stift. Nebenfiguren **Karo** (Papier) und **Gummi** (Radiergummi) gibt es nur auf der Webseite, nie in TikToks.
+- Aussehen, Stimme, Regeln und Dateien stehen in `MASKOTTCHEN.md`. Vor jeder Arbeit mit dem Maskottchen (Bilder, Texte, Videos, Oberfläche) zuerst lesen. SVGs liegen in `img/maskottchen/` und werden aus `scripts/maskottchen/` erzeugt.
