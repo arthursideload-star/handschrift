@@ -1,0 +1,161 @@
+/* Zack, das Maskottchen (js/zack.js, js/zack-companion.js). Farben und Regeln: MASKOTTCHEN.md. */
+
+/* Caveat (SIL Open Font License, css/fonts/OFL-Caveat.txt) für alles „Handgeschriebene“ – selbst gehostet,
+   es geht keine Anfrage an Google. Geladen wird sie erst, wenn Zack etwas sagt. */
+@font-face {
+  font-family: "Caveat";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/caveat-700.woff2") format("woff2");
+}
+
+:root {
+  --zk-ink: #1d2433;
+  --zk-sky: #dfe6fb;
+  --zk-yellow: #f5c542;
+  --zk-hand: "Caveat", "Segoe Print", "Bradley Hand", "Chalkboard SE", cursive;
+}
+
+/* ------------------------------------------------------------ die Figur */
+.zk { display: block; position: relative; width: 100%; line-height: 0; transform-origin: 50% 92%; }
+.zk-svg { display: block; width: 100%; height: auto; overflow: visible; transform-origin: 50% 90%; }
+.zk-bob .zk-svg { animation: zk-bob 3.6s ease-in-out infinite; }
+.zk-head .zk-shadow, .zk-head .zk-under, .zk-head .zk-over, .zk-head .zk-arms { display: none; }
+.zk-head .zk-scale, .zk-head .zk-pose { transform: none; }
+.zk-in { animation: zk-in .22s ease-out both; }
+.zk[data-pose="schlafen"] .zk-over.zk-in { animation: zk-in .22s ease-out both, zk-zzz 2.6s .25s ease-in-out infinite; }
+.zk-hop { animation: zk-hop .55s cubic-bezier(.2, .8, .3, 1) 1; }
+
+@keyframes zk-bob { 0%, 100% { transform: translateY(0) rotate(-.6deg); } 50% { transform: translateY(-3.5%) rotate(.6deg); } }
+@keyframes zk-in { from { opacity: 0; } }
+@keyframes zk-zzz { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
+@keyframes zk-hop {
+  0% { transform: none; }
+  16% { transform: translateY(0) scale(1.07, .9); }
+  48% { transform: translateY(-13%) scale(.96, 1.06); }
+  78% { transform: translateY(0) scale(1.05, .93); }
+  100% { transform: none; }
+}
+
+/* ------------------------------------------------------------ Begleiter unten rechts */
+.zc {
+  --zc-size: 128px;
+  position: fixed; z-index: 20;
+  right: max(10px, env(safe-area-inset-right)); bottom: max(6px, env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; align-items: flex-end; gap: 2px;
+  pointer-events: none; /* nur Zack selbst und die Sprechblase fangen Klicks, der Rest der Ecke bleibt benutzbar */
+  transition: transform .28s ease, opacity .28s ease;
+}
+.zc[hidden] { display: none; }
+.zc.zc-away { transform: translateY(130%); opacity: 0; }
+body.auth-locked .zc { display: none; }
+.zc-btn {
+  all: unset; box-sizing: border-box; display: block; position: relative; width: var(--zc-size); border-radius: 22px; pointer-events: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.zc-btn:focus-visible { outline: 3px solid var(--accent, #2b4acb); outline-offset: 2px; }
+.zc .zk-scale, .zc .zk-over { pointer-events: visiblePainted; cursor: pointer; }
+.zc-head { --zc-size: 76px; }
+
+.zc-bubble {
+  position: relative; pointer-events: auto;
+  max-width: min(320px, calc(100vw - 28px)); min-width: 120px;
+  margin: 0 4px 12px 0; padding: 9px 14px 11px;
+  background: var(--zk-sky); color: var(--zk-ink);
+  border: 2.5px solid var(--zk-ink); border-radius: 18px 18px 4px 18px;
+  box-shadow: 3px 3px 0 rgba(29, 36, 51, .16);
+  font: 700 21px/1.12 var(--zk-hand); letter-spacing: .005em;
+  transform-origin: 85% 100%; animation: zc-pop .26s cubic-bezier(.2, 1.25, .4, 1) both;
+}
+.zc-bubble[hidden] { display: none; }
+.zc-bubble::after {
+  content: ""; position: absolute; right: calc(var(--zc-size) / 2 - 18px); bottom: -10.5px; width: 15px; height: 15px;
+  background: var(--zk-sky); border-right: 2.5px solid var(--zk-ink); border-bottom: 2.5px solid var(--zk-ink);
+  transform: rotate(45deg); border-radius: 0 0 4px 0;
+}
+.zc-title {
+  margin: -2px 0 0; font-size: 31px; line-height: 1; letter-spacing: .02em; color: var(--zk-yellow);
+  -webkit-text-stroke: 5px var(--zk-ink); paint-order: stroke fill; transform: rotate(-2.5deg); transform-origin: left center;
+}
+.zc-title:empty { display: none; }
+.zc-text { margin: 0; padding-right: 8px; overflow-wrap: anywhere; }
+.zc-x {
+  all: unset; box-sizing: border-box; position: absolute; top: -11px; right: -11px; width: 26px; height: 26px; cursor: pointer;
+  display: grid; place-items: center; border-radius: 50%; background: #fff; border: 2px solid var(--zk-ink);
+  font: 700 17px/1 var(--zk-hand); color: var(--zk-ink);
+}
+.zc-x:hover { background: var(--zk-yellow); }
+.zc-x:focus-visible { outline: 3px solid var(--accent, #2b4acb); outline-offset: 2px; }
+.zc-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px; }
+.zc-actions:empty { display: none; }
+.zc-actions button, .zc-off {
+  all: unset; box-sizing: border-box; cursor: pointer; font: 700 15px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+.zc-actions button {
+  padding: 8px 12px; border-radius: 999px; background: var(--zk-ink); color: #fff; min-height: 34px; display: inline-flex; align-items: center;
+}
+.zc-actions button:hover { filter: brightness(1.25); }
+.zc-actions button:focus-visible, .zc-off:focus-visible { outline: 3px solid var(--accent, #2b4acb); outline-offset: 2px; }
+.zc-off { display: inline-block; margin-top: 6px; font-weight: 500; font-size: 12px; color: #4b5161; text-decoration: underline; text-underline-offset: 2px; }
+.zc-off[hidden] { display: none; }
+@keyframes zc-pop { from { opacity: 0; transform: translateY(8px) scale(.9); } }
+
+/* Konfetti bei Erfolg (Farben aus der Figurenbibel) */
+.zc-confetti { position: absolute; left: 50%; bottom: 55%; width: 0; height: 0; pointer-events: none; }
+.zc-confetti i {
+  position: absolute; width: 9px; height: 5px; border-radius: 1.5px; border: 2px solid var(--zk-ink); box-sizing: content-box;
+  animation: zc-fly 1.1s cubic-bezier(.15, .7, .3, 1) both;
+}
+@keyframes zc-fly {
+  0% { opacity: 0; transform: translate(0, 0) rotate(0); }
+  12% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--r)); }
+}
+
+@media (max-width: 560px) {
+  .zc-bubble { font-size: 19px; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .zc { --zc-size: 96px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zk, .zk-svg, .zk-in, .zk-over, .zc-bubble, .zc-confetti i { animation: none !important; }
+  .zc { transition: none; }
+  .zc-confetti { display: none; }
+}
+@media print { .zc { display: none; } }
+
+/* ------------------------------------------------------------ Zack an festen Plätzen (Rundgang, Anmeldung, Startseite) */
+.zk-slot { display: block; position: relative; }
+.zk-slot .zk { width: 100%; }
+
+/* Startseite: Zack steht mit der Spitze auf der Oberkante des Beispielblatts */
+.zg { --zc-size: 112px; position: absolute; z-index: 2; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; width: max-content; max-width: min(320px, calc(100vw - 32px)); pointer-events: none; }
+.zg .zk-scale, .zg .zk-over { pointer-events: visiblePainted; cursor: pointer; }
+.zg .zc-bubble { margin-bottom: 10px; }
+.zg-hero { --zc-size: 150px; right: 14px; bottom: calc(100% - 14px); }
+.zg-hero .zc-btn { margin-right: -4px; }
+/* Anmeldekarte: rechts unten in der linken Spalte, im freien Platz über dem Satz „Mit deinem Konto …“ */
+.gate-intro { position: relative; }
+.zg-card { right: 20px; bottom: 92px; }
+@media (max-width: 860px) {
+  .zg-hero { --zc-size: 108px; right: 6px; bottom: calc(100% - 10px); }
+}
+@media (max-width: 760px) { .zg-card { display: none; } }
+@media print { .zg { display: none; } }
+
+/* Rundgang: Zack-Kopf mit kurzem Spruch oben in der Karte */
+.tour-zack-row { display: flex; align-items: center; gap: 10px; margin: -4px 0 12px; }
+.tour-zack-row[hidden] { display: none; }
+.tour-zack { flex: 0 0 64px; width: 64px; min-height: 64px; }
+.tour-quip {
+  position: relative; margin: 0; padding: 6px 12px 8px; min-height: 1.1em;
+  background: var(--zk-sky); color: var(--zk-ink); border: 2.5px solid var(--zk-ink); border-radius: 15px 15px 15px 4px;
+  font: 700 19px/1.1 var(--zk-hand);
+}
+.tour-quip:empty { display: none; }
+.tour-quip::before {
+  content: ""; position: absolute; left: -9px; top: 50%; width: 13px; height: 13px; margin-top: -6px;
+  background: var(--zk-sky); border-left: 2.5px solid var(--zk-ink); border-bottom: 2.5px solid var(--zk-ink); transform: rotate(45deg); border-radius: 0 0 0 4px;
+}

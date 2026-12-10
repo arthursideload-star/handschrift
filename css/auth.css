@@ -156,7 +156,8 @@ body.auth-locked > main { visibility: hidden; }
 .lp-caret { display: inline-block; width: 2px; height: 1.05em; margin-left: 2px; vertical-align: -2px; background: var(--accent); animation: lp-blink 1s steps(1) infinite; }
 @keyframes lp-blink { 50% { opacity: 0; } }
 .lp-arrow { position: absolute; z-index: 1; width: 56px; height: 56px; color: var(--accent); left: 52%; top: 26%; }
-.lp-sheet { position: relative; margin: 26px 0 0 auto; width: min(460px, 94%); padding: 0; background: #fff; border-radius: 12px; overflow: hidden;
+.lp-sheet-wrap { position: relative; margin: 26px 0 0 auto; width: min(460px, 94%); }
+.lp-sheet { position: relative; margin: 0; width: 100%; padding: 0; background: #fff; border-radius: 12px; overflow: hidden;
   border: 1px solid var(--line); box-shadow: 0 2px 4px rgba(30, 30, 20, 0.05), 0 30px 70px rgba(30, 30, 20, 0.14); transform: rotate(-1.5deg); }
 .lp-sheet img { display: block; width: 100%; height: auto; }
 .lp-sheet figcaption { position: absolute; right: 12px; bottom: 10px; padding: 3px 8px; border-radius: 6px; background: rgba(255, 255, 255, 0.92); color: var(--accent); }

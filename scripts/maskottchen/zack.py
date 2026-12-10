@@ -21,21 +21,23 @@ def glove(kind,cx,cy,rot=0,r=11.5):
 def arm(d, hand): return f'<path d="{d}" stroke="{INK}" stroke-width="9.5"/>'+hand
 
 # ---------------- Gesichtsteile (Mitte der Walze ~ x 120, y 104)
+RIG_MODE=False   # nur beim Export des Rigs (js/zack-rig.js): Pupillen in <g class="zk-look">, damit der Blick per Skript wandern kann
+def _look(inner): return f'<g class="zk-look">{inner}</g>' if RIG_MODE else inner
 def eye(x,y,kind='open',look=(0,0)):
     lx,ly=look
     scl=lambda rx,ry: f'<ellipse cx="{x}" cy="{y}" rx="{rx}" ry="{ry}" fill="#fff" stroke="{INK}" stroke-width="3.5"/>'
     if kind=='open':
-        return scl(10,12.5)+f'<circle cx="{x+lx}" cy="{y+ly+1}" r="5.8" fill="{INK}" stroke="none"/><circle cx="{x+lx-2}" cy="{y+ly-1}" r="2" fill="#fff" stroke="none"/>'
+        return scl(10,12.5)+_look(f'<circle cx="{x+lx}" cy="{y+ly+1}" r="5.8" fill="{INK}" stroke="none"/><circle cx="{x+lx-2}" cy="{y+ly-1}" r="2" fill="#fff" stroke="none"/>')
     if kind=='cool':
         return (f'<path d="M{x-10} {y-1}H{x+10}A10 12.5 0 0 1 {x-10} {y-1}Z" fill="#fff" stroke="{INK}" stroke-width="3.5"/>'
-                f'<circle cx="{x+lx}" cy="{y+4}" r="4.8" fill="{INK}" stroke="none"/><path d="M{x-12} {y-1}H{x+12}" stroke="{INK}" stroke-width="5.5"/>')
+                +_look(f'<circle cx="{x+lx}" cy="{y+4}" r="4.8" fill="{INK}" stroke="none"/>')+f'<path d="M{x-12} {y-1}H{x+12}" stroke="{INK}" stroke-width="5.5"/>')
     if kind=='wide':
-        return scl(11.5,14)+f'<circle cx="{x+lx}" cy="{y+ly}" r="4.6" fill="{INK}" stroke="none"/><circle cx="{x+lx-1.6}" cy="{y+ly-1.8}" r="1.6" fill="#fff" stroke="none"/>'
+        return scl(11.5,14)+_look(f'<circle cx="{x+lx}" cy="{y+ly}" r="4.6" fill="{INK}" stroke="none"/><circle cx="{x+lx-1.6}" cy="{y+ly-1.8}" r="1.6" fill="#fff" stroke="none"/>')
     if kind=='happy':  return f'<path d="M{x-10} {y+5}Q{x} {y-11} {x+10} {y+5}" stroke="{INK}" stroke-width="6"/>'
     if kind=='closed': return f'<path d="M{x-10} {y-2}Q{x} {y+9} {x+10} {y-2}" stroke="{INK}" stroke-width="6"/>'
     if kind=='focus':
         return (f'<path d="M{x-9.5} {y-2}H{x+9.5}A9.5 9.5 0 0 1 {x-9.5} {y-2}Z" fill="#fff" stroke="{INK}" stroke-width="3.5"/>'
-                f'<circle cx="{x+lx}" cy="{y+2}" r="4.4" fill="{INK}" stroke="none"/><path d="M{x-11.5} {y-2}H{x+11.5}" stroke="{INK}" stroke-width="5.5"/>')
+                +_look(f'<circle cx="{x+lx}" cy="{y+2}" r="4.4" fill="{INK}" stroke="none"/>')+f'<path d="M{x-11.5} {y-2}H{x+11.5}" stroke="{INK}" stroke-width="5.5"/>')
 def brow(kind):
     if kind=='cool':  return f'<path d="M89 88L112 92" stroke="{INK}" stroke-width="6"/><path d="M130 88Q141 81 152 87" stroke="{INK}" stroke-width="6"/>'
     if kind=='up':    return f'<path d="M90 84Q101 77 112 83" stroke="{INK}" stroke-width="5"/><path d="M128 83Q139 77 150 84" stroke="{INK}" stroke-width="5"/>'
@@ -57,12 +59,19 @@ def mouth(kind):
     if kind=='tongue':return f'<path d="M103 125Q121 133 139 125" stroke="{INK}" stroke-width="5"/><path d="M114 128V138Q121 146 128 138V128Z" fill="{PINK}" stroke="{INK}" stroke-width="3.5"/>'
 CHEEKS=f'<ellipse cx="86" cy="126" rx="8" ry="5" fill="{PINK}" opacity=".8" stroke="none"/><ellipse cx="156" cy="126" rx="8" ry="5" fill="{PINK}" opacity=".8" stroke="none"/>'
 
-def face(eyes='cool', brows='cool', mouth_='smirk', look=(0,0), wink=False, shades=False, cheeks=True):
+def face_parts(eyes='cool', brows='cool', mouth_='smirk', look=(0,0), wink=False, shades=False, cheeks=True):
+    """Gesicht in Teilen: Wangen, Augen (+ Blinzel-Variante), Brauen, Mund."""
     if shades:
-        e=SHADES
+        e=SHADES; eb=SHADES
     else:
-        e=eye(101,104,eyes,look)+(f'<path d="M130 106Q140 94 150 106" stroke="{INK}" stroke-width="6"/>' if wink else eye(139,104,eyes,look))
-    return (CHEEKS if cheeks else '')+e+('' if shades and brows!='shades' else '')+(brow(brows) if not shades else brow('cool'))+mouth(mouth_)
+        wk=f'<path d="M130 106Q140 94 150 106" stroke="{INK}" stroke-width="6"/>'
+        e=eye(101,104,eyes,look)+(wk if wink else eye(139,104,eyes,look))
+        eb=eye(101,104,'closed')+(wk if wink else eye(139,104,'closed'))
+    return dict(cheeks=CHEEKS if cheeks else '', eyes=e, eyes_blink=eb,
+                brows=brow(brows) if not shades else brow('cool'), mouth=mouth(mouth_), look=list(look))
+def face(eyes='cool', brows='cool', mouth_='smirk', look=(0,0), wink=False, shades=False, cheeks=True):
+    p=face_parts(eyes,brows,mouth_,look,wink,shades,cheeks)
+    return p['cheeks']+p['eyes']+p['brows']+p['mouth']
 
 # ---------------- Körper
 BARREL='M72 66H168V150L152 162L136 148L120 162L104 148L88 162L72 150Z'
@@ -101,10 +110,14 @@ def confetti():
     c=[(30,40,YEL,0),(206,34,PINK,30),(18,96,BLUE_L,60),(222,92,YEL,10),(52,16,PINK,-20),(188,12,BLUE_L,40)]
     return ''.join(f'<rect x="{x}" y="{y}" width="9" height="5" rx="1.5" transform="rotate({r} {x+4} {y+2})" fill="{col}" stroke="{INK}" stroke-width="2.4"/>' for x,y,col,r in c)
 
+class Pose(str):
+    parts=None   # Teile der Pose, für den Rig-Export
 def pose(arms='', face_svg='', rot=0, dy=0, under='', over='', shadow_svg=None, pivot=(120,208)):
     sh = shadow() if shadow_svg is None else shadow_svg
     px,py=pivot
-    return sh+under+f'<g transform="translate({px} {py}) scale(.92) translate({-px} {-py}) translate(0 {dy}) rotate({rot} {px} {py})">{body(face_svg)}{arms}</g>'+over
+    out = Pose(sh+under+f'<g transform="translate({px} {py}) scale(.92) translate({-px} {-py}) translate(0 {dy}) rotate({rot} {px} {py})">{body(face_svg)}{arms}</g>'+over)
+    out.parts = dict(arms=arms, face=face_svg, rot=rot, dy=dy, under=under, over=over, shadow=sh, pivot=list(pivot))
+    return out
 
 P={}
 # 1 Hero: Daumen hoch, Zwinkern
@@ -166,8 +179,66 @@ F['cool']=face(shades=True,mouth_='smirk',cheeks=False)
 F['zunge']=face('happy','up','tongue')
 def face_card(name): return wrap(shadow(cx=120,cy=300,rx=1)+body(F[name]),"48 8 144 144",240)
 
+# ---------------- Rig für die Webseite (js/zack-rig.js)
+# Dieselben Teile wie oben, aber einzeln, damit die Seite Pose, Gesicht, Blinzeln und Blick getrennt steuern kann.
+FACE_ARGS = {
+  # Ausschnitte laut Figurenbibel
+  'smirk':        dict(eyes='cool', brows='one', mouth_='smirk'),
+  'zwinkern':     dict(eyes='open', brows='one', mouth_='grin', wink=True),
+  'begeistert':   dict(eyes='happy', brows='up', mouth_='big'),
+  'staunen':      dict(eyes='wide', brows='up', mouth_='o'),
+  'konzentriert': dict(eyes='focus', brows='focus', mouth_='flat'),
+  'muede':        dict(eyes='closed', brows='none', mouth_='sleep'),
+  'oops':         dict(eyes='wide', brows='worry', mouth_='flat', look=(0,3)),
+  'cool':         dict(shades=True, mouth_='smirk', cheeks=False),
+  'zunge':        dict(eyes='happy', brows='up', mouth_='tongue'),
+  # Gesichter der Posen
+  'hero':         dict(eyes='cool', brows='one', mouth_='smirk', wink=True),
+  'dash':         dict(eyes='focus', brows='focus', mouth_='smirk'),
+  'zeigen':       dict(eyes='open', brows='one', mouth_='grin', look=(3,0)),
+  'offen':        dict(eyes='open', brows='up', mouth_='grin'),
+  'denken':       dict(eyes='open', brows='one', mouth_='flat', look=(-3,-5)),
+  # neu, nur aus vorhandenen Teilen: „Ich guck nicht“ (Passwortfeld) und Kichern (Kitzeln)
+  'wegschauen':   dict(eyes='closed', brows='one', mouth_='smirk'),
+  'kichern':      dict(eyes='happy', brows='up', mouth_='grin'),
+}
+POSE_FACE = {'hero':'hero','dash':'dash','zeigen':'zeigen','staunen':'staunen','winken':'offen','denken':'denken',
+             'schlafen':'muede','cool':'cool','jubeln':'begeistert'}
+
+def rig():
+    global RIG_MODE
+    # Kontrolle: Die Gesichter der Posen sind dieselben wie in den statischen Dateien.
+    for name,fname in POSE_FACE.items():
+        assert P[name].parts['face']==face(**FACE_ARGS[fname]), f'Gesicht von {name} weicht ab'
+    RIG_MODE=True
+    try:
+        faces={}
+        for name,args in FACE_ARGS.items():
+            fp=face_parts(**args)
+            faces[name]=dict(cheeks=fp['cheeks'], eyes=fp['eyes'], eyesBlink=fp['eyes_blink'], brows=fp['brows'],
+                             mouth=fp['mouth'], look=fp['look'], blink=args.get('eyes') in ('open','cool','wide','focus'))
+    finally:
+        RIG_MODE=False
+    poses={}
+    for name,ps in P.items():
+        q=ps.parts
+        poses[name]=dict(face=POSE_FACE[name], rot=q['rot'], dy=q['dy'], arms=q['arms'], under=q['under'], over=q['over'], shadow=q['shadow'])
+    return dict(viewBox='0 0 240 240', headViewBox='48 8 144 144', pivot=[120,208], scale=.92,
+                body=body(''), faces=faces, poses=poses,
+                colors=dict(ink=INK, blue=BLUE, blueLight=BLUE_L, pink=PINK, yellow=YEL, sky=SKY, cream=CREAM))
+
+def write_rig(path):
+    import json
+    data=rig()
+    head=('// GENERIERT von scripts/maskottchen/zack.py (python3 scripts/maskottchen/zack.py) – nicht von Hand ändern.\n'
+          '// Zack in Einzelteilen: Körper, Gesichter (mit Blinzel-Variante), Posen (Arme, Spur, Deko).\n'
+          '// Zusammengesetzt und animiert wird er in js/zack.js.\n')
+    body_='export const RIG = '+json.dumps(data, ensure_ascii=False, indent=1)+';\n'
+    path.write_text(head+body_)
+
 if __name__=='__main__':
     import pathlib
     OUT=pathlib.Path(__file__).resolve().parents[2]/'img'/'maskottchen'; OUT.mkdir(parents=True,exist_ok=True)
     for k,v in P.items(): (OUT/f'zack-{k}.svg').write_text(wrap(v))
     for k in F: (OUT/f'zack-gesicht-{k}.svg').write_text(face_card(k))
+    write_rig(OUT.parents[1]/'js'/'zack-rig.js')

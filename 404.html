@@ -62,6 +62,18 @@
     .sheet img { display: block; width: 100%; height: auto; }
     .tape { position: absolute; top: -10px; left: 50%; width: 86px; height: 22px; margin-left: -43px; background: rgba(255, 236, 160, 0.75); transform: rotate(3deg);
       box-shadow: 0 1px 2px rgba(30, 30, 20, 0.08); }
+    /* Zack schaut sich um (Maskottchen, MASKOTTCHEN.md); Caveat wird lokal geladen */
+    @font-face { font-family: "Caveat"; font-style: normal; font-weight: 700; font-display: swap; src: url("/css/fonts/caveat-700.woff2") format("woff2"); }
+    .zack { position: absolute; z-index: 2; right: -10px; bottom: -46px; width: clamp(120px, 15vw, 160px); margin: 0; pointer-events: none; }
+    .zack img { display: block; width: 100%; height: auto; transform-origin: 50% 90%; animation: wobble 3.4s ease-in-out 0.9s infinite; }
+    .zack p {
+      position: absolute; right: 74%; top: 80%; width: max-content; max-width: 180px; margin: 0; padding: 7px 13px 9px;
+      background: #dfe6fb; color: var(--ink); border: 2.5px solid var(--ink); border-radius: 16px 16px 4px 16px; box-shadow: 3px 3px 0 rgba(29, 36, 51, 0.16);
+      font: 700 22px/1.1 "Caveat", "Segoe Print", "Bradley Hand", cursive; transform: rotate(-2deg); animation: pop 0.4s cubic-bezier(.2, 1.25, .4, 1) 0.7s both;
+    }
+    .zack p::after { content: ""; position: absolute; right: -9px; top: 12px; width: 13px; height: 13px; background: #dfe6fb; border-right: 2.5px solid var(--ink); border-top: 2.5px solid var(--ink); transform: rotate(45deg); border-radius: 0 4px 0 0; }
+    @keyframes wobble { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(3deg) translateY(-2%); } }
+    @keyframes pop { from { opacity: 0; transform: translateY(8px) scale(.9) rotate(-2deg); } }
     @keyframes drop { from { opacity: 0; transform: translateY(-14px) rotate(-6deg); } }
     footer { padding: 16px 0 20px; font-size: 13px; color: var(--muted); }
 
@@ -71,7 +83,7 @@
       .sheet { width: min(340px, 92%); }
       .btn { flex: 1 1 auto; }
     }
-    @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { .sheet, .zack img, .zack p { animation: none; } }
   </style>
 </head>
 <body>
@@ -92,6 +104,7 @@
       <div class="art" aria-hidden="true">
         <div class="big">404</div>
         <figure class="sheet"><span class="tape"></span><img src="/img/404.svg" alt="" width="720" height="246"></figure>
+        <div class="zack"><p>Hm. Hier ist nichts.</p><img src="/img/maskottchen/zack-staunen.svg" alt="" width="240" height="240"></div>
       </div>
     </div>
   </main>

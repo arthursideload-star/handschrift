@@ -12,46 +12,54 @@ const KEY = 'handschrift.tourDone';
  * selector: Element, das hervorgehoben wird (leer = Karte mittig, ohne Hervorhebung)
  * tab:      Tab, der vorher geöffnet wird (data-tab), optional
  * center:   true = Schritt trotzdem zeigen (mittig), wenn das Ziel fehlt
+ * zack:     { face, say } – Gesicht und kurzer Spruch von Zack in der Karte (siehe MASKOTTCHEN.md, Stimme)
  */
 export const STEPS = [
   {
     title: 'Willkommen bei Handschrift ✍️',
+    zack: { face: 'offen', say: 'Ich zeig dir alles. Dauert eine Minute.' },
     text: 'Hier wird getippter Text zu deiner eigenen Handschrift. Der Rundgang dauert eine Minute – du kannst ihn jederzeit überspringen.',
   },
   {
     selector: '#font-mode',
     tab: 'font',
     title: 'Meine Schrift',
+    zack: { face: 'konzentriert', say: 'Erst die Buchstaben. Ich guck zu.' },
     text: 'Schreib jeden Buchstaben 3× mit dem Apple Pencil (oder der Maus) nach. Wähle Druckschrift oder Schreibschrift – bei Schreibschrift verbindet die App die Buchstaben automatisch.',
   },
   {
     selector: '#text',
     tab: 'write',
     title: 'Schreiben',
+    zack: { face: 'smirk', say: 'Hier kommt der Text rein. Zack.' },
     text: 'Tipp deinen Text hier ein oder füg ihn aus ChatGPT ein. Papier, Stift und Ordentlichkeit stellst du daneben ein.',
   },
   {
     selector: '.tabs',
     tab: 'write',
     title: 'Zeitstrahl, Mindmap, Tabelle',
+    zack: { face: 'staunen', say: 'Das kann ich auch. Sieht gut aus, oder?' },
     text: 'Aus Stichpunkten macht die App auch Zeitstrahl, Mindmap oder Tabelle – alles von Hand gezeichnet, in deiner Schrift.',
   },
   {
     selector: '.export',
     tab: 'write',
     title: 'Exportieren',
+    zack: { face: 'begeistert', say: 'Ein Klick. Fertig.' },
     text: 'Speichere als Bild oder PDF – oder als GoodNotes-Datei, in der jeder Strich radierbar ist.',
   },
   {
     selector: '#tab-gn .row',
     tab: 'gn',
     title: 'GoodNotes-Vorlage',
+    zack: { face: 'cool', say: 'Jeder Strich radierbar. Ernsthaft.' },
     text: '„Radierbar“ für GoodNotes klappt sofort mit einem Klick – eine Standard-Vorlage ist eingebaut. Hier kannst du optional eigene Vorlagen (z. B. anderes Seitenformat) hinzufügen.',
   },
   {
     selector: '#account',
     center: true,
     title: 'Konto & fertig',
+    zack: { face: 'zwinkern', say: 'Viel Spaß. Ich bleib unten rechts.' },
     text: 'Mit einem Konto wird deine Schrift auf allen Geräten gesichert. Das war’s – viel Spaß! Den Rundgang findest du unten jederzeit wieder.',
     last: 'Los geht’s',
   },
@@ -100,6 +108,7 @@ export function startTour() {
     <div class="tour-block"></div>
     <div class="tour-spot" hidden></div>
     <div class="tour-card" role="dialog" aria-modal="true" aria-labelledby="tour-title" tabindex="-1">
+      <div class="tour-zack-row" aria-hidden="true"><div class="tour-zack zk-slot"></div><p class="tour-quip"></p></div>
       <div class="tour-count" aria-hidden="true"></div>
       <h2 id="tour-title" class="tour-title"></h2>
       <p class="tour-text" aria-live="polite"></p>
@@ -116,6 +125,24 @@ export function startTour() {
   const card = q('.tour-card'), spot = q('.tour-spot');
   const [elCount, elTitle, elText, elDots] = ['.tour-count', '.tour-title', '.tour-text', '.tour-dots'].map(q);
   const btnBack = q('.tour-back'), btnNext = q('.tour-next'), btnSkip = q('.tour-skip');
+
+  // Zack (nur Kopf) begleitet die Schritte. Lädt er nicht, bleibt die Zeile leer und wird ausgeblendet.
+  const elQuip = q('.tour-quip');
+  let zk = null;
+  const applyZack = (s) => {
+    if (!s) return;
+    elQuip.textContent = s.zack?.say || '';
+    zk?.setFace(s.zack?.face || 'smirk');
+  };
+  q('.tour-zack-row').hidden = true;
+  import('./zack.js').then(({ mountZack }) => {
+    if (!root.isConnected) return;
+    zk = mountZack(q('.tour-zack'), { head: true, track: true, bob: !reduce });
+    q('.tour-zack-row').hidden = false;
+    applyZack(steps[i]);
+    place();
+  }).catch(() => { /* ohne Zack geht der Rundgang normal weiter */ });
+  document.dispatchEvent(new CustomEvent('handschrift:tour', { detail: { open: true } }));
 
   let i = -1;
   let target = null;
@@ -180,6 +207,7 @@ export function startTour() {
     elCount.textContent = `${i + 1}/${steps.length}`;
     elTitle.textContent = s.title;
     elText.textContent = s.text;
+    applyZack(s);
     elDots.innerHTML = steps.map((_, k) => `<span class="${k === i ? 'on' : ''}"></span>`).join('');
     btnBack.hidden = i === 0;
     btnNext.textContent = i === steps.length - 1 ? s.last || 'Fertig' : 'Weiter';
@@ -195,8 +223,10 @@ export function startTour() {
     window.removeEventListener('resize', reflow);
     window.removeEventListener('scroll', reflow, true);
     document.removeEventListener('keydown', onKey, true);
+    zk?.destroy();
     root.remove();
     active = null;
+    document.dispatchEvent(new CustomEvent('handschrift:tour', { detail: { open: false, zackMet: !!zk } }));
     if (startTab && document.querySelector('.tab.active')?.id !== `tab-${startTab}`) {
       document.querySelector(`[data-tab="${startTab}"]`)?.click();
     }

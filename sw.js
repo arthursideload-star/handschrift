@@ -1,7 +1,7 @@
 // Offline support: the app opens even without internet (e.g. bad school Wi-Fi).
 // Strategy: network first (always the newest version when online), cache only as
 // fallback when offline. Keep VERSION in sync with APP_VERSION in js/main.js.
-const VERSION = 'v47';
+const VERSION = 'v48';
 const CACHE = `handschrift-${VERSION}`;
 const SHELL = [
   './',
@@ -9,6 +9,8 @@ const SHELL = [
   './css/app.css',
   './css/auth.css',
   './css/legal.css',
+  './css/zack.css',
+  './css/fonts/caveat-700.woff2',
   './impressum.html',
   './datenschutz.html',
   './agb.html',
@@ -56,6 +58,11 @@ const SHELL = [
   './js/templates.js',
   './js/tour.js',
   './js/util.js',
+  './js/zack.js',
+  './js/zack-rig.js',
+  './js/zack-texts.js',
+  './js/zack-companion.js',
+  './js/zack-gate.js',
   './js/zip.js',
 ];
 
