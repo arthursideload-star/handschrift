@@ -68,7 +68,7 @@ export function groupLines(items) {
 
 /** „a) … b) … c) …“ in einer Zeile (Teilaufgaben nebeneinander): jede Teilaufgabe wird eine eigene Zeile mit eigener Spalte. */
 function splitSubParts(line) {
-  const re = /(^|\s)\(?([a-z])\)(?=\s)/g;
+  const re = /(^|\s|[.!?])\(?([a-z])\)(?=\s)/g;
   const marks = [];
   let m;
   while ((m = re.exec(line.raw))) marks.push({ at: m.index + m[1].length, letter: m[2] });

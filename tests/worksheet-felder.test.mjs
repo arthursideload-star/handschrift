@@ -335,3 +335,8 @@ test('Anker: Foto-OCR verliert die Ziffer fetter Überschriften („EXERCISE Bil
   const pg = [{ wPt: 595, ocr: true, lines: groupLines([item('EXERCISE Bilde das simple past', 60, 100), item('love', 60, 130), item('EXERCISE Bilde Sätze', 60, 300), item('a) we / play', 60, 330), item('EXERCISE 3 Setze ein', 60, 500), item('a) They', 60, 530)]) }];
   assert.deepEqual(detectAnchors(pg).filter((a) => !a.sub).map((a) => a.id), ['1', '2', '3']);
 });
+
+test('Zeilen: „k) … together.l) Sally …“ (Zweispaltenblatt, Text stößt aneinander) wird in k) und l) getrennt', () => {
+  const pg = [{ wPt: 595, lines: groupLines([item('k) Tony and I play football together.', 60, 100, 200), item('l) Sally is my sister.', 262, 100, 100), item('m) My brothers', 60, 130)]) }];
+  assert.ok(pg[0].lines.some((l) => /^l\) Sally/.test(l.text)) && pg[0].lines.some((l) => /^k\) Tony and I play football together\.$/.test(l.text)));
+});
