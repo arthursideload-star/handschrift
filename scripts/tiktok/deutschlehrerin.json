@@ -1,10 +1,11 @@
 {
-  "title": "Eins davon jagt dich heute Nacht – Deutschlehrerin vs. Zack",
+  "title": "Heute Nacht jagt dich ein Monster – Deutschlehrerin vs. Zack",
   "voice": {
-    "provider": "fish.audio",
-    "model": "s1",
-    "reference_id": "7aadcfdfa09f44a3a4209fbd234364d3",
-    "speed": 0.95
+    "provider": "elevenlabs",
+    "voice_id": "rE9Do9cqtRVOXi2fNKRD",
+    "voice_name": "Jonas - Deep, Clear",
+    "model": "eleven_v4",
+    "tag": "[dramatically]"
   },
   "hud": "DEUTSCHLEHRERIN · ZACK",
   "lines": [
@@ -12,10 +13,13 @@
       "id": "l01",
       "scene": "rouletteTop",
       "pre": 0.25,
-      "tts": "Eins davon jagt dich heute Nacht.",
+      "tts": "Heute Nacht jagt dich ein Monster. Mal gucken, wer es ist.",
       "subs": [
-        "EINS DAVON JAGT",
-        "DICH HEUTE NACHT."
+        "HEUTE *NACHT*",
+        "JAGT DICH",
+        "EIN *MONSTER*.",
+        "MAL GUCKEN,",
+        "WER ES IST."
       ]
     },
     {
@@ -36,7 +40,8 @@
       "subs": [
         "DU BIST ABSOLUT",
         "*COOKED.*"
-      ]
+      ],
+      "tag": "[mischievously]"
     },
     {
       "id": "l04",
@@ -201,7 +206,8 @@
       "subs": [
         "DIE ERSTE",
         "WILL EIN *ABO.*"
-      ]
+      ],
+      "tag": "[sarcastic]"
     },
     {
       "id": "l19",
@@ -212,7 +218,8 @@
       "subs": [
         "DIE ZWEITE",
         "ZEIGT *WERBUNG.*"
-      ]
+      ],
+      "tag": "[sarcastic]"
     },
     {
       "id": "l20",
@@ -223,7 +230,8 @@
       "subs": [
         "DIE DRITTE:",
         "EIN *WASSERZEICHEN.*"
-      ]
+      ],
+      "tag": "[sarcastic]"
     },
     {
       "id": "l21",
@@ -234,7 +242,8 @@
       "subs": [
         "DANN KOMMT",
         "_ZACK._"
-      ]
+      ],
+      "tag": "[confident]"
     },
     {
       "id": "l22",
@@ -247,7 +256,8 @@
         "_ZACK_ SCHREIBT.",
         "IN DEINER",
         "EIGENEN _HANDSCHRIFT._"
-      ]
+      ],
+      "tag": "[confident]"
     },
     {
       "id": "l23",
@@ -261,7 +271,8 @@
         "OHNE WERBUNG.",
         "DIREKT AUF",
         "DEM IPAD."
-      ]
+      ],
+      "tag": "[confident]"
     },
     {
       "id": "l24",
@@ -303,7 +314,8 @@
       "subs": [
         "_ZACK._",
         "FERTIG."
-      ]
+      ],
+      "tag": "[excited]"
     },
     {
       "id": "l28",
@@ -362,7 +374,8 @@
         "7 UHR.",
         "DU HAST ES",
         "_GESCHAFFT._"
-      ]
+      ],
+      "tag": "[relieved]"
     },
     {
       "id": "l33",
@@ -373,7 +386,8 @@
       "subs": [
         "SIE NIMMT",
         "DEINEN AUFSATZ."
-      ]
+      ],
+      "tag": "[relieved]"
     },
     {
       "id": "l34",
@@ -383,7 +397,8 @@
       "tts": "Sie lächelt.",
       "subs": [
         "SIE *LÄCHELT.*"
-      ]
+      ],
+      "tag": "[relieved]"
     },
     {
       "id": "l35",
@@ -405,7 +420,8 @@
       "subs": [
         "_ZACK_ WARTET",
         "SCHON."
-      ]
+      ],
+      "tag": "[confident]"
     },
     {
       "id": "l37",
@@ -419,7 +435,8 @@
         },
         "_KOSTENLOS._"
       ],
-      "post": 1.6
+      "post": 1.6,
+      "tag": "[confident]"
     }
   ]
 }

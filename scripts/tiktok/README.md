@@ -7,9 +7,9 @@ Vor jeder Änderung an Zack zuerst `MASKOTTCHEN.md` lesen.
 ## Ablauf
 
 ```bash
-# 1. Sprache erzeugen (Fish Audio). Nur nötig, wenn Text oder Stimme im Drehbuch geändert wurden:
-#    bestehende mp3s bleiben, sonst --neu anhängen (kostet jedes Mal Guthaben)
-FISH_API_KEY=… node scripts/tiktok/tts.mjs scripts/tiktok/deutschlehrerin.json
+# 1. Sprache: liegt als eine mp3 pro Zeile in audio/<name>/ (siehe „Stimme“ unten).
+#    Nur für Drehbücher mit Fish-Stimme ("provider": "fish") erzeugt tts.mjs sie neu:
+FISH_API_KEY=… node scripts/tiktok/tts.mjs scripts/tiktok/<name>.json
 
 # 2. Aufnahmen prüfen (Whisper) und Wort-Zeitpunkte für die Untertitel schreiben
 python3 scripts/tiktok/align.py scripts/tiktok/deutschlehrerin.json
@@ -25,12 +25,24 @@ Zum Prüfen gibt es Standbilder (`--standbild 3.5,12,40` → `out/standbilder/`)
 
 Voraussetzungen: Node 20+, Playwright mit Chromium, ffmpeg, python3 mit `numpy`, `scipy` und `faster-whisper`.
 
+## Stimme
+
+`deutschlehrerin` spricht die ElevenLabs-Stimme „Jonas – Deep, Clear“ (`rE9Do9cqtRVOXi2fNKRD`, Modell `eleven_v4`), erzeugt über den ElevenLabs-Connector. So entstanden die Aufnahmen:
+
+- Mehrere Zeilen als ein Abschnitt, mit `[pause]` dazwischen und Vortrags-Tags wie `[dramatically]`, `[sarcastic]`, `[confident]` (pro Zeile im Drehbuch unter `tag`). Ein Abschnitt am Stück klingt natürlicher als einzelne Sätze.
+- Je Abschnitt zwei Varianten, in den Pausen in einzelne Zeilen geschnitten (Mitte der längsten stillen Strecke, damit kein Wortanfang fehlt).
+- Pro Zeile die Variante, die Whisper (small und medium) am sichersten als den Drehbuchtext erkennt.
+- Wo ein Wort falsch klang, die Aussprache mit Lautschrift zwischen Schrägstrichen erzwungen: `/zɛks/` für „Sechs“, `/tsak/` für „Zack“.
+
+Die genauen Texte und welche Variante wohin gehört, stehen in `audio/deutschlehrerin/quelle.json`. Wer einzelne Zeilen neu aufnimmt: gleiche Stimme und gleiches Modell nehmen, als `<id>.mp3` ablegen, danach Schritt 2.
+
 ## Dateien
 
 | Datei | Inhalt |
 |---|---|
 | `deutschlehrerin.json` | Drehbuch: Stimme, Zeilen (gesprochener Text `tts`, Untertitel `subs`, Szene, Uhrzeit). In `subs` wird `*rot*` rot und `_gelb_` gelb. |
-| `tts.mjs` | Text → Sprache, eine mp3 pro Zeile nach `audio/<name>/` |
+| `tts.mjs` | Text → Sprache mit Fish Audio, eine mp3 pro Zeile nach `audio/<name>/` |
+| `audio/<name>/` | Aufnahmen (`l01.mp3` …), `timing.json` mit Wort-Zeitpunkten, bei ElevenLabs `quelle.json` |
 | `align.py` | Stille abschneiden, mit Whisper gegenprüfen, `audio/<name>/timing.json` schreiben |
 | `handwriting.mjs` | Aufsatz, Tafel usw. als Strich-Pfade nach `stage/handschrift.json` (über `js/layout.js` wie in der App) |
 | `stage/stage.js` | Bühne: Roulette, alle Szenen, Untertitel, HUD; auch die Liste der Geräusch-Zeitpunkte |
@@ -43,7 +55,7 @@ Voraussetzungen: Node 20+, Playwright mit Chromium, ffmpeg, python3 mit `numpy`,
 
 ## Hinweise
 
-- Den API-Schlüssel nie ins Repository schreiben. In der Cloud-Umgebung setzt ihn der Proxy ein (`FISH_API_KEY=dummy` und `NODE_USE_ENV_PROXY=1`).
+- API-Schlüssel nie ins Repository schreiben. In der Cloud-Umgebung setzt sie der Proxy ein (z. B. `FISH_API_KEY=dummy` und `NODE_USE_ENV_PROXY=1`).
 - Keine geschützten Figuren (Filmfiguren, Marken) und keine echten Personen nachbilden, auch keine Stimmen echter Personen. Die Monster im Roulette sind allgemeine Typen.
 - Konkurrenz nie namentlich nennen und nichts behaupten, was nicht für alle stimmt. Erlaubt ist z. B. „Die erste App will ein Abo“, nicht „Alle anderen kosten Geld“.
 - Neues Video: Drehbuch kopieren, Szenen in `stage.js` (`SCENES`) und Geräusche in `buildSfx` ergänzen, dann die Schritte oben.

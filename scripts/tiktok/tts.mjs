@@ -6,10 +6,14 @@ import { basename, dirname, join } from 'node:path';
 
 const file = process.argv[2];
 if (!file) { console.error('Skript-Datei fehlt, z. B. scripts/tiktok/deutschlehrerin.json'); process.exit(1); }
+const script = JSON.parse(readFileSync(file, 'utf8'));
+if ((script.voice.provider ?? 'fish') !== 'fish') {
+  console.error(`Stimme kommt von „${script.voice.provider}“, nicht von Fish Audio. Diese Aufnahmen werden nicht hier erzeugt, siehe scripts/tiktok/README.md und audio/<name>/quelle.json.`);
+  process.exit(1);
+}
 const key = process.env.FISH_API_KEY;
 if (!key) { console.error('FISH_API_KEY fehlt (Schlüssel von fish.audio, nie ins Repository).'); process.exit(1); }
 const fresh = process.argv.includes('--neu');
-const script = JSON.parse(readFileSync(file, 'utf8'));
 const out = join(dirname(file), 'audio', basename(file, '.json'));
 mkdirSync(out, { recursive: true });
 
