@@ -485,3 +485,9 @@ test('Überschriften ohne Punkt mit Nummern darunter: 1, 2, 2.1 … 2.3; Antwort
   const a = parseAnswers('**1**\nLe premier jour, ok.\n\n**2**\n1. Il prépare.\n2. Il met.\n3. Il ne faut pas.', { known });
   assert.deepEqual(a.map((b) => b.id), ['1', '2.1', '2.2', '2.3']);
 });
+
+test('Antwort „1. … 3.“ ohne Überschrift füllt die Unterpunkte 1.1 … 1.3', () => {
+  const known = new Set(['1', '1.1', '1.2', '1.3', '2']);
+  const a = parseAnswers('Hier die Verben:\n\n1. schwamm\n2. war\n3. verkroch', { known });
+  assert.deepEqual(a.map((b) => b.id).filter((i) => i !== '0'), ['1.1', '1.2', '1.3']);
+});
