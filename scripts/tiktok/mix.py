@@ -11,6 +11,8 @@ from scipy.signal import butter, sosfilt, sosfiltfilt
 
 SR = 48000
 MUSIC = 0.2  # Musikbett gesamt; Ziel: etwa 12–14 LU unter der Stimme (mit --spuren nachmessen)
+DEESS = 0.9  # so weit weichen die Höhen von Geräuschen und Musik, während die Stimme Zischlaute hat
+PROTECT = 0.85  # so weit werden die Geräusche am Anfang jedes gesprochenen „Zack“ abgesenkt
 HERE = os.path.dirname(os.path.abspath(__file__))
 rng = np.random.default_rng(7)
 
@@ -332,6 +334,23 @@ def main():
     mus = mus * duck
     duck_s = 1 - 0.35 * np.clip(v_env / 0.05, 0, 1)
     sfxL, sfxR = sfxL * duck_s, sfxR * duck_s
+    # Zischlaute schützen: Glocke, Blitz und Wischen liegen im selben Band wie „Z“ (/ts/), „S“, „T“.
+    # Solange die Stimme dort Energie hat, weichen die Höhen der Geräusche (dynamischer EQ),
+    # sonst hört man „Sack“ statt „Zack“. Nullphasig geglättet, setzt also kurz vor dem Laut ein.
+    v_hi = sosfiltfilt(butter(2, 30, 'low', fs=SR, output='sos'), np.abs(bp(voice, 2500, 9000)))
+    g_hi = 1 - DEESS * np.clip(v_hi / (0.3 * np.percentile(v_hi[v_hi > 1e-4], 95)), 0, 1)
+    g_hi = sosfiltfilt(butter(1, 40, 'low', fs=SR, output='sos'), g_hi)
+    for s in (sfxL, sfxR):
+        hi = hp(s, 1800, 4)
+        s -= hi * (1 - g_hi)
+    mus = mus - hp(mus, 1800, 4) * (1 - g_hi)
+    # Der Name „Zack“ muss immer klar sein: um jeden Wortanfang die Geräusche kurz fast ganz weg
+    g_p = np.ones(n)
+    for a in ev.get('protect', []):
+        g_p[max(0, int((a - 0.06) * SR)):int((a + 0.2) * SR)] = 1 - PROTECT
+    g_p = sosfiltfilt(butter(1, 12, 'low', fs=SR, output='sos'), g_p)  # weich ein- und ausblenden
+    sfxL, sfxR = sfxL * g_p, sfxR * g_p
+    mus = mus * g_p
     # Schluss: alles sanft ausblenden
     fade = np.clip((total - 0.02 - np.arange(n) / SR) / 0.9, 0, 1)  # endet genau mit dem Bild
     mus = mus * MUSIC

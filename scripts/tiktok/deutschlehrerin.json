@@ -427,6 +427,7 @@
       "id": "l37",
       "scene": "endCard",
       "pre": 0.5,
+      "lead": 0.45,
       "tts": "Deine Handschrift Punkt com. Kostenlos.",
       "subs": [
         {

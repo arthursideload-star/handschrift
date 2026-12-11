@@ -102,6 +102,9 @@ export async function init({ script, timing, hw, canvas }) {
 // ---------------------------------------------------------------- Zeitplan
 function parseTime(s) { if (!s) return null; const m = s.match(/(SO|MO)\s*·\s*(\d+):(\d+)/); return (m[1] === 'MO' ? 1440 : 0) + (+m[2]) * 60 + (+m[3]); }
 
+// Wie lange vor dem ersten Wort einer Zeile ihre Szene beginnt (höchstens so lang wie die Pause davor)
+const lead = (l) => Math.min(l.lead ?? 0.12, l.pre ?? 0.3);
+
 export function buildTimeline(script, timing) {
   let cur = 0;
   const lines = [];
@@ -132,14 +135,14 @@ export function buildTimeline(script, timing) {
     c.show = c.a - 0.04;
     c.hide = nx ? Math.min(nx.a - 0.04, c.line.end + 1.0) : total + 1;
     // nicht in die nächste Szene hinein stehen bleiben
-    if (nx && nx.line !== c.line && nx.line.scene !== c.line.scene) c.hide = Math.min(c.hide, nx.line.start - Math.min(0.12, nx.line.pre ?? 0.3));
+    if (nx && nx.line !== c.line && nx.line.scene !== c.line.scene) c.hide = Math.min(c.hide, nx.line.start - lead(nx.line));
   });
   // Szenen: aufeinanderfolgende Zeilen mit gleicher Szene gehören zusammen
   const scenes = [];
   for (const l of lines) {
     const last = scenes[scenes.length - 1];
     if (last && last.name === l.scene) { last.lines.push(l); continue; }
-    scenes.push({ name: l.scene, start: scenes.length ? l.start - Math.min(0.12, l.pre ?? 0.3) : 0, lines: [l] });
+    scenes.push({ name: l.scene, start: scenes.length ? l.start - lead(l) : 0, lines: [l] });
   }
   scenes.forEach((s, i) => { s.end = scenes[i + 1] ? scenes[i + 1].start : total; });
   // Uhr: Minuten zu jeder Zeit
@@ -150,9 +153,9 @@ export function buildTimeline(script, timing) {
     scare: byId.l02.words[1].a - 0.06,
     scareEnd: byId.l03.start - 0.12,
     spinBot: byId.l04.start - 0.3,
-    landBot: byId.l05.start - 0.12,
+    landBot: byId.l05.start - 0.4, // Rad steht, bevor „Zack.“ kommt: Blitz und Glocke dürfen das Wort nicht überdecken
     vs: byId.l06.start - 0.1,
-    story: byId.l07.start - Math.min(0.12, byId.l07.pre),
+    story: byId.l07.start - lead(byId.l07),
   };
   const tl = { lines, byId, subs, scenes, total, clocks, R };
   tl.spinTop = makeSpin(0, R.landTop, 3 * C.MONSTERS.length + 3 - 22, 3 * C.MONSTERS.length + 3 /* „???“ = Lehrerin */);
@@ -177,6 +180,7 @@ function makeSpin(t0, t1, from, target) {
 
 function buildSfx(tl) {
   const ev = [];
+  const zackWord = (l) => l.words.find((w) => /^zack/i.test(w.w)) ?? l.words[0];
   const add = (t, type, extra = {}) => ev.push({ t: +t.toFixed(3), type, ...extra });
   const { R } = tl;
   tl.spinTop.ticks.forEach((t) => add(t, 'tick'));
@@ -199,7 +203,7 @@ function buildSfx(tl) {
       case 'kidScared': for (let t = s.start; t < s.end; t += 0.62) { add(t, 'heart'); } break;
       case 'appSearch': for (let t = s.start + 0.25, i = 0; i < 15; i++, t += 0.075) add(t, 'type'); break;
       case 'app1': case 'app2': case 'app3': add(l0.words[l0.words.length - 1].a, 'stamp'); break;
-      case 'zackArrives': add(s.start, 'whoosh'); add(s.start + 0.55, 'chime'); break;
+      case 'zackArrives': add(s.start, 'whoosh'); add(zackWord(l0).b - 0.02, 'chime'); break; // Glocke nach „Zack.“
       case 'ability1': case 'ability2': add(s.start + 0.15, 'card'); break;
       case 'countdown3': case 'countdown2': case 'countdown1': {
         add(l0.start - 0.02, 'boom', { soft: true });
@@ -207,20 +211,23 @@ function buildSfx(tl) {
         for (let i = 0; i < n; i++) add(s.start + 0.1 + i * 0.09, 'type');
         break;
       }
-      case 'done': add(l0.words[0].b - 0.2, 'zack'); break; // Knall in der Pause nach „Zack.“, nicht auf dem Wort
+      case 'done': add(Math.max(l0.words[0].a + 0.12, (l0.words[0].b + l0.words[1].a) / 2 - 0.25), 'zack'); break; // Knall (0,25 s nach Beginn) mitten in der Pause nach „Zack.“
       case 'knock': { const w = l0.words[l0.words.length - 1]; add(w.a - 0.05, 'knock'); add(w.a + 0.17, 'knock'); add(w.a + 0.39, 'knock'); break; }
       case 'teacherDoor': add(s.start, 'creak'); add(s.start + 0.1, 'sting'); add(s.start + 0.35, 'card'); break;
       case 'teacherFails': add(l0.words[l0.words.length - 1].a, 'stamp'); break;
       case 'morning': add(s.start, 'flash'); add(l0.words[3].a - 0.05, 'chime'); break;
       case 'teacherSmile': add(s.start + 0.1, 'glint'); break;
       case 'eightPages': add(s.start + 0.05, 'chalk', { dur: 1.0 }); add(l0.words[2].a, 'boom'); add(l0.words[2].a, 'scare', { soft: true }); break;
-      case 'zackReady': add(s.start, 'whoosh'); break;
+      case 'zackReady': add(s.start - 0.3, 'whoosh'); break; // vor dem Schnitt, nicht auf „Zack“
       case 'endCard': add(s.start - 0.2, 'zack'); add(l0.end - 0.15, 'outro'); break; // Schluss-Akkord erst nach dem letzten Wort, damit er die Adresse nicht überdeckt
     }
   }
   // Szenenwechsel in der Geschichte: leises Wischen
   for (const s of tl.scenes) if (s.start > R.story + 0.5 && !['zackReady', 'endCard', 'morning'].includes(s.name)) add(s.start, 'cut');
-  return { scenes: tl.scenes.map((s) => ({ name: s.name, start: +s.start.toFixed(3), end: +s.end.toFixed(3) })), events: ev.sort((a, b) => a.t - b.t), drone: [0, tl.scenes.find((s) => s.name === 'endCard').start], total: tl.total, lines: tl.lines.map((l) => ({ id: l.id, start: l.start, end: l.end })) };
+  return { scenes: tl.scenes.map((s) => ({ name: s.name, start: +s.start.toFixed(3), end: +s.end.toFixed(3) })), events: ev.sort((a, b) => a.t - b.t),
+    // Anfänge von „Zack“: dort senkt mix.py die Geräusche kurz ab, sonst klingt es wie „Sack“
+    protect: tl.lines.flatMap((l) => l.words.filter((w) => /^zack/i.test(w.w)).map((w) => +w.a.toFixed(3))),
+    drone: [0, tl.scenes.find((s) => s.name === 'endCard').start], total: tl.total, lines: tl.lines.map((l) => ({ id: l.id, start: l.start, end: l.end })) };
 }
 
 // ---------------------------------------------------------------- Bild zu Zeit t

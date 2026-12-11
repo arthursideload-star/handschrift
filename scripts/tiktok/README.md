@@ -40,7 +40,7 @@ Die genauen Texte und welche Variante wohin gehört, stehen in `audio/deutschleh
 
 | Datei | Inhalt |
 |---|---|
-| `deutschlehrerin.json` | Drehbuch: Stimme, Zeilen (gesprochener Text `tts`, Untertitel `subs`, Szene, Uhrzeit). In `subs` wird `*rot*` rot und `_gelb_` gelb. |
+| `deutschlehrerin.json` | Drehbuch: Stimme, Zeilen (gesprochener Text `tts`, Untertitel `subs`, Szene, Uhrzeit). In `subs` wird `*rot*` rot und `_gelb_` gelb. `pre` ist die Pause vor der Zeile, `lead`, wie lange vorher ihre Szene beginnt (Standard 0,12 s). |
 | `tts.mjs` | Text → Sprache mit Fish Audio, eine mp3 pro Zeile nach `audio/<name>/` |
 | `audio/<name>/` | Aufnahmen (`l01.mp3` …), `timing.json` mit Wort-Zeitpunkten, bei ElevenLabs `quelle.json` |
 | `align.py` | Stille abschneiden, mit Whisper gegenprüfen, `audio/<name>/timing.json` schreiben |
