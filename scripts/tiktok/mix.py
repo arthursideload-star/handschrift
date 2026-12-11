@@ -10,7 +10,8 @@ import numpy as np
 from scipy.signal import butter, sosfilt, sosfiltfilt
 
 SR = 48000
-MUSIC = 0.2  # Musikbett gesamt; Ziel: etwa 12–14 LU unter der Stimme (mit --spuren nachmessen)
+MUSIC = 0.16  # Musikbett gesamt; Ziel: etwa 12–14 LU unter der Stimme (mit --spuren nachmessen)
+SFX = 0.8  # Geräusche gesamt; Ziel: etwa 4 LU unter der Stimme
 DEESS = 0.9  # so weit weichen die Höhen von Geräuschen und Musik, während die Stimme Zischlaute hat
 PROTECT = 0.85  # so weit werden die Geräusche am Anfang jedes gesprochenen „Zack“ abgesenkt
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -354,6 +355,7 @@ def main():
     # Schluss: alles sanft ausblenden
     fade = np.clip((total - 0.02 - np.arange(n) / SR) / 0.9, 0, 1)  # endet genau mit dem Bild
     mus = mus * MUSIC
+    sfxL, sfxR = sfxL * SFX, sfxR * SFX
     if '--spuren' in sys.argv:  # einzelne Spuren zum Nachmessen (Lautheit von Stimme, Geräuschen, Musik)
         for nm, x in (('stimme', voice * 0.71), ('geraeusche', (sfxL + sfxR) / 2), ('musik', mus)):
             pcm = (np.clip(x, -1, 1) * 32767).astype('<i2').tobytes()
