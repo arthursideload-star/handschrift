@@ -42,6 +42,7 @@ function build(slot) {
   const btn = slot.querySelector('.fr-btn');
   const bubble = slot.querySelector('.fr-bubble');
   const speak = (text) => {
+    window.handschriftZack?.hide?.(); // Zacks Blase würde sonst über der der Nebenfigur liegen
     if (openBubble && openBubble.el !== bubble) closeBubble();
     clearTimeout(openBubble?.t);
     bubble.textContent = text;

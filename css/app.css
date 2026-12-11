@@ -81,7 +81,7 @@ main { padding: 18px 20px 40px; max-width: 1400px; margin: 0 auto; }
 
 /* ------------------------------------------------------------ controls */
 .write-layout { display: grid; grid-template-columns: 340px 1fr; gap: 20px; align-items: start; }
-.controls { position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow: auto; }
+.controls { position: sticky; top: 76px; max-height: calc(100vh - 92px); max-height: calc(100dvh - 92px); overflow: auto; }
 .field { margin-top: 12px; }
 .field > label, .field .label { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; color: #3d4352; margin-bottom: 5px; }
 .field output { font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -257,7 +257,7 @@ code { background: #efece4; padding: 2px 5px; border-radius: 5px; font-size: 12p
   transition: left .25s, top .25s, width .25s, height .25s;
 }
 .tour-card {
-  position: fixed; max-width: calc(100vw - 24px); max-height: calc(100vh - 24px); overflow: auto;
+  position: fixed; max-width: calc(100vw - 24px); max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow: auto;
   background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius);
   padding: 14px 16px; box-shadow: 0 10px 40px rgba(0, 0, 0, .3); outline: none;
 }
