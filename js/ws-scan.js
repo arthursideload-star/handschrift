@@ -239,7 +239,8 @@ function scanRuns(bin, ctx, w, h, { minLen, maxGap, minFill, maxThick, band, gra
     close();
     const next = [];
     for (const r of runs) {
-      const seg = active.find((a) => !a.used && Math.min(a.x1, r.x1) - Math.max(a.x0, r.x0) >= 0.5 * Math.min(a.x1 - a.x0, r.x1 - r.x0));
+      // (Eine lange dünne Linie darf nicht in einer kurzen dicken Fläche aufgehen – graue Tabellenkopf-Zelle, durch die eine Spaltenlinie läuft)
+      const seg = active.find((a) => !a.used && Math.min(a.x1, r.x1) - Math.max(a.x0, r.x0) >= 0.5 * Math.min(a.x1 - a.x0, r.x1 - r.x0) && Math.max(a.x1 - a.x0, r.x1 - r.x0) <= 3 * Math.max(1, Math.min(a.x1 - a.x0, r.x1 - r.x0)));
       if (seg) {
         seg.used = true;
         seg.y1 = y;
@@ -354,7 +355,7 @@ export function scanPage(gray, w, h, ptPerPx, { threshold = 228, occThreshold = 
   }
   // Fotos: die lockere Schwelle macht helle Farbflächen (Lösungsspalte, getönte Zellen) zu „Tinte“ –
   // Flächen, die dicker als jede Linie sind und hell bleiben, sind Papierfarbe, keine Tinte
-  const flat = threshold > 228 ? lightFills(bin, gray, w, h, P(2)) : null;
+  const flat = threshold > 228 || thinLight ? lightFills(bin, gray, w, h, P(2)) : null;
   if (flat) for (let i = 0; i < bin.length; i++) if (flat[i]) bin[i] = 0;
   const ctx = binarize(gray, w, h, Math.min(threshold, 200));
   const opts = { minLen: P(6), maxGap: P(3.6), minFill: 0.28, maxThick: P(3.2), band: P(2.8), gray, maxMean: lineMean, minContrast: lineContrast };
