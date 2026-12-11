@@ -493,7 +493,9 @@ export function mergeSegs(segs) {
 export function findCells(hsegs, vsegs, tol = 7) {
   const cells = [];
   const H = hsegs.filter((s) => s.x1 - s.x0 >= 5).sort((a, b) => a.y - b.y);
-  const V = vsegs.filter((v) => v.y1 - v.y0 >= 5);
+  // (kurzer Strich dicht neben einer langen Tabellenlinie – Rauschen, Knick im Foto – zerreißt sonst die Randzellen)
+  const V0 = vsegs.filter((v) => v.y1 - v.y0 >= 5);
+  const V = V0.filter((v) => !V0.some((u) => u !== v && Math.abs(u.x - v.x) <= 8 && u.y0 <= v.y0 + 2 && u.y1 >= v.y1 - 2 && u.y1 - u.y0 >= 4 * (v.y1 - v.y0)));
   for (const A of H) {
     // senkrechte Linien, die an A beginnen oder durch A gehen
     const t = Math.min(tol, Math.max(2.5, (A.x1 - A.x0) * 0.3));
