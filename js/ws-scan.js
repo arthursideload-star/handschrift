@@ -239,7 +239,8 @@ function scanRuns(bin, ctx, w, h, { minLen, maxGap, minFill, maxThick, band, gra
     close();
     const next = [];
     for (const r of runs) {
-      const seg = active.find((a) => !a.used && Math.min(a.x1, r.x1) - Math.max(a.x0, r.x0) >= 0.5 * Math.min(a.x1 - a.x0, r.x1 - r.x0));
+      // (Eine lange dünne Linie darf nicht in einer kurzen dicken Fläche aufgehen – graue Tabellenkopf-Zelle, durch die eine Spaltenlinie läuft)
+      const seg = active.find((a) => !a.used && Math.min(a.x1, r.x1) - Math.max(a.x0, r.x0) >= 0.5 * Math.min(a.x1 - a.x0, r.x1 - r.x0) && Math.max(a.x1 - a.x0, r.x1 - r.x0) <= 3 * Math.max(1, Math.min(a.x1 - a.x0, r.x1 - r.x0)));
       if (seg) {
         seg.used = true;
         seg.y1 = y;
@@ -354,12 +355,22 @@ export function scanPage(gray, w, h, ptPerPx, { threshold = 228, occThreshold = 
   }
   // Fotos: die lockere Schwelle macht helle Farbflächen (Lösungsspalte, getönte Zellen) zu „Tinte“ –
   // Flächen, die dicker als jede Linie sind und hell bleiben, sind Papierfarbe, keine Tinte
-  const flat = threshold > 228 ? lightFills(bin, gray, w, h, P(2)) : null;
+  const flat = threshold > 228 || thinLight ? lightFills(bin, gray, w, h, P(2)) : null;
   if (flat) for (let i = 0; i < bin.length; i++) if (flat[i]) bin[i] = 0;
   const ctx = binarize(gray, w, h, Math.min(threshold, 200));
   const opts = { minLen: P(6), maxGap: P(3.6), minFill: 0.28, maxThick: P(3.2), band: P(2.8), gray, maxMean: lineMean, minContrast: lineContrast };
-  const hRaw = scanRuns(bin, ctx, w, h, opts).filter((s) => s.above < 0.45 && s.below < 0.45);
-  const vRaw = scanRuns(bin, ctx, w, h, { ...opts, maxGap: P(2) }, true).filter((s) => s.above < 0.45 && s.below < 0.45);
+  // Doppelte Rahmenlinie (zwei parallele Striche dicht beieinander): jeder Strich sieht den anderen als „dicht belegten“ Nachbarn
+  // (nur PDFs: auf Fotos erzeugt Papierstruktur parallele Striche)
+  const notText = (all) => all.filter((s) => {
+    if (s.above < 0.45 && s.below < 0.45) return true;
+    if (!thinLight) return false;
+    const side = s.above >= 0.45 ? 'above' : 'below';
+    if (s[side === 'above' ? 'below' : 'above'] >= 0.45) return false;
+    const len = s.x1 - s.x0 + 1;
+    return all.some((t) => t !== s && Math.abs(((t.y0 + t.y1) / 2) - ((s.y0 + s.y1) / 2)) <= opts.band + 3 && (side === 'above' ? t.y1 < s.y0 : t.y0 > s.y1) && Math.min(t.x1, s.x1) - Math.max(t.x0, s.x0) >= 0.8 * Math.min(len, t.x1 - t.x0 + 1) && len >= P(24) && t.x1 - t.x0 + 1 >= P(24));
+  });
+  const hRaw = notText(scanRuns(bin, ctx, w, h, opts));
+  const vRaw = notText(scanRuns(bin, ctx, w, h, { ...opts, maxGap: P(2) }, true));
   const toPt = (s, vertical) =>
     vertical
       ? { y0: s.x0 * ptPerPx, y1: (s.x1 + 1) * ptPerPx, x: (s.y + 0.5) * ptPerPx, thick: (s.y1 - s.y0 + 1) * ptPerPx, fill: s.fill, left: s.above, right: s.below, raw: s }

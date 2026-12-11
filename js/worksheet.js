@@ -866,7 +866,7 @@ export function computeRegions(page, anchors) {
       const head = (c) => F.cells.filter((d) => d.table && d.text && Math.abs(d.x0 - c.x0) < 4 && Math.abs(d.x1 - c.x1) < 4 && d.y1 <= c.y0 + 3).sort((u, v) => v.y1 - u.y1)[0];
       if (row.length >= 2) {
         const hs = row.map(head);
-        const labels = hs.map((h) => (h ? h.text.trim() : ''));
+        const labels = hs.map((h) => (h ? (h.ptext || h.text).trim() : ''));
         if (labels.every((t) => t.length >= 2 && /[A-Za-zÄÖÜäöü]/.test(t)) && new Set(labels).size === labels.length && !row.some((c) => c.text)) {
           const checks = row.map((c, i) => {
             const sz = Math.min(11, c.h - 5, c.w - 5), cx = (c.x0 + c.x1) / 2, cy = (c.y0 + c.y1) / 2;
