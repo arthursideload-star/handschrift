@@ -4,6 +4,128 @@ Stand: 7. Dezember 2026. **Vorher** = Code-Stand `29b4e6e` (Erkennung auf dem Ge
 
 Alle Zahlen stammen aus `results/*.json` und lassen sich nachrechnen (Befehle am Ende).
 
+Die Abschnitte ab „Kurzfassung“ beschreiben die erste Runde (7. Dezember). Die zweite Runde steht direkt hier.
+
+## Zweite Runde (11. Dezember 2026): zweiter Erkenner, zweite Zeilensuche, gemittelte Lesungen
+
+**Vorher** = Ergebnis der ersten Runde (Code bis `4894d1a`: PaddleOCR „small“, eine Zeilensuche). **Nachher** = dieser Stand. Beide sind im Browser gemessen, genau auf dem Weg der App (`--engine app`). Neu ist der **Kontrollsatz** mit 21 weiteren Original-Kreidetafelfotos (`sources-neu.json`, Flickr/Wikimedia, freie Lizenzen). Übernommen wurde nur, was auf beiden Sätzen half.
+
+| Lauf | CER Ø | CER über alle Zeichen | WER Ø | Zeilen gefunden | Wörter fehlend | erfunden (unmarkiert + markiert) | falsch (unmarkiert + markiert) | Spalten vermengt | Zeit Ø |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `nachher-app` (vorher, Entwicklungssatz, Ecken von Hand) | 25,2 % | 34,0 % | 55,2 % | 83 % | 201/738 | 8 + 43 | 27 + 84 | 12 | 3,4 s |
+| `nachher3-app` | **15,4 %** | **22,5 %** | 44,6 % | 93 % | 104/738 | 10 + 11 | 21 + 91 | 14 | 11,7 s¹ |
+| `nachher-app-auto` (vorher, Entwicklungssatz, Ecken automatisch) | 26,9 % | 37,8 % | 57,7 % | 77 % | 252/738 | 9 + 36 | 22 + 85 | 14 | 3,5 s |
+| `nachher3-app-auto` | **18,7 %** | **27,6 %** | 47,6 % | 89 % | 161/738 | 9 + 18 | 15 + 90 | 13 | 11,0 s¹ |
+| `vorher2-neu-app` (vorher, Kontrollsatz, Ecken von Hand) | 22,2 % | 27,1 % | 52,7 % | 84 % | 96/451 | 6 + 17 | 11 + 69 | 2 | 4,0 s¹ |
+| `nachher3-neu-app` | **16,9 %** | **20,6 %** | 49,6 % | 89 % | 68/451 | 3 + 17 | 10 + 57 | 1 | 7,7 s¹ |
+| `vorher2-neu-app-auto` (vorher, Kontrollsatz, Ecken automatisch) | 31,0 % | 31,2 % | 55,3 % | 81 % | 88/451 | 14 + 28 | 13 + 64 | 3 | 4,5 s¹ |
+| `nachher3-neu-app-auto` | **28,1 %** | **25,5 %** | 53,0 % | 89 % | 67/451 | 16 + 19 | 8 + 64 | 2 | 8,4 s¹ |
+
+¹ Vier Messläufe gleichzeitig auf vier Kernen. Allein gemessen (Kontrollsatz, Ecken von Hand): 7,5 s je Foto im Mittel, höchstens 23,5 s. Desktop-Prozessor, Chromium, WebAssembly mit einem Thread.
+
+- **Zeichenfehler im Mittel:** Entwicklungssatz 25,2 → 15,4 % (−39 %) bzw. 26,9 → 18,7 % mit automatischen Ecken. Kontrollsatz 22,2 → 16,9 % (−24 %) bzw. 31,0 → 28,1 %.
+- **Fehlende Wörter:** 201 → 104, 252 → 161, 96 → 68, 88 → 67.
+- **Unmarkiert falsch oder erfunden** (die gefährlichen Fehler): 35 → 31, 31 → 24, 17 → 13, 27 → 24. Weniger, obwohl jetzt deutlich mehr Text gelesen wird. Mit automatischen Ecken sind im Kontrollsatz die unmarkiert erfundenen Wörter von 14 auf 16 gestiegen (die falsch gelesenen 13 → 8).
+- **Das Ziel von 10 % Zeichenfehlern ist nicht erreicht.** Es fehlen 5,4 bis 18,1 Prozentpunkte. Woran es liegt, steht unter „Grenzen (zweite Runde)“.
+- **Preis:** einmaliger Download 46 → 84 MB, Speicher beim Lesen ca. 0,5 → 0,8–0,85 GB (Node, ein Thread), etwa die doppelte bis dreifache Zeit (Kontrollsatz unter gleichen Bedingungen 4,0 → 7,7 s je Foto). Laufende Kosten entstehen weiterhin keine.
+
+### Was geändert wurde
+
+1. **Zweiter, genauerer Erkenner** (PP-OCRv6 „medium“). Er liest die Zeilen noch einmal, die der schnelle Erkenner mit weniger als 98 % mittlerer Sicherheit gelesen hat. Von der eigenen Seite kommt er mit float16-Gewichten (38 MB statt 77 MB, beim Laden wieder float32), in zwei Teile unter 25 MiB zerlegt. Ersatzquelle ist die Originaldatei von Hugging Face. Er startet erst nach Zeilensuche und erstem Lesen und wird nach jedem Foto freigegeben. Lädt oder startet er nicht, bleibt die erste Lesung, und der Prüfschritt weist darauf hin.
+2. **Zweite Zeilensuche auf dem invertierten Bild** bei dunklen Tafeln. Je Bereich zählen die Fundstellen mit mehr sicher gelesenen Zeichen (`chooseRegions`).
+3. **Zeilenbilder auf mindestens 320 px Breite aufgefüllt**, wie in PaddleOCR. Kurze Wörter und Einzelzeichen werden dadurch besser gelesen.
+4. **Unleserlich statt geraten:** Wörter mit mittlerer Zeichensicherheit unter 50 % erscheinen als `[?]`.
+5. **Hell/dunkel im gewählten Ausschnitt**, wenn die Ecken verschoben wurden (`darkForQuad`). Im Ausschnitt war die Bestimmung bei allen 39 Fotos richtig, aus dem ganzen Foto bei N15 falsch.
+6. **Gemittelte Lesungen (diese Runde):** Die Ausgaben beider Erkenner werden Zeitschritt für Zeitschritt gemittelt, Gewicht 0,6 für den genaueren. Beide haben dieselbe Schrittweite (8 px) und dasselbe Wörterbuch. Es zählt also jedes Zeichen, das beide an dieser Stelle für möglich halten; ergänzt wird nichts. **Sicherung:** Ist die gemittelte Lesung kürzer als die Hälfte der längeren Einzellesung, sind Zeichen verloren gegangen (dasselbe Zeichen einen Zeitschritt versetzt, oder nur einer der beiden sieht etwas). Dann zählt die sicherere Einzellesung. Offline gemessen auf genau denselben Eingaben, Auswahl der sichereren Lesung → Mitteln: 17,0 → 15,4 % (Entwicklung, von Hand), 18,3 → 18,7 % (Entwicklung, automatisch), 18,3 → 16,8 % (Kontrolle, von Hand), 29,9 → 28,1 % (Kontrolle, automatisch).
+7. **Markierung neu eingestellt:** Gemittelte Sicherheiten liegen dort niedriger, wo die Erkenner uneins sind. Die Schwelle für `[?Wort?]` ist deshalb neu gemessen: 70 statt 75, wenn der zweite Erkenner mitgelesen hat. Der Notweg mit nur dem schnellen Erkenner behält 75 (siehe Tabelle).
+
+### Unsicher-Markierung bei gemittelten Lesungen
+
+Je Fotosatz und Eckenwahl (Entwicklung von Hand / Entwicklung automatisch / Kontrolle von Hand / Kontrolle automatisch):
+
+| Schwelle | richtige Wörter markiert | Fehler markiert (falsch + erfunden) | unmarkiert falsch + erfunden |
+| --- | --- | --- | --- |
+| erste Runde, 75 | 20 / 21 / 22 / 20 % | 78 / 80 / 83 / 77 % | 35 / 31 / 17 / 27 |
+| 60 | 16 / 19 / 21 / 20 % | 64 / 68 / 76 / 64 % | 48 / 42 / 21 / 38 |
+| **70 (gewählt)** | **30 / 32 / 35 / 32 %** | **77 / 82 / 85 / 78 %** | **31 / 24 / 13 / 24** |
+| 75 | 33 / 34 / 37 / 35 % | 80 / 83 / 91 / 78 % | 27 / 23 / 8 / 24 |
+
+Ehrlich gesagt: Bei gleich vielen markierten richtigen Wörtern sind die Markierungen mit Mitteln nicht treffsicherer als vorher. Der Gewinn des Mittelns liegt im Text selbst (weniger Zeichenfehler). Bei 60 blieben mehr Fehler unmarkiert als in der ersten Runde. Das galt auch für den Zwischenstand `69e44e1` (Auswahl der sichereren Lesung, Schwelle 75: im Kontrollsatz 33 statt 17 unmarkierte Fehler). Erst 70 liegt in allen vier Messungen unter der ersten Runde. Dafür wird etwa jedes dritte richtige Wort zur Prüfung markiert, nach dem Grundsatz „lieber eine Stelle mehr prüfen als einen Fehler übersehen“.
+
+### Je Foto (Zeichenfehler, je Foto auf 100 % gedeckelt)
+
+Entwicklungssatz:
+
+| Foto | Zeichen | Hand: vorher → nachher | automatisch: vorher → nachher |
+| --- | --- | --- | --- |
+| R01 | 188 | 6 % → **3 %** | 8 % → **5 %** |
+| R02 | 118 | 9 % → **9 %** | 9 % → **9 %** |
+| R03 | 117 | 9 % → **15 %** | 9 % → **15 %** |
+| R04 | 19 | 0 % → **0 %** | 0 % → **0 %** |
+| R05 | 26 | 0 % → **0 %** | 0 % → **0 %** |
+| R06 | 43 | 7 % → **5 %** | 14 % → **2 %** |
+| R07 | 161 | 15 % → **12 %** | 16 % → **14 %** |
+| R08 | 284 | 30 % → **16 %** | 31 % → **20 %** |
+| R09 | 276 | 68 % → **47 %** | 91 % → **61 %** |
+| R10 | 55 | 11 % → **2 %** | 11 % → **2 %** |
+| R11 | 213 | 31 % → **15 %** | 25 % → **11 %** |
+| R13 | 30 | 10 % → **23 %** | 33 % → **33 %** |
+| R14 | 29 | 24 % → **21 %** | 21 % → **21 %** |
+| R16 | 534 | 49 % → **34 %** | 54 % → **43 %** |
+| X02 | 72 | 13 % → **6 %** | 18 % → **7 %** |
+| X03 | 8 | 50 % → **0 %** | 25 % → **13 %** |
+| X04 | 225 | 53 % → **34 %** | 50 % → **45 %** |
+| X12 | 19 | 68 % → **37 %** | 68 % → **37 %** |
+
+Kontrollsatz:
+
+| Foto | Zeichen | Hand: vorher → nachher | automatisch: vorher → nachher |
+| --- | --- | --- | --- |
+| N01 | 211 | 18 % → **16 %** | 22 % → **15 %** |
+| N02 | 194 | 43 % → **29 %** | 48 % → **35 %** |
+| N03 | 176 | 47 % → **35 %** | 44 % → **44 %** |
+| N04 | 115 | 99 % → **70 %** | 75 % → **71 %** |
+| N05 | 19 | 37 % → **21 %** | 100 % → **100 %** |
+| N06 | 68 | 29 % → **26 %** | 18 % → **18 %** |
+| N07 | 79 | 4 % → **4 %** | 4 % → **4 %** |
+| N08 | 32 | 16 % → **22 %** | 16 % → **22 %** |
+| N09 | 48 | 8 % → **6 %** | 19 % → **8 %** |
+| N10 | 15 | 0 % → **0 %** | 0 % → **0 %** |
+| N11 | 166 | 2 % → **1 %** | 2 % → **2 %** |
+| N12 | 30 | 17 % → **10 %** | 17 % → **10 %** |
+| N13 | 26 | 15 % → **8 %** | 15 % → **38 %** |
+| N14 | 54 | 7 % → **4 %** | 87 % → **85 %** |
+| N15 | 26 | 42 % → **38 %** | 96 % → **85 %** |
+| N16 | 54 | 7 % → **4 %** | 7 % → **4 %** |
+| N17 | 128 | 9 % → **6 %** | 8 % → **6 %** |
+| N18 | 32 | 6 % → **3 %** | 6 % → **3 %** |
+| N19 | 74 | 3 % → **3 %** | 7 % → **5 %** |
+| N20 | 99 | 5 % → **8 %** | 7 % → **1 %** |
+| N21 | 157 | 52 % → **41 %** | 52 % → **34 %** |
+
+Schlechter geworden sind R03, R13, N08 und N20 (von Hand) sowie N13 (automatisch). Das sind meist kurze Texte, bei denen ein einziges Zeichen mehrere Prozentpunkte ausmacht.
+
+### Geprüft und nicht übernommen (zweite Runde)
+
+| Versuch | Ergebnis | Entscheidung |
+| --- | --- | --- |
+| kleine Fotos vor der Zeilensuche bis zu doppelt so groß (höchstens 1600 px) | Entwicklung 23,0 → 23,0 %, Kontrolle 22,4 → 22,3 % (Vergleichsaufbau, schneller Erkenner) | kein Gewinn |
+| zusätzliche, empfindlichere Zeilensuche (0,15 / 0,3) | Entwicklung 19,9 → 19,5–19,8 % (Vergleichsaufbau) | im Rauschen, doppelte Zeilensuche |
+| zusätzliche Zeilensuche auf verkleinertem Bild (× 0,6) | 19,9 → 20,0–20,5 % | schlechter |
+| Zeilensuche in doppelter Auflösung (Kacheln 1280 px) | allein 33,9 / 34,7 %, zusätzlich 23,3 % statt 19,9 % | schlechter |
+| offizielle Standardwerte von PaddleOCR (0,3 / 0,6 / Rand 2,0) | allein 30,4 % (Entwicklung) | schlechter als die eingestellten 0,2 / 0,45 / 1,4 |
+| Lesungen ganz bewerten statt mitteln (CTC-Wahrscheinlichkeit beider Erkenner je Lesung) | Kontrolle 18,6–19,8 % gegenüber 19,4 % (Auswahl) und 17,6 % (Mitteln) | schlechter als Mitteln |
+| Mitteln mit Gewicht 0,5 / 0,7 / 0,8 statt 0,6 | Kontrolle 22,5 / 18,1 / 17,8 %, Entwicklung 16,2 / 16,5 / 16,7 % (0,6: 17,6 / 15,8 %) | 0,6 auf beiden Sätzen am besten; bei 0,5 gewinnt bei Gleichstand „leer“ |
+| Sicherung gegen die kürzere statt die längere Einzellesung (0,8) | Kontrolle 17,9 statt 17,4 %, Entwicklung 15,9 % wie mit der längeren | schlechter; greift nicht, wenn nur einer der beiden Erkenner etwas sieht |
+| Schwelle „unleserlich“ 30 / 40 statt 50 | Kontrolle (von Hand) 18,0 / 17,9 statt 16,8 % | schlechter |
+
+### Grenzen (zweite Runde)
+
+1. **10 % sind nicht erreicht.** Den Mittelwert bestimmen wenige Fotos: dichte Formeln und Matrizen in kleiner Schrift (R09 47 %, R16 34 %, X04 34 %, N04 70 %, N03 35 %, N21 41 %) und sehr kurze Texte, bei denen ein Zeichen viel ausmacht (X12, R13, N05, N08, N15). Ohne R09, R16, X04 und X12 läge der Entwicklungssatz bei 9,0 %, der Kontrollsatz ohne N03, N04 und N21 bei 11,6 %. Diese Fotos wegzulassen wäre aber keine ehrliche Messung.
+2. Bei Formeln fehlen vor allem ganze Zeilen und einzelne Zeichen (Hochstellungen, Brüche, Klammern um Matrizen). Ein größeres oder anderes kostenloses Modell, das im Browser läuft, war nicht zu finden: Doppelte Auflösung, empfindlichere Zeilensuche und die offiziellen Standardwerte haben nicht geholfen (siehe oben).
+3. **Automatische Ecken** scheitern weiterhin bei N05, N13, N14 und N15 (meist „füllt Bild“ oder eine kleine Tafel vor einer Wand). Im Ausschnitt-Schritt lassen sich die Ecken korrigieren.
+4. Zeit und Speicher sind am Desktop gemessen. Auf echten iPhones und iPads ist es nicht gemessen.
+
 ## Kurzfassung
 
 | Lauf | CER Ø | CER über alle Zeichen | WER Ø | Zeilen gefunden | Wörter fehlend | erfunden (unmarkiert + markiert) | falsch (unmarkiert + markiert) | Spalten vermengt | Zeit Ø |
@@ -144,10 +266,12 @@ Bei 75 sind drei von vier Markierungen echte Fehler. Bei 90 wären 40 % der rich
 ## Nachmessen
 
 ```sh
-node scripts/fetch-models.mjs                          # Erkennung auf dem Gerät (46 MB) nach models/
-node tests/tafel-real/fetch.mjs                        # die 18 Fotos nach tests/tafel-real/img/
-node tests/tafel-real/run.mjs --engine app --tag nachher-app
-node tests/tafel-real/run.mjs --engine app --quad auto --tag nachher-app-auto
+node scripts/fetch-models.mjs                          # Erkennung auf dem Gerät (84 MB) nach models/
+node tests/tafel-real/fetch.mjs                        # die Fotos nach tests/tafel-real/img/
+node tests/tafel-real/run.mjs --engine app --tag nachher3-app
+node tests/tafel-real/run.mjs --engine app --quad auto --tag nachher3-app-auto
+node tests/tafel-real/run.mjs --engine app --set neu --tag nachher3-neu-app --port 4338       # Kontrollsatz, gleichzeitig möglich
+node tests/tafel-real/run.mjs --engine app --set neu --quad auto --tag nachher3-neu-app-auto --port 4339
 OCR_LIB=<node_modules mit tesseract.js> node tests/tafel-real/run.mjs --engine tesseract --tag tesseract-neu
 node tests/tafel-real/run.mjs --engine paddle --input raw --side 2400 --tag p-raw-2400    # Varianten
 node tests/tafel-real/rescore.mjs                      # nach Änderungen an refs/ alles neu bewerten

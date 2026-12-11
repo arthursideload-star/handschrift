@@ -2,7 +2,7 @@
 // laufende Kosten.
 //
 //   1. PaddleOCR PP-OCRv6 (local-ocr.js): Textzeilen finden und lesen – auch Kreide-Handschrift, Ziffern und viele
-//      Formelzeichen; unsichere Zeilen liest ein zweiter, genauerer Erkenner noch einmal. Modelle werden einmalig
+//      Formelzeichen; unsichere Zeilen liest ein zweiter, genauerer Erkenner noch einmal (beide Lesungen gemittelt). Modelle werden einmalig
 //      geladen (~85 MB) und im Browser gespeichert.
 //   2. Ersatzweg Tesseract (ocr.js), wenn der Browser WebAssembly-SIMD nicht kann oder das Laden scheitert –
 //      so geht keine bisherige Funktion verloren.
@@ -21,6 +21,15 @@ import { ocrCanvasFrom } from './board-image.js';
  * einen Fehler übersehen – aber nicht so viele Markierungen, dass man sie ungelesen „alle übernimmt“.
  */
 export const PADDLE_UNSURE_BELOW = 75;
+
+/**
+ * Dasselbe, wenn der zweite Erkenner mitgelesen hat: beide Ausgaben werden gemittelt (paddle-ocr.js mergeReadings), und
+ * wo die Erkenner uneins sind, liegt die Sicherheit niedriger – die Schwelle ist deshalb neu gemessen (39 Tafelfotos,
+ * Entwicklungs-/Kontrollsatz × Ecken von Hand/automatisch). Unmarkiert falsch oder erfunden blieben bei 60: 48/42/21/38
+ * Wörter, bei 70: 31/24/13/24 – weniger als mit nur dem schnellen Erkenner und 75 (35/31/17/27). Bei 70 sind 77–85 %
+ * der Fehler markiert, aber auch 30–35 % der richtigen Wörter (bei 60: 16–21 %). Lieber eine Stelle mehr prüfen.
+ */
+export const PADDLE_UNSURE_BELOW_MIXED = 70;
 
 /**
  * Mittlere Zeichensicherheit (0–100), unter der ein Wort nicht ausgegeben, sondern als unleserlich [?] markiert wird:
@@ -78,7 +87,9 @@ export async function readBoard(proc, { onProgress, signal, engine = 'auto' } = 
         }
         const lines = r.lines || [];
         const info = { engine: 'paddle', ms: r.ms, ...(reduced ? { reduced } : {}), ...(r.second !== undefined ? { second: r.second } : {}), ...(r.rec2Error ? { secondMissing: r.rec2Error } : {}) };
-        return { lines, markup: ocrLinesToMarkup(lines, { unsureBelow: PADDLE_UNSURE_BELOW, illegibleBelow: PADDLE_ILLEGIBLE_BELOW }), info };
+        const mixed = !!(r.second && r.second.lines > 0); // zweiter Erkenner hat gelesen → gemittelte Sicherheiten
+        const unsureBelow = mixed ? PADDLE_UNSURE_BELOW_MIXED : PADDLE_UNSURE_BELOW;
+        return { lines, markup: ocrLinesToMarkup(lines, { unsureBelow, illegibleBelow: PADDLE_ILLEGIBLE_BELOW }), info };
       } catch (err) {
         if (aborted(err) || engine === 'paddle') throw err;
         fallback = err.code || 'failed';

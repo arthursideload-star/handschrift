@@ -146,7 +146,7 @@ function config({ lite = false } = {}) {
  *   lite: nur der schnelle Erkenner (weniger Speicher)
  * @returns {Promise<{ lines:{text:string, conf:number, x0:number,y0:number,x1:number,y1:number, region:number, words:{text:string, conf:number, mean?:number}[]}[],
  *   ms:{det:number, rec:number, rec2?:number}, boxes:number, second:{lines:number, used:number}|null, rec2Error?:string }>}
- *   second: wie viele Zeilen der zweite Erkenner gelesen und wie viele er verbessert hat (null = nicht verfügbar)
+ *   second: wie viele Zeilen der zweite Erkenner gelesen hat und bei wie vielen sich die Lesung dadurch geändert hat (null = nicht verfügbar)
  */
 export async function readBoardLocal(canvas, { onProgress, signal, maxSide = 1600, dark = false, lite = false } = {}) {
   if (!localOcrSupported()) throw Object.assign(new Error('Dieser Browser unterstützt die Erkennung auf dem Gerät nicht (WebAssembly SIMD fehlt – bitte Browser/iOS aktualisieren).'), { code: 'unsupported' });

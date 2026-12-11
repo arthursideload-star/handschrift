@@ -1,8 +1,8 @@
 // Lokale Texterkennung mit PaddleOCR PP-OCRv6 (Apache-2.0) über ONNX Runtime.
 // Der Kern hier braucht kein DOM: er läuft im Browser (Web Worker, ONNX Runtime Web) und in Node (Tests).
 // Ablauf: Textzeilen finden (DB-Detektor, bei dunklen Tafeln auf dem invertierten Bild) → jede Zeile ausschneiden und
-// gerade ziehen → lesen (CTC-Erkenner; unsichere Zeilen liest ein zweiter, größerer Erkenner noch einmal, die sicherere
-// Lesung zählt) → Zeilen in Lesereihenfolge bringen (Bereiche/Spalten der Tafel) → Wörter mit Sicherheitswerten.
+// gerade ziehen → lesen (CTC-Erkenner; unsichere Zeilen liest ein zweiter, größerer Erkenner noch einmal, beide Ausgaben
+// werden gemittelt) → Zeilen in Lesereihenfolge bringen (Bereiche/Spalten der Tafel) → Wörter mit Sicherheitswerten.
 // Es wird nichts erfunden: jedes Zeichen kommt aus dem Erkenner; unsichere Wörter behalten ihren Sicherheitswert,
 // damit die Gliederung sie als [?…?] markieren kann.
 
@@ -514,19 +514,91 @@ export function pickReadings(first, idx, second) {
 }
 
 /**
+ * Spalten der Erkenner-Ausgabe, die ctcDecode (mit Maske) überhaupt wählen kann: Leer (0), erlaubte Zeichen, Leerzeichen
+ * (C−1). Nur diese werden zum Mitteln aufbewahrt – das Ergebnis ist dasselbe wie mit allen Spalten (gleiche Reihenfolge,
+ * gleiche Gleichstand-Regel), braucht aber bei PP-OCRv6 rund 15× weniger Speicher (1208 statt 18710 Spalten).
+ * @returns {{ cols: Int32Array, dict: string[] }}  dict: Zeichen der Spalten 1…K−2 (für ctcDecode mit K Spalten)
+ */
+export function keptColumns(C, dict, mask = null) {
+  const use = mask && mask.length === C ? mask : null;
+  const cols = [];
+  for (let c = 0; c < C; c++) if (c === 0 || c === C - 1 || !use || use[c]) cols.push(c);
+  return { cols: Int32Array.from(cols), dict: cols.slice(1, -1).map((c) => (c > dict.length ? ' ' : dict[c - 1])) };
+}
+
+/** Zeitschritte einer Zeile (ab `off`, T×C) auf die Spalten `cols` verkleinert kopieren. */
+export function compactRows(data, off, T, C, cols) {
+  const K = cols.length, out = new Float32Array(T * K);
+  for (let t = 0; t < T; t++) {
+    const b = off + t * C, o = t * K;
+    for (let j = 0; j < K; j++) out[o + j] = data[b + cols[j]];
+  }
+  return out;
+}
+
+/**
+ * Zwei Erkenner-Ausgaben derselben Zeile Zeitschritt für Zeitschritt gewichtet mitteln und dekodieren
+ * ((1−w)·a + w·b). Beide PP-OCRv6-Erkenner haben dieselbe Schrittweite (8 Pixel je Zeitschritt) und dasselbe
+ * Wörterbuch; verschieden breit aufgefüllte Stapel ändern nur die Zahl der Schritte → gemeinsame Schritte nehmen.
+ * Jedes Zeichen bleibt eines, das beide Erkenner an dieser Stelle für möglich halten; nichts wird ergänzt.
+ * @param {{T:number, data:Float32Array}} a  erste Ausgabe (kompakt, K Spalten)
+ * @param {{T:number, data:Float32Array}} b  zweite Ausgabe (kompakt, gleiche Spalten)
+ */
+export function mixDecode(a, b, w, kept) {
+  const K = kept.cols.length, T = Math.min(a.T, b.T), p = new Float32Array(T * K);
+  for (let j = 0; j < p.length; j++) p[j] = (1 - w) * a.data[j] + w * b.data[j];
+  return ctcDecode(p, T, K, kept.dict, 0, null);
+}
+
+const nonSpace = (t) => t.replace(/\s/g, '').length;
+
+/**
+ * Lesungen des zweiten Erkenners einarbeiten. Hat er eine gemittelte Lesung geliefert, zählt diese – außer sie ist
+ * deutlich kürzer als die längere Einzellesung (unter `guard` × deren Zeichenzahl): dann sind beim Mitteln Zeichen
+ * verloren gegangen (die Erkenner setzen dasselbe Zeichen manchmal einen Zeitschritt versetzt, oder nur einer sieht
+ * überhaupt etwas), und es zählt wie bisher die sicherere Einzellesung – lieber unsicher markiert als weggelassen.
+ * Ohne gemittelte Lesung: wie pickReadings.
+ * @param {object[]} first  Lesungen des ersten Erkenners (werden ersetzt)
+ * @param {number[]} idx  Zeilen, die der zweite Erkenner gelesen hat
+ * @param {{text, conf, words, own?:{text, conf, words}}[]} second  dessen Ergebnis (own = eigene Lesung, wenn gemittelt)
+ * @returns {number} wie viele Lesungen sich geändert haben
+ */
+export function mergeReadings(first, idx, second, { guard = 0.5 } = {}) {
+  let changed = 0;
+  idx.forEach((i, k) => {
+    const a = first[i], b = second[k];
+    if (!b) return;
+    const own = b.own || b;
+    const pick = own.text && own.conf > a.conf ? own : a;
+    let out = b.own ? b : pick;
+    if (b.own && nonSpace(b.text) < guard * Math.max(nonSpace(a.text), nonSpace(own.text))) out = pick;
+    if (out === a) return;
+    if (out.text !== a.text) changed++;
+    first[i] = { quad: a.quad, text: out.text, conf: out.conf, words: out.words };
+  });
+  return changed;
+}
+
+/**
  * @param {object} o
  * @param {any} o.ort  ONNX-Runtime-Modul (onnxruntime-web oder onnxruntime-node)
  * @param {any} o.det  InferenceSession des Detektors
  * @param {any} o.rec  InferenceSession des Erkenners
  * @param {any} [o.rec2]  zweiter, größerer Erkenner (PP-OCRv6 medium): liest die Zeilen noch einmal, bei denen der
- *   erste unter `rec2Below` mittlerer Sicherheit blieb; je Zeile zählt die sicherere Lesung (pickReadings). Entweder
+ *   erste unter `rec2Below` mittlerer Sicherheit blieb; je Zeile werden beide Ausgaben gemittelt (mergeReadings). Entweder
  *   eine InferenceSession oder eine async Funktion, die sie erst bei Bedarf liefert (nach Zeilensuche und erstem Lesen –
  *   die Speicher-Spitze ist so deutlich geringer); liefert sie null, bleibt es bei der ersten Lesung (second = null)
  * @param {string[]} o.dict  Zeichenliste des Erkenners (beide PP-OCRv6-Erkenner haben dieselbe)
  * @param {number} [o.minRecW]  Zeilenbilder auf mindestens diese Breite auffüllen (wie PaddleOCR: 320 bei Höhe 48) –
  *   kurze Wörter und Einzelzeichen werden so deutlich besser gelesen
+ * @param {number|null} [o.mixWeight]  Gewicht des zweiten Erkenners beim Mitteln der beiden Ausgaben (mergeReadings);
+ *   null = nicht mitteln, nur die sicherere Lesung nehmen. 0,6 war an beiden Fotosätzen am besten: weniger Zeichenfehler
+ *   und rund 60 % weniger unmarkiert falsche Wörter (wo die Erkenner uneins sind, sinkt die Sicherheit → Markierung)
+ * @param {number} [o.mixGuard]  Sicherung gegen beim Mitteln verlorene Zeichen (mergeReadings `guard`)
  */
-export function createEngine({ ort, det, rec, rec2 = null, dict, detOpts = {}, recBatch = 8, maxRecW = 2400, minRecW = 320, rec2Below = 0.98, mask = latinMask(dict) }) {
+export function createEngine({ ort, det, rec, rec2 = null, dict, detOpts = {}, recBatch = 8, maxRecW = 2400, minRecW = 320, rec2Below = 0.98, mixWeight = 0.6, mixGuard = 0.5, mask = latinMask(dict) }) {
+  const keptFor = new Map(); // Spaltenauswahl je Spaltenzahl C
+  const kept = (C) => keptFor.get(C) || keptFor.set(C, keptColumns(C, dict, mask)).get(C);
   async function detect(img, { maxSide = 1600, invert = false } = {}) {
     const inp = detInput(img.data, img.width, img.height, maxSide, { invert });
     const t = new ort.Tensor('float32', inp.data, [1, 3, inp.rh, inp.rw]);
@@ -540,7 +612,11 @@ export function createEngine({ ort, det, rec, rec2 = null, dict, detOpts = {}, r
     return boxes.map((b) => ({ quad: rectCorners(b.rect).map(([x, y]) => [x * fx, y * fy]), score: b.score }));
   }
 
-  async function recognize(img, quads, { onProgress, signal, session = rec } = {}) {
+  /**
+   * Zeilen lesen. `keepBelow`: bei Lesungen unter dieser Sicherheit die (kompakte) Ausgabe als `probs` behalten.
+   * `mixWith[i]`: frühere Lesung derselben Zeile mit `probs` → Ergebnis ist die gemittelte Lesung, die eigene steht in `own`.
+   */
+  async function recognize(img, quads, { onProgress, signal, session = rec, keepBelow = 0, mixWith = null } = {}) {
     const crops = quads.map((q, i) => ({ i, q, ...recCrop(img.data, img.width, img.height, q, { maxW: maxRecW }) }));
     const order = crops.slice().sort((a, b) => a.W - b.W);
     const results = new Array(crops.length);
@@ -555,10 +631,19 @@ export function createEngine({ ort, det, rec, rec2 = null, dict, detOpts = {}, r
       const out = res[session.outputNames[0]];
       const [, T, C] = out.dims;
       batch.forEach((c, k) => {
-        const d = ctcDecode(out.data, T, C, dict, k * T * C, mask && mask.length === C ? mask : null);
+        const off = k * T * C;
+        const d = ctcDecode(out.data, T, C, dict, off, mask && mask.length === C ? mask : null);
         // Zeitschritte beziehen sich auf die aufgefüllte Breite maxW → auf die eigene Breite umrechnen
         const Tc = (T * c.W) / maxW;
-        results[c.i] = { quad: c.q, text: d.text, conf: d.conf, words: charsToWords(d.chars, Tc) };
+        const r = { quad: c.q, text: d.text, conf: d.conf, words: charsToWords(d.chars, Tc) };
+        const prev = mixWith && mixWith[c.i] && mixWith[c.i].probs;
+        if (prev && prev.C === C && mixWeight != null) {
+          const m = mixDecode(prev, { T, data: compactRows(out.data, off, T, C, kept(C).cols) }, mixWeight, kept(C));
+          results[c.i] = { quad: c.q, text: m.text, conf: m.conf, words: charsToWords(m.chars, Tc), own: r };
+        } else {
+          if (d.conf < keepBelow) r.probs = { C, T, data: compactRows(out.data, off, T, C, kept(C).cols) };
+          results[c.i] = r;
+        }
       });
       if (out.dispose) out.dispose();
       onProgress && onProgress(Math.min(1, (s + batch.length) / order.length));
@@ -585,8 +670,10 @@ export function createEngine({ ort, det, rec, rec2 = null, dict, detOpts = {}, r
       if (p > shown) shown = Math.min(1, p);
       onProgress && onProgress(shown);
     };
-    const itemsO = await recognize(img, boxesO.map((b) => b.quad), { signal, onProgress: (p) => report(p * nO, 0) });
-    const itemsI = nI ? await recognize(img, boxesI.map((b) => b.quad), { signal, onProgress: (p) => report(nO + p * nI, 0) }) : [];
+    // Ausgaben unsicherer Zeilen behalten, damit der zweite Erkenner mit ihnen mitteln kann (wenige MB je Foto)
+    const keepBelow = rec2 && mixWeight != null ? rec2Below : 0;
+    const itemsO = await recognize(img, boxesO.map((b) => b.quad), { signal, keepBelow, onProgress: (p) => report(p * nO, 0) });
+    const itemsI = nI ? await recognize(img, boxesI.map((b) => b.quad), { signal, keepBelow, onProgress: (p) => report(nO + p * nI, 0) }) : [];
     const items = dark ? chooseRegions(itemsO, itemsI) : itemsO;
     const t2 = Date.now();
     let second = null;
@@ -597,10 +684,11 @@ export function createEngine({ ort, det, rec, rec2 = null, dict, detOpts = {}, r
       const s2 = idx.length ? (typeof rec2 === 'function' ? await rec2() : rec2) : null;
       if (!idx.length) second = { lines: 0, used: 0 };
       else if (s2) {
-        const items2 = await recognize(img, idx.map((i) => items[i].quad), { signal, session: s2, onProgress: (p) => report(nO + nI, p * n2) });
-        second = { lines: idx.length, used: pickReadings(items, idx, items2) };
+        const items2 = await recognize(img, idx.map((i) => items[i].quad), { signal, session: s2, mixWith: idx.map((i) => items[i]), onProgress: (p) => report(nO + nI, p * n2) });
+        second = { lines: idx.length, used: mergeReadings(items, idx, items2, { guard: mixGuard }) };
       } else n2 = 0; // zweiter Erkenner nicht verfügbar: erste Lesung bleibt
     }
+    for (const it of items) delete it.probs;
     report(nO + nI, n2);
     const t3 = Date.now();
     // Sicherheit wie bei Tesseract in Prozent (0–100): Wort = schwächstes Zeichen, mean = Mittel der Zeichen

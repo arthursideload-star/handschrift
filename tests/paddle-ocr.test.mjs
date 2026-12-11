@@ -3,7 +3,7 @@
 // Das Zusammenspiel mit den echten Modellen prüfen tests/board.e2e.mjs (im Browser) und tests/tafel-real/ (18 Fotos).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { detInput, convexHull, minAreaRect, rectCorners, dbBoxes, ctcDecode, charsToWords, latinMask, assembleLines, recCrop, REC_H, chooseRegions, pickReadings, createEngine } from '../js/paddle-ocr.js';
+import { detInput, convexHull, minAreaRect, rectCorners, dbBoxes, ctcDecode, charsToWords, latinMask, assembleLines, recCrop, REC_H, chooseRegions, pickReadings, keptColumns, compactRows, mixDecode, mergeReadings, createEngine } from '../js/paddle-ocr.js';
 
 const close = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} statt ${b}`);
 
@@ -161,6 +161,75 @@ test('Zweiter Erkenner: Lesung nur übernommen, wenn sicherer und nicht leer', (
   assert.deepEqual(first.map((x) => x.text), ['Tafel', 'gut', 'x']);
 });
 
+test('Mitteln: kompakte Spalten dekodieren genau wie die volle Ausgabe mit Maske', () => {
+  const dict = ['a', '中', 'b', '字', 'c'], C = dict.length + 2, T = 30, mask = latinMask(dict);
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const probs = new Float32Array(2 * T * C).map(() => rnd());
+  const kept = keptColumns(C, dict, mask);
+  assert.deepEqual([...kept.cols], [0, 1, 3, 5, 6]);
+  assert.deepEqual(kept.dict, ['a', 'b', 'c']);
+  for (const off of [0, T * C]) {
+    const full = ctcDecode(probs, T, C, dict, off, mask);
+    const comp = ctcDecode(compactRows(probs, off, T, C, kept.cols), T, kept.cols.length, kept.dict, 0, null);
+    assert.equal(comp.text, full.text);
+    close(comp.conf, full.conf, 1e-7);
+  }
+  // ohne Maske: alle Spalten
+  assert.equal(keptColumns(C, dict, null).cols.length, C);
+});
+
+test('Mitteln: Zeitschritt für Zeitschritt gewichtet, gemeinsame Schritte bei verschieden breiten Stapeln', () => {
+  const kept = keptColumns(4, ['a', 'b']); // Spalten: leer, a, b, Leerzeichen
+  const rows = (T, peaks) => {
+    const d = new Float32Array(T * 4);
+    for (let t = 0; t < T; t++) {
+      const p = peaks[t];
+      if (p) for (const [c, v] of Object.entries(p)) d[t * 4 + +c] = v;
+      else d[t * 4] = 1;
+    }
+    return { T, data: d };
+  };
+  // Schritt 1: erster Erkenner a 0,5 / b 0,45, zweiter b 0,5 / a 0,4 → gemittelt (w 0,6) b
+  const a = rows(5, { 1: { 1: 0.5, 2: 0.45, 0: 0.05 } });
+  const b = rows(7, { 1: { 2: 0.5, 1: 0.4, 0: 0.1 }, 6: { 1: 1 } }); // Schritt 6 nur im breiteren Stapel (Rand)
+  const m = mixDecode(a, b, 0.6, kept);
+  assert.equal(m.text, 'b');
+  close(m.conf, 0.4 * 0.45 + 0.6 * 0.5, 1e-6);
+});
+
+test('Zweiter Erkenner: gemittelte Lesung zählt; gehen dabei Zeichen verloren, die sicherere Einzellesung', () => {
+  const q = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  const first = [
+    { quad: q, text: 'Tafe1', conf: 0.7, words: [] },
+    { quad: q, text: 'Kreide', conf: 0.9, words: [] },
+    { quad: q, text: 'gut', conf: 0.95, words: [] },
+    { quad: q, text: 'x', conf: 0.5, words: [] },
+  ];
+  const second = [
+    { text: 'Tafel', conf: 0.6, words: [{ text: 'Tafel' }], own: { text: 'Tafel', conf: 0.8, words: [] } },
+    // gemittelt nur 'Kr' (2 < 0,5 × 6): Zeichen verloren → sicherere Einzellesung (hier die erste)
+    { text: 'Kr', conf: 0.5, words: [], own: { text: 'Kreise', conf: 0.85, words: [] } },
+    { text: 'gut', conf: 0.9, words: [], own: { text: 'gut', conf: 0.97, words: [] } },
+    // ohne gemittelte Lesung (kein own): wie bisher nur übernehmen, wenn sicherer und nicht leer
+    { text: '', conf: 0.9, words: [] },
+    // nur der erste sieht etwas, gemittelt bleibt nichts → nicht weglassen, erste (unsichere) Lesung bleibt
+    { text: '', conf: 0, words: [], own: { text: '', conf: 0, words: [] } },
+  ];
+  first.push({ quad: q, text: 'F', conf: 0.6, words: [] });
+  const changed = mergeReadings(first, [0, 1, 2, 3, 4], second);
+  assert.equal(changed, 1);
+  assert.deepEqual(first.map((x) => x.text), ['Tafel', 'Kreide', 'gut', 'x', 'F']);
+  assert.equal(first[0].conf, 0.6, 'Sicherheit der gemittelten Lesung (uneinig → niedriger → eher markiert)');
+  assert.equal(first[2].conf, 0.9);
+  assert.equal(first[0].quad, q);
+  assert.equal(first[0].own, undefined);
+  // Sicherung greift: zweite Einzellesung sicherer → die wird genommen
+  const f2 = [{ quad: q, text: 'Kreide', conf: 0.7, words: [] }];
+  mergeReadings(f2, [0], [{ text: 'K', conf: 0.4, words: [], own: { text: 'Kreide!', conf: 0.9, words: [] } }]);
+  assert.equal(f2[0].text, 'Kreide!');
+});
+
 /** Kleine Attrappe von ONNX Runtime: Detektor liefert eine feste Textfläche, Erkenner eine feste Lesung je Zeile. */
 function fakeOrt({ smallP, bigP }) {
   const calls = { det: [], small: [], big: [] };
@@ -196,7 +265,7 @@ function fakeOrt({ smallP, bigP }) {
 }
 const fakeImg = () => ({ data: new Uint8ClampedArray(128 * 32 * 4).fill(0), width: 128, height: 32 });
 
-test('Motor: kurze Zeilen auf 320 aufgefüllt; unsichere Zeilen liest der zweite Erkenner, sicherere Lesung zählt', async () => {
+test('Motor: kurze Zeilen auf 320 aufgefüllt; unsichere Zeilen liest der zweite Erkenner noch einmal', async () => {
   const f = fakeOrt({ smallP: 0.6, bigP: 0.97 });
   const eng = createEngine({ ort: f.ort, det: f.det, rec: f.small, rec2: f.big, dict: ['a', 'b'] });
   const r = await eng.read(fakeImg());
@@ -211,7 +280,7 @@ test('Motor: kurze Zeilen auf 320 aufgefüllt; unsichere Zeilen liest der zweite
   assert.equal(g.calls.big.length, 0);
   assert.deepEqual(r2.second, { lines: 0, used: 0 });
   assert.equal(r2.lines[0].text, 'a');
-  // zweite Lesung unsicherer: erste bleibt
+  // zweite Lesung unsicherer: gemittelt bleibt es bei der ersten
   const h = fakeOrt({ smallP: 0.8, bigP: 0.5 });
   const r3 = await createEngine({ ort: h.ort, det: h.det, rec: h.small, rec2: h.big, dict: ['a', 'b'] }).read(fakeImg());
   assert.equal(r3.lines[0].text, 'a');
@@ -244,6 +313,53 @@ test('Motor: zweiter Erkenner erst bei Bedarf gestartet (Funktion); startet er n
   assert.equal(h.calls.big.length, 0);
   assert.equal(prog[prog.length - 1], 1);
   assert.ok(prog.every((p, i) => i === 0 || p >= prog[i - 1]), 'Fortschritt nie rückwärts');
+});
+
+test('Motor: beide Erkenner-Ausgaben gemittelt; Sicherung gegen verlorene Zeichen; ohne Mitteln wie bisher', async () => {
+  // Erkenner-Attrappe: Zeichen ch mit Sicherheit p im Zeitschritt tp, Rest leer
+  const recAt = (calls, ch, p, tp) => ({
+    inputNames: ['x'],
+    outputNames: ['y'],
+    run: async ({ x }) => {
+      const [B, , , W] = x.dims;
+      calls.push(W);
+      const T = W / 8, C = 4, data = new Float32Array(B * T * C);
+      for (let b = 0; b < B; b++) for (let t = 0; t < T; t++) {
+        const o = (b * T + t) * C;
+        if (t === tp) (data[o + ch] = p), (data[o] = 1 - p);
+        else data[o] = 1;
+      }
+      return { y: { dims: [B, T, C], data } };
+    },
+  });
+  const f = fakeOrt({ smallP: 0.5, bigP: 0.5 });
+  const run = async (small, big, opts = {}) => {
+    const cs = [], cb = [];
+    const r = await createEngine({ ort: f.ort, det: f.det, rec: recAt(cs, ...small), rec2: recAt(cb, ...big), dict: ['a', 'b'], ...opts }).read(fakeImg());
+    return { r, cs, cb };
+  };
+  // gleiche Stelle, uneinig: a 0,9 (klein) gegen b 0,8 (mittel) → gemittelt (0,4·0,9 = 0,36 gegen 0,6·0,8 = 0,48) b,
+  // Sicherheit 0,48 statt 0,9 bzw. 0,8 (uneinig → eher markiert)
+  const u = await run([1, 0.9, 1], [2, 0.8, 1]);
+  assert.equal(u.r.lines[0].text, 'b');
+  assert.ok(Math.abs(u.r.lines[0].conf - 48) < 0.2, `Sicherheit ${u.r.lines[0].conf}`);
+  assert.deepEqual(u.r.second, { lines: 1, used: 1 });
+  assert.ok(u.r.items.every((it) => it.probs === undefined && it.own === undefined), 'keine Rohausgaben im Ergebnis');
+  // einig, aber um einen Zeitschritt versetzt: gemittelt bliebe nichts (je < leer) → Sicherung: sicherere Einzellesung
+  const v = await run([1, 0.9, 1], [1, 0.8, 2]);
+  assert.equal(v.r.lines[0].text, 'a');
+  assert.ok(Math.abs(v.r.lines[0].conf - 90) < 0.2);
+  assert.deepEqual(v.r.second, { lines: 1, used: 0 });
+  // mixWeight null: nur die sicherere Lesung (bisheriges Verhalten)
+  const w = await run([1, 0.9, 1], [2, 0.8, 1], { mixWeight: null });
+  assert.equal(w.r.lines[0].text, 'a');
+  const w2 = await run([1, 0.7, 1], [2, 0.8, 1], { mixWeight: null });
+  assert.equal(w2.r.lines[0].text, 'b');
+  // ohne zweiten Erkenner werden keine Ausgaben behalten
+  const cs = [];
+  const n = await createEngine({ ort: f.ort, det: f.det, rec: recAt(cs, 1, 0.9, 1), dict: ['a', 'b'] }).read(fakeImg());
+  assert.equal(n.lines[0].text, 'a');
+  assert.ok(n.items.every((it) => it.probs === undefined));
 });
 
 test('Motor: dunkle Tafel → zweite Detektion auf dem invertierten Bild; ohne zweiten Erkenner wie bisher', async () => {

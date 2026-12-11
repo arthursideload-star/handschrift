@@ -2,7 +2,7 @@
 // Worker, nur der schnelle Erkenner) → Tesseract
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readBoard, PADDLE_LOW_MEMORY_SIDE, PADDLE_ILLEGIBLE_BELOW } from '../js/board-ocr.js';
+import { readBoard, PADDLE_LOW_MEMORY_SIDE, PADDLE_ILLEGIBLE_BELOW, PADDLE_UNSURE_BELOW, PADDLE_UNSURE_BELOW_MIXED } from '../js/board-ocr.js';
 
 const LINE = (text, conf = 95) => ({ text, conf, x0: 0, y0: 0, x1: 100, y1: 20, region: 0, words: [{ text, conf }] });
 const proc = { canvas: {}, rawCanvas: { raw: true }, ocrCanvas: { gray: true }, dark: true };
@@ -53,6 +53,17 @@ test('Fast sicher falsch gelesene Wörter werden [?]; Angaben zum zweiten Erkenn
   const r2 = await readBoard(proc, {}, g.deps);
   assert.equal(r2.info.second, null);
   assert.equal(r2.info.secondMissing, 'HTTP 404');
+});
+
+test('Gemittelte Lesungen (zweiter Erkenner hat gelesen): eigene, niedrigere Schwelle für „unsicher“', async () => {
+  assert.ok(PADDLE_UNSURE_BELOW_MIXED < PADDLE_UNSURE_BELOW);
+  const mid = (PADDLE_UNSURE_BELOW_MIXED + PADDLE_UNSURE_BELOW) / 2; // zwischen beiden Schwellen
+  const words = [{ text: 'Kreide', conf: mid, mean: 90 }, { text: 'Tafel', conf: PADDLE_UNSURE_BELOW_MIXED - 1, mean: 90 }];
+  const line = { ...LINE('Kreide Tafel'), words };
+  const res = (second) => fakes([{ lines: [line], ms: { det: 1, rec: 1, rec2: 1 }, second }]);
+  assert.equal((await readBoard(proc, {}, res({ lines: 2, used: 1 }).deps)).markup, 'Kreide [?Tafel?]');
+  // nichts gemittelt (alles sicher, zweiter Erkenner fehlt oder nur der schnelle im zweiten Versuch): wie bisher
+  for (const second of [{ lines: 0, used: 0 }, null, undefined]) assert.equal((await readBoard(proc, {}, res(second).deps)).markup, '[?Kreide?] [?Tafel?]');
 });
 
 test('Absturz (Speicher): zweiter Versuch mit frischem Worker und kleinerer Eingabe', async () => {

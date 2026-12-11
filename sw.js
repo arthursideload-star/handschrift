@@ -1,7 +1,7 @@
 // Offline support: the app opens even without internet (e.g. bad school Wi-Fi).
 // Strategy: network first (always the newest version when online), cache only as
 // fallback when offline. Keep VERSION in sync with APP_VERSION in js/main.js.
-const VERSION = 'v23';
+const VERSION = 'v24';
 const CACHE = `handschrift-${VERSION}`;
 const SHELL = [
   './',
@@ -78,7 +78,7 @@ self.addEventListener('fetch', (e) => {
   // but answering them here can strip the file name/type of downloads (e.g. .goodnotes) in some browsers
   if (req.method !== 'GET' || (url.protocol !== 'https:' && url.protocol !== 'http:') || url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return; // Server-Antworten (z. B. /api/tafel) nie zwischenspeichern
-  // Modelle der Erkennung auf dem Gerät (~46 MB) speichert der Erkennungs-Worker selbst geprüft im Cache
+  // Modelle der Erkennung auf dem Gerät (~84 MB) speichert der Erkennungs-Worker selbst geprüft im Cache
   // „ocr-modelle-v1“ – hier nicht ein zweites Mal ablegen
   if (url.pathname.startsWith('/models/')) return;
   e.respondWith(
