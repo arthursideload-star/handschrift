@@ -70,14 +70,27 @@ export function groupLines(items) {
 
 /** „a) … b) … c) …“ in einer Zeile (Teilaufgaben nebeneinander): jede Teilaufgabe wird eine eigene Zeile mit eigener Spalte. */
 function splitSubParts(line) {
-  const re = /(^|\s|[.!?])\(?([a-z])\)(?=\s)/g;
+  const re = /(^|\s|[.!?])\(?([a-z])\)(?=[\s\S])/g;
   const marks = [];
   let m;
   while ((m = re.exec(line.raw))) marks.push({ at: m.index + m[1].length, letter: m[2] });
   if (marks.length < 2 || marks[0].at > 3 || line.raw.slice(0, marks[0].at).trim()) return [line];
   for (let i = 1; i < marks.length; i++) if (marks[i].letter.charCodeAt(0) !== marks[i - 1].letter.charCodeAt(0) + 1) return [line];
-  const xs = marks.map((q) => xAtOffset(line, q.at));
+  let xs = marks.map((q) => xAtOffset(line, q.at));
   if (xs.some((x, i) => i && x - xs[i - 1] < 30)) return [line];
+  // Foto-OCR verschluckt oft eine einzelne Buchstabenmarke („c)“): steht an der nächsten Spaltenposition ein Textstück
+  // nach deutlicher Lücke, ist es die nächste Teilaufgabe
+  for (let guard = 0; guard < 3; guard++) {
+    const n = marks.length;
+    const pitch = xs[n - 1] - xs[n - 2];
+    const letter = String.fromCharCode(marks[n - 1].letter.charCodeAt(0) + 1);
+    if (letter > 'z') break;
+    const target = xs[n - 1] + pitch;
+    const si = line.spans.findIndex((q, k) => k > 0 && q.at > marks[n - 1].at && Math.abs(q.x0 - target) <= 0.1 * pitch + 12 && q.x0 - (line.spans[k - 1].x1 ?? q.x0) >= 8);
+    if (si < 0) break;
+    marks.push({ at: line.spans[si].at, letter, virtual: true });
+    xs = marks.map((q) => xAtOffset(line, q.at));
+  }
   return marks.map((q, i) => {
     const end = i + 1 < marks.length ? marks[i + 1].at : line.raw.length;
     const raw = line.raw.slice(q.at, end);
@@ -94,6 +107,9 @@ function splitSubParts(line) {
 }
 
 function makeLine(parts) {
+  // Foto-OCR liest „c)“ oft als „Cc)“ (Kringel davor): Buchstabe doppelt mit großem ersten → einfach
+  const f = parts[0] && /^\(?([A-Z])([a-z])\)/.exec(parts[0].str);
+  if (f && f[1].toLowerCase() === f[2]) parts = [{ ...parts[0], str: parts[0].str.replace(/^\(?[A-Z]/, '') }, ...parts.slice(1)];
   const h = median(parts.map((p) => p.h));
   let text = '';
   const spans = []; // Textposition je Teil, um x an einer Zeichenstelle zu finden
@@ -317,8 +333,11 @@ export function detectAnchors(pages) {
   const cands = [];
   pages.forEach((pg, pi) => {
     const pageW = pg.wPt || 595;
+    // Antwortzeilen hinter einem Ankreuzkästchen/-kreis („○ 3 h 40 min“) sind keine Aufgaben, auch wenn die Zeile mit einer Ziffer beginnt
+    const boxes = ((pg.scan && pg.scan.cells) || []).filter((q) => q.x1 - q.x0 <= 16 && q.y1 - q.y0 <= 16 && Math.abs((q.x1 - q.x0) - (q.y1 - q.y0)) <= 4);
+    const afterBox = (line) => boxes.some((q) => line.x0 - q.x1 >= -2 && line.x0 - q.x1 <= 14 && line.y1 > q.y0 + 1 && line.y0 < q.y1 - 1);
     pg.lines.forEach((line, li) => {
-      const c = candidateOf(line, pageW);
+      const c = afterBox(line) ? null : candidateOf(line, pageW);
       // „1 Löse …“ (Zahl ohne Punkt) zählt nur als erste Aufgabe mit mindestens zwei Teilaufgaben a) b) darunter
       if (c && c.main >= 1) cands.push({ ...c, page: pi, line: li, x0: line.x0, y0: line.y0 });
       // Foto-OCR verschluckt oft die kleine Ziffer fett gedruckter Überschriften („EXERCISE Bilde das …“):
@@ -2446,7 +2465,8 @@ function fieldBlocks(pages) {
     }
     // Ankreuzkästchen mit Beschriftung: Gruppen (Frage mit 2–6 Antworten untereinander) – ohne Aufgabennummern der Reihe nach
     {
-      const ck = F.cells.filter((c) => c.check && c.empty && !c.glyph).map((c) => ({ ...c, label: labelRight(page.lines, c) })).filter((c) => c.label).sort((a, b) => a.y0 - b.y0);
+      // (Beschriftung fehlt manchmal, weil die Foto-Erkennung die Zeile verschluckt: Kästchen zwischen beschrifteten gehören trotzdem zur Gruppe)
+      const ck = F.cells.filter((c) => c.check && c.empty && !c.glyph).map((c) => ({ ...c, label: labelRight(page.lines, c) })).sort((a, b) => a.y0 - b.y0);
       const cg = [];
       for (const c of ck) {
         const cur = cg[cg.length - 1];
@@ -2454,7 +2474,7 @@ function fieldBlocks(pages) {
         else cg.push([c]);
       }
       for (const g of cg) {
-        if (g.length < 2 || g.length > 8) continue;
+        if (g.length < 2 || g.length > 8 || g.filter((c) => c.label).length < 2) continue;
         rs.push(region({ id: '', kind: 'checks', checks: g, anchor: null, x: Math.min(...g.map((c) => c.x0)), right: F.right, qBottom: g[0].y0 - 4, question: '', zone }, g));
       }
     }

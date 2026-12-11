@@ -491,3 +491,20 @@ test('Antwort „1. … 3.“ ohne Überschrift füllt die Unterpunkte 1.1 … 1
   const a = parseAnswers('Hier die Verben:\n\n1. schwamm\n2. war\n3. verkroch', { known });
   assert.deepEqual(a.map((b) => b.id).filter((i) => i !== '0'), ['1.1', '1.2', '1.3']);
 });
+
+test('Zeilen: „a)3x b)4x c) 5x“ ohne Leerzeichen hinter der Klammer und „Cc)“ (Foto-OCR) werden in Teilaufgaben getrennt', () => {
+  const pg = [{ wPt: 595, lines: groupLines([item('a)3x-2 = 10', 60, 100, 100), item('b)4x+3=6', 230, 100, 80), item('Cc)3x+1=7', 390, 100, 90)]) }];
+  assert.deepEqual(pg[0].lines.map((l) => l.text.slice(0, 2)), ['a)', 'b)', 'c)']);
+});
+
+test('Foto-Scan: hellgrau gefüllter Auswahlkreis (○) wird als Kreis erkannt, nicht als Scheibe verworfen', () => {
+  const c = canvas();
+  const cx = 80 * K, cy = 400 * K, R = 5.5 * K;
+  for (let y = Math.floor(cy - R - 3); y <= Math.ceil(cy + R + 3); y++) for (let x = Math.floor(cx - R - 3); x <= Math.ceil(cx + R + 3); x++) {
+    const d = Math.hypot(x - cx, y - cy);
+    if (d <= R - 1.2 * K) c.g[y * c.w + x] = 230; // graue Füllung
+    else if (d <= R) c.g[y * c.w + x] = 208; // Rand (unscharf, heller als 200)
+  }
+  const s = scanPage(c.g, c.w, c.h, 1 / K, { occThreshold: 238, lineContrast: 12, threshold: 238 });
+  assert.ok(s.cells.some((q) => q.ring && Math.abs((q.x0 + q.x1) / 2 - 80) < 3 && Math.abs((q.y0 + q.y1) / 2 - 400) < 3), 'Kreis erkannt');
+});
