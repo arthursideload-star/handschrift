@@ -1,0 +1,425 @@
+{
+  "title": "Eins davon jagt dich heute Nacht – Deutschlehrerin vs. Zack",
+  "voice": {
+    "provider": "fish.audio",
+    "model": "s1",
+    "reference_id": "7aadcfdfa09f44a3a4209fbd234364d3",
+    "speed": 0.95
+  },
+  "hud": "DEUTSCHLEHRERIN · ZACK",
+  "lines": [
+    {
+      "id": "l01",
+      "scene": "rouletteTop",
+      "pre": 0.25,
+      "tts": "Eins davon jagt dich heute Nacht.",
+      "subs": [
+        "EINS DAVON JAGT",
+        "DICH HEUTE NACHT."
+      ]
+    },
+    {
+      "id": "l02",
+      "scene": "revealTeacher",
+      "pre": 1.35,
+      "tts": "Deine Deutschlehrerin.",
+      "subs": [
+        "DEINE",
+        "*DEUTSCHLEHRERIN.*"
+      ]
+    },
+    {
+      "id": "l03",
+      "scene": "revealTeacher",
+      "pre": 0.5,
+      "tts": "Du bist absolut cooked.",
+      "subs": [
+        "DU BIST ABSOLUT",
+        "*COOKED.*"
+      ]
+    },
+    {
+      "id": "l04",
+      "scene": "rouletteBottom",
+      "pre": 0.35,
+      "tts": "Und wer hilft dir? Wer schützt dich?",
+      "subs": [
+        "UND WER HILFT",
+        "DIR?",
+        "WER SCHÜTZT DICH?"
+      ]
+    },
+    {
+      "id": "l05",
+      "scene": "revealZack",
+      "pre": 0.9,
+      "tts": "Zack.",
+      "subs": [
+        "_ZACK._"
+      ]
+    },
+    {
+      "id": "l06",
+      "scene": "versus",
+      "pre": 0.35,
+      "tts": "Ein Stift. Das könnte reichen.",
+      "subs": [
+        "EIN STIFT.",
+        "DAS KÖNNTE REICHEN."
+      ]
+    },
+    {
+      "id": "l07",
+      "scene": "houseNight",
+      "pre": 0.55,
+      "time": "SO · 21:00",
+      "tts": "Sonntag. Einundzwanzig Uhr.",
+      "subs": [
+        "SONNTAG.",
+        "21 UHR."
+      ]
+    },
+    {
+      "id": "l08",
+      "scene": "deskKid",
+      "pre": 0.3,
+      "time": "SO · 21:02",
+      "tts": "Morgen früh musst du einen Aufsatz abgeben.",
+      "subs": [
+        "MORGEN FRÜH",
+        "MUSST DU EINEN",
+        "*AUFSATZ* ABGEBEN."
+      ]
+    },
+    {
+      "id": "l09",
+      "scene": "rule1",
+      "pre": 0.3,
+      "time": "SO · 21:04",
+      "tts": "Vier Seiten. Mit der Hand.",
+      "subs": [
+        "VIER SEITEN.",
+        "MIT DER *HAND.*"
+      ]
+    },
+    {
+      "id": "l10",
+      "scene": "blankPage",
+      "pre": 0.3,
+      "time": "SO · 21:06",
+      "tts": "Geschrieben hast du: nichts.",
+      "subs": [
+        "GESCHRIEBEN",
+        "HAST DU:",
+        "*NICHTS.*"
+      ]
+    },
+    {
+      "id": "l11",
+      "scene": "rule2",
+      "pre": 0.3,
+      "time": "SO · 21:09",
+      "tts": "Wer zu spät abgibt, bekommt eine Sechs.",
+      "subs": [
+        "WER ZU SPÄT",
+        "ABGIBT,",
+        "BEKOMMT EINE",
+        "*SECHS.*"
+      ]
+    },
+    {
+      "id": "l12",
+      "scene": "kidLooksUp",
+      "pre": 0.35,
+      "time": "SO · 21:13",
+      "tts": "Dann siehst du sie.",
+      "subs": [
+        "DANN SIEHST",
+        "DU *SIE.*"
+      ]
+    },
+    {
+      "id": "l13",
+      "scene": "faceWindow",
+      "pre": 0.2,
+      "time": "SO · 21:14",
+      "tts": "Im Fenster.",
+      "subs": [
+        "IM FENSTER."
+      ]
+    },
+    {
+      "id": "l14",
+      "scene": "faceMirror",
+      "pre": 0.2,
+      "time": "SO · 21:16",
+      "tts": "Im Spiegel.",
+      "subs": [
+        "IM SPIEGEL."
+      ]
+    },
+    {
+      "id": "l15",
+      "scene": "faceMoon",
+      "pre": 0.2,
+      "time": "SO · 21:19",
+      "tts": "Sogar im Mond.",
+      "subs": [
+        "SOGAR IM *MOND.*"
+      ]
+    },
+    {
+      "id": "l16",
+      "scene": "kidScared",
+      "pre": 0.3,
+      "time": "SO · 21:20",
+      "tts": "Sie ist überall.",
+      "subs": [
+        "SIE IST",
+        "*ÜBERALL.*"
+      ]
+    },
+    {
+      "id": "l17",
+      "scene": "appSearch",
+      "pre": 0.35,
+      "time": "SO · 21:31",
+      "tts": "Du suchst eine App, die für dich schreibt.",
+      "subs": [
+        "DU SUCHST",
+        "EINE APP,",
+        "DIE FÜR DICH",
+        "SCHREIBT."
+      ]
+    },
+    {
+      "id": "l18",
+      "scene": "app1",
+      "pre": 0.15,
+      "time": "SO · 21:34",
+      "tts": "Die erste will ein Abo.",
+      "subs": [
+        "DIE ERSTE",
+        "WILL EIN *ABO.*"
+      ]
+    },
+    {
+      "id": "l19",
+      "scene": "app2",
+      "pre": 0.15,
+      "time": "SO · 21:37",
+      "tts": "Die zweite zeigt Werbung.",
+      "subs": [
+        "DIE ZWEITE",
+        "ZEIGT *WERBUNG.*"
+      ]
+    },
+    {
+      "id": "l20",
+      "scene": "app3",
+      "pre": 0.15,
+      "time": "SO · 21:41",
+      "tts": "Die dritte: ein Wasserzeichen.",
+      "subs": [
+        "DIE DRITTE:",
+        "EIN *WASSERZEICHEN.*"
+      ]
+    },
+    {
+      "id": "l21",
+      "scene": "zackArrives",
+      "pre": 0.45,
+      "time": "SO · 21:42",
+      "tts": "Dann kommt Zack.",
+      "subs": [
+        "DANN KOMMT",
+        "_ZACK._"
+      ]
+    },
+    {
+      "id": "l22",
+      "scene": "ability1",
+      "pre": 0.35,
+      "time": "SO · 21:44",
+      "tts": "Du tippst. Zack schreibt. In deiner eigenen Handschrift.",
+      "subs": [
+        "DU TIPPST.",
+        "_ZACK_ SCHREIBT.",
+        "IN DEINER",
+        "EIGENEN _HANDSCHRIFT._"
+      ]
+    },
+    {
+      "id": "l23",
+      "scene": "ability2",
+      "pre": 0.3,
+      "time": "SO · 21:47",
+      "tts": "Komplett kostenlos. Ohne Werbung. Direkt auf dem iPad.",
+      "subs": [
+        "KOMPLETT",
+        "_KOSTENLOS._",
+        "OHNE WERBUNG.",
+        "DIREKT AUF",
+        "DEM IPAD."
+      ]
+    },
+    {
+      "id": "l24",
+      "scene": "countdown3",
+      "pre": 0.4,
+      "time": "SO · 23:00",
+      "tts": "Dreiundzwanzig Uhr. Noch drei Seiten.",
+      "subs": [
+        "23 UHR.",
+        "NOCH *DREI* SEITEN."
+      ]
+    },
+    {
+      "id": "l25",
+      "scene": "countdown2",
+      "pre": 0.25,
+      "time": "SO · 23:14",
+      "tts": "Zwei.",
+      "subs": [
+        "*ZWEI.*"
+      ]
+    },
+    {
+      "id": "l26",
+      "scene": "countdown1",
+      "pre": 0.25,
+      "time": "SO · 23:27",
+      "tts": "Eine.",
+      "subs": [
+        "*EINE.*"
+      ]
+    },
+    {
+      "id": "l27",
+      "scene": "done",
+      "pre": 0.3,
+      "time": "SO · 23:31",
+      "tts": "Zack. Fertig.",
+      "subs": [
+        "_ZACK._",
+        "FERTIG."
+      ]
+    },
+    {
+      "id": "l28",
+      "scene": "knock",
+      "pre": 0.6,
+      "time": "MO · 00:00",
+      "tts": "Mitternacht. Es klopft.",
+      "subs": [
+        "MITTERNACHT.",
+        "ES *KLOPFT.*"
+      ]
+    },
+    {
+      "id": "l29",
+      "scene": "teacherDoor",
+      "pre": 0.35,
+      "time": "MO · 00:01",
+      "tts": "Sie steht vor der Tür. Mit dem Rotstift.",
+      "subs": [
+        "SIE STEHT",
+        "VOR DER TÜR.",
+        "MIT DEM",
+        "*ROTSTIFT.*"
+      ]
+    },
+    {
+      "id": "l30",
+      "scene": "teacherSearch",
+      "pre": 0.3,
+      "time": "MO · 00:03",
+      "tts": "Sie sucht Krakelschrift.",
+      "subs": [
+        "SIE SUCHT",
+        "*KRAKELSCHRIFT.*"
+      ]
+    },
+    {
+      "id": "l31",
+      "scene": "teacherFails",
+      "pre": 0.25,
+      "time": "MO · 00:04",
+      "tts": "Sie findet keine.",
+      "subs": [
+        "SIE FINDET",
+        "_KEINE._"
+      ]
+    },
+    {
+      "id": "l32",
+      "scene": "morning",
+      "pre": 0.55,
+      "time": "MO · 07:00",
+      "tts": "Montag. Sieben Uhr. Du hast es geschafft.",
+      "subs": [
+        "MONTAG.",
+        "7 UHR.",
+        "DU HAST ES",
+        "_GESCHAFFT._"
+      ]
+    },
+    {
+      "id": "l33",
+      "scene": "classroom",
+      "pre": 0.35,
+      "time": "MO · 08:00",
+      "tts": "Sie nimmt deinen Aufsatz.",
+      "subs": [
+        "SIE NIMMT",
+        "DEINEN AUFSATZ."
+      ]
+    },
+    {
+      "id": "l34",
+      "scene": "teacherSmile",
+      "pre": 0.25,
+      "time": "MO · 08:01",
+      "tts": "Sie lächelt.",
+      "subs": [
+        "SIE *LÄCHELT.*"
+      ]
+    },
+    {
+      "id": "l35",
+      "scene": "eightPages",
+      "pre": 0.35,
+      "time": "MO · 08:01",
+      "tts": "Nächste Woche: acht Seiten.",
+      "subs": [
+        "NÄCHSTE WOCHE:",
+        "*ACHT SEITEN.*"
+      ]
+    },
+    {
+      "id": "l36",
+      "scene": "zackReady",
+      "pre": 0.6,
+      "time": "MO · 08:02",
+      "tts": "Zack wartet schon.",
+      "subs": [
+        "_ZACK_ WARTET",
+        "SCHON."
+      ]
+    },
+    {
+      "id": "l37",
+      "scene": "endCard",
+      "pre": 0.5,
+      "tts": "Deine Handschrift Punkt com. Kostenlos.",
+      "subs": [
+        {
+          "t": "_DEINEHANDSCHRIFT.COM_",
+          "n": 4
+        },
+        "_KOSTENLOS._"
+      ],
+      "post": 1.6
+    }
+  ]
+}

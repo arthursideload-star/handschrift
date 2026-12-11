@@ -26,3 +26,8 @@ tests/tafel-real/img/
 
 # Modelle der Erkennung auf dem Gerät (scripts/fetch-models.mjs) – werden als statische Dateien ausgeliefert, nicht ins Repository
 models/
+
+# TikTok-Videos (scripts/tiktok/render.mjs): Ausgabe wird jedes Mal neu erzeugt
+scripts/tiktok/out/
+scripts/tiktok/audio/*/*.wav
+scripts/tiktok/__pycache__/
