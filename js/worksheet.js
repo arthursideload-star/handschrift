@@ -776,12 +776,14 @@ export function pageFields(page) {
     const junk = (l) => page.ocr && !/\d/.test(l.text) && l.text.replace(/[^\p{L}\p{N}]/gu, '').length <= 3;
     // eine Zeile „27 − ▢ = 18“ läuft über die leere Zelle hinweg: zählt nur, wenn eines ihrer Textstücke in die Zelle ragt
     const hitsX = (l) => (l.parts && l.parts.length > 1 ? l.parts.some((q) => q.x0 < c.x1 - 2 && q.x1 > c.x0 + 2) : l.x0 < c.x1 - 2 && l.x1 > c.x0 + 2);
-    const inner = lines.filter((l) => l.x0 < c.x1 - 2 && l.x1 > c.x0 + 2 && hitsX(l) && (l.y0 + l.y1) / 2 > c.y0 + 1 && (l.y0 + l.y1) / 2 < c.y1 - 1 && !junk(l));
     // leer: kein dunkler Inhalt (Text, Bild) und höchstens ein Viertel helle Reste (Kantenglättung feiner Linien)
     const ins = Math.min(2.5, w * 0.2, h * 0.2);
     const area = Math.max(1, (w - 2 * ins) * (h - 2 * ins));
     const occ = page.scan.occ ? occCount(page.scan.occ, c.x0 + ins, c.y0 + ins, c.x1 - ins, c.y1 - ins) : 0;
     const dark = page.scan.dark ? occCount(page.scan.dark, c.x0 + ins, c.y0 + ins, c.x1 - ins, c.y1 - ins) : occ;
+    // Foto: Text ohne einen einzigen dunklen Bildpunkt in der Zelle ist Erkennungsmüll (getönte Zellen: „SEES“, „EEE“)
+    const noDark = page.ocr && !!page.scan.dark && dark <= Math.max(2, 0.004 * w * h);
+    const inner = noDark ? [] : lines.filter((l) => l.x0 < c.x1 - 2 && l.x1 > c.x0 + 2 && hitsX(l) && (l.y0 + l.y1) / 2 > c.y0 + 1 && (l.y0 + l.y1) / 2 < c.y1 - 1 && !junk(l));
     const empty = c.ring ? !inner.length : !inner.length && dark <= Math.max(2, 0.004 * w * h) && occ <= 0.25 * area;
     const check = w >= 7 && w <= 22 && h >= 7 && h <= 22 && Math.abs(w - h) < 0.35 * Math.max(w, h);
     // Text nur dieser Zelle (eine Zeile „20 + 5 =“ läuft über mehrere Zellen): Textstücke, deren Mitte in der Zelle liegt
