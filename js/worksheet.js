@@ -280,6 +280,38 @@ function restartSections(cands) {
   return null;
 }
 
+/**
+ * Überschriften ohne Punkt („1 Suche …“, „2 Bilde Sätze …“) mit eigener Nummernfolge darunter („1. … 6.“):
+ * Die Überschriften sind die Aufgaben, die Nummern darunter ihre Unterpunkte (2.1, 2.2 …). Gibt Anker zurück oder null.
+ */
+function headedLists(cands) {
+  const pos = (a, b) => a.page - b.page || a.y0 - b.y0;
+  const heads = cands.filter((c) => ((c.weak && c.only) || c.w === 0.9) && c.dot == null && !c.sub).sort(pos);
+  const items = cands.filter((c) => !c.weak && !c.only && c.dot == null && !c.sub && c.w === 1).sort(pos);
+  if (heads.length < 2 || items.length < 3) return null;
+  const chainH = [];
+  for (const h of heads) if (h.main === chainH.length + 1) chainH.push(h);
+  if (chainH.length < 2) return null;
+  const out = [];
+  let runs = 0, total = 0;
+  chainH.forEach((h, k) => {
+    const next = chainH[k + 1];
+    out.push({ ...h, dot: null, sub: '' });
+    const mine = items.filter((c) => pos(c, h) > 0 && (!next || pos(c, next) < 0));
+    const run = [];
+    for (const c of mine) if (c.main === run.length + 1) run.push(c);
+    if (run.length >= 2) {
+      runs++;
+      total += run.length;
+      run.forEach((c, j) => out.push({ ...c, main: h.main, dot: j + 1, sub: '' }));
+    }
+  });
+  if (!runs || total < 3) return null;
+  const xs = out.map((c) => c.x0);
+  if (Math.max(...xs) - Math.min(...xs) > 40) return null;
+  return out;
+}
+
 /** Findet Aufgabenanfänge. pages: [{ lines }] → [{ id, main, sub, page, line, textX }] in Lesereihenfolge */
 export function detectAnchors(pages) {
   const cands = [];
@@ -343,7 +375,9 @@ export function detectAnchors(pages) {
   }
   // eine einzelne hohe Zahl („25. 305“ – Foto-OCR liest eine Rechnung als Nummer) ist keine Aufgabe
   if (chain.length === 1 && chain[0].main >= 10 && chain[0].w < 1.25 && chain[0].dot == null) chain.length = 0;
+  const hl = rs ? null : headedLists(cands);
   if (rs) (chain.length = 0), chain.push(...rs);
+  else if (hl) (chain.length = 0), chain.push(...hl);
   // Weitere Spalten: „9. … 10. …“ rechts neben „1. … 8. …“ (gleiche Zeilenhöhe wie ein Anker links, Nummer = letzte + 1)
   if (chain.length >= 3) {
     const far = [];
@@ -1162,14 +1196,31 @@ export function parseAnswers(raw, { known = null } = {}) {
   const numLines = known ? String(raw || '').split('\n').filter((l) => { const m = stripMd(l).match(/^\s*\(?(\d{1,2})\s*[.):]\s*\S/); return m && known.has(m[1]); }).length : 0;
   const headed = headCount > 0 && !(known && known.size >= 4 && known.size > headCount * 2 && numLines >= Math.min(known.size, 4));
   const src = String(raw || '').replace(/\r/g, '').replace(/^\s*\|?\s*:?-{3,}.*$/gm, (m) => (/\|/.test(m) ? '' : m));
+  // Antwort ohne Abschnittsüberschrift: „1. … 2. … 11.“ gehört zu den Unterpunkten des ersten Abschnitts mit Unterpunkten (1.1 … 1.11)
+  let impSec = null, impN = 0;
+  if (known) {
+    const secK = [...known].filter((k) => /^\d+$/.test(k)).map(Number).sort((a, b) => a - b).find((k) => [...known].some((q) => q.startsWith(`${k}.`) && /^\d+\.\d+$/.test(q)));
+    if (secK != null) {
+      const nk = [...known].filter((q) => q.startsWith(`${secK}.`) && /^\d+\.\d+$/.test(q)).length;
+      const seq = src.split('\n').filter((l) => !/^\s*(?:#{1,6}\s*)?(?:\*\*|__)/.test(l)).map((l) => { const mm = stripMd(l).match(A_NUM); return mm ? +mm[1] : null; }).filter((v) => v != null).slice(0, nk);
+      if (nk >= 2 && seq.length === nk && seq.every((v, i) => v === i + 1)) impSec = secK;
+    }
+  }
   for (const line00 of src.split('\n')) {
     // ChatGPT-Emojis: „1️⃣“ → „1.“, sonstige Bildzeichen weg (die eigene Schrift hat sie nicht)
     const line0 = line00.replace(/(\d{1,2})️?⃣\s*/g, '$1. ').replace(/[\p{Extended_Pictographic}️‍]/gu, '').replace(/[ \t]+$/, '');
     const line = stripMd(line0).replace(new RegExp(`^\\s*([${CIRCLED}])`), (_, c) => `${CIRCLED.indexOf(c) + 1}. `);
     let m;
     // Abschnitte mit eigener Nummerierung: „**2. Finish the sentences**“ (Überschrift) und darunter „1. … 2. …“ → 2.1, 2.2
-    if (known && (m = line.match(A_NUM))) {
+    if (known && ((m = line.match(A_NUM)) || (/^\s*(?:#{1,6}\s*)?(?:\*\*|__)/.test(line0) && (m = line.match(A_NUM_ONLY))))) {
       const n = +m[1];
+      if (impSec != null && impN < 30 && n === impN + 1 && known.has(`${impSec}.${n}`) && !/^\s*(?:#{1,6}\s*)?(?:\*\*|__)/.test(line0)) {
+        impN = n;
+        sec = impSec;
+        lastSub = n;
+        open(`${impSec}.${n}`, line.slice(m[0].length).trim(), line0);
+        continue;
+      }
       const kids = (x) => [...known].filter((k) => k.startsWith(`${x}.`) && /^\d+\.\d+$/.test(k)).length;
       const bold = /^\s*(?:#{1,6}\s*)?(?:\*\*|__)/.test(line0);
       if (sec != null && !bold && known.has(`${sec}.${n}`) && n === lastSub + 1) {
