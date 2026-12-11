@@ -508,6 +508,7 @@ export function initCompanion() {
     st.off = off;
     if (off) store.set(KEY_OFF, 'off'); else store.del(KEY_OFF);
     root.hidden = off;
+    document.documentElement.classList.toggle('zack-off', off); // Karo und Gummi gehen mit
     hide();
     endWriting();
     endVisit(false, true);
@@ -521,6 +522,7 @@ export function initCompanion() {
     }
   }
   root.hidden = st.off;
+  document.documentElement.classList.toggle('zack-off', st.off);
   updateFooter();
   document.addEventListener('click', (e) => {
     const a = e.target.closest?.('[data-zack-toggle]');

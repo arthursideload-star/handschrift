@@ -446,6 +446,73 @@ async function clickZack(p) {
   await ctx.close();
 }
 
+// 15) Karo und Gummi: feste Plätze (Startseite, Arbeitsblatt, GoodNotes), Spruch beim Antippen, Kurzauftritt, weg mit „Zack ausblenden“
+{
+  // Startseite (nur breit): zwei Figuren, Antippen zeigt einen Spruch
+  const ctxL = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const pl = await ctxL.newPage();
+  watch(pl);
+  await pl.goto(URL);
+  await pl.waitForSelector('.lp-friend-row .fr-btn');
+  assert.equal(await pl.locator('.lp-friend-row .fr-btn').count(), 2, 'Karo und Gummi auf der Startseite');
+  await pl.locator('.lp-friend-row [data-friend="karo"] .fr-btn').scrollIntoViewIfNeeded();
+  await pl.locator('.lp-friend-row [data-friend="karo"] .fr-btn').click();
+  const kb = pl.locator('.lp-friend-row [data-friend="karo"] .fr-bubble');
+  await kb.waitFor({ state: 'visible' });
+  assert(T.friends.karo.landing.includes(await kb.textContent()), 'Karo sagt einen Spruch der Startseite');
+  await pl.keyboard.press('Escape');
+  assert.equal(await kb.isHidden(), true, 'Escape schließt die Blase');
+  await ctxL.close();
+  const ctxS = await browser.newContext({ viewport: { width: 390, height: 800 } });
+  const ps = await ctxS.newPage();
+  watch(ps);
+  await ps.goto(URL);
+  await ps.waitForSelector('.lp-friend-row', { state: 'attached' });
+  for (const row of await ps.locator('.lp-friend-row').all()) assert.equal(await row.isVisible(), false, 'auf dem Handy keine Nebenfiguren auf der Startseite');
+  await ctxS.close();
+
+  // App: Karo nur, solange kein Arbeitsblatt geladen ist; Gummi in GoodNotes
+  const [ctx, p] = await open();
+  await p.click('[data-tab="worksheet"]');
+  await p.locator('.fr-ws .fr-btn').waitFor({ state: 'visible' });
+  await p.locator('.fr-ws .fr-btn').click();
+  await p.locator('.fr-ws .fr-bubble').waitFor({ state: 'visible' });
+  assert(T.friends.karo.ws.includes(await p.locator('.fr-ws .fr-bubble').textContent()), 'Karo sagt einen Arbeitsblatt-Spruch');
+  await p.click('[data-tab="gn"]');
+  await p.locator('.fr-gn .fr-btn').waitFor({ state: 'visible' });
+  await p.locator('.fr-gn .fr-btn').click();
+  assert(T.friends.gummi.gn.includes(await p.locator('.fr-gn .fr-bubble').textContent()), 'Gummi sagt einen GoodNotes-Spruch');
+  assert.equal(await p.locator('.fr-ws .fr-btn').isVisible(), false, 'Karo gehört nur zum Arbeitsblatt');
+
+  // Steht Gummi sichtbar da, spricht er dort, statt als Gast ein zweites Mal aufzutauchen
+  await p.waitForTimeout(5200);
+  await p.evaluate(() => document.dispatchEvent(new CustomEvent('handschrift:exported', { detail: { kind: 'goodnotes' } })));
+  await p.waitForFunction((lines) => [...document.querySelectorAll('.fr-gn .fr-bubble')].some((b) => !b.hidden && lines.includes(b.textContent)), T.friends.gummi.exported, { timeout: 15000 });
+  assert.equal(await p.locator('.fr-cameo').count(), 0, 'kein zweiter Gummi');
+
+  // Kurzauftritt neben Zack: Karo beim Wechsel auf kariertes Papier, kleiner als Zack, geht von selbst wieder
+  await p.click('[data-tab="write"]');
+  await p.waitForTimeout(61000); // Mindestpause zwischen zwei Kurzauftritten
+  await p.selectOption('#set-paper', 'kariert');
+  await p.waitForSelector('.fr-cameo.fr-in', { timeout: 20000 });
+  const sizes = await p.evaluate(() => ({ cameo: document.querySelector('.fr-cameo').getBoundingClientRect().width, zack: window.handschriftZack.box.S }));
+  assert(sizes.cameo < sizes.zack, `Zack bleibt die größte Figur: ${sizes.cameo} < ${sizes.zack}`);
+  assert(T.friends.karo.paper.includes(await p.locator('.fr-cameo .fr-bubble').textContent()), 'Karo-Spruch zum Papier');
+  await p.waitForSelector('.fr-cameo', { state: 'detached', timeout: 9000 });
+  await ctx.close();
+
+  // „Zack ausblenden“ nimmt auch Karo und Gummi mit
+  const [ctx2, p2] = await open();
+  await p2.click('[data-tab="gn"]');
+  await p2.locator('.fr-gn').waitFor({ state: 'visible' });
+  await p2.evaluate(() => window.handschriftZack.setOff(true));
+  await p2.waitForTimeout(300);
+  assert.equal(await p2.locator('.fr-gn').isVisible(), false, 'Gummi weg, wenn Zack aus ist');
+  await p2.evaluate(() => window.handschriftZack.setOff(false));
+  await p2.locator('.fr-gn').waitFor({ state: 'visible' });
+  await ctx2.close();
+}
+
 await browser.close();
 srv.kill();
 assert.deepEqual(errors, [], 'Konsolenfehler: ' + errors.join(' | '));

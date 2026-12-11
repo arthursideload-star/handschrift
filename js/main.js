@@ -20,6 +20,7 @@ import { initWorksheet, renderWorksheet } from './worksheet-ui.js';
 import './tour.js'; // first-visit tour, starts on 'handschrift:authed'
 // Zack, das Maskottchen (schwebender Begleiter). Dynamisch geladen: fällt er aus, läuft die App trotzdem.
 import('./zack-companion.js').then((m) => m.initCompanion()).catch((err) => console.warn('Zack konnte nicht starten', err));
+import('./zack-friends.js').then((m) => m.initFriends()).catch((err) => console.warn('Karo und Gummi konnten nicht starten', err));
 import { debounce, randomSeed, deliverFiles, toast, uuidUpper } from './util.js';
 
 const DEFAULTS = {
@@ -63,7 +64,7 @@ const DEFAULTS = {
 };
 
 // Shown next to the logo so you can see which version is running (keep in sync with sw.js).
-const APP_VERSION = 49;
+const APP_VERSION = 50;
 const SAMPLE_TEXT = 'Hallo! Das hier ist meine eigene Handschrift.';
 
 const DIAGRAM_KINDS = ['timeline', 'mindmap', 'table'];

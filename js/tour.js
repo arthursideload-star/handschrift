@@ -322,6 +322,7 @@ export function startTour() {
     window.removeEventListener('resize', reflow);
     window.removeEventListener('scroll', reflow, true);
     document.removeEventListener('keydown', onKey, true);
+    sizeWatch?.disconnect();
     zk?.destroy();
     zf?.destroy();
     root.remove();
@@ -346,6 +347,10 @@ export function startTour() {
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     }
   }
+
+  // Ändert sich die Höhe der Karte (anderer Text, Umbruch der Knöpfe), neu platzieren: sonst ragt sie bei niedrigen Fenstern unten heraus
+  const sizeWatch = window.ResizeObserver ? new ResizeObserver(() => reflow()) : null;
+  sizeWatch?.observe(card);
 
   btnNext.onclick = () => show(i + 1, 1);
   btnBack.onclick = () => show(i - 1, -1);

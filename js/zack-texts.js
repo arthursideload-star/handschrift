@@ -80,6 +80,28 @@ export const T = {
   found: ['Erwischt!', 'Hihi. Du hast mich gefunden.', 'Ich hab mich nur kurz versteckt.', 'Huch! Das war ein gutes Versteck.'],
   tickle: ['Hihi! Nicht an der Spitze!', 'Aua. Die Spitze!', 'Hey! Ich bin frisch gespitzt.'],
 
+  // Karo und Gummi (js/zack-friends.js): Karo ist die Ordentliche, freundlich und genau; Gummi ist der Trockene, sagt wenig und trifft meistens.
+  friends: {
+    karo: {
+      say: ['Gerade Linien. Mein Hobby.', 'Kästchen sind eine Lebenseinstellung.', 'Zack rennt. Ich zähle die Kästchen.', 'Rand links, Rand rechts. Alles gerade.'],
+      landing: ['Für jedes Papier ist Platz: liniert, kariert, gepunktet.', 'Ich bin kariert. Das sieht man.', 'Ordentlich sieht gut aus. Auch von Hand.'],
+      ws: ['Blatt rein. Ich halte es schön gerade.', 'Aufgabe für Aufgabe. Ordentlich.', 'Ohne Blatt kein Kästchen. Nur Mut.'],
+      paper: ['Kariert? Mein Fachgebiet.', 'Kariert. Da fühle ich mich zu Hause.'],
+    },
+    gummi: {
+      say: ['Hm.', 'Ich radiere. Du schreibst. So war das abgemacht.', 'Zack macht den Lärm. Ich mache sauber.', 'Fehler gibt es nicht. Gab es.'],
+      landing: ['Radierbar. Das ist mein Revier.', 'Exportieren, radieren, weiter.', 'Ich sag nichts. Ich radiere.'],
+      gn: ['Jeder Strich einzeln radierbar. Ich hab Arbeit.', 'GoodNotes. Da bin ich in meinem Element.', 'Radierbar. Ich nehme es persönlich.'],
+      exported: ['Neidisch? Nein. Ein bisschen.', 'Radierbar. Da komm ich ins Spiel.'],
+      error: ['Passiert.', 'Ich wäre das gewesen. War ich nicht.'],
+      nf: 'War ich nicht.',
+    },
+    label: {
+      karo: 'Karo, das karierte Blatt. Antippen für einen Spruch.',
+      gummi: 'Gummi, der Radiergummi. Antippen für einen Spruch.',
+    },
+  },
+
   // Knöpfe
   goFont: 'Meine Schrift →',
   off: 'Zack ausblenden',

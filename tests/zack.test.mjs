@@ -105,7 +105,7 @@ test('Service Worker: Version stimmt mit der App überein, alle Zack-Dateien wer
   const appVersion = main.match(/APP_VERSION = (\d+)/)[1];
   assert.equal(swVersion, appVersion, 'sw.js VERSION und APP_VERSION in js/main.js müssen gleich sein');
   const shell = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]);
-  for (const f of ['css/zack.css', 'css/fonts/caveat-700.woff2', 'js/zack.js', 'js/zack-rig.js', 'js/zack-texts.js', 'js/zack-companion.js', 'js/zack-gate.js', 'js/zack-places.js', 'js/zack-doodle.js', 'js/zack-writes.js']) {
+  for (const f of ['css/zack.css', 'css/fonts/caveat-700.woff2', 'js/zack.js', 'js/zack-rig.js', 'js/zack-texts.js', 'js/zack-companion.js', 'js/zack-gate.js', 'js/zack-places.js', 'js/zack-doodle.js', 'js/zack-writes.js', 'js/zack-friends.js', 'img/maskottchen/karo.svg', 'img/maskottchen/gummi.svg']) {
     assert.ok(shell.includes(f), `${f} fehlt in der SHELL-Liste von sw.js`);
   }
   for (const f of shell) assert.ok(f === '' || existsSync(new URL(`../${f}`, import.meta.url)), `SHELL-Datei fehlt: ${f}`);
@@ -208,4 +208,34 @@ test('writeMs: kurze Texte schnell, lange nicht ewig', () => {
   assert.equal(writeMs(10), 1300);
   assert.ok(writeMs(200) > 1300 && writeMs(200) < 3200);
   assert.equal(writeMs(100000), 3200);
+});
+
+// ------------------------------------------------------------ Karo und Gummi (Runde 3)
+test('Nebenfiguren: Sprüche für jeden Platz und jeden Anlass sind da', () => {
+  const F = T.friends;
+  for (const who of ['karo', 'gummi']) {
+    assert.ok(Array.isArray(F[who].say) && F[who].say.length >= 3, `${who}: zu wenige Sprüche`);
+    assert.ok(F.label[who].includes(who === 'karo' ? 'Karo' : 'Gummi'), `${who}: Beschriftung für Screenreader fehlt`);
+  }
+  // jede data-lines-Angabe im Markup muss es als Liste geben
+  const slots = [...read('index.html').matchAll(/data-friend="(karo|gummi)"(?:\s+data-lines="(\w+)")?/g)];
+  assert.equal(slots.length, 2, 'Plätze in der App: Arbeitsblatt (Karo) und GoodNotes (Gummi)');
+  assert.match(read('js/zack-gate.js'), /data-friend="\$\{who\}" data-lines="landing"/, 'Startseite: beide Figuren mit data-lines="landing"');
+  slots.push(['', 'karo', 'landing'], ['', 'gummi', 'landing']);
+  for (const [, who, key] of slots) if (key) assert.ok(Array.isArray(F[who][key]) && F[who][key].length >= 2, `${who}.${key} fehlt in T.friends`);
+  for (const [who, key] of [['gummi', 'exported'], ['gummi', 'error'], ['karo', 'paper']]) assert.ok(F[who][key].length >= 2, `${who}.${key}`);
+  assert.equal(typeof F.gummi.nf, 'string');
+});
+
+test('Nebenfiguren: Gummi steht auf der 404-Seite, beide werden mit catch geladen, mit „Zack ausblenden“ verschwinden sie', () => {
+  const nf = read('404.html');
+  assert.match(nf, /img\/maskottchen\/gummi\.svg/);
+  assert.ok(nf.includes('War ich nicht.'), 'Spruch auf 404 muss zu T.friends.gummi.nf passen');
+  assert.equal(T.friends.gummi.nf, 'War ich nicht.');
+  assert.match(read('js/main.js'), /import\('\.\/zack-friends\.js'\)[\s\S]*?\.catch\(/);
+  assert.match(read('js/zack-gate.js'), /import\('\.\/zack-friends\.js'\)/);
+  const css = read('css/zack.css');
+  assert.match(css, /html\.zack-off \.fr-slot/);
+  assert.match(css, /@media print \{ \.fr,/);
+  assert.match(read('js/zack-companion.js'), /classList\.toggle\('zack-off'/);
 });
