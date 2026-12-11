@@ -79,7 +79,8 @@ function splitSubParts(line) {
   return marks.map((q, i) => {
     const end = i + 1 < marks.length ? marks[i + 1].at : line.raw.length;
     const raw = line.raw.slice(q.at, end);
-    const x0 = xs[i], x1 = i + 1 < marks.length ? xs[i + 1] - 2 : line.x1;
+    // (Ende des eigenen Textes, nicht Anfang der nächsten Teilaufgabe: rechts daneben ist oft Platz für die Antwort)
+    const x0 = xs[i], x1 = i + 1 < marks.length ? Math.min(xs[i + 1] - 2, Math.max(x0 + 4, xAtOffset(line, q.at + raw.trimEnd().length))) : line.x1;
     return {
       text: raw.replace(/\s+/g, ' ').trim(),
       raw,
@@ -328,6 +329,8 @@ export function detectAnchors(pages) {
     for (const l of pages[c0.page].lines) if (l.y0 > ln0.y0 && /^\(?[a-d]\)\s/.test(l.text)) subs++;
     if (chain.length > 1 || c0.main !== 1 || subs < 2) chain.length = 0;
   }
+  // eine einzelne hohe Zahl („25. 305“ – Foto-OCR liest eine Rechnung als Nummer) ist keine Aufgabe
+  if (chain.length === 1 && chain[0].main >= 10 && chain[0].w < 1.25 && chain[0].dot == null) chain.length = 0;
   if (rs) (chain.length = 0), chain.push(...rs);
   // Weitere Spalten: „9. … 10. …“ rechts neben „1. … 8. …“ (gleiche Zeilenhöhe wie ein Anker links, Nummer = letzte + 1)
   if (chain.length >= 3) {
