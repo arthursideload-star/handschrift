@@ -11,7 +11,8 @@ Fertige Videos, WAV-Dateien und Kontrollbilder werden nicht eingecheckt (siehe `
 | Datei | Inhalt |
 |---|---|
 | `stimme/script.json` | Skript: Sprecher, gesprochener Text mit Regieanweisungen in `[…]`, Untertitel |
-| `stimme/generate.py` | spricht alle Zeilen mit Fish Audio (Modell `drama-3`) → `d3_*.wav` |
+| `stimme/elevenlabs.json` | Stimmen, Modell und Texte mit Regieanweisungen für ElevenLabs |
+| `stimme/generate.py` | Alternative: spricht alle Zeilen mit Fish Audio (Modell `drama-3`) → `d3_*.wav` |
 | `stimme/process.py` | kürzt lange Pausen, macht das Tempo 1,1-mal schneller (Tonhöhe bleibt), Wortzeiten per Spracherkennung → `p_*.wav`, `words.json` |
 | `timeline.py` | baut aus `words.json` die Zeitleiste mit Wort-für-Wort-Untertiteln → `timeline.js` |
 | `gen-hw.mjs` | schreibt die Mathe-Hausaufgabe mit dem echten Layout-Code der App (`js/layout.js`, `js/paper.js`) und der Testschrift aus `tests/bots/lib/glyphs.mjs` → `hw.js` |
@@ -24,13 +25,14 @@ Zack hält sich an `MASKOTTCHEN.md`: nur Zack (kein Karo, kein Gummi), eine Pose
 
 ## Neu bauen
 
-Voraussetzungen: Node mit Playwright und Chromium, Python 3 mit numpy, ffmpeg mit rubberband. Für neue Stimmen außerdem ein Fish-Audio-Schlüssel in `FISH_API_KEY`.
+Voraussetzungen: Node mit Playwright und Chromium, Python 3 mit numpy, ffmpeg mit rubberband. `process.py` nutzt die Spracherkennung von Fish Audio für die Wortzeiten, dafür einen Schlüssel in `FISH_API_KEY` setzen.
 
 ```sh
 cd marketing/tiktok-reihe-vier
 
 # 1. Stimmen (nur wenn sich Text oder Stimme ändert, kostet Guthaben)
-(cd stimme && python3 generate.py && python3 process.py)
+#    d3_<id>.wav aus ElevenLabs nach stimme/ legen (siehe unten), dann:
+(cd stimme && python3 process.py)
 
 # 2. Zeitleiste und Hausaufgabe
 python3 timeline.py stimme
@@ -51,8 +53,10 @@ ffmpeg -i bild.mp4 -i mix_ohne_musik.wav -map 0:v -map 1:a -c:v copy -c:a aac -b
 
 Ändert sich nur das Bild, reichen die Schritte 3 und 5 mit den vorhandenen WAV-Dateien.
 
-## Stimmen und Lizenz – vor der Werbung klären
+## Stimmen
 
-- Schüler: Fish-Audio-Community-Stimme `06e43704c489420cab97d20ea1d289a3`, Lehrerin: `cf51ef6b18b34c6881c8bcb7a44a818e`. Die IDs stehen in `stimme/generate.py`.
-- Erzeugt wurden die Stimmen mit kostenlosem Guthaben. Community-Stimmen können Klone echter Menschen sein. Für Werbung ist das nicht sicher abgedeckt.
-- Vor Anzeigen oder Kooperationen deshalb mit einem bezahlten Tarif und einer selbst entworfenen Stimme neu erzeugen (Fish Voice Design oder ElevenLabs). Dafür die zwei IDs in `stimme/generate.py` ersetzen und ab Schritt 1 neu bauen.
+Aktuell: ElevenLabs, Modell `eleven_v4`, über den ElevenLabs-Connector erzeugt. Schüler: „Timon – Energetic & Clear“ (`0i5UT3fATBWphA0jBZug`). Lehrerin: „Laura – Upbeat & Energetic“ (`LB5G0Z4EP98YaEgL654m`). Die Texte mit Regieanweisungen stehen in `stimme/elevenlabs.json`. Jede Zeile als `stimme/d3_<id>.wav` speichern, dann ab `process.py` wie oben weitermachen.
+
+`stimme/generate.py` ist der ältere Weg über Fish Audio und steht nur noch als Alternative da.
+
+Erzeugt mit einem ElevenLabs-Gratiskonto. Das ist nur für nicht-kommerzielle Nutzung gedacht. Für Anzeigen oder Kooperationen mit einem bezahlten Tarif neu erzeugen.

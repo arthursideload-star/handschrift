@@ -1,0 +1,29 @@
+{
+ "model": "eleven_v4",
+ "voices": {
+  "student": {
+   "id": "0i5UT3fATBWphA0jBZug",
+   "name": "Timon - Energetic & Clear"
+  },
+  "teacher": {
+   "id": "LB5G0Z4EP98YaEgL654m",
+   "name": "Laura - Upbeat & Energetic"
+  }
+ },
+ "hinweis": "Je Zeile zwei Takes, der bessere (Spracherkennung korrekt, mehr Tonhöhenbewegung) als d3_<id>.wav gespeichert, danach process.py.",
+ "lines": {
+  "L1": "[angry] [shouting] Hausaufgaben auf den Tisch! [short pause] [firmly] Ich kontrolliere.",
+  "S1": "[nervous] [urgently] Sie fängt vorne an. Reihe eins. [short pause] Reihe zwei.",
+  "S2": "[nervous] [dramatically] Ich sitz in Reihe vier.",
+  "S3": "[panicked] Mathe. Seite siebenundachtzig, komplett. [short pause] Und ich hab... nichts.",
+  "L2": "[firmly] [loudly] Reihe drei. Hefte hoch!",
+  "S4": "[determined] [fast] Okay. Noch vierzig Sekunden.",
+  "S5": "[excited] [fast] Text rein. Zack! Meine Handschrift.",
+  "S6": "[confident] Und nein, das ist keine Schriftart. Das sind meine Buchstaben!",
+  "S7": "[excited] Rüber in GoodNotes. Ich kann sogar radieren!",
+  "L3": "[strict] [loudly] Reihe vier. Zeig her!",
+  "L4": "[surprised] [reluctantly] Hm. [short pause] Geht doch.",
+  "S8": "[mischievously] [whispers] Gemerkt hat sie nichts. Ist ja auch meine Schrift.",
+  "S9": "[excited] deine Handschrift punkt com. Kostenlos! Link in der Bio."
+ }
+}
