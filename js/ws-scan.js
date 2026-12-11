@@ -360,8 +360,10 @@ export function scanPage(gray, w, h, ptPerPx, { threshold = 228, occThreshold = 
   const ctx = binarize(gray, w, h, Math.min(threshold, 200));
   const opts = { minLen: P(6), maxGap: P(3.6), minFill: 0.28, maxThick: P(3.2), band: P(2.8), gray, maxMean: lineMean, minContrast: lineContrast };
   // Doppelte Rahmenlinie (zwei parallele Striche dicht beieinander): jeder Strich sieht den anderen als „dicht belegten“ Nachbarn
+  // (nur PDFs: auf Fotos erzeugt Papierstruktur parallele Striche)
   const notText = (all) => all.filter((s) => {
     if (s.above < 0.45 && s.below < 0.45) return true;
+    if (!thinLight) return false;
     const side = s.above >= 0.45 ? 'above' : 'below';
     if (s[side === 'above' ? 'below' : 'above'] >= 0.45) return false;
     const len = s.x1 - s.x0 + 1;
