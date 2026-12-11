@@ -194,6 +194,7 @@ export function printedSize(pages) {
 // ------------------------------------------------------------------ 2. Aufgaben finden
 const WORD = '(?:Aufgabe|Aufg\\.?|Teilaufgabe|Übung|Frage|Task|Exercise|Versuch|Experiment|Station|Nr\\.?|[AV](?=\\s?\\d))';
 const RE_WORD = new RegExp(`^${WORD}\\s*(\\d{1,2})(?:\\.(\\d{1,2})(?!\\d))?\\s*(?:([a-z])(?:\\)|(?=[\\s:.)]|$)))?\\s*[:.)\\-–]?\\s*`, 'i');
+const RE_WORD_NONUM = /^(?:Aufgabe|Übung|Task|Exercise)\s+(?:[Il|!]\s+)?(?![a-z]\)|[a-z]\s)(?=[A-Za-zÄÖÜäöü(])/i;
 const RE_DOTNUM = /^(\d{1,2})\.(\d{1,2})\.?(?=\s|$)\s*/;
 const RE_NUM_SUB = /^(\d{1,2})\s*([a-z])\s*[).]\s*/;
 const RE_NUM = /^\(?(\d{1,2})\s*[.)]\s*(?=\S)/;
@@ -275,8 +276,28 @@ export function detectAnchors(pages) {
       const c = candidateOf(line, pageW);
       // „1 Löse …“ (Zahl ohne Punkt) zählt nur als erste Aufgabe mit mindestens zwei Teilaufgaben a) b) darunter
       if (c && c.main >= 1) cands.push({ ...c, page: pi, line: li, x0: line.x0, y0: line.y0 });
+      // Foto-OCR verschluckt oft die kleine Ziffer fett gedruckter Überschriften („EXERCISE Bilde das …“):
+      // Wort ohne Nummer am Zeilenanfang → Nummer folgt aus der Reihenfolge (zuletzt gefundene Wort-Aufgabe + 1)
+      else if (!c && pg.ocr && RE_WORD_NONUM.test(line.text) && line.x0 <= pageW * 0.45) {
+        const m = line.text.match(RE_WORD_NONUM);
+        cands.push({ main: null, dot: null, sub: '', textX: lineTextX(line, m[0].length), w: 1.1, unnum: true, page: pi, line: li, x0: line.x0, y0: line.y0 });
+      }
     });
   });
+  if (cands.some((c) => c.unnum)) {
+    let lastMain = 0;
+    for (const c of cands) {
+      if (c.unnum) c.main = ++lastMain;
+      else if (c.w === 1.25 && c.dot == null) lastMain = c.main;
+    }
+    // „Exercise 3“ gelesen, aber davor nur eine fehlende Nummer → Nummern davor rückwärts zählen
+    for (let i = cands.length - 1; i >= 0; i--) {
+      const c = cands[i];
+      if (!c.unnum) continue;
+      const nx = cands.slice(i + 1).find((q) => q.w === 1.25 && q.dot == null);
+      if (nx && c.main >= nx.main) c.main = Math.max(1, nx.main - cands.slice(i + 1).filter((q) => q.unnum && q.y0 < nx.y0).length - 1);
+    }
+  }
   // Nummerierung beginnt unter jeder Überschrift neu („1. Find out …“ → 1. 2. 3. 4. 5.; „2. Finish …“ → 1. 2. 3.): Abschnitte mit Unternummern 1.1, 1.2 …
   const rs = restartSections(cands);
   // längste stimmige Folge (1, 2, 3 … oder 4, 5, 6 … oder 1.1, 1.2, 2.1 …) in derselben Spalte
@@ -1981,6 +2002,26 @@ export function fillTable(raw, table, { sequential = true } = {}) {
   const sheetRows = table.filter((r) => r.cells.some((c) => c.empty));
   // keine Tabelle in der Antwort und keine beschrifteten Zeilen auf dem Blatt → Liste der Reihe nach einsetzen
   if (!isMd && !sheetRows.some((r) => r.cells.some((c) => !c.empty))) return !sequential ? [] : fillSequential(model, plainAnswer(raw).loose.concat(plainAnswer(raw).entries.flatMap((e) => [e.label, ...e.values])));
+  // Tabelle mit mehreren Paaren je Zeile („love | ____ | stop | ____“) und Antwort „love – loved“: Schlüssel links der Zelle
+  const pairsOf = (sr) => sr.cells.map((c, ci) => ({ c, left: ci > 0 && !sr.cells[ci - 1].empty && sr.cells[ci - 1].w < 0.6 * c.w + 40 ? sr.cells[ci - 1] : null })).filter((q) => q.c.empty).map((q) => ({ c: q.c, key: q.left ? norm(q.left.text) : '', hasLeft: !!q.left }));
+  const wide = sheetRows.filter((sr) => pairsOf(sr).length >= 2 && pairsOf(sr).every((q) => q.hasLeft));
+  if (rows.length && rows.every((r) => r.length === 2) && wide.length >= 2 && wide.length === sheetRows.length) {
+    const near = (a, b) => a === b || (a.length >= 4 && b.length >= 4 && Math.abs(a.length - b.length) <= 1 && (a.includes(b) || b.includes(a)));
+    const res = [], blind = [];
+    const all = wide.flatMap((sr) => pairsOf(sr));
+    for (const q of all) {
+      if (!q.key) { blind.push(q); continue; }
+      const ai = rows.findIndex((r, i) => !used.has(i) && near(norm(r[0]), q.key));
+      if (ai >= 0) (used.add(ai), res.push({ cell: q.c, value: rows[ai][1] }));
+    }
+    // Schlüsselwort von der Foto-OCR nicht gelesen: übrige Antworten der Reihe nach (Lesereihenfolge)
+    for (const q of blind) {
+      const ai = rows.findIndex((r, i) => !used.has(i));
+      if (ai >= 0) (used.add(ai), res.push({ cell: q.c, value: rows[ai][1] }));
+    }
+    if (res.length >= 0.5 * all.length && blind.length <= 0.5 * all.length) return res;
+    used.clear();
+  }
   sheetRows.forEach((sr, k) => {
     const key = norm((sr.cells.find((c) => !c.empty) || {}).text);
     let ai = key ? rows.findIndex((r, i) => !used.has(i) && r.some((c) => norm(c) === key)) : -1;

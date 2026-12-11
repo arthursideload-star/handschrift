@@ -318,3 +318,20 @@ test('Foto-Scan: eine helle Farbfläche (Lösungsspalte) ist keine Tinte, ein Ka
   assert.equal(at(200, 340), 0, 'Tönung darf nicht als belegt gelten');
   assert.ok(s.cells.some((q) => Math.abs(q.x0 - 60) < 3 && Math.abs(q.x1 - 180) < 3), 'Kasten bleibt erkannt');
 });
+
+test('Tabelle: mehrere Paare je Zeile „love | ____ | stop | ____“ – Antwort „love – loved“ nach Schlüssel, Foto-OCR-Lücke der Reihe nach', () => {
+  const cell = (x0, y0, text = '', w = 60) => ({ x0, x1: x0 + w, y0, y1: y0 + 20, empty: !text && w > 100, text, w });
+  const row = (y, a, b) => ({ cells: [cell(0, y, a), cell(60, y, '', 180), cell(240, y, b), cell(300, y, '', 180)] });
+  const table = [row(0, 'love', 'stop'), row(20, '', 'answer'), row(40, 'try', 'clap')]; // „try“ → OCR hat „stop“ der Zeile 2 nicht gelesen
+  const v = fillTable('- love – loved\n- stop – stopped\n- try – tried\n- answer – answered\n- clap – clapped', table);
+  const by = (x, y) => v.find((f) => f.cell.x0 === x && f.cell.y0 === y)?.value;
+  assert.equal(by(60, 0), 'loved');
+  assert.equal(by(300, 0), 'stopped');
+  assert.equal(by(300, 20), 'answered');
+  assert.equal(by(60, 40), 'tried');
+});
+
+test('Anker: Foto-OCR verliert die Ziffer fetter Überschriften („EXERCISE Bilde …“) – Nummer aus der Reihenfolge', () => {
+  const pg = [{ wPt: 595, ocr: true, lines: groupLines([item('EXERCISE Bilde das simple past', 60, 100), item('love', 60, 130), item('EXERCISE Bilde Sätze', 60, 300), item('a) we / play', 60, 330), item('EXERCISE 3 Setze ein', 60, 500), item('a) They', 60, 530)]) }];
+  assert.deepEqual(detectAnchors(pg).filter((a) => !a.sub).map((a) => a.id), ['1', '2', '3']);
+});
