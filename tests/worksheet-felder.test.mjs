@@ -340,3 +340,8 @@ test('Zeilen: „k) … together.l) Sally …“ (Zweispaltenblatt, Text stößt
   const pg = [{ wPt: 595, lines: groupLines([item('k) Tony and I play football together.', 60, 100, 200), item('l) Sally is my sister.', 262, 100, 100), item('m) My brothers', 60, 130)]) }];
   assert.ok(pg[0].lines.some((l) => /^l\) Sally/.test(l.text)) && pg[0].lines.some((l) => /^k\) Tony and I play football together\.$/.test(l.text)));
 });
+
+test('Anker: eine einzelne hohe Zahl („25. 305“ aus Foto-OCR einer Rechnung) ist keine Aufgabe', () => {
+  const pg = [{ wPt: 595, ocr: true, lines: groupLines([item('7 : 4 = ____', 60, 100), item('25. 305', 60, 200), item('8 : 6 = ____', 60, 300)]) }];
+  assert.deepEqual(detectAnchors(pg), []);
+});
