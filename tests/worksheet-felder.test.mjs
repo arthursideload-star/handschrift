@@ -471,3 +471,17 @@ test('Tabelle: Zeile ohne Beschriftungszelle (Aufgabenmarke „a)“ liegt in de
   const v = fillTable('| a) we / study | we study | we are studying |', [{ cells: [cell(177, true), cell(340, true)] }]);
   assert.deepEqual(v.map((f) => f.value), ['we study', 'we are studying']);
 });
+
+test('Überschriften ohne Punkt mit Nummern darunter: 1, 2, 2.1 … 2.3; Antwort „**2**“ + Liste → 2.1 …', () => {
+  const items = [
+    item('1', 40, 60, 6, 16), item('Suche im Wortpool das passende Adjektiv, bilde das Adverb.', 70, 62),
+    item('Le premier jour, chez les Castano ne comprend pas.', 40, 100),
+    item('2', 40, 300, 6, 16), item('Bilde Sätze: Adjektiv oder Adverb?', 70, 302),
+    item('1. il préparer nerveux sa valise', 40, 340), item('2. il y mettre des vêtements chaud', 40, 400), item('3. il ne faut pas oublier', 40, 460),
+  ];
+  const ids = detectAnchors([{ wPt: 595, lines: groupLines(items) }]).map((a) => a.id);
+  assert.deepEqual(ids, ['1', '2', '2.1', '2.2', '2.3']);
+  const known = new Set(ids);
+  const a = parseAnswers('**1**\nLe premier jour, ok.\n\n**2**\n1. Il prépare.\n2. Il met.\n3. Il ne faut pas.', { known });
+  assert.deepEqual(a.map((b) => b.id), ['1', '2.1', '2.2', '2.3']);
+});
