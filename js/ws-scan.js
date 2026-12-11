@@ -380,7 +380,20 @@ export function scanPage(gray, w, h, ptPerPx, { threshold = 228, occThreshold = 
   const vAll = vRaw.map((s) => toPt(s, true)).sort((a, b) => a.x - b.x || a.y0 - b.y0);
   const cells = findCells(hAll, vAll);
   // Auswahlkreise (○ vor Antwortmöglichkeiten): kleine, runde, hohle Zeichen
-  for (const r of findRings(bin, w, h, ptPerPx)) cells.push(r);
+  // (Fotos: der Kreis ist hellgrau gefüllt und wird mit der lockeren Schwelle zur vollen Scheibe, die Flächenentfernung frisst dann den Rand –
+  // Kreise deshalb mit einer strengeren Schwelle auf dem unveränderten Bild suchen)
+  const rings = findRings(bin, w, h, ptPerPx);
+  if (threshold > 228) {
+    for (const r of findRings(binarize(gray, w, h, 215), w, h, ptPerPx)) {
+      if (!rings.some((q) => Math.abs(q.x0 - r.x0) < 3 && Math.abs(q.y0 - r.y0) < 3)) rings.push(r);
+    }
+  }
+  // (Innenfläche eines Kreises ist kein eigenes Kästchen)
+  for (let i = cells.length - 1; i >= 0; i--) {
+    const c = cells[i];
+    if (c.x1 - c.x0 <= 12 && rings.some((r) => c.x0 >= r.x0 - 1 && c.x1 <= r.x1 + 1 && c.y0 >= r.y0 - 1 && c.y1 <= r.y1 + 1)) cells.splice(i, 1);
+  }
+  for (const r of rings) cells.push(r);
   const onCell = (s, vertical) =>
     cells.some((c) =>
       vertical
