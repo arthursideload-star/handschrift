@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><title>TikTok-Bühne</title>
+<style>html,body{margin:0;background:#000}canvas{display:block}</style></head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script type="module">
+  import { init, frame } from './stage.js';
+  const name = new URLSearchParams(location.search).get('skript') || 'deutschlehrerin';
+  const get = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(u + ': ' + r.status); return r.json(); });
+  const canvas = document.getElementById('c');
+  window.STAGE = (async () => {
+    const [script, timing, hw] = await Promise.all([
+      get(`/scripts/tiktok/${name}.json`), get(`/scripts/tiktok/audio/${name}/timing.json`), get('/scripts/tiktok/stage/handschrift.json'),
+    ]);
+    const info = await init({ script, timing, hw, canvas });
+    return {
+      ...info,
+      // Bild zur Zeit t als JPEG (für ffmpeg) oder PNG (Standbild)
+      shot(t, type = 'image/jpeg', q = 0.93) { frame(t); return canvas.toDataURL(type, q); },
+    };
+  })();
+</script>
+</body>
+</html>

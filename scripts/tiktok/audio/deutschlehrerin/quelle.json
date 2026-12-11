@@ -1,0 +1,203 @@
+{
+ "stimme": "Jonas - Deep, Clear (rE9Do9cqtRVOXi2fNKRD)",
+ "modell": "eleven_v4",
+ "erzeugt": "ElevenLabs, in Abschnitten mit [pause] zwischen den Sätzen, danach an den Pausen geschnitten",
+ "saetze": {
+  "l01": {
+   "abschnitt": "A",
+   "variante": "A1",
+   "generation_id": "HZEh6OsuJ4Pl3Gn0EcED"
+  },
+  "l02": {
+   "abschnitt": "A",
+   "variante": "A1",
+   "generation_id": "HZEh6OsuJ4Pl3Gn0EcED"
+  },
+  "l03": {
+   "abschnitt": "A",
+   "variante": "A2",
+   "generation_id": "ornLcC6Rs5syA76K9a2C"
+  },
+  "l04": {
+   "abschnitt": "A",
+   "variante": "A1",
+   "generation_id": "HZEh6OsuJ4Pl3Gn0EcED"
+  },
+  "l05": {
+   "abschnitt": "G",
+   "variante": "G1",
+   "generation_id": "mEvWdtSQfthEBSzSHtmW"
+  },
+  "l06": {
+   "abschnitt": "A",
+   "variante": "A1",
+   "generation_id": "HZEh6OsuJ4Pl3Gn0EcED"
+  },
+  "l07": {
+   "abschnitt": "B",
+   "variante": "B2",
+   "generation_id": "ireoXY7NuWO3oZhgzpNr"
+  },
+  "l08": {
+   "abschnitt": "B",
+   "variante": "B2",
+   "generation_id": "ireoXY7NuWO3oZhgzpNr"
+  },
+  "l09": {
+   "abschnitt": "B",
+   "variante": "B2",
+   "generation_id": "ireoXY7NuWO3oZhgzpNr"
+  },
+  "l10": {
+   "abschnitt": "B",
+   "variante": "B1",
+   "generation_id": "7TUNzzVHoPSAYhxWjRLD"
+  },
+  "l11": {
+   "abschnitt": "B",
+   "variante": "B2",
+   "generation_id": "ireoXY7NuWO3oZhgzpNr"
+  },
+  "l12": {
+   "abschnitt": "B",
+   "variante": "B1",
+   "generation_id": "7TUNzzVHoPSAYhxWjRLD"
+  },
+  "l13": {
+   "abschnitt": "B",
+   "variante": "B2",
+   "generation_id": "ireoXY7NuWO3oZhgzpNr"
+  },
+  "l14": {
+   "abschnitt": "B",
+   "variante": "B1",
+   "generation_id": "7TUNzzVHoPSAYhxWjRLD"
+  },
+  "l15": {
+   "abschnitt": "B",
+   "variante": "B2",
+   "generation_id": "ireoXY7NuWO3oZhgzpNr"
+  },
+  "l16": {
+   "abschnitt": "B",
+   "variante": "B1",
+   "generation_id": "7TUNzzVHoPSAYhxWjRLD"
+  },
+  "l17": {
+   "abschnitt": "C",
+   "variante": "C1",
+   "generation_id": "slrMOBevIknOnNM31IuD"
+  },
+  "l18": {
+   "abschnitt": "C",
+   "variante": "C2",
+   "generation_id": "3qDg2KqY1EQCrPYUmzB1"
+  },
+  "l19": {
+   "abschnitt": "C",
+   "variante": "C2",
+   "generation_id": "3qDg2KqY1EQCrPYUmzB1"
+  },
+  "l20": {
+   "abschnitt": "C",
+   "variante": "C1",
+   "generation_id": "slrMOBevIknOnNM31IuD"
+  },
+  "l21": {
+   "abschnitt": "C",
+   "variante": "C1",
+   "generation_id": "slrMOBevIknOnNM31IuD"
+  },
+  "l22": {
+   "abschnitt": "C",
+   "variante": "C1",
+   "generation_id": "slrMOBevIknOnNM31IuD"
+  },
+  "l23": {
+   "abschnitt": "C",
+   "variante": "C2",
+   "generation_id": "3qDg2KqY1EQCrPYUmzB1"
+  },
+  "l24": {
+   "abschnitt": "D",
+   "variante": "D1",
+   "generation_id": "FDOZMDNFk1J8b3LzNaq1"
+  },
+  "l25": {
+   "abschnitt": "D",
+   "variante": "D2",
+   "generation_id": "bIN2OFH7zIK9Rg3kriex"
+  },
+  "l26": {
+   "abschnitt": "D",
+   "variante": "D1",
+   "generation_id": "FDOZMDNFk1J8b3LzNaq1"
+  },
+  "l27": {
+   "abschnitt": "D",
+   "variante": "D2",
+   "generation_id": "bIN2OFH7zIK9Rg3kriex"
+  },
+  "l28": {
+   "abschnitt": "D",
+   "variante": "D1",
+   "generation_id": "FDOZMDNFk1J8b3LzNaq1"
+  },
+  "l29": {
+   "abschnitt": "D",
+   "variante": "D1",
+   "generation_id": "FDOZMDNFk1J8b3LzNaq1"
+  },
+  "l30": {
+   "abschnitt": "F",
+   "variante": "F1",
+   "generation_id": "ugyaKTQ9A40Mr4g82uoI"
+  },
+  "l31": {
+   "abschnitt": "F",
+   "variante": "F1",
+   "generation_id": "ugyaKTQ9A40Mr4g82uoI"
+  },
+  "l32": {
+   "abschnitt": "E",
+   "variante": "E2",
+   "generation_id": "TROg1kXM8YSe99AoYdbv"
+  },
+  "l33": {
+   "abschnitt": "E",
+   "variante": "E2",
+   "generation_id": "TROg1kXM8YSe99AoYdbv"
+  },
+  "l34": {
+   "abschnitt": "E",
+   "variante": "E2",
+   "generation_id": "TROg1kXM8YSe99AoYdbv"
+  },
+  "l35": {
+   "abschnitt": "E",
+   "variante": "E2",
+   "generation_id": "TROg1kXM8YSe99AoYdbv"
+  },
+  "l36": {
+   "abschnitt": "E",
+   "variante": "E2",
+   "generation_id": "TROg1kXM8YSe99AoYdbv"
+  },
+  "l37": {
+   "abschnitt": "E",
+   "variante": "E1",
+   "generation_id": "qSdkZnetr9W4rTKyI87R"
+  }
+ },
+ "flow": "kLz07v5rjk1IVhBmQehD",
+ "abschnitte": {
+  "A": "[dramatically] Heute Nacht jagt dich ein Monster. Mal gucken, wer es ist. [pause] Deine Deutschlehrerin. [pause] [mischievously] Du bist absolut cooked. [pause] [dramatically] Und wer hilft dir? Wer schützt dich? [pause] Zack. [pause] Ein Stift. Das könnte reichen.",
+  "B": "[dramatically] Sonntag. Einundzwanzig Uhr. [pause] Morgen früh musst du einen Aufsatz abgeben. [pause] Vier Seiten. Mit der Hand. [pause] Geschrieben hast du: nichts. [pause] Wer zu spät abgibt, bekommt eine Sechs. [pause] Dann siehst du sie. [pause] Im Fenster. [pause] Im Spiegel. [pause] Sogar im Mond. [pause] Sie ist überall.",
+  "C": "[dramatically] Du suchst eine App, die für dich schreibt. [pause] [sarcastic] Die erste will ein Abo. [pause] Die zweite zeigt Werbung. [pause] Die dritte: ein Wasserzeichen. [pause] [confident] Dann kommt Zack. [pause] Du tippst. Zack schreibt. In deiner eigenen Handschrift. [pause] Komplett kostenlos. Ohne Werbung. Direkt auf dem iPad.",
+  "D": "[dramatically] Dreiundzwanzig Uhr. Noch drei Seiten. [pause] Zwei. [pause] Eine. [pause] [excited] Zack. Fertig. [pause] [dramatically] Mitternacht. Es klopft. [pause] Sie steht vor der Tür. Mit dem Rotstift. [pause] Sie sucht Krakelschrift. [pause] Sie findet keine.",
+  "E": "[relieved] Montag. Sieben Uhr. Du hast es geschafft. [pause] Sie nimmt deinen Aufsatz. [pause] Sie lächelt. [pause] [dramatically] Nächste Woche: acht Seiten. [pause] [confident] Zack wartet schon. [pause] Deine Handschrift Punkt com. Kostenlos.",
+  "F": "[dramatically] Wer zu spät abgibt, bekommt eine /zɛks/. [pause] Sie sucht Krakelschrift. [pause] Sie findet KEINE.",
+  "G": "[dramatically] Wer schützt dich? [pause] [confident] /tsak/."
+ },
+ "hinweis": "Je Abschnitt zwei Varianten. Geschnitten wurde in den [pause]-Lücken (Mitte der längsten stillen Strecke); pro Satz wurde die Variante genommen, die Whisper small und medium am sichersten als den Drehbuchtext erkennen. /zɛks/ und /tsak/ erzwingen die Aussprache von „Sechs“ und „Zack“."
+}
