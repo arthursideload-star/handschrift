@@ -460,3 +460,14 @@ test('Markdown-Tabelle ohne Trennzeile, leere Ecke oben links: erste Zeile ist d
   assert.equal(t.header, true);
   assert.equal(mdTableRows('| a | b |\n| 1 | 2 |').header, false);
 });
+
+test('Textebene: doppelt gesetzte Zeichen an derselben Stelle („1“ als Schatten) zählen einmal – „1 Berechne“ ist Aufgabe 1, nicht 11', () => {
+  const it = [item('1', 135, 84, 7), item('1', 135, 84, 7), item('Berechne, kürze und gib', 156, 86, 200), item('2', 135, 212, 7), item('2', 135, 212, 7), item('Berechne so', 156, 214, 100)];
+  assert.deepEqual(detectAnchors([{ wPt: 595, lines: groupLines(it) }]).map((a) => a.id), ['1', '2']);
+});
+
+test('Tabelle: Zeile ohne Beschriftungszelle (Aufgabenmarke „a)“ liegt in der Beschriftung) – erste Antwortspalte ist die Beschriftung, nicht ein Wert', () => {
+  const cell = (x0, empty) => ({ x0, x1: x0 + 100, y0: 0, y1: 20, w: 100, h: 20, empty, text: '' });
+  const v = fillTable('| a) we / study | we study | we are studying |', [{ cells: [cell(177, true), cell(340, true)] }]);
+  assert.deepEqual(v.map((f) => f.value), ['we study', 'we are studying']);
+});

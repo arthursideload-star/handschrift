@@ -34,6 +34,8 @@ const BOX_GLYPHS = /[☐□▢❑❒◻⬜]/;
 export function groupLines(items) {
   const its = items
     .filter((i) => i.str && i.str.trim() && Number.isFinite(i.x0) && Number.isFinite(i.y0))
+    // doppelt gesetzte Zeichen (Schatten/Outline: „1“ zweimal an derselben Stelle) zählen einmal
+    .filter((i, k, a) => !a.slice(0, k).some((o) => o.str === i.str && Math.abs(o.x0 - i.x0) < 0.6 && Math.abs(o.y0 - i.y0) < 0.6))
     .map((i) => ({ ...i, h: Math.max(1, i.y1 - i.y0), cy: (i.y0 + i.y1) / 2 }))
     .sort((a, b) => a.cy - b.cy || a.x0 - b.x0);
   const rows = [];
@@ -2229,15 +2231,23 @@ export function fillTable(raw, table, { sequential = true } = {}) {
     used.clear();
   }
   sheetRows.forEach((sr, k) => {
-    const key = norm((sr.cells.find((c) => !c.empty) || {}).text);
-    let ai = key ? rows.findIndex((r, i) => !used.has(i) && r.some((c) => norm(c) === key)) : -1;
+    // Aufzählungszeichen („a)“, „1.“) vor der Beschriftung zählen nicht: Blatt „a) we / study“ ↔ Antwort „we / study“
+    const nk = (s) => norm(String(s || '').replace(/^\s*\(?[a-z0-9]{1,2}[.)]\s+/i, ''));
+    const key = nk((sr.cells.find((c) => !c.empty) || {}).text);
+    let ai = key ? rows.findIndex((r, i) => !used.has(i) && r.some((c) => nk(c) === key)) : -1;
     if (ai < 0) ai = rows.findIndex((r, i) => !used.has(i) && !table.some((t) => t.cells.every((c) => !c.empty) && t.cells.some((c) => norm(c.text) === norm(r[0]))) && i >= 0);
     if (ai < 0) return;
     used.add(ai);
     const ar = rows[ai];
     const full = ar.length === sr.cells.length;
     let q = 0;
-    const rest = ar.filter((c) => norm(c) !== key);
+    let rest = ar.filter((c) => nk(c) !== key);
+    // Zeilenbeschriftung nicht in der Zelle-Gruppe (Aufgabenmarke „a)“ liegt in der Beschriftungszelle): Antwortzeile hat eine Spalte mehr als leere Zellen → erste Spalte ist die Beschriftung
+    if (!key) {
+      const trimmed = ar.slice();
+      while (trimmed.length && !String(trimmed[trimmed.length - 1]).trim()) trimmed.pop();
+      if (trimmed.length === sr.cells.filter((c) => c.empty).length + 1) rest = trimmed.slice(1);
+    }
     sr.cells.forEach((c, ci) => {
       if (!c.empty) return;
       const v = full ? ar[ci] : rest[q++];
