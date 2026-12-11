@@ -98,9 +98,22 @@ Nur auf der **Webseite und in der App**, **nie in TikToks**. Sie sind Zubehör, 
 - **Karo** (`karo.svg`): ein Blatt Karopapier, „die Ordentliche“. Freundlich, ein bisschen perfektionistisch. Erscheint bei Arbeitsblatt, Papier, Hilfslinien.
 - **Gummi** (`gummi.svg`): ein Radiergummi, „der Trockene“. Kommentiert alles ohne Miene, sagt wenig und trifft meistens. Erscheint bei GoodNotes („radierbar“) und bei Fehlern.
 
+**Wo sie stehen** (bewusst wenige Plätze, damit es nicht überladen wirkt; Code in `js/zack-friends.js`, Sprüche in `T.friends` in `js/zack-texts.js`):
+
+| Ort | Wer | Wie |
+|---|---|---|
+| Startseite, über der Galerie „Was du damit machen kannst“ | Karo | schaut hinter den Kacheln hervor, Antippen = Spruch (nur ab 761 px Breite) |
+| Startseite, über den Schritten „So geht’s“ | Gummi | schaut hinter den Karten hervor (breit über der dritten, „radierbar“; nur ab 761 px Breite) |
+| App, Reiter Arbeitsblatt, solange noch kein Blatt geladen ist | Karo | steht rechts unter der Ablagefläche, verschwindet mit dem ersten Blatt |
+| App, Reiter GoodNotes | Gummi | steht unter der rechten Karte |
+| 404 | Gummi | „War ich nicht.“ – steht links unter dem Blatt, Zack rechts |
+| App, selten | beide | **Kurzauftritt neben Zack** (`cameo()`): Gummi nach einem GoodNotes-Export und bei einem Fehler, Karo beim Wechsel auf kariertes Papier; je Figur und Anlass höchstens einmal pro Sitzung, mindestens 60 s Pause dazwischen, nie wenn Zack schläft, läuft, späht oder nur als Kopf zu sehen ist. Steht die Figur gerade sichtbar an ihrem festen Platz, spricht sie dort statt doppelt aufzutauchen. |
+
+Beide sind immer kleiner als Zack (Kurzauftritt: 74 % seiner Größe), sagen nur auf Antippen etwas, und mit „Zack ausblenden“ sind sie in der App mit weg (`html.zack-off`). Kurzauftritte warten, bis Zacks Sprechblase zu ist, damit sich die Blasen nicht überdecken.
+
 ## Einsatz
 
-**Webseite und App** (Details und Mockups im Canvas): Anmeldeseite (winken), Rundgang (zeigen, pro Schritt eine Pose), Fortschritt und Export (`dash`, Spur als Balken), leerer Zustand (`schlafen`), Erfolg (`jubeln`), 404 (`staunen`), Fehler (`denken`). Technik: statische Stellen (404) nutzen `<img>` mit `alt=""`, wenn daneben Text steht; die beweglichen Stellen setzen Zack aus Teilen zusammen (siehe „Im Code“). Animationen nur klein (Wippen, Blinzeln, Spur zeichnen) und hinter `prefers-reduced-motion`. Die SVGs in `img/maskottchen/` stehen nicht in der SHELL-Liste von `sw.js`; die Dateien für Zack im Code stehen dort, und bei jeder Änderung daran die Cache-Version in `sw.js` (und `APP_VERSION` in `js/main.js`) erhöhen.
+**Webseite und App** (Details und Mockups im Canvas): Anmeldeseite (winken), Rundgang (zeigen, pro Schritt eine Pose), Fortschritt und Export (`dash`, Spur als Balken), leerer Zustand (`schlafen`), Erfolg (`jubeln`), 404 (`staunen`), Fehler (`denken`). Technik: statische Stellen (404) nutzen `<img>` mit `alt=""`, wenn daneben Text steht; die beweglichen Stellen setzen Zack aus Teilen zusammen (siehe „Im Code“). Animationen nur klein (Wippen, Blinzeln, Spur zeichnen) und hinter `prefers-reduced-motion`. Die SVGs in `img/maskottchen/` stehen größtenteils nicht in der SHELL-Liste von `sw.js`; die Dateien für Zack im Code sowie `karo.svg`, `gummi.svg` und `js/zack-friends.js` stehen dort, und bei jeder Änderung daran die Cache-Version in `sw.js` (und `APP_VERSION` in `js/main.js`) erhöhen.
 
 **TikTok:** Nur Zack. Pro Szene eine Pose und höchstens ein Satz. Immer unten links, außerhalb der TikTok-Bedienung. Jedes Video endet mit „ZACK!“. Untertitel: fette Großbuchstaben, weiß mit dunkler Kontur, das gesprochene Wort in Gelb. Mehr dazu im Canvas, Blatt „Zack im Video“.
 
@@ -118,7 +131,8 @@ Zack ist Dekoration und Hilfe, nie Pflicht: Lädt ein Modul nicht, läuft die Ap
 | „Zack schreibt den Text“ | Beim Einfügen eines längeren Textes (ab ca. 40 Zeichen) zeichnet Zack die erste Seite der Vorschau Strich für Strich nach; am Ende zeichnet die App die Seite ganz normal, das Ergebnis ist also unverändert | `js/zack-writes.js` |
 | Startseite (Vorschau-Blatt) und Anmeldekarte | steht auf dem Blatt und plaudert beim Antippen; auf der Karte schaut er beim Passwort weg („Ich guck nicht.“), denkt bei Fehlern nach, zeigt aufs Postfach | `js/zack-gate.js` |
 | Rundgang | Auf breiten Bildschirmen steht Zack ganz neben der Karte und zeigt auf das Ziel des Schritts (rennt zwischen den Schritten); auf schmalen sitzt sein Kopf mit Spruch in der Karte. Pro Schritt Gesicht und Spruch (`zack: { face, say }` in `STEPS`); der Begleiter taucht währenddessen weg | `js/tour.js` |
-| 404 | `zack-staunen.svg` mit Spruch | `404.html` |
+| 404 | `zack-staunen.svg` mit Spruch, links unter dem Blatt Gummi („War ich nicht.“) | `404.html` |
+| Karo und Gummi | feste Plätze (Startseite, Arbeitsblatt, GoodNotes) und seltene Kurzauftritte neben Zack, siehe „Nebenfiguren“; jedes Element mit `data-friend="karo\|gummi"` wird zur Figur | `js/zack-friends.js`, Plätze in `index.html` und `js/zack-gate.js`, Aussehen in `css/zack.css` |
 | Figur selbst | setzt Körper, Gesicht, Arme und Pose aus Teilen zusammen (SVG-Attribute, kein CSS-Transform im SVG, damit Safari mitspielt) | `js/zack.js`, `js/zack-rig.js` |
 | Alle Sätze | Ton: kurz, einfach, frech. Hier ändern, nicht im Code verteilt | `js/zack-texts.js` |
 | Aussehen der Blase, des Begleiters, Konfetti | `css/zack.css`; Schrift Caveat liegt lokal in `css/fonts/` (SIL OFL, Lizenz daneben), es geht keine Anfrage an Google |  |
@@ -129,7 +143,7 @@ Zack ist Dekoration und Hilfe, nie Pflicht: Lädt ein Modul nicht, läuft die Ap
 - **Verhalten, das man einstellen kann** (alles in `js/zack-companion.js` und `js/zack-places.js`): Streifzug alle 50–120 s im Leerlauf (zu 30 % zurück zum Stammplatz, sonst ein neuer Ort), Einschlafen nach einer Minute ohne Eingabe, „Zack schreibt“ ab ca. 40 eingefügten Zeichen (`writeMs` in `js/zack-writes.js`: 1,3 bis 3,2 Sekunden). Bei „Bewegung reduzieren“ wechselt er den Platz ohne Laufen, schreibt nicht mit und markiert nicht animiert.
 - **Ereignis `handschrift:preview`** (aus `showPages` in `js/main.js`): die Vorschau wurde neu gezeichnet (`{ res, canvas, wrap }`); darüber startet „Zack schreibt“.
 - **Fußgänger-API zum Ausprobieren in der Konsole:** `handschriftZack.say('Hi')`, `.mood('cheer')`, `.confetti()`, `.tip()`, `.go('peek-b2')` (Platz ansteuern), `.roam()`, `.goHome()`, `.pointAt('#text', { text: 'Hier' })`.
-- **Regeln aus dieser Datei, die im Code stehen:** unter ca. 96 px nur der Kopf; Spur nur in Bewegung; Karo und Gummi nur auf der Webseite (bisher nur in Tipps erwähnt, noch nicht gezeichnet); jede Animation hinter `prefers-reduced-motion`.
+- **Regeln aus dieser Datei, die im Code stehen:** unter ca. 96 px nur der Kopf; Spur nur in Bewegung; Karo und Gummi nur auf der Webseite und in der App, nie in TikToks; jede Animation hinter `prefers-reduced-motion`.
 - **Test:** `node tests/zack.test.mjs` (Rig, Texte, Service-Worker-Liste, Einbindung) und `node tests/zack.spec.mjs` (Browser, Playwright).
 
 ## Neu erzeugen

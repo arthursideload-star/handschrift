@@ -59,9 +59,24 @@ function makeSlot(slot, { decor = false } = {}) {
   return api;
 }
 
+/** Karo schaut hinter den Beispiel-Kacheln hervor, Gummi hinter dem dritten Schritt („radierbar in GoodNotes“). Nur auf der Startseite. */
+function mountLandingFriends(root) {
+  const put = (before, who) => {
+    if (!before || before.previousElementSibling?.classList.contains('lp-friend-row')) return;
+    const row = document.createElement('div');
+    row.className = 'lp-friend-row';
+    row.innerHTML = `<div data-friend="${who}" data-lines="landing"></div>`;
+    before.before(row);
+  };
+  put(root.querySelector('.lp-gallery'), 'karo');
+  put(root.querySelector('.lp-steps'), 'gummi');
+  import('./zack-friends.js').then((m) => m.mountFriends(root)).catch((err) => console.warn('Karo und Gummi konnten nicht starten', err));
+}
+
 export function mountGateZack(root) {
   const heroSlot = root.querySelector('[data-zack-hero]');
   const cardSlot = root.querySelector('[data-zack-gate]');
+  mountLandingFriends(root);
 
   // ---- Startseite: steht auf dem Blatt, plaudert beim Antippen
   if (heroSlot) {

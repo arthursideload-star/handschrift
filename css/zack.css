@@ -177,3 +177,55 @@ body.auth-locked .zc { display: none; }
   left: auto; right: -9px; border: 0 solid var(--zk-ink); border-top-width: 2.5px; border-right-width: 2.5px; border-radius: 0 4px 0 0;
 }
 @media (prefers-reduced-motion: reduce) { .tour-fig { transition: none; } }
+
+/* ---- Karo und Gummi (js/zack-friends.js): kleine Nebenfiguren an wenigen festen Plätzen und als Gäste neben Zack ---- */
+.fr { --fr-size: 104px; position: relative; display: block; width: var(--fr-size); }
+.fr-btn { all: unset; display: block; cursor: pointer; border-radius: 18px; -webkit-tap-highlight-color: transparent; }
+.fr-btn:focus-visible { outline: 3px solid var(--accent, #2b4acb); outline-offset: 2px; }
+.fr-btn img { display: block; width: 100%; height: auto; pointer-events: none; transform-origin: 50% 92%; animation: fr-bob 5.2s ease-in-out infinite; }
+.fr-gummi .fr-btn img { animation-duration: 6.4s; animation-delay: -2s; }
+.fr-btn.fr-hop img { animation: fr-hop .5s cubic-bezier(.3, 1.6, .5, 1); }
+.fr-bubble {
+  position: absolute; z-index: 3; left: 50%; bottom: calc(100% - 6px); width: max-content; max-width: 190px; padding: 6px 12px 8px;
+  background: #dfe6fb; color: var(--ink, #1d2433); border: 2.5px solid var(--ink, #1d2433); border-radius: 16px 16px 16px 4px;
+  box-shadow: 3px 3px 0 rgba(29, 36, 51, 0.16); font: 700 20px/1.1 "Caveat", "Segoe Print", "Bradley Hand", cursive; text-align: left;
+  --fr-x: -50%; transform: translateX(calc(var(--fr-x) + var(--fr-dx, 0px))); transform-origin: 50% 100%; animation: fr-pop .35s cubic-bezier(.2, 1.25, .4, 1);
+}
+.fr-bubble[hidden] { display: none; }
+.fr-karo .fr-bubble { background: #fffefb; }
+@keyframes fr-bob { 0%, 100% { transform: rotate(-1.2deg); } 50% { transform: rotate(1.4deg) translateY(-1.5%); } }
+@keyframes fr-hop { 0% { transform: translateY(0); } 40% { transform: translateY(-9%) rotate(-2deg); } 100% { transform: translateY(0); } }
+@keyframes fr-pop { from { opacity: 0; transform: translateX(calc(var(--fr-x) + var(--fr-dx, 0px))) translateY(6px) scale(.92); } }
+
+/* Arbeitsblatt: Karo hält Wache, solange noch kein Blatt geladen ist */
+.fr-slot { display: none; }
+#ws-drop:not([hidden]) ~ .fr-ws { display: block; justify-self: end; margin: 4px 8% 0 auto; }
+/* GoodNotes: Gummi steht unter der Karte, Zack oben rechts im Bild ist weit genug weg */
+.gn-side { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.fr-gn { display: block; margin: 0 0 8px 28px; --fr-size: 96px; }
+.fr-gn .fr-bubble { --fr-x: 0px; left: calc(100% - 4px); bottom: 34%; max-width: 170px; border-radius: 4px 16px 16px 16px; }
+
+/* Gast neben Zack */
+.fr-cameo { position: fixed; z-index: 19; display: block; pointer-events: none; opacity: 0; transform: translateY(46%); transition: transform .38s cubic-bezier(.2, 1.1, .4, 1), opacity .3s ease; }
+.fr-cameo.fr-in { opacity: 1; transform: none; }
+.fr-cameo img { display: block; width: 100%; height: auto; }
+.fr-cameo .fr-bubble { left: 50%; bottom: calc(100% - 4px); font-size: 19px; max-width: 170px; animation: none; }
+html.zack-off .fr-slot, html.zack-off .fr-cameo { display: none !important; }
+body.auth-locked .fr-cameo { display: none; }
+
+/* Startseite: die beiden schauen hinter den Kacheln hervor (Zeile ohne Höhe, die Figur sitzt auf ihrer Oberkante) */
+.lp-friend-row { position: relative; z-index: 0; height: 0; pointer-events: none; }
+.lp-friend-row .fr { position: absolute; bottom: -30px; --fr-size: clamp(88px, 10.5vw, 128px); pointer-events: auto; }
+.lp-friend-row .fr-karo { right: 7%; }
+.lp-friend-row .fr-gummi { right: 9%; }
+.lp-tile, .lp-steps li { position: relative; z-index: 1; }
+.lp-friend-row .fr-bubble { --fr-x: 0px; left: auto; right: 0; bottom: calc(100% - 4px); }
+@media (max-width: 760px) { .lp-friend-row { display: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .fr-btn img { animation: none; }
+  .fr-btn.fr-hop img { animation: none; }
+  .fr-bubble { animation: none; }
+  .fr-cameo { transition: opacity .2s ease; transform: none; }
+}
+@media print { .fr, .fr-cameo, .lp-friend-row { display: none; } }
