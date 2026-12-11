@@ -468,7 +468,7 @@ async function clickZack(p) {
   watch(ps);
   await ps.goto(URL);
   await ps.waitForSelector('.lp-friend-row', { state: 'attached' });
-  assert.equal(await ps.locator('.lp-friend-row').isVisible(), false, 'auf dem Handy keine Nebenfiguren auf der Startseite');
+  for (const row of await ps.locator('.lp-friend-row').all()) assert.equal(await row.isVisible(), false, 'auf dem Handy keine Nebenfiguren auf der Startseite');
   await ctxS.close();
 
   // App: Karo nur, solange kein Arbeitsblatt geladen ist; Gummi in GoodNotes
@@ -502,10 +502,14 @@ async function clickZack(p) {
   await ctx.close();
 
   // „Zack ausblenden“ nimmt auch Karo und Gummi mit
-  const [ctx2, p2] = await open({ off: true });
+  const [ctx2, p2] = await open();
   await p2.click('[data-tab="gn"]');
-  await p2.waitForTimeout(600);
+  await p2.locator('.fr-gn').waitFor({ state: 'visible' });
+  await p2.evaluate(() => window.handschriftZack.setOff(true));
+  await p2.waitForTimeout(300);
   assert.equal(await p2.locator('.fr-gn').isVisible(), false, 'Gummi weg, wenn Zack aus ist');
+  await p2.evaluate(() => window.handschriftZack.setOff(false));
+  await p2.locator('.fr-gn').waitFor({ state: 'visible' });
   await ctx2.close();
 }
 
