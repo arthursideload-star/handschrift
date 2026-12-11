@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { scanPage, normalizeBackground, estimateSkew, binarize, findSheetQuad, homography, mergeSegs } from '../js/ws-scan.js';
-import { groupLines, detectAnchors, computeRegions, parseAnswers, dropQuestion, splitCloze, pickChecks, fillTable, analyzeSheet, fillSheet, layoutAnswer, PT_MM } from '../js/worksheet.js';
+import { groupLines, detectAnchors, computeRegions, parseAnswers, dropQuestion, splitCloze, mdTableRows, pickChecks, fillTable, analyzeSheet, fillSheet, layoutAnswer, PT_MM } from '../js/worksheet.js';
 import { makeFont } from './fixtures.mjs';
 
 // ---- synthetisches Seitenbild: A4 mit 2 Bildpunkten pro pt
@@ -435,4 +435,28 @@ test('Anker: Nummer links und Rechnung daneben („1   4 · 3 =“) ist Aufgabe 
   const tab = [];
   [['20', '+', '5', '='], ['21', '+', '7', '=']].forEach((r, i) => r.forEach((t, k) => tab.push(item(t, 40 + 30 * k, 100 + 60 * i, 8))));
   assert.deepEqual(detectAnchors([{ wPt: 595, lines: groupLines(tab) }]), []);
+});
+
+test('Lückentext: „nauta liber – Plural: nautae liberi“ – Gedankenstrich trennt, Beschriftung und schon gedrucktes Wort entfallen', () => {
+  const blanks = [
+    { x0: 445, x1: 745, y: 665, left: '→ lat: nauta', right: '' },
+    { x0: 445, x1: 745, y: 710, left: '→ lat: nauta → Pl. lat.:', right: '' },
+  ];
+  for (const t of ['der freie Seemann: nauta liber – Plural: nautae liberi', 'nauta liber – nautae liberi']) {
+    assert.deepEqual(splitCloze(t, t, blanks, 'der freie Seemann').items, ['liber', 'nautae liberi']);
+  }
+});
+
+test('Lückentext: Antwort mit Fließtext und Formentabelle – Text in die ersten Lücken, Zellen (ohne Zeilenbeschriftung) in die letzten', () => {
+  const mk = (x, y) => ({ x0: x, x1: x + 60, y, left: '', right: '' });
+  const blanks = [mk(445, 665), mk(445, 710), mk(410, 800), mk(630, 800), mk(850, 800), mk(410, 860), mk(630, 860), mk(850, 860)];
+  const raw = 'die neue Stadt: urbs nova – Plural: urbes novae\n\n**Vorsicht, Formenschlange!**\n\n| | Gen. Pl. f. | Dat. Sg. m. | Akk. Pl. n. |\n\n| miser | miserarum | misero | misera |\n| pulcher | pulchrarum | pulchro | pulchra |\n';
+  const text = raw.replace(/\*\*/g, '');
+  assert.deepEqual(splitCloze(raw, text, blanks, '').items, ['urbs nova', 'urbes novae', 'miserarum', 'misero', 'misera', 'pulchrarum', 'pulchro', 'pulchra']);
+});
+
+test('Markdown-Tabelle ohne Trennzeile, leere Ecke oben links: erste Zeile ist die Kopfzeile', () => {
+  const t = mdTableRows('| | A | B |\n| x | 1 | 2 |\n| y | 3 | 4 |');
+  assert.equal(t.header, true);
+  assert.equal(mdTableRows('| a | b |\n| 1 | 2 |').header, false);
 });
