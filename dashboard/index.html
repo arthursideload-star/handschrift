@@ -125,6 +125,8 @@
   .intro h1{font-size:clamp(24px,3vw,32px);letter-spacing:-.03em;line-height:1.1}
   .intro p{color:var(--muted);font-size:14px;margin-top:4px}
   .intro .mono{color:var(--muted)}
+  .crew{display:flex;justify-content:center;align-items:flex-end;gap:4px;margin-top:28px}
+  .crew img{width:84px;height:84px}
   .bento{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}
   .card{position:relative;isolation:isolate;background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:18px 18px 16px;min-width:0;overflow:hidden}
   .enter .card{animation:rise .7s var(--ease) both;animation-delay:calc(var(--i,0) * 55ms + 60ms)}
@@ -560,6 +562,7 @@
         <div class="lgrid" id="links"></div>
       </article>
     </div>
+    <div class="crew" aria-hidden="true"><img src="/img/maskottchen/karo.svg" alt=""><img src="/img/maskottchen/zack-winken.svg" alt=""><img src="/img/maskottchen/gummi.svg" alt=""></div>
   </main>
   <footer class="mono"><span>Quelle: Supabase · nur Summen und Zeitpunkte, keine Namen oder E-Mails</span><span id="foot">Aktualisierung alle 10 s</span></footer>
 </div>
