@@ -345,3 +345,94 @@ test('Anker: eine einzelne hohe Zahl („25. 305“ aus Foto-OCR einer Rechnung)
   const pg = [{ wPt: 595, ocr: true, lines: groupLines([item('7 : 4 = ____', 60, 100), item('25. 305', 60, 200), item('8 : 6 = ____', 60, 300)]) }];
   assert.deepEqual(detectAnchors(pg), []);
 });
+
+test('Lückentext: Foto-OCR liest den Text um die Lücken ohne Leerzeichen („1.Ichglaube,“) – trotzdem nur das Lückenwort', () => {
+  const blanks = [
+    { x0: 100, x1: 140, y: 20, left: '1.Ichglaube,', right: 'dumorgenkommst.' },
+    { x0: 60, x1: 100, y: 40, left: '2.', right: 'Buch,' },
+    { x0: 160, x1: 200, y: 40, left: 'Buch,', right: 'ichlese,istspannend.' },
+  ];
+  const ans = '1. Ich glaube, dass du morgen kommst.\n2. Das Buch, das ich lese, ist spannend.';
+  assert.deepEqual(splitCloze(ans, ans, blanks, '').items, ['dass', 'Das', 'das']);
+});
+
+test('Lückentext: ein Wort, das etwas zu breit ist, wird schmaler (nicht kleiner) in die Lücke geschrieben', () => {
+  const bl = [{ x0: 100, x1: 150, y: 100, room: 14, left: 'Im Winter hält er', right: '.' }];
+  const region = { id: '1', kind: 'cloze', blanks: bl, table: null, x: 100, right: 500, qBottom: 86, question: '', zone: { y0: 70, y1: 110 } };
+  const lay = layoutAnswer(region, 'Winterschlaf', { ...base, fsPt: 11.5, pageHmm: 297, pageWmm: 210 });
+  const xs = lay.strokes.flatMap((s) => s.filter((_, k) => k % 3 === 0));
+  assert.equal(lay.lines, 1);
+  assert.equal(lay.overflow, false);
+  assert.ok(lay.cap > 3, `cap ${lay.cap}`);
+  assert.ok(Math.max(...xs) <= 150 / PT_MM - 0.3, `x ${Math.max(...xs)}`);
+});
+
+test('Teilaufgaben: Foto-OCR liest „c)“ als „€)“ und „g)“ als „8)“ – die Folge a) b) c) d) bleibt trotzdem erhalten', () => {
+  const pg = [{ wPt: 595, ocr: true, lines: groupLines([item('EXERCISE 3 Setze diese Verben ein', 60, 100), item('a) When my grandparents were children', 60, 130), item('b) They', 60, 160), item('€) They', 60, 190), item('d) They', 60, 220), item('EXERCISE 4 Mehr', 60, 300), item('a) we play', 60, 330), item('f) he watch', 60, 360), item('8) they touch', 60, 390)]) }];
+  assert.deepEqual(detectAnchors(pg).map((a) => a.id), ['3', '3a', '3b', '3c', '3d', '4', '4a']);
+});
+
+test('Teilaufgaben: Überschrift eingerückt (neben einem Symbol), a) b) c) … stehen weiter links', () => {
+  const lines = [item('Aufgabe 2: Beantworte die Fragen', 116, 100), item('a) Wem mussten die Adeligen helfen?', 91, 160), item('b) Was erhielten Bischöfe?', 91, 200), item('c) Wie nannte man den Empfänger?', 91, 240), item('d) Wer entschied bei einem Streit?', 91, 280), item('a)', 181, 600), item('b)', 242, 560)];
+  const ids = detectAnchors([{ wPt: 595, lines: groupLines(lines) }]).map((a) => a.id);
+  assert.deepEqual(ids, ['2', '2a', '2b', '2c', '2d']);
+});
+
+test('Antwort: „Exercise 4“ hinter der letzten Aufgabe des Blatts (Foto nur einer Seite) wird nicht an die letzte Antwort gehängt', () => {
+  const a = parseAnswers('**Exercise 1**\na) loved\n\n**Exercise 2**\nbought\n\n**Exercise 3**\ndid, went\n\n**Exercise 4**\nstayed, visited', { known: new Set(['1', '1a', '2', '3']) });
+  assert.deepEqual(a.map((b) => b.id), ['1a', '2', '3', '4']);
+  assert.equal(a.find((b) => b.id === '3').text, 'did, went');
+});
+
+test('Antwort: „Aufgabe 2 – Kreuzworträtsel:“ allein über den Teilantworten a) b) ist keine Antwort', () => {
+  const a = parseAnswers('Aufgabe 2 – Kreuzworträtsel:\n\na) König\nb) Lehen\nc) Vasall', { known: new Set(['2', '2a', '2b', '2c']) });
+  assert.deepEqual(a.map((b) => [b.id, b.text]), [['2a', 'König'], ['2b', 'Lehen'], ['2c', 'Vasall']]);
+});
+
+test('Rechentabelle: jede Zeile eine Gleichung mit leerer Zelle (Zahlenrätsel) – die fehlende Zahl kommt in die Zelle, auch mitten in der Zeile', () => {
+  const cell = (x0, y0, text = '', w = 30) => ({ x0, x1: x0 + w, y0, y1: y0 + 30, empty: !text, text, w, h: 30 });
+  const row = (y, a, op, b, e, c) => ({ cells: [cell(0, y, a), cell(30, y, op), cell(60, y, b), cell(90, y, e), cell(120, y, c)] });
+  const table = [row(0, '20', '+', '5', '=', ''), row(30, '30', '-', '5', '=', ''), row(60, '27', '-', '', '=', '18'), row(90, '', '+', '1', '=', '30'), row(120, '28', '-', '', '=', '19')];
+  const v = fillTable('Hier sind die Ergebnisse:\n\n20 + 5 = 25\n30 - 5 = 25\n27 - 9 = 18\n29 + 1 = 30\n28 – 9 = 19\n\nSuper gemacht!', table);
+  const by = (x, y) => v.find((f) => f.cell.x0 === x && f.cell.y0 === y)?.value;
+  assert.equal(by(120, 0), '25');
+  assert.equal(by(120, 30), '25');
+  assert.equal(by(60, 60), '9');
+  assert.equal(by(0, 90), '29');
+  assert.equal(by(60, 120), '9');
+});
+
+test('Tabelle: zwei Tabellen nebeneinander („Dezimalzahl | Zehnerbruch | gekürzt“ ×2) – jeder Block nach seinem Schlüssel', () => {
+  const cell = (x0, y0, text = '', w = 60) => ({ x0, x1: x0 + w, y0, y1: y0 + 20, empty: !text && w > 100, text, w });
+  const key = (x0, y0, t) => cell(x0, y0, t, 50);
+  const blank = (x0, y0) => cell(x0, y0, '', 120);
+  const row = (y, a, b) => ({ cells: [key(0, y, a), blank(50, y), blank(170, y), key(300, y, b), blank(350, y), blank(470, y)] });
+  const table = [row(0, '24,6 m', '0,02'), row(20, '27,080 t', '5,25'), row(40, '3,875 kg', '3,126')];
+  const ans = '| Dezimalzahl | Zehnerbruch | Gekürzter Bruch |\n|---|---|---|\n| 24,6 m | 246/10 | 123/5 |\n| 27,080 t | 27080/1000 | 677/25 |\n| 3,875 kg | 3875/1000 | 31/8 |\n| 0,02 | 2/100 | 1/50 |\n| 5,25 | 525/100 | 21/4 |\n| 3,126 | 3126/1000 | 1563/500 |';
+  const v = fillTable(ans, table);
+  const by = (x, y) => v.find((f) => f.cell.x0 === x && f.cell.y0 === y)?.value;
+  assert.equal(by(50, 0), '246/10');
+  assert.equal(by(170, 20), '677/25');
+  assert.equal(by(350, 0), '2/100');
+  assert.equal(by(470, 0), '1/50');
+  assert.equal(by(470, 40), '1563/500');
+});
+
+test('Lückentext: mehrere Gleichungen „2,8 = ___  0,060 = ___ …“ in einer Zeile – jede Lücke nur nach dem Text seit der vorigen Lücke', () => {
+  const blanks = [
+    { x0: 97, x1: 126, y: 115, left: '2,8 =', right: '0,060 =' },
+    { x0: 194, x1: 231, y: 115, left: '2,8 = 0,060 =', right: '30,503 =' },
+    { x0: 307, x1: 344, y: 115, left: '2,8 = 0,060 = 30,503 =', right: '8,0044 =' },
+    { x0: 412, x1: 457, y: 115, left: '2,8 = 0,060 = 30,503 = 8,0044 =', right: '' },
+  ];
+  const t = '2,8 = 28/10 = 2 8/10; 0,060 = 60/1000; 30,503 = 30 503/1000; 8,0044 = 8 44/10000';
+  assert.deepEqual(splitCloze(t, t, blanks, '').items, ['28/10 = 2 8/10', '60/1000', '30 503/1000', '8 44/10000']);
+});
+
+test('Anker: Nummer links und Rechnung daneben („1   4 · 3 =“) ist Aufgabe 1, die Zeile einer Rechentabelle („20 + 5 =“) nicht', () => {
+  const num = [item('1', 40, 100, 6), item('4 · 3 =', 100, 100, 40), item('2', 40, 140, 6), item('5 · 3 =', 100, 140, 40), item('3', 40, 180, 6), item('6 · 3 =', 100, 180, 40)];
+  assert.deepEqual(detectAnchors([{ wPt: 595, lines: groupLines(num) }]).map((a) => a.id), ['1', '2', '3']);
+  const tab = [];
+  [['20', '+', '5', '='], ['21', '+', '7', '=']].forEach((r, i) => r.forEach((t, k) => tab.push(item(t, 40 + 30 * k, 100 + 60 * i, 8))));
+  assert.deepEqual(detectAnchors([{ wPt: 595, lines: groupLines(tab) }]), []);
+});

@@ -473,7 +473,12 @@ export function findCells(hsegs, vsegs, tol = 7) {
   for (const A of H) {
     // senkrechte Linien, die an A beginnen oder durch A gehen
     const t = Math.min(tol, Math.max(2.5, (A.x1 - A.x0) * 0.3));
-    const vs = V.filter((v) => v.x >= A.x0 - t && v.x <= A.x1 + t && v.y0 <= A.y + t && v.y1 >= A.y + 4).sort((a, b) => a.x - b.x);
+    // Buchstabenschäfte („d“ in „stupid“) hängen nur kurz unter der Tabellenlinie: eine Zellgrenze reicht bis zur nächsten Linie, die durch sie geht
+    const spans = (v) => {
+      const Bv = H.find((b) => b !== A && b.y > A.y + 4 && b.x0 <= v.x + 2 && b.x1 >= v.x - 2);
+      return !Bv || Math.min(v.y1, Bv.y) - Math.max(v.y0, A.y) >= 0.62 * (Bv.y - A.y);
+    };
+    const vs = V.filter((v) => v.x >= A.x0 - t && v.x <= A.x1 + t && v.y0 <= A.y + t && v.y1 >= A.y + 4 && spans(v)).sort((a, b) => a.x - b.x);
     if (vs.length < 2) continue;
     const cols = [];
     for (const v of vs) {
