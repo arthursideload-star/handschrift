@@ -160,16 +160,31 @@ async function loadEngine(cfg) {
   post({ type: 'progress', phase: 'init' });
   const detS = await ort.InferenceSession.create(new Uint8Array(det), opts);
   const recS = await ort.InferenceSession.create(new Uint8Array(rec), opts);
-  let rec2S = null;
-  if (rec2) {
-    try {
-      rec2S = await ort.InferenceSession.create(new Uint8Array(rec2), opts);
-    } catch (err) {
-      rec2Error = (err && err.message) || 'Start fehlgeschlagen';
-    }
-  }
-  const engine = createEngine({ ort, det: detS, rec: recS, rec2: rec2S, dict: [...PPOCR_V6_DICT], detOpts: cfg.detOpts || {} });
-  return { engine, rec2Error: cfg.rec2 && !rec2S ? rec2Error || 'nicht verfügbar' : '' };
+  // Den zweiten Erkenner erst starten, wenn ihn die Erkennung braucht (nach Zeilensuche und erstem Lesen), und nach
+  // jedem Foto wieder freigeben: Speicher-Spitze (Node, gleiche Dateien) ca. 0,7 statt 0,9 GB, auch beim zweiten Foto;
+  // der Start dauert nur Sekundenbruchteile. Die Datei bleibt dafür geladen (38 MB).
+  const st = { rec2Error, session: null };
+  const bytes2 = rec2 ? new Uint8Array(rec2) : null;
+  const open2 = bytes2
+    ? async () => {
+        if (!st.session) {
+          try {
+            st.session = await ort.InferenceSession.create(bytes2, opts);
+          } catch (err) {
+            st.rec2Error = (err && err.message) || 'Start fehlgeschlagen';
+          }
+        }
+        return st.session;
+      }
+    : null;
+  st.close2 = async () => {
+    const s2 = st.session;
+    st.session = null;
+    if (s2) await s2.release().catch(() => {});
+  };
+  if (cfg.rec2 && !bytes2) st.rec2Error = st.rec2Error || 'nicht verfügbar';
+  const engine = createEngine({ ort, det: detS, rec: recS, rec2: open2, dict: [...PPOCR_V6_DICT], detOpts: cfg.detOpts || {} });
+  return { engine, st };
 }
 
 self.onmessage = async (e) => {
@@ -185,15 +200,21 @@ self.onmessage = async (e) => {
       enginePromise = loadEngine(cfg);
       enginePromise.catch(() => (enginePromise = null));
     }
-    const { engine, rec2Error } = await enginePromise;
+    const { engine, st } = await enginePromise;
     if (type === 'load') return post({ id, ok: true });
     if (type === 'read') {
       const img = { data: new Uint8ClampedArray(image.buffer), width: image.width, height: image.height };
-      const r = await engine.read(img, {
-        maxSide: opts.maxSide,
-        dark: !!opts.dark,
-        onProgress: (p) => post({ type: 'progress', phase: 'read', progress: p }),
-      });
+      let r;
+      try {
+        r = await engine.read(img, {
+          maxSide: opts.maxSide,
+          dark: !!opts.dark,
+          onProgress: (p) => post({ type: 'progress', phase: 'read', progress: p }),
+        });
+      } finally {
+        await st.close2(); // Speicher des zweiten Erkenners für das nächste Foto freigeben
+      }
+      const rec2Error = st.rec2Error;
       // ohne den zweiten Erkenner gelesen: beim nächsten Erkennen neu aufbauen und ihn erneut versuchen (die Dateien
       // kommen dann aus dem Browser-Speicher)
       if (rec2Error) enginePromise = null;

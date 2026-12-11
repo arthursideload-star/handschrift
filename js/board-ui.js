@@ -6,7 +6,7 @@
 //   4. Prüfen     – Foto, erkannter Text, Gliederung und unsichere Stellen nebeneinander; alles änderbar
 // Ergebnis: Tafel-Markup (js/board-doc.js) → Schreiben-Tab im Modus „Notizen“ (js/notes-layout.js).
 
-import { detectBoard, loadPhoto, processBoard } from './board-image.js';
+import { darkForQuad, detectBoard, loadPhoto, processBoard } from './board-image.js';
 import { tafelStatus, recognizeBoard } from './board-api.js';
 import { aiToMarkup, findUnsure, resolveUnsure, acceptAllUnsure, markupToHtml, missingLines } from './board-doc.js';
 import { readBoard } from './board-ocr.js';
@@ -430,7 +430,8 @@ export function initBoard(o) {
     try {
       step(0, 'active');
       await frame();
-      const proc = await processBoard(st.photo, st.quad, { enhance: q('[data-enhance]').checked, dark: st.info?.dark, forAI: method === 'ai', forOCR: method === 'device' && !localOcrSupported(), keepRaw: method === 'device' && localOcrSupported() });
+      // Tafelfarbe: bei verschobenen Ecken im Ausschnitt neu bestimmt (darkForQuad)
+      const proc = await processBoard(st.photo, st.quad, { enhance: q('[data-enhance]').checked, dark: darkForQuad(st.info, st.quad), forAI: method === 'ai', forOCR: method === 'device' && !localOcrSupported(), keepRaw: method === 'device' && localOcrSupported() });
       if (!alive()) return;
       st.proc = proc;
       step(0, 'done');

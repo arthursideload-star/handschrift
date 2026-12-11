@@ -304,6 +304,8 @@ try {
     assert.equal(apiDev.requests.length, 0, 'nichts an den Server geschickt');
     assert.deepEqual(foreign, [], 'Modelle kamen von der eigenen Seite');
     assert.match(await dv.page.textContent('.board-dialog [data-notes]'), /Erkannt auf dem Gerät \(kostenlos/);
+    // der zweite, genauere Erkenner hat mitgelesen (sonst stünde hier ein Hinweis)
+    assert.doesNotMatch(await dv.page.textContent('.board-dialog [data-notes]'), /zweite Erkenner/);
     await dv.page.click('.board-dialog [data-view] button[data-v="edit"]');
     const md = await dv.page.inputValue('.board-dialog [data-markup]');
     step('erkannt: ' + md.replace(/\n/g, ' ⏎ ').slice(0, 160));
@@ -313,7 +315,8 @@ try {
     await dv.page.click('.board-dialog [data-act="back-crop"]');
     await dv.page.click('.board-dialog [data-act="run"]');
     await pane(dv.page, 'review').waitFor({ state: 'visible', timeout: 180000 });
-    assert.equal(await dv.page.evaluate(async () => (await caches.open('ocr-modelle-v1')).keys().then((k) => k.length)), 4, 'vier Dateien im Speicher');
+    assert.equal(await dv.page.evaluate(async () => (await caches.open('ocr-modelle-v1')).keys().then((k) => k.length)), 5, 'fünf Dateien im Speicher (Laufzeit-Code, WebAssembly, Detektor, zwei Erkenner)');
+    assert.doesNotMatch(await dv.page.textContent('.board-dialog [data-notes]'), /zweite Erkenner/);
     await dv.ctx.close();
   } else step('Erkennung auf dem Gerät übersprungen: models/ fehlt (node scripts/fetch-models.mjs)');
 

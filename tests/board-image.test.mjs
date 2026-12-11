@@ -5,7 +5,7 @@
 // Ebnen den Hintergrund glättet, ohne die Schrift zu verändern.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findBoardQuad, enhanceBoard, estimateLetterSize, planImages, fitVision, visionTokens, boardColor, warpBoard, toGray, VISION } from '../js/board-image.js';
+import { findBoardQuad, enhanceBoard, estimateLetterSize, planImages, fitVision, visionTokens, boardColor, warpBoard, toGray, VISION, darkForQuad } from '../js/board-image.js';
 import { homography } from '../js/ws-scan.js';
 import { mulberry32 } from '../js/util.js';
 
@@ -234,4 +234,33 @@ test('Kreide oder Stift? Helle grüne Tafel bleibt Kreidetafel, Whiteboard und P
   assert.equal(c.dark, false, `dunkle Schrift auf grauem Grund (Polarität ${c.polarity.toFixed(2)})`);
   // leere dunkle Tafel (keine Schrift): wie bisher nach der Helligkeit
   assert.equal(boardColor(image(400, 300, [40, 80, 60]).data, 400, 300).dark, true);
+});
+
+test('Tafelfarbe im gewählten Ausschnitt: verschobene Ecken → im Ausschnitt neu messen, unveränderte → Erkennung des Fotos', () => {
+  // wie N15 in tests/tafel-real: grüne Kreidetafel oben links, die Bildmitte zeigt helle Gegenstände mit dunklen Mustern
+  const scene = image(900, 600, [215, 210, 200]);
+  writeText(scene, { x0: 20, y0: 20, x1: 880, y1: 580, lh: 28, width: 3, col: [60, 50, 40], seed: 21 });
+  const board = image(420, 270, [62, 104, 82]);
+  writeText(board, { x0: 15, y0: 15, x1: 405, y1: 255, lh: 30, width: 4, col: [225, 232, 222], seed: 22 });
+  for (let y = 0; y < board.h; y++) {
+    for (let x = 0; x < board.w; x++) {
+      const i = (y * board.w + x) * 4, j = ((y + 20) * scene.w + x + 20) * 4;
+      for (let c = 0; c < 4; c++) scene.data[j + c] = board.data[i + c];
+    }
+  }
+  const det = findBoardQuad(scene.data, 900, 600);
+  assert.equal(det.dark, false, 'ganzes Foto: hell (so misst es die Erkennung des Fotos)');
+  const quad = [[20, 20], [439, 20], [439, 289], [20, 289]]; // vom Nutzer auf die Tafel gezogen
+  assert.equal(darkForQuad(det, quad), undefined, 'verschobene Ecken: im Ausschnitt neu bestimmen');
+  const crop = warpBoard(scene.data, 900, 600, quad, 3200);
+  assert.equal(boardColor(crop.data, crop.w, crop.h).dark, true, 'im Ausschnitt: helle Kreide auf dunklem Grund');
+  // unveränderte (oder nur um Rundung verschobene) Ecken und ganzes Foto ohne Ecken: Erkennung des Fotos
+  const q = [[10, 12], [880, 15], [870, 590], [12, 580]];
+  assert.equal(darkForQuad({ quad: q, dark: true }, q.map(([x, y]) => [x + 1, y - 1.5])), true);
+  assert.equal(darkForQuad({ quad: q, dark: false }, q.map(([x, y]) => [x, y])), false);
+  assert.equal(darkForQuad({ quad: q, dark: true }, q.map(([x, y], i) => (i === 2 ? [x - 40, y] : [x, y]))), undefined);
+  assert.equal(darkForQuad({ quad: null, dark: true }, null), true);
+  assert.equal(darkForQuad({ quad: null, dark: false }, [[0, 0], [899, 0], [899, 599], [0, 599]]), undefined);
+  assert.equal(darkForQuad({ quad: q, dark: true }, null), undefined);
+  assert.equal(darkForQuad(null, q), undefined);
 });

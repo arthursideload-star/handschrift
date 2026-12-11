@@ -17,6 +17,7 @@
 //     --only R01,R02           nur diese Bilder
 //     --tag name               Ergebnis nach tests/tafel-real/results/<name>.json schreiben
 //     --views ordner           aufbereitete Bilder und Markup zur Sichtprüfung speichern
+//     --port 4337              Port des Test-Servers (für gleichzeitige Läufe verschiedene Ports)
 //
 // Voraussetzungen: Bilder in tests/tafel-real/img (node tests/tafel-real/fetch.mjs), Tesseract-Dateien unter
 // OCR_LIB (node_modules mit tesseract.js@5.1.1, tesseract.js-core@5.1.0, @tesseract.js-data/deu), Modelle unter
@@ -52,7 +53,7 @@ const VIEWS = arg('--views', null);
 const NM = process.env.OCR_LIB || '/tmp/ocrlib/node_modules';
 const MODELS = process.env.MODELS_DIR || join(REPO, 'models');
 const IMG = join(HERE, 'img');
-const PORT = 4337;
+const PORT = +arg('--port', 4337); // eigener Port je Lauf, wenn mehrere Messläufe gleichzeitig laufen
 const BASE = `http://localhost:${PORT}/`;
 
 const SET = arg('--set', 'alt');
@@ -65,7 +66,7 @@ for (const s of sources) {
 }
 
 const harness = `<!doctype html><meta charset="utf-8"><body><script type="module">
-import { loadPhoto, detectBoard, processBoard } from '/js/board-image.js';
+import { loadPhoto, detectBoard, processBoard, darkForQuad } from '/js/board-image.js';
 import { recognizeCanvas } from '/js/ocr.js';
 import { ocrLinesToMarkup } from '/js/board-doc.js';
 import { createEngine } from '/js/paddle-ocr.js';
@@ -101,10 +102,12 @@ window.run = async (b64, type, o) => {
   const t1 = performance.now();
   const W = photo.width, H = photo.height;
   const quad = o.quad === 'auto' ? det.quad : o.quad === 'full' || !o.manual ? null : o.manual.map(([x, y]) => [x * (W - 1), y * (H - 1)]);
-  // --engine app: genau wie die App (board-ui.js, Weg „Auf dem Gerät“): aufbereitet + nur entzerrt (keepRaw)
+  // --engine app: genau wie die App (board-ui.js, Weg „Auf dem Gerät“): aufbereitet + nur entzerrt (keepRaw); Tafelfarbe
+  // wie in der App: bei Hand-Ecken im Ausschnitt bestimmt, bei unveränderten automatischen Ecken aus dem Foto
+  const dark = darkForQuad(det, quad);
   const proc = o.engine === 'app'
-    ? await processBoard(photo, quad, { enhance: true, dark: det.dark, forAI: false, forOCR: false, keepRaw: true })
-    : await processBoard(photo, quad, { enhance: o.input !== 'raw', dark: det.dark, forAI: false, forOCR: true });
+    ? await processBoard(photo, quad, { enhance: true, dark, forAI: false, forOCR: false, keepRaw: true })
+    : await processBoard(photo, quad, { enhance: o.input !== 'raw', dark, forAI: false, forOCR: true });
   const t2 = performance.now();
   let lines, markup, extra = {};
   if (o.engine === 'tesseract') {
@@ -122,7 +125,7 @@ window.run = async (b64, type, o) => {
     const r = await readBoard(proc, {});
     lines = r.lines;
     markup = r.markup;
-    extra = { engine: r.info.engine, fallback: r.info.fallback || undefined, det: r.info.ms && Math.round(r.info.ms.det), rec: r.info.ms && Math.round(r.info.ms.rec) };
+    extra = { engine: r.info.engine, fallback: r.info.fallback || undefined, det: r.info.ms && Math.round(r.info.ms.det), rec: r.info.ms && Math.round(r.info.ms.rec), rec2: r.info.ms && r.info.ms.rec2 != null ? Math.round(r.info.ms.rec2) : undefined, second: r.info.second || undefined, secondMissing: r.info.secondMissing || undefined };
   }
   const t3 = performance.now();
   const nq = (q) => q && q.map(([x, y]) => [+(x / (W - 1)).toFixed(4), +(y / (H - 1)).toFixed(4)]);

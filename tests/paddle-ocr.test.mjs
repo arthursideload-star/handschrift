@@ -218,6 +218,34 @@ test('Motor: kurze Zeilen auf 320 aufgefüllt; unsichere Zeilen liest der zweite
   assert.deepEqual(r3.second, { lines: 1, used: 0 });
 });
 
+test('Motor: zweiter Erkenner erst bei Bedarf gestartet (Funktion); startet er nicht, bleibt die erste Lesung', async () => {
+  // gebraucht: erst nach Zeilensuche und erstem Lesen gestartet, genau einmal je Foto
+  const f = fakeOrt({ smallP: 0.6, bigP: 0.97 });
+  const order = [];
+  const det = { ...f.det, run: async (x) => (order.push('det'), f.det.run(x)) };
+  const open = async () => (order.push('open'), f.big);
+  const r = await createEngine({ ort: f.ort, det, rec: f.small, rec2: open, dict: ['a', 'b'] }).read(fakeImg());
+  assert.deepEqual(order, ['det', 'open']);
+  assert.equal(f.calls.small.length, 1, 'erstes Lesen vor dem Start');
+  assert.deepEqual(r.second, { lines: 1, used: 1 });
+  assert.equal(r.lines[0].text, 'b');
+  // nicht gebraucht (alles sicher): gar nicht gestartet
+  const g = fakeOrt({ smallP: 0.99, bigP: 0.999 });
+  let opened = 0;
+  const r2 = await createEngine({ ort: g.ort, det: g.det, rec: g.small, rec2: async () => (opened++, g.big), dict: ['a', 'b'] }).read(fakeImg());
+  assert.equal(opened, 0);
+  assert.deepEqual(r2.second, { lines: 0, used: 0 });
+  // Start gescheitert (null): erste Lesung bleibt, second = null, Fortschritt endet bei 1
+  const h = fakeOrt({ smallP: 0.6, bigP: 0.97 });
+  const prog = [];
+  const r3 = await createEngine({ ort: h.ort, det: h.det, rec: h.small, rec2: async () => null, dict: ['a', 'b'] }).read(fakeImg(), { onProgress: (p) => prog.push(p) });
+  assert.equal(r3.second, null);
+  assert.equal(r3.lines[0].text, 'a');
+  assert.equal(h.calls.big.length, 0);
+  assert.equal(prog[prog.length - 1], 1);
+  assert.ok(prog.every((p, i) => i === 0 || p >= prog[i - 1]), 'Fortschritt nie rückwärts');
+});
+
 test('Motor: dunkle Tafel → zweite Detektion auf dem invertierten Bild; ohne zweiten Erkenner wie bisher', async () => {
   const f = fakeOrt({ smallP: 0.9, bigP: 0.95 });
   const r = await createEngine({ ort: f.ort, det: f.det, rec: f.small, dict: ['a', 'b'] }).read(fakeImg(), { dark: true });

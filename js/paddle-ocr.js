@@ -519,7 +519,9 @@ export function pickReadings(first, idx, second) {
  * @param {any} o.det  InferenceSession des Detektors
  * @param {any} o.rec  InferenceSession des Erkenners
  * @param {any} [o.rec2]  zweiter, größerer Erkenner (PP-OCRv6 medium): liest die Zeilen noch einmal, bei denen der
- *   erste unter `rec2Below` mittlerer Sicherheit blieb; je Zeile zählt die sicherere Lesung (pickReadings)
+ *   erste unter `rec2Below` mittlerer Sicherheit blieb; je Zeile zählt die sicherere Lesung (pickReadings). Entweder
+ *   eine InferenceSession oder eine async Funktion, die sie erst bei Bedarf liefert (nach Zeilensuche und erstem Lesen –
+ *   die Speicher-Spitze ist so deutlich geringer); liefert sie null, bleibt es bei der ersten Lesung (second = null)
  * @param {string[]} o.dict  Zeichenliste des Erkenners (beide PP-OCRv6-Erkenner haben dieselbe)
  * @param {number} [o.minRecW]  Zeilenbilder auf mindestens diese Breite auffüllen (wie PaddleOCR: 320 bei Höhe 48) –
  *   kurze Wörter und Einzelzeichen werden so deutlich besser gelesen
@@ -592,8 +594,12 @@ export function createEngine({ ort, det, rec, rec2 = null, dict, detOpts = {}, r
       const idx = [];
       items.forEach((it, i) => it.conf < rec2Below && idx.push(i));
       n2 = idx.length;
-      const items2 = idx.length ? await recognize(img, idx.map((i) => items[i].quad), { signal, session: rec2, onProgress: (p) => report(nO + nI, p * n2) }) : [];
-      second = { lines: idx.length, used: pickReadings(items, idx, items2) };
+      const s2 = idx.length ? (typeof rec2 === 'function' ? await rec2() : rec2) : null;
+      if (!idx.length) second = { lines: 0, used: 0 };
+      else if (s2) {
+        const items2 = await recognize(img, idx.map((i) => items[i].quad), { signal, session: s2, onProgress: (p) => report(nO + nI, p * n2) });
+        second = { lines: idx.length, used: pickReadings(items, idx, items2) };
+      } else n2 = 0; // zweiter Erkenner nicht verfügbar: erste Lesung bleibt
     }
     report(nO + nI, n2);
     const t3 = Date.now();

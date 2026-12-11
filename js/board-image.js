@@ -687,6 +687,24 @@ export function detectBoard(photo) {
 }
 
 /**
+ * Tafelfarbe (helle Schrift auf dunklem Grund?) für den gewählten Ausschnitt. Unverändert übernommene Ecken: die
+ * Erkennung des Fotos (`det.dark`). Hat der Nutzer die Ecken verschoben, liegt die Tafel oft nicht mehr dort, wo das
+ * ganze Foto gemessen wurde (z. B. grüne Tafel zwischen hellen Gegenständen → als Whiteboard erkannt, die Kreide
+ * wird dann weggeebnet): `undefined`, d. h. processBoard bestimmt sie im entzerrten Ausschnitt neu.
+ * @param {{ quad: number[][]|null, dark: boolean }|null|undefined} det  Ergebnis von detectBoard
+ * @param {number[][]|null} quad  gewählte Ecken (null = ganzes Foto)
+ * @param {number} [tol]  Pixel, um die eine Ecke abweichen darf und trotzdem als unverändert gilt
+ * @returns {boolean|undefined}
+ */
+export function darkForQuad(det, quad, tol = 2) {
+  if (!det) return undefined;
+  const a = det.quad || null, b = quad || null;
+  if (!a && !b) return det.dark;
+  if (!a || !b || a.length !== b.length) return undefined;
+  return a.every((p, i) => Math.abs(p[0] - b[i][0]) <= tol && Math.abs(p[1] - b[i][1]) <= tol) ? det.dark : undefined;
+}
+
+/**
  * Entzerren, ebnen und – je nach Weg – Bilder für die KI bzw. ein Graustufenbild für die Erkennung auf dem Gerät bauen.
  * @param {HTMLCanvasElement} photo
  * @param {number[][]|null} quad  Ecken in Foto-Pixeln (null = ganzes Bild)
