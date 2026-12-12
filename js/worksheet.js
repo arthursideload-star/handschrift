@@ -1877,8 +1877,18 @@ export function splitCloze(raw, text, blanks, question = '') {
     const p = String(blanks[i].left || ''), q = i ? String(blanks[i - 1].left || '') : '';
     return q && p.length > q.length && p.startsWith(q) ? p.slice(q.length) : p;
   };
-  const found = blanks.map((b, i) => matchTemplate(flat, segLeft(i), b.right));
+  // Lücke am Zeilenende: gedruckter Text dahinter steht am Anfang der nächsten Zeile (links der nächsten Lücke)
+  const rightOf = (i) => {
+    const b = blanks[i], nx = blanks[i + 1];
+    return !String(b.right || '').trim() && nx && nx.y > b.y + 5 && segLeft(i + 1).trim() ? segLeft(i + 1) : b.right;
+  };
+  const found = blanks.map((b, i) => matchTemplate(flat, segLeft(i), rightOf(i)));
   if (found.every(Boolean)) return done(found.map(stripEnd));
+  // ganzer Satz als Antwort, das Adverb o. Ä. gehört nur in eine Lücke: übrige Lücken bleiben leer
+  if (n >= 2 && !/\n/.test(String(text).trim())) {
+    const f2 = blanks.map((b, i) => matchTemplate(flat, segLeft(i), rightOf(i), 0));
+    if (f2.every((x) => x != null) && f2.some(Boolean) && f2.filter(Boolean).length >= 1) return done(f2.map((x) => stripEnd(x)));
+  }
   // Foto-OCR: Text um die Lücken ohne Leerzeichen („istjaverrückt“) – Abgleich nur über Buchstaben und Ziffern
   const squeezed = matchSqueezed(flat, blanks);
   if (squeezed && squeezed.every(Boolean)) return done(squeezed.map(stripEnd));
@@ -1933,6 +1943,7 @@ function matchWholeTemplate(flat, question, blanks) {
   const first = chunks[0].split(/(?<=[.!?:])\s+/).pop();
   const head = /[.!?:]$/.test(chunks[0]) ? '' : first;
   const sep = '[\\s"\',;:()-]*';
+  const build = (qt) => {
   let re = head ? `${lit(head)}${sep}` : '(?:^|[.!?:]\\s+)';
   const groups = [];
   for (let i = 0; i < n; i++) {
@@ -1940,7 +1951,7 @@ function matchWholeTemplate(flat, question, blanks) {
     if (i > 0 && chunks[i] === '') groups[groups.length - 1].push(i);
     else {
       groups.push([i]);
-      re += '(.+?)';
+      re += `(${qt})`;
     }
     const next = i + 1 < n ? chunks[i + 1] : chunks[n].split(/(?<=[.!?])\s+/)[0];
     const l = next ? lit(next) : '';
@@ -1950,7 +1961,13 @@ function matchWholeTemplate(flat, question, blanks) {
   if (!lit(chunks[n].split(/(?<=[.!?])\s+/)[0])) re += '\\s*(?:[.!?;,]|$)';
   let m;
   try { m = quote(flat).match(new RegExp(re, 'i')); } catch { return null; }
-  if (!m) return null;
+  return m ? { m, groups } : null;
+  };
+  // erst jede Lücke gefüllt; sonst dürfen Lücken leer bleiben („… Pierre ___ vont ___ en ville“ ↔ „… Pierre vont ensemble en ville“)
+  let hit = build('\\S.*?'), relaxed = false;
+  if (!hit) { hit = build('.*?'); relaxed = true; }
+  if (!hit) return null;
+  const { m, groups } = hit;
   const out = new Array(n).fill('');
   groups.forEach((g, gi) => {
     const piece = (m[gi + 1] || '').trim();
@@ -1969,7 +1986,7 @@ function matchWholeTemplate(flat, question, blanks) {
       });
     }
   });
-  return out.every((x) => x) ? out : null;
+  return relaxed ? (out.some((x) => x) ? out : null) : out.every((x) => x) ? out : null;
 }
 
 /**
@@ -2029,17 +2046,18 @@ function matchSqueezed(flat, blanks) {
   return out;
 }
 
-function matchTemplate(flat, left, right) {
+function matchTemplate(flat, left, right, minLen = 1) {
   right = String(right || '').replace(/^\s*[(\[][^)\]]{1,30}[)\]]\s*/, ''); // Hinweis „(go)“ hinter der Lücke steht nicht in der Antwort
   const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const tail = (s, k) => words2(s).slice(-k);
   const head = (s, k) => words2(s).slice(0, k);
-  const L = tail(left, 3), R = head(right, 2);
+  // Aufzählungszahl am Zeilenanfang („1. Mercredi …“) steht nicht in der Antwort
+  const L = tail(String(left || '').replace(/^\s*(?:\d{1,2}[.)]|\(?[a-z]\))\s+/i, ''), 3), R = head(right, 2);
   if (!L.length && !R.length) return null;
   const sepRe = '[\\s,;:="„“\'()-]*';
   const pre = L.length ? L.map(esc).join(sepRe) + sepRe : '(?:^|[.!?]\\s+)';
   const post = R.length ? sepRe + R.map(esc).join(sepRe) : '\\s*(?:[.!?;,]|$)';
-  const re = new RegExp(`${pre}(.{1,60}?)${post}`, 'i');
+  const re = new RegExp(`${pre}(.{${minLen},60}?)${post}`, 'i');
   const m = flat.match(re);
   return m ? m[1].trim() : null;
 }

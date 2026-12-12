@@ -520,3 +520,17 @@ test('Lückentext: „TEXT 1 …“ / „TEXT 2 …“ – jeder Lückentext bek
   const lay = layoutAnswer(region, 'TEXT 1 - simple present\n1. gehe\n\nTEXT 2 - progressive\n1. is singing\n2. is reading', { ...base, fsPt: 11.5, pageHmm: 297, pageWmm: 210 });
   assert.deepEqual(lay.parts, ['gehe', 'is singing', 'is reading']);
 });
+
+test('Lückentext: ganzer Satz als Antwort, Lücken ohne Eintrag bleiben leer (Adverb nur in einer Lücke)', () => {
+  const b = (left, right) => ({ left, right, x0: 0, x1: 100, y: 0 });
+  const blanks = [b('1. Mercredi après-midi,', 'Moritz et Pierre'), b('Moritz et Pierre', ''), b('vont', 'en ville. (ensemble)')];
+  const raw = '1. Mercredi après-midi, Moritz et Pierre vont ensemble en ville.';
+  assert.deepEqual(splitCloze(raw, raw, blanks, '1. Mercredi après-midi, ___ Moritz et Pierre ___ vont ___ en ville. (ensemble)').items, ['', '', 'ensemble']);
+});
+
+test('Lückentext: Lücke am Zeilenende, Satz in der Antwort, Adverb nur in einer Lücke (ohne gedruckte Lückenmarken)', () => {
+  const b = (left, right, y) => ({ left, right, x0: 0, x1: 100, y });
+  const blanks = [b('1. Mercredi après-midi,', 'Moritz et Pierre', 119), b('Moritz et Pierre', '', 119), b('vont', 'en ville. (ensemble)', 142)];
+  const raw = '1. Mercredi après-midi, Moritz et Pierre vont ensemble en ville.';
+  assert.deepEqual(splitCloze(raw, raw, blanks, '').items, ['', '', 'ensemble']);
+});
