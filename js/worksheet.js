@@ -373,7 +373,9 @@ export function detectAnchors(pages) {
     const own = ci.w - 0.002 * ci.x0 - (ci.only ? 0.1 : 0);
     best[i] = own + ((ci.main === 1 && (ci.dot == null || ci.dot === 1)) || (ci.sub === 'a' && ci.main === 1) ? 0.3 : 0);
     for (let j = 0; j < i; j++) {
-      const pen = step(cands[j], ci);
+      let pen = step(cands[j], ci);
+      // Seitenausschnitt: zwischen zwei Seiten fehlen Aufgaben („2.“ auf Seite 1, „5.“ auf Seite 2)
+      if (pen == null && ci.page > cands[j].page && ci.dot == null && !ci.sub && cands[j].dot == null && !cands[j].sub && !ci.only && !cands[j].only && !ci.weak && !cands[j].weak && ci.main - cands[j].main >= 3 && ci.main - cands[j].main <= 4) pen = 0.7 + 0.1 * (ci.main - cands[j].main - 3);
       if (pen == null) continue;
       const col = Math.abs(cands[j].x0 - ci.x0) > 14 && cands[j].page === ci.page ? 0.8 : 0;
       const v = best[j] + own - pen - col;
