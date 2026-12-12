@@ -910,7 +910,9 @@ export function computeRegions(page, anchors) {
       }
       blanks.sort((a, b) => (Math.abs(a.y - b.y) < 3 ? a.x0 - b.x0 : a.y - b.y));
       const bl = blanks.map((s) => ({ x0: s.x0, x1: s.x1, y: s.y, left: s.left != null && s.left !== '' ? s.left : textBefore(s.line, s.x0), right: s.right != null && s.right !== '' ? s.right : textAfter(s.line, s.x1), room: roomAbove(page, s.x0, s.x1, s.y, 30), line: s.line.text }));
-      regions.push(region({ ...base, kind: 'cloze', blanks: bl, table: blankGridTable(page, bl) }, bl.map((b) => ({ x0: b.x0, x1: b.x1, y0: b.y - 14, y1: b.y + 3 }))));
+      // Überschriften „TEXT 1 – …“ / „TEXT 2 – …“ zwischen den Lücken: jeder Text bekommt seinen Teil der Antwort
+      const heads = lines.filter((l) => /^\s*(?:text|teil|part|abschnitt)\s*(\d{1,2}|[a-d])\b/i.test(l.text) && l.y0 > bl[0].y - 70 && l.y1 < bl[bl.length - 1].y).map((l) => ({ y: l.y0, key: l.text.match(/^\s*((?:text|teil|part|abschnitt)\s*(?:\d{1,2}|[a-d]))\b/i)[1].replace(/\s+/g, ' ').toLowerCase() }));
+      regions.push(region({ ...base, kind: 'cloze', blanks: bl, heads: heads.length >= 2 ? heads : null, table: blankGridTable(page, bl) }, bl.map((b) => ({ x0: b.x0, x1: b.x1, y0: b.y - 14, y1: b.y + 3 }))));
       continue;
     }
     // b0) Optionstabelle: in der Zeile der Aufgabe stehen leere Zellen unter Spaltenköpfen („genau richtig | ungefähr richtig | völlig falsch“)
@@ -1569,6 +1571,33 @@ function gapOnly(t, b) {
   const out = t.slice(a, z).trim();
   return out && (a > 0 || z < t.length) && out.length < t.length ? out : t;
 }
+// Antwort mit „TEXT 1 …“ / „TEXT 2 …“-Abschnitten auf die gleichnamigen Lückentexte verteilen
+function splitClozeByHeads(region, raw, text) {
+  const heads = [...region.heads].sort((a, b) => a.y - b.y);
+  const cut = (str) => {
+    const at = heads.map((h) => {
+      const m = new RegExp(`(^|\\n)[ \\t*#_>-]*${h.key.replace(' ', '\\s*')}\\b[^\\n]*`, 'i').exec(str);
+      return m ? { start: m.index, end: m.index + m[0].length } : null;
+    });
+    if (at.some((q) => !q)) return null;
+    for (let i = 1; i < at.length; i++) if (at[i].start <= at[i - 1].start) return null;
+    return at.map((q, i) => str.slice(q.end, i + 1 < at.length ? at[i + 1].start : str.length).trim());
+  };
+  const subs = cut(text);
+  if (!subs) return null;
+  const subRaw = cut(raw) || subs;
+  const items = region.blanks.map(() => '');
+  let filled = 0;
+  heads.forEach((h, k) => {
+    const idx = region.blanks.map((b, i) => (b.y >= h.y - 2 && (k + 1 >= heads.length || b.y < heads[k + 1].y - 2) ? i : -1)).filter((i) => i >= 0);
+    if (!idx.length || !subs[k]) return;
+    const p = splitCloze(subRaw[k], subs[k], idx.map((i) => region.blanks[i]), region.question);
+    idx.forEach((i, j) => { items[i] = p.items[j] || ''; });
+    filled += p.filled;
+  });
+  return filled ? { items, filled } : null;
+}
+
 function layoutCloze(region, text, o0, cap0) {
   let parts = null;
   // Liste von Rechnungen („7 : 4 = 1 Rest 3“): kein Tabellenmodell, die Rechnungen werden über ihre Zahlen zugeordnet
@@ -1585,6 +1614,7 @@ function layoutCloze(region, text, o0, cap0) {
       parts = { items, filled: fills.length };
     }
   }
+  if (!parts && region.heads) parts = splitClozeByHeads(region, o0.raw || text, text);
   if (!parts) parts = splitCloze(o0.raw || text, text, region.blanks, region.question);
   const strokes = [];
   const rows = [];
