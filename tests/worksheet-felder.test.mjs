@@ -508,3 +508,15 @@ test('Foto-Scan: hellgrau gefüllter Auswahlkreis (○) wird als Kreis erkannt, 
   const s = scanPage(c.g, c.w, c.h, 1 / K, { occThreshold: 238, lineContrast: 12, threshold: 238 });
   assert.ok(s.cells.some((q) => q.ring && Math.abs((q.x0 + q.x1) / 2 - 80) < 3 && Math.abs((q.y0 + q.y1) / 2 - 400) < 3), 'Kreis erkannt');
 });
+
+test('Lückentext: „TEXT 1 …“ / „TEXT 2 …“ – jeder Lückentext bekommt nur seinen Teil der Antwort', () => {
+  const bl = [
+    { x0: 100, x1: 160, y: 100, room: 14, left: 'Ich', right: '(go) zur Schule.' },
+    { x0: 100, x1: 160, y: 200, room: 14, left: 'Sie', right: '(sing).' },
+    { x0: 300, x1: 360, y: 200, room: 14, left: 'Er', right: '(read).' },
+  ];
+  const heads = [{ y: 80, key: 'text 1' }, { y: 170, key: 'text 2' }];
+  const region = { id: '1', kind: 'cloze', blanks: bl, heads, table: null, x: 100, right: 500, qBottom: 86, question: '', zone: { y0: 70, y1: 230 } };
+  const lay = layoutAnswer(region, 'TEXT 1 - simple present\n1. gehe\n\nTEXT 2 - progressive\n1. is singing\n2. is reading', { ...base, fsPt: 11.5, pageHmm: 297, pageWmm: 210 });
+  assert.deepEqual(lay.parts, ['gehe', 'is singing', 'is reading']);
+});
