@@ -534,3 +534,15 @@ test('Lückentext: Lücke am Zeilenende, Satz in der Antwort, Adverb nur in eine
   const raw = '1. Mercredi après-midi, Moritz et Pierre vont ensemble en ville.';
   assert.deepEqual(splitCloze(raw, raw, blanks, '').items, ['', '', 'ensemble']);
 });
+
+test('Tabelle mit Einheiten in den Zellen: Antwortzeilen gehören zur Zeile mit denselben Zahlen', () => {
+  const C = (x0, x1, t, unit, o0, o1) => ({ x0, x1, y0: 0, y1: 20, w: x1 - x0, h: 20, empty: !!unit || !t, unit, ptext: t || '', text: t || '', ox0: o0, ox1: o1 });
+  const table = [
+    { cells: [C(108, 318, '23 mm'), C(318, 420, '', 'mm', 318, 498)] },
+    { cells: [C(108, 260, '', 'cm', 108, 318), C(318, 498, '30 cm')] },
+    { cells: [C(108, 318, '4,5 cm'), C(318, 420, '', 'cm', 318, 498)] },
+    { cells: [C(108, 260, '', 'm', 108, 318), C(318, 498, '35 m')] },
+  ];
+  const raw = 'a) Quadrate:\n- Seite 23 mm → Umfang 92 mm\n- Umfang 30 cm → Seite 7,5 cm\n- Seite 4,5 cm → Umfang 18 cm\n- Umfang 35 m → Seite 8,75 m';
+  assert.deepEqual(fillTable(raw, table).map((o) => o.value), ['92', '7,5', '18', '8,75']);
+});

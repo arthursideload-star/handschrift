@@ -31,6 +31,8 @@ const BOX_GLYPHS = /[☐□▢❑❒◻⬜]/;
  * items: [{ str, x0, y0, x1, y1 }] (pt, oben links) → Zeilen in Lesereihenfolge.
  * Stücke derselben Höhe mit großem Abstand (Spalten, „Name: … Datum: …“) werden getrennte Zeilen.
  */
+const UNIT_ONLY = /^\s*(?:mm|cm|dm|m|km|mm²|cm²|dm²|m²|km²|mm³|cm³|dm³|m³|ha|g|kg|mg|t|ml|cl|dl|l|s|min|h|ct|cent|€|euro|%|°|°C|m\/s|km\/h|kg\/m³)\s*$/i;
+
 export function groupLines(items) {
   const its = items
     .filter((i) => i.str && i.str.trim() && Number.isFinite(i.x0) && Number.isFinite(i.y0))
@@ -791,6 +793,14 @@ export function pageFields(page) {
     const check = w >= 7 && w <= 22 && h >= 7 && h <= 22 && Math.abs(w - h) < 0.35 * Math.max(w, h);
     // Text nur dieser Zelle (eine Zeile „20 + 5 =“ läuft über mehrere Zellen): Textstücke, deren Mitte in der Zelle liegt
     const ptext = inner.map((l) => (l.parts && l.parts.length ? l.parts.filter((q) => (q.x0 + q.x1) / 2 > c.x0 && (q.x0 + q.x1) / 2 < c.x1).map((q) => q.str).join(' ') : l.text)).join(' ').trim();
+    // Zelle mit nur einer Einheit („cm“, „mm²“, „€“ hinter dem freien Platz): zählt als leer, geschrieben wird neben der Einheit
+    if (!empty && !check && inner.length && UNIT_ONLY.test(ptext)) {
+      const ux = inner.flatMap((l) => (l.parts && l.parts.length ? l.parts.filter((q) => (q.x0 + q.x1) / 2 > c.x0 && (q.x0 + q.x1) / 2 < c.x1) : [l]));
+      const u0 = Math.min(...ux.map((q) => q.x0)), u1 = Math.max(...ux.map((q) => q.x1));
+      const right = (u0 + u1) / 2 > (c.x0 + c.x1) / 2;
+      const x0 = right ? c.x0 : Math.min(c.x1 - 6, u1 + 3), x1 = right ? Math.max(c.x0 + 6, u0 - 3) : c.x1;
+      if (x1 - x0 >= 14) return { ...c, x0, x1, ox0: c.x0, ox1: c.x1, w: x1 - x0, h, empty: true, check, unit: ptext.trim(), text: '', ptext: '', noInk: true };
+    }
     return { ...c, w, h, empty, check, text: inner.map((l) => l.text).join(' '), ptext, noInk: !inner.length && dark <= Math.max(2, 0.004 * w * h) };
   }).filter((c) => c.check || (c.w >= 14 && c.h >= 9)).filter((c) => !lineBoxes(page).some((b) => c.x0 > b.x0 - 4 && c.x1 < b.x1 + 4 && c.y0 > b.y0 - 4 && c.y1 < b.y1 + 4));
   // Kästchen als Schriftzeichen (☐) im Text
@@ -2292,6 +2302,50 @@ function fillEquations(raw, sheetRows) {
   return out.length >= 0.5 * sheetRows.length ? out : null;
 }
 
+
+/**
+ * Tabelle mit Einheiten in den Zellen („23 mm | ▢ mm“): jede Antwortzeile („Seite 23 mm → Umfang 92 mm“) gehört zu der Tabellenzeile,
+ * deren ausgefüllte Zahlen darin vorkommen; die übrigen Zahlen der Zeile kommen der Reihe nach in die leeren Zellen mit Einheit.
+ * Zwei Tabellen nebeneinander (große Lücke zwischen den Zellen) zählen als getrennte Zeilen.
+ */
+function fillUnitRows(raw, table) {
+  const num = (t) => [...String(t || '').matchAll(/\d+(?:[.,]\d+)?/g)].map((m) => m[0]);
+  const key = (n) => n.replace(',', '.').replace(/\.0+$/, '');
+  const rows = [];
+  for (const r of table) {
+    const cells = [...r.cells].sort((a, b) => (a.ox0 ?? a.x0) - (b.ox0 ?? b.x0));
+    let grp = [];
+    const flush = () => { if (grp.length) rows.push(grp); grp = []; };
+    for (const c of cells) {
+      if (grp.length && (c.ox0 ?? c.x0) - (grp[grp.length - 1].ox1 ?? grp[grp.length - 1].x1) > 12) flush();
+      grp.push(c);
+    }
+    flush();
+  }
+  const cand = rows.filter((g) => g.some((c) => c.empty && c.unit) && g.some((c) => !c.empty && num(c.ptext ?? c.text).length));
+  if (cand.length < 2) return null;
+  const lines = String(raw).split('\n').map((l) => normalizeText(l.replace(/^\s*(?:[-*•]|\(?\d{1,2}[.)]|[a-z]\))\s+/i, ''), { stripMd: true })).filter((l) => num(l).length >= 2);
+  if (lines.length < 2) return null;
+  const out = [], used = new Set();
+  for (const g of cand) {
+    const given = g.filter((c) => !c.empty).flatMap((c) => num(c.ptext ?? c.text)).map(key);
+    const empties = g.filter((c) => c.empty && c.unit);
+    const at = lines.findIndex((l, i) => {
+      if (used.has(i)) return false;
+      const ns = num(l).map(key);
+      const rest = [...ns];
+      for (const x of given) { const k = rest.indexOf(x); if (k < 0) return false; rest.splice(k, 1); }
+      return rest.length === empties.length;
+    });
+    if (at < 0) continue;
+    used.add(at);
+    const rest = num(lines[at]).map((x) => x);
+    for (const x of given) { const k = rest.findIndex((y) => key(y) === x); rest.splice(k, 1); }
+    empties.forEach((c, i) => out.push({ cell: c, value: rest[i] }));
+  }
+  return out.length >= 2 ? out : null;
+}
+
 export function fillTable(raw, table, { sequential = true } = {}) {
   const norm = normT;
   let rows = String(raw).split('\n').filter((l) => /\|/.test(l)).map((l) => l.replace(/^\s*\|/, '').replace(/\|\s*$/, '').split('|').map((c) => normalizeText(c, { stripMd: true }).trim()));
@@ -2301,6 +2355,8 @@ export function fillTable(raw, table, { sequential = true } = {}) {
   if (!isMd) {
     const eq = fillEquations(raw, table.filter((r) => r.cells.some((c) => c.empty)));
     if (eq) return eq;
+    const fu = fillUnitRows(raw, table);
+    if (fu) return fu;
     const pa = plainAnswer(raw);
     const byHead = fillByHeaders(model, pa.entries);
     if (byHead.length) return byHead;
