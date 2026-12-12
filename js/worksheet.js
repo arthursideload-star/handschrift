@@ -1012,10 +1012,10 @@ export function computeRegions(page, anchors) {
       // (stehen mehrere Spalten in einer Zeile: Ende des Textes in der eigenen Spalte)
       const own = (start.parts || []).filter((q) => q.x0 < colRight - 2 && q.x1 > start.x0);
       const endOwn = own.length ? Math.max(...own.map((q) => Math.min(q.x1, colRight))) : start.x1;
-      const x1e = Math.min(colRight, page.wPt - 12, ...next.filter((v) => v > endOwn).map((v) => v - 5));
-      const x0e = endOwn + 10;
+      const x1e = Math.min(colRight, page.wPt - 12, ...next.filter((v) => v > endOwn).map((v) => v - 3));
+      const x0e = endOwn + 5;
       const busy = page.scan && page.scan.occ ? occCount(page.scan.occ, x0e, start.y0 + 1, Math.min(x1e, x0e + 30), start.y1 - 1) : 0;
-      if (zone.y1 - qBottom < 1.7 * rowH && x1e - x0e >= 17 && busy <= 2) {
+      if (zone.y1 - qBottom < 1.7 * rowH && x1e - x0e >= 14 && busy <= 2) {
         regions.push(region({ ...base, kind: 'free', rowEnd: true, rects: [{ x0: x0e, x1: x1e, y0: start.y0 - 2, y1: start.y1 + 2 }] }, [{ x0: x0e, x1: x1e, y0: start.y0 - 2, y1: start.y1 + 2 }]));
         continue;
       }
