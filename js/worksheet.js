@@ -331,6 +331,30 @@ function headedLists(cands) {
   return out;
 }
 
+
+/** Farbige Nummernkästchen am linken Rand (≈ quadratisch, 14–34 pt, fast voll) in der dunklen Belegung; mindestens zwei untereinander in einer Spalte */
+function numberBadges(dark, wPt) {
+  const { w, h, data } = dark, seen = new Uint8Array(w * h), out = [];
+  for (let y0 = 0; y0 < h; y0++) for (let x0 = 0; x0 < Math.min(w, wPt * 0.25); x0++) {
+    const i0 = y0 * w + x0;
+    if (!data[i0] || seen[i0]) continue;
+    const st = [i0];
+    seen[i0] = 1;
+    let n = 0, mx0 = x0, mx1 = x0, my0 = y0, my1 = y0;
+    while (st.length) {
+      const i = st.pop(), x = i % w, y = (i - x) / w;
+      n++;
+      if (x < mx0) mx0 = x; if (x > mx1) mx1 = x; if (y < my0) my0 = y; if (y > my1) my1 = y;
+      if (mx1 - mx0 > 60 || my1 - my0 > 60) continue;
+      for (const j of [i - 1, i + 1, i - w, i + w]) if (j >= 0 && j < w * h && !seen[j] && data[j] && Math.abs((j % w) - x) <= 1) (seen[j] = 1), st.push(j);
+    }
+    const bw = mx1 - mx0 + 1, bh = my1 - my0 + 1;
+    if (bw >= 14 && bw <= 34 && bh >= 14 && bh <= 34 && Math.abs(bw - bh) <= 6 && n >= 0.62 * bw * bh) out.push({ x0: mx0, x1: mx1 + 1, y0: my0, y1: my1 + 1 });
+  }
+  // eine Spalte: Kästchen mit etwa gleichem linken Rand, mindestens zwei
+  return out.filter((b) => out.filter((q) => Math.abs(q.x0 - b.x0) <= 6).length >= 2).sort((a, b) => a.y0 - b.y0);
+}
+
 /** Findet Aufgabenanfänge. pages: [{ lines }] → [{ id, main, sub, page, line, textX }] in Lesereihenfolge */
 export function detectAnchors(pages) {
   const cands = [];
@@ -351,6 +375,21 @@ export function detectAnchors(pages) {
       }
     });
   });
+  // Foto: die Ziffer im farbigen Kästchen vor der Überschrift („■1 ss oder ß?“) liest die Texterkennung nicht → Kästchen suchen, Nummer aus der Reihenfolge
+  pages.forEach((pg, pi) => {
+    if (!pg.ocr || !pg.scan || !pg.scan.dark) return;
+    const bs = numberBadges(pg.scan.dark, pg.wPt || 595);
+    if (bs.length < 2) return;
+    const here = cands.filter((c) => c.page === pi && !c.unnum);
+    if (here.length >= bs.length) return;
+    for (const b of bs) {
+      const li = pg.lines.findIndex((l) => l.x0 >= b.x0 - 4 && l.x0 - b.x1 < 120 && l.y0 < b.y1 - 2 && l.y1 > b.y0 + 2);
+      if (li < 0 || cands.some((c) => c.page === pi && c.line === li)) continue;
+      const l = pg.lines[li];
+      cands.push({ main: null, dot: null, sub: '', textX: Math.max(l.x0, b.x1 + 4), w: 1.1, unnum: true, badge: true, page: pi, line: li, x0: b.x0, y0: l.y0 });
+    }
+  });
+  cands.sort((a, b) => a.page - b.page || a.y0 - b.y0);
   if (cands.some((c) => c.unnum)) {
     let lastMain = 0;
     for (const c of cands) {
