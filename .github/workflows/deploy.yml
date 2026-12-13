@@ -62,7 +62,7 @@ jobs:
         if: env.HAS_CLOUDFLARE_TOKEN == 'true'
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: env.HAS_CLOUDFLARE_TOKEN == 'true'
         with:
           node-version: 22
