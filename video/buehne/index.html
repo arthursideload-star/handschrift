@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Bühne – TikTok „Sonntag, 21:47“</title>
+<!--
+  Bühne für das Video (1080 × 1920, 9:16). Jedes Einzelbild ist eine reine Funktion der Zeit: video/render.mjs ruft
+  window.zeige(t) auf und fotografiert die Seite. Ohne render.mjs: ?t=12.5 zeigt ein Standbild, ?spielen spielt ab.
+  Farben und Regeln für Zack: MASKOTTCHEN.md (nur Zack, unten links, eine Pose je Szene, Untertitel weiß/dunkel/gelb).
+-->
+<style>
+  @font-face { font-family: 'Caveat'; src: url('/css/fonts/caveat-700.woff2') format('woff2'); font-weight: 700; }
+  :root { --ink: #1d2433; --blau: #2b4acb; --gelb: #f5c542; --himmel: #dfe6fb; --papier: #f4f2ec; }
+  html, body { margin: 0; background: #000; }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: var(--papier); font-family: 'Inter', sans-serif; color: var(--ink); }
+  .abs { position: absolute; }
+
+  /* Kopfzeile: Kapitel links, Uhr rechts – unter der TikTok-Leiste */
+  #chip { left: 40px; top: 206px; height: 80px; box-sizing: border-box; display: flex; align-items: center; gap: 14px; padding: 0 28px 0 10px;
+    border: 4px solid var(--ink); border-radius: 40px; background: #fff; box-shadow: 5px 5px 0 rgba(29,36,51,.16); transform-origin: 0 50%; white-space: nowrap; }
+  #chip .nr { background: var(--ink); color: #fff; font: 900 31px/1 'Inter'; padding: 12px 16px 11px; border-radius: 30px; font-variant-numeric: tabular-nums; }
+  #chip .nr:empty { display: none; }
+  #chip .ti { font: 800 36px/1 'Inter'; letter-spacing: -.2px; }
+  #chip.ohne-nr { padding-left: 28px; }
+  #chip .ok { width: 46px; height: 46px; margin-left: 2px; overflow: visible; }
+  #uhr { right: 40px; top: 206px; height: 80px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 0 26px 0 20px;
+    background: var(--ink); color: #fff; border-radius: 40px; font: 900 46px/1 'Inter'; font-variant-numeric: tabular-nums; transform-origin: 100% 50%; box-shadow: 5px 5px 0 rgba(29,36,51,.16); }
+  #uhr svg { width: 36px; height: 36px; }
+  #uhr.gelb { background: var(--gelb); color: var(--ink); }
+  #spur { left: 40px; top: 300px; width: 1000px; height: 28px; overflow: visible; }
+
+  /* Karte mit den Aufnahmen */
+  #karte { left: 40px; top: 340px; width: 1000px; height: 870px; box-sizing: border-box; border: 4px solid var(--ink); border-radius: 30px; overflow: hidden;
+    background: #fff; box-shadow: 7px 7px 0 rgba(29,36,51,.16); }
+  #bild { position: absolute; left: 0; top: 0; width: 992px; height: 862px; }
+  #deko, #wisch { position: absolute; left: 0; top: 0; width: 992px; height: 862px; overflow: visible; }
+  #labels { position: absolute; inset: 0; }
+  .pill { position: absolute; white-space: nowrap; background: #fff; border: 4px solid var(--ink); border-radius: 999px; padding: 12px 26px 13px;
+    font: 800 40px/1 'Inter'; color: var(--ink); box-shadow: 4px 4px 0 rgba(29,36,51,.18); transform-origin: 50% 50%; }
+  .pill.dunkel { background: var(--ink); color: #fff; }
+  .pill.gelb { background: var(--gelb); }
+  .pill.himmel { background: var(--himmel); }
+  .textbox { position: absolute; left: 50%; text-align: center; background: #fff; color: var(--ink); border: 4px solid var(--ink); border-radius: 26px;
+    padding: 20px 34px 22px; font: 900 56px/1.12 'Inter Display', 'Inter'; letter-spacing: -.5px; box-shadow: 6px 6px 0 rgba(29,36,51,.2); white-space: nowrap; transform-origin: 50% 50%; }
+
+  /* Zack unten links */
+  #zack { left: 22px; top: 1200px; width: 310px; height: 310px; }
+  #zack .peek { position: absolute; left: -40px; right: -40px; top: -60px; bottom: -40px; }
+  #zack .peek.cut { overflow: hidden; bottom: auto; }
+  #zack .fig { position: absolute; left: 40px; top: 60px; width: 310px; height: 310px; transform-origin: 50% 92%; }
+  #zack .fig svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  #zack .kante { position: absolute; left: 20px; width: 270px; height: 10px; border-radius: 5px; background: var(--ink); display: none; }
+
+  /* Untertitel rechts neben Zack */
+  #untertitel { left: 350px; top: 1222px; width: 600px; height: 280px; display: flex; align-items: center; }
+  #untertitel .satz { font: 900 64px/1.1 'Inter Display', 'Inter'; text-transform: uppercase; color: #fff; letter-spacing: 1px; word-spacing: 10px; transform-origin: 0 50%; }
+  #untertitel .w.an { color: var(--gelb); }
+
+  /* Abspann */
+  #ende { position: absolute; inset: 0; background: var(--papier); display: none; }
+  #ende .zack { position: absolute; left: 0; right: 0; top: 330px; text-align: center; font: 700 330px/1 'Caveat'; color: var(--gelb);
+    -webkit-text-stroke: 18px var(--ink); paint-order: stroke fill; letter-spacing: 4px; }
+  #ende .marke { position: absolute; left: 0; right: 0; top: 760px; text-align: center; }
+  #ende .name { display: inline-flex; align-items: center; gap: 18px; font: 900 92px/1 'Inter Display', 'Inter'; letter-spacing: -1.5px; }
+  #ende .name svg { width: 96px; height: 96px; color: var(--blau); }
+  #ende .zeile { margin-top: 30px; font: 800 48px/1.2 'Inter'; }
+  #ende .url { display: inline-block; margin-top: 34px; background: var(--ink); color: #fff; font: 800 44px/1 'Inter'; padding: 20px 34px 21px; border-radius: 999px; }
+  #ende .konfetti { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; overflow: visible; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="chip" class="abs"><span class="nr"></span><span class="ti"></span><svg class="ok" viewBox="0 0 46 46"><path d="M7 25 L18 35 L40 9" fill="none" stroke="#2b4acb" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1 2" stroke-dashoffset="1"/></svg></div>
+  <div id="uhr" class="abs"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="14" fill="none" stroke="currentColor" stroke-width="4"/><path d="M18 10 V18 L24 21" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="zeit">21:47</span></div>
+  <svg id="spur" class="abs" viewBox="0 0 1000 28"><path class="bahn" fill="none" stroke="rgba(29,36,51,.14)" stroke-width="6" stroke-linecap="round" stroke-dasharray="2 14" d="M4 14 H996"/><path class="zz" fill="none" stroke="#2b4acb" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1 2" stroke-dashoffset="1"/></svg>
+  <div id="karte" class="abs"><canvas id="bild" width="992" height="862"></canvas><svg id="deko" viewBox="0 0 992 862"></svg><div id="labels"></div><svg id="wisch" viewBox="0 0 992 862"><path fill="none" stroke="#2b4acb" stroke-width="270" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1 2" stroke-dashoffset="1"/></svg></div>
+  <div id="zack" class="abs"><div class="peek"><div class="fig"></div></div><div class="kante"></div></div>
+  <div id="untertitel" class="abs"><div class="satz"></div></div>
+  <div id="ende">
+    <div class="zack">ZACK!</div>
+    <div class="marke">
+      <div class="name"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 23c4-1 6-7 9-11s6-6 8-4-2 6-5 8-6 4-3 5 6-3 9-3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Handschrift</div>
+      <div class="zeile">kostenlos im Browser · kein Abo</div>
+      <div class="url">deinehandschrift.com</div>
+    </div>
+    <svg class="konfetti" viewBox="0 0 1080 1920"></svg>
+  </div>
+</div>
+<script type="module" src="buehne.mjs"></script>
+</body>
+</html>

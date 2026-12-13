@@ -26,3 +26,6 @@ tests/tafel-real/img/
 
 # Modelle der Erkennung auf dem Gerät (scripts/fetch-models.mjs) – werden als statische Dateien ausgeliefert, nicht ins Repository
 models/
+
+# Video (video/): erzeugte Dateien – Einzelbilder, Aufnahmen, fertige MP4
+video/out/
