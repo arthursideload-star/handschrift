@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Tafel (selbst gebaut) – für das Video</title>
+<!--
+  Selbst gebautes „Tafelfoto“ für die Szene „Tafelbild von Freitag“: grüne Tafel mit Kreideschrift, leicht schräg
+  fotografiert. Kein echtes Foto, keine fremden Bilder. video/aufnahme.mjs macht daraus ein JPEG (1600 × 1200).
+-->
+<style>
+  @font-face { font-family: 'Caveat'; src: url('/css/fonts/caveat-700.woff2') format('woff2'); font-weight: 700; }
+  html, body { margin: 0; width: 1600px; height: 1200px; overflow: hidden; }
+  body { background: #cfc6b4; position: relative; }
+  /* Wand: leicht ungleichmäßig beleuchtet */
+  .wall { position: absolute; inset: 0; background:
+      radial-gradient(1200px 900px at 62% 30%, rgba(255,250,238,.55), rgba(255,250,238,0) 70%),
+      linear-gradient(180deg, #d8d0bf 0%, #cbc2af 100%); }
+  .wall::after { content: ''; position: absolute; inset: 0; filter: url(#noise); opacity: .16; background: #fff; }
+  .scene { position: absolute; left: 50%; top: 50%; width: 1380px; height: 900px; margin: -470px 0 0 -700px;
+    transform: perspective(2200px) rotateY(-9deg) rotateX(5deg) rotateZ(-1.2deg); transform-origin: 50% 50%; }
+  .frame { position: absolute; inset: 0; border-radius: 6px; background: linear-gradient(180deg, #c9cdd0, #9ea3a7);
+    box-shadow: 0 18px 30px rgba(40,30,20,.35), 0 2px 0 rgba(255,255,255,.4) inset; }
+  .board { position: absolute; inset: 22px 22px 46px 22px; border-radius: 3px; overflow: hidden;
+    background: radial-gradient(900px 600px at 30% 35%, #35543f, #2a4535 70%, #243c2e 100%); }
+  .board::before { content: ''; position: absolute; inset: 0; filter: url(#mottle); opacity: .55; background: #2a4535; }
+  .smudge { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, rgba(235,240,230,.16), rgba(235,240,230,0)); }
+  .tray { position: absolute; left: 10px; right: 10px; bottom: 8px; height: 26px; border-radius: 4px;
+    background: linear-gradient(180deg, #b7bbbe, #8c9195); box-shadow: 0 6px 8px rgba(40,30,20,.25); }
+  .stick { position: absolute; bottom: 30px; height: 12px; border-radius: 6px; background: #f2f1ea; box-shadow: 0 2px 2px rgba(0,0,0,.25); }
+  .chalk { position: absolute; font-family: 'Caveat', cursive; font-weight: 700; color: rgba(244,246,240,.93);
+    filter: url(#chalk); white-space: nowrap; line-height: 1;
+    -webkit-text-stroke: 1.6px rgba(244,246,240,.93); }
+  .chalk.title { font-size: 104px; }
+  .chalk.big { font-size: 66px; }
+  .line { position: absolute; height: 5px; border-radius: 3px; background: rgba(244,246,240,.85); filter: url(#chalk); }
+  .light { position: absolute; inset: 0; background: radial-gradient(1000px 700px at 70% 20%, rgba(255,255,255,.10), rgba(255,255,255,0) 60%); pointer-events: none; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="chalk" x="-3%" y="-10%" width="106%" height="120%">
+    <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="3" result="n"/>
+    <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1.7 0 0 0 1.6" result="grain"/>
+    <feComposite in="SourceGraphic" in2="grain" operator="in" result="g"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="3" result="w"/>
+    <feDisplacementMap in="g" in2="w" scale="5" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+  <filter id="mottle"><feTurbulence type="fractalNoise" baseFrequency="0.012" numOctaves="3" seed="11"/>
+    <feColorMatrix type="matrix" values="0 0 0 0 .78  0 0 0 0 .85  0 0 0 0 .80  .9 0 0 0 -.38"/></filter>
+  <filter id="noise"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="1" seed="5"/>
+    <feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.2 0 0 0 -.45"/></filter>
+</svg>
+<div class="wall"></div>
+<div class="scene">
+  <div class="frame">
+    <div class="board">
+      <div class="smudge" style="left:820px;top:40px;width:520px;height:260px"></div>
+      <div class="smudge" style="left:-60px;top:520px;width:420px;height:300px"></div>
+      <div class="smudge" style="left:640px;top:560px;width:700px;height:260px;opacity:.7"></div>
+
+      <div class="chalk title" style="left:70px;top:44px">Die Geschwindigkeit</div>
+      <div class="line" style="left:72px;top:162px;width:735px;transform:rotate(-.6deg)"></div>
+
+      <div class="chalk big" style="left:96px;top:222px">•&nbsp; gibt an, wie schnell sich etwas bewegt</div>
+      <div class="chalk big" style="left:96px;top:316px">•&nbsp; Formelzeichen v, Einheit m/s</div>
+      <div class="chalk big" style="left:96px;top:410px">•&nbsp; Formel: v = s : t</div>
+
+      <div class="chalk big" style="left:70px;top:560px">Beispiel: 100 m in 25 s</div>
+      <div class="chalk big" style="left:70px;top:654px">Rechnung: v = 100 m : 25 s = 4 m/s</div>
+      <div class="light"></div>
+    </div>
+    <div class="tray"></div>
+    <div class="stick" style="left:980px;width:92px"></div>
+    <div class="stick" style="left:1110px;width:58px;transform:rotate(8deg)"></div>
+  </div>
+</div>
+</body>
+</html>
