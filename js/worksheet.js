@@ -732,7 +732,8 @@ function classifySegment(seg, lines, contentW) {
   }
   for (const l of lines) {
     if (seg.y < l.y0 - 1 || seg.y > l.y1 + 0.45 * l.h) continue;
-    if (l.x1 < seg.x0 - 30 || l.x0 > seg.x1 + 30) continue;
+    // (Zeile mit Listennummer: Pfeil „→“ zwischen Wort und Linie wird auf Fotos oft nicht gelesen, die Lücke wächst auf ~50 pt)
+    if (l.x1 < seg.x0 - (/^\s*\(?\d{1,2}[.)]\s/.test(l.text) ? 55 : 30) || l.x0 > seg.x1 + 30) continue;
     const all = charsOf(l);
     const ch = all.filter((c) => !/[\s_.…·]/.test(c.ch));
     let left = ch.filter((c) => c.x < seg.x0 + 1), leftStr = null;
