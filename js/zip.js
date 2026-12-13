@@ -16,11 +16,33 @@ export function crc32(bytes) {
   return (c ^ 0xffffffff) >>> 0;
 }
 
-async function inflateRaw(bytes) {
-  const ds = new DecompressionStream('deflate-raw');
-  const stream = new Blob([bytes]).stream().pipeThrough(ds);
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+export const MAX_INFLATED = 96 * 1024 * 1024; // pro Datei/Strom nach dem Entpacken
+export const MAX_ZIP_ENTRIES = 2000;
+
+/** Entpackt mit Obergrenze: eine kleine „Deflate-Bombe“ (wenige KB → Gigabytes) bringt sonst den Tab zum Absturz. */
+export async function inflateLimited(bytes, format = 'deflate-raw', max = MAX_INFLATED) {
+  const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream(format)).getReader();
+  const parts = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    n += value.length;
+    if (n > max) {
+      await reader.cancel().catch(() => {});
+      throw new Error('Die Datei ist entpackt viel zu groß.');
+    }
+    parts.push(value);
+  }
+  const out = new Uint8Array(n);
+  let o = 0;
+  for (const p of parts) {
+    out.set(p, o);
+    o += p.length;
+  }
+  return out;
 }
+const inflateRaw = (bytes) => inflateLimited(bytes, 'deflate-raw');
 
 /** @returns {Promise<{name:string, data:Uint8Array}[]>} in archive order */
 export async function readZip(buffer) {
@@ -35,6 +57,7 @@ export async function readZip(buffer) {
   }
   if (eocd < 0) throw new Error('Keine gültige ZIP-/GoodNotes-Datei');
   const count = dv.getUint16(eocd + 10, true);
+  if (count > MAX_ZIP_ENTRIES) throw new Error('Die ZIP-Datei enthält zu viele Dateien.');
   let p = dv.getUint32(eocd + 16, true);
   const dec = new TextDecoder();
   const entries = [];

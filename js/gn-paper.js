@@ -7,6 +7,7 @@
 // and tiling patterns. Everything that is painted gets sorted into long
 // horizontal/vertical lines and small dots; the rest is ignored. Result in mm,
 // origin top-left, measured on the template page. Returns null if unsure.
+import { inflateLimited } from './zip.js';
 
 const PT = 72 / 25.4; // pt per mm
 const latin = new TextDecoder('latin1');
@@ -141,11 +142,7 @@ function resolve(pdf, v, depth = 0) {
 
 const dictOf = (o) => (o && o.dict ? o.dict : o);
 
-async function inflate(bytes, format) {
-  const ds = new DecompressionStream(format);
-  const stream = new Blob([bytes]).stream().pipeThrough(ds);
-  return new Uint8Array(await new Response(stream).arrayBuffer());
-}
+const inflate = (bytes, format) => inflateLimited(bytes, format); // mit Obergrenze gegen Deflate-Bomben (zip.js)
 
 async function streamBytes(pdf, obj) {
   if (!obj || !obj.raw) return null;

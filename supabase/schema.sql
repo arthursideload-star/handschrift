@@ -69,6 +69,8 @@ alter default privileges in schema public revoke all on tables from anon, authen
 alter default privileges in schema public revoke all on functions from anon, authenticated, public;
 alter default privileges in schema public revoke all on sequences from anon, authenticated;
 
+-- SICHERHEITSLÜCKE, solange aktiv: bestätigt jede Registrierung ohne E-Mail-Prüfung (siehe supabase/sicherheit.sql,
+-- dort stehen Voraussetzungen und das Entfernen).
 -- TEMPORARY (migration "auto_confirm_signups_until_smtp"): the project uses Supabase's
 -- built-in SMTP, which only delivers to org team members and is heavily rate limited, so
 -- confirmation mails never reach real users. Until custom SMTP is configured (Auth >

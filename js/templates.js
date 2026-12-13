@@ -104,7 +104,7 @@ export function normalizeStored(value) {
       .map((t, i) => ({
         id: String(t.id || `t${i}`),
         name: String(t.name || 'Vorlage'),
-        kind: t.kind in TEMPLATE_KINDS ? t.kind : null,
+        kind: Object.prototype.hasOwnProperty.call(TEMPLATE_KINDS, t.kind) ? t.kind : null,
         isDefault: !!t.isDefault,
         buffer: t.buffer,
       }));
@@ -176,7 +176,7 @@ export function templatesFromColumn(value) {
       .map((t, i) => ({
         id: String(t.id || `t${i}`),
         name: String(t.name || 'Vorlage'),
-        kind: t.kind in TEMPLATE_KINDS ? t.kind : '',
+        kind: Object.prototype.hasOwnProperty.call(TEMPLATE_KINDS, t.kind) ? t.kind : '',
         isDefault: !!t.isDefault,
         buffer: fromBase64(t.b64),
       }));

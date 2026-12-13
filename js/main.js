@@ -64,7 +64,7 @@ const DEFAULTS = {
 };
 
 // Shown next to the logo so you can see which version is running (keep in sync with sw.js).
-const APP_VERSION = 64;
+const APP_VERSION = 65;
 const SAMPLE_TEXT = 'Hallo! Das hier ist meine eigene Handschrift.';
 
 const DIAGRAM_KINDS = ['timeline', 'mindmap', 'table'];
@@ -158,7 +158,7 @@ async function loadStored() {
   state.settings.penWidth = clampPenWidth(state.settings.penWidth);
   if (!PAPERS[state.settings.paper]) state.settings.paper = DEFAULTS.paper;
   for (const k of DIAGRAM_KINDS) if (!PAPERS[state.settings[`${k}Paper`]]) state.settings[`${k}Paper`] = DEFAULTS[`${k}Paper`];
-  if (!PAGE_SIZES[state.settings.pageFormat] && state.settings.pageFormat !== 'vorlage') state.settings.pageFormat = DEFAULTS.pageFormat;
+  if (!Object.prototype.hasOwnProperty.call(PAGE_SIZES, state.settings.pageFormat) && state.settings.pageFormat !== 'vorlage') state.settings.pageFormat = DEFAULTS.pageFormat;
   state.settings.gnPick = { ...DEFAULTS.gnPick, ...(state.settings.gnPick || {}) };
   await Promise.all([loadTemplates(storedTemplates), loadBuiltinTemplate()]);
 }
@@ -1069,6 +1069,7 @@ function exportFont() {
 async function importFont(file) {
   if (!file) return;
   $('font-import').value = '';
+  if (file.size > 12 * 1024 * 1024) throw new Error('Die Datei ist zu groß für eine Handschrift-Datei.');
   let data;
   try {
     data = JSON.parse(await file.text());

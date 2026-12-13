@@ -24,10 +24,16 @@ as $$
 declare
   uid uuid := auth.uid();
   lim integer := greatest(1, least(coalesce(p_limit, 30), 500));
+  -- Gesamtgrenze für ALLE Konten zusammen pro Tag. Konten sind gratis (und lassen sich per Skript anlegen), das
+  -- Limit je Konto allein schützt also nicht vor Kostenmissbrauch. Bei Bedarf anpassen (Kosten je Foto: siehe README).
+  global_cap constant integer := 500;
   n integer;
 begin
   if uid is null then
     raise exception 'not authenticated' using errcode = '28000';
+  end if;
+  if (select coalesce(sum(count), 0) from private.tafel_usage where day = current_date) >= global_cap then
+    return json_build_object('ok', false, 'used', 0, 'limit', lim, 'global', true);
   end if;
   -- alte Tage aufräumen (nur eigene Zeilen, klein gehalten)
   delete from private.tafel_usage where user_id = uid and day < current_date - 7;

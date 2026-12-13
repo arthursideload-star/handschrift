@@ -1,0 +1,6 @@
+# Sicherheitslücke gefunden? Bitte melde sie uns vertraulich (und nicht öffentlich), wir kümmern uns darum.
+Contact: mailto:kontakt@deinehandschrift.com
+Expires: 2027-12-01T00:00:00.000Z
+Preferred-Languages: de, en
+Canonical: https://deinehandschrift.com/.well-known/security.txt
+Policy: https://github.com/arthursideload-star/handschrift/blob/main/SECURITY.md

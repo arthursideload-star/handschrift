@@ -11,7 +11,8 @@
 // GET /api/tafel → { configured, limit } (ob die KI-Erkennung eingerichtet ist).
 //
 // Umgebung: ANTHROPIC_API_KEY (Secret), optional TAFEL_MODEL, TAFEL_EFFORT, TAFEL_DAILY_LIMIT,
-// SUPABASE_URL, SUPABASE_KEY (öffentlicher Schlüssel; Standard wie in js/cloud.js).
+// SUPABASE_URL, SUPABASE_KEY (öffentlicher Schlüssel; Standard wie in js/cloud.js), TAFEL_ALLOW_NO_LIMIT=1 (nur lokal:
+// ohne die Supabase-Funktion tafel_take nur die Anmeldung prüfen; auf dem Server fehlt die Funktion → KI aus).
 
 const DEFAULTS = {
   model: 'claude-opus-5-5',
@@ -106,6 +107,7 @@ const config = (env = {}) => ({
   limit: Math.max(1, Math.min(500, Number(env.TAFEL_DAILY_LIMIT) || DEFAULTS.limit)),
   supabaseUrl: (env.SUPABASE_URL || DEFAULTS.supabaseUrl).replace(/\/$/, ''),
   supabaseKey: env.SUPABASE_KEY || DEFAULTS.supabaseKey,
+  allowNoLimit: env.TAFEL_ALLOW_NO_LIMIT === '1',
 });
 
 // ------------------------------------------------------------------ Anmeldung + Tageslimit
@@ -125,14 +127,21 @@ export async function takeQuota(token, cfg, doFetch = fetch) {
   if (r.status === 401 || r.status === 403) return { ok: false, status: 401, error: 'unauthorized', message: 'Bitte melde dich erneut an.' };
   if (r.ok) {
     const d = await r.json().catch(() => null);
+    if (d && d.ok === false && d.global) return { ok: false, status: 429, error: 'busy_today', message: 'Die KI-Erkennung ist heute für alle ausgelastet. Morgen geht es weiter – oder nutze die Erkennung auf dem Gerät.' };
     if (d && d.ok === false) return { ok: false, status: 429, error: 'limit', message: `Heute sind keine Foto-Erkennungen mehr frei (${d.limit ?? cfg.limit} pro Tag). Morgen geht es weiter – oder nutze die Erkennung auf dem Gerät.` };
     return { ok: true, used: d?.used ?? null, limit: d?.limit ?? cfg.limit };
   }
   if (r.status === 404) {
-    // Funktion fehlt (supabase/tafel.sql nicht eingespielt): wenigstens die Anmeldung prüfen
+    // Funktion fehlt (supabase/tafel.sql nicht eingespielt). Ohne Limit darf die KI nichts kosten: Konten sind gratis
+    // und lassen sich per Skript anlegen, „nur Anmeldung prüfen“ wäre ein unbegrenzter Zugang zum KI-Budget.
+    // Nur wer es ausdrücklich will (lokal: TAFEL_ALLOW_NO_LIMIT=1), bekommt den alten Weg mit reiner Anmeldeprüfung.
     const u = await doFetch(`${cfg.supabaseUrl}/auth/v1/user`, { headers }).catch(() => null);
-    if (u && u.ok) return { ok: true, used: null, limit: null };
     if (u && (u.status === 401 || u.status === 403)) return { ok: false, status: 401, error: 'unauthorized', message: 'Bitte melde dich erneut an.' };
+    if (u && u.ok && cfg.allowNoLimit) return { ok: true, used: null, limit: null };
+    if (u && u.ok) {
+      console.error('tafel: Tageslimit-Funktion fehlt – supabase/tafel.sql im Supabase-SQL-Editor ausführen (KI-Erkennung ist bis dahin aus)');
+      return { ok: false, status: 503, error: 'not_configured', message: 'Die KI-Erkennung ist gerade nicht verfügbar. Bitte nutze die Erkennung auf dem Gerät.' };
+    }
   }
   return { ok: false, status: 503, error: 'auth_unavailable', message: 'Die Anmeldung konnte gerade nicht geprüft werden. Bitte versuch es gleich noch einmal.' };
 }
@@ -231,6 +240,17 @@ export async function handleTafel(req, env = {}, deps = {}) {
   if (Number(req.headers.get('content-length') || 0) > MAX_BODY) return fail(413, 'too_large', 'Die Bilder sind zu groß. Bitte ein kleineres Foto wählen.');
   const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
   if (!token) return fail(401, 'unauthorized', 'Bitte melde dich an, um Fotos erkennen zu lassen.');
+  // Mengenbegrenzung je Adresse (Cloudflare-Bindung „ratelimits“, wrangler.jsonc). Das Tageslimit gilt je Konto – Konten
+  // sind aber gratis; ohne diese Bremse könnte ein Skript mit vielen Wegwerf-Konten das KI-Budget leeren. Die Bindung ist
+  // optional (lokal/Tests: keine); fällt sie aus, geht es mit dem Tageslimit weiter.
+  if (env.TAFEL_LIMIT && typeof env.TAFEL_LIMIT.limit === 'function') {
+    try {
+      const { success } = await env.TAFEL_LIMIT.limit({ key: req.headers.get('cf-connecting-ip') || 'unbekannt' });
+      if (!success) return fail(429, 'rate_limited', 'Es kommen gerade sehr viele Anfragen von deinem Netz. Bitte warte eine Minute und versuch es noch einmal.');
+    } catch {
+      /* Begrenzung nicht erreichbar → Tageslimit reicht */
+    }
+  }
   let body;
   try {
     body = await req.json();

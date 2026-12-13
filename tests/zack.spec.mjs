@@ -313,7 +313,7 @@ async function clickZack(p) {
 {
   const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
   const fake = readFileSync(new globalThis.URL('./fake-supabase.js', import.meta.url), 'utf8');
-  await ctx.route(/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js/, (r) => r.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: fake }));
+  await ctx.route(/\/js\/vendor\/supabase\.js/, (r) => r.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: fake }));
   const p = await ctx.newPage();
   watch(p);
   await p.goto(URL);

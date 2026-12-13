@@ -118,11 +118,22 @@ test('Anmeldung und Tageslimit', async () => {
   assert.equal(res.status, 429);
   assert.match((await res.json()).message, /30 pro Tag/);
   assert.equal(client.calls.length, 0, 'kein KI-Aufruf ohne Anmeldung oder über dem Limit');
-  // Funktion noch nicht eingespielt → nur Anmeldung prüfen
+  // Funktion noch nicht eingespielt → KI aus (sonst unbegrenzte Kosten über Gratis-Konten); nur mit ausdrücklichem Schalter nur Anmeldung prüfen
   res = await handleTafel(req(), env, { client, fetch: fakeFetch({ rpc: { status: 404 }, user: { status: 200 } }), sdk });
+  assert.equal(res.status, 503);
+  assert.equal((await res.json()).error, 'not_configured');
+  res = await handleTafel(req(), { ...env, TAFEL_ALLOW_NO_LIMIT: '1' }, { client, fetch: fakeFetch({ rpc: { status: 404 }, user: { status: 200 } }), sdk });
   assert.equal(res.status, 200);
   res = await handleTafel(req(), env, { client, fetch: fakeFetch({ rpc: { status: 404 }, user: { status: 401 } }), sdk });
   assert.equal(res.status, 401);
+  // Gesamtlimit aller Konten erreicht
+  res = await handleTafel(req(), env, { client, fetch: fakeFetch({ rpc: { status: 200, json: { ok: false, used: 0, limit: 30, global: true } } }), sdk });
+  assert.equal(res.status, 429);
+  assert.match((await res.json()).message, /ausgelastet/);
+  // Mengenbegrenzung je Adresse (Cloudflare-Bindung)
+  res = await handleTafel(req(), { ...env, TAFEL_LIMIT: { limit: async () => ({ success: false }) } }, { client, fetch: fakeFetch(), sdk });
+  assert.equal(res.status, 429);
+  assert.equal((await res.json()).error, 'rate_limited');
 });
 
 test('Anfrage wird geprüft: Bildanzahl, Format, Größe, kaputte Daten', async () => {
