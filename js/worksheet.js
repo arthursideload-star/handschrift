@@ -654,7 +654,19 @@ function writeSegments(page) {
   const out = [];
   const scan = page.scan;
   const cells = scan ? scan.cells : [];
-  const border = (s) => cells.some((c) => (Math.abs(c.y0 - s.y) < 2.5 || Math.abs(c.y1 - s.y) < 2.5) && Math.min(c.x1, s.x1) - Math.max(c.x0, s.x0) > 0.6 * Math.min(c.x1 - c.x0, s.x1 - s.x0));
+  // Tabellen-/Rasterrand: die Zellen unter/über der Linie decken sie größtenteils ab. Ein einzelnes kleines
+  // Kästchen/Symbol (Wolke, Kreis < 30 pt) am Anfang einer Schreiblinie macht sie nicht zum Tabellenrand.
+  const border = (s) => {
+    let cover = 0, big = false;
+    for (const c of cells) {
+      if (!(Math.abs(c.y0 - s.y) < 2.5 || Math.abs(c.y1 - s.y) < 2.5)) continue;
+      const ov = Math.min(c.x1, s.x1) - Math.max(c.x0, s.x0);
+      if (ov <= 0.6 * Math.min(c.x1 - c.x0, s.x1 - s.x0)) continue;
+      cover += ov;
+      if (c.x1 - c.x0 >= 30) big = true;
+    }
+    return big || cover >= 0.5 * (s.x1 - s.x0);
+  };
   // Liegen Buchstaben auf der „Linie“, ist es ein Stück Schrift (z. B. die Unterkanten runder Buchstaben)
   const throughText = (s) =>
     page.lines.some((l) => s.y > l.y0 - 1 && s.y < l.y1 + 1 && l.x1 > s.x0 && l.x0 < s.x1 && charsOf(l).filter((c) => c.x > s.x0 + 2 && c.x < s.x1 - 2 && !/[\s_.…·\-–—]/.test(c.ch)).length >= 2);
