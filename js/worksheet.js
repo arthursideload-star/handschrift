@@ -1958,7 +1958,15 @@ export function splitCloze(raw, text, blanks, question = '') {
     const l = segLeft(i), pv = blanks[i - 1];
     return !l.trim() && pv && pv.y < blanks[i].y - 5 && String(pv.right || '').trim() ? String(pv.right).replace(/\s*[(\[][^)\]]{1,30}[)\]]\s*$/, '') : l;
   };
-  const found = blanks.map((b, i) => matchTemplate(flat, leftOf(i), rightOf(i)));
+  // der Reihe nach: eine Lücke sucht ihren Satzteil hinter dem der vorigen („aber“ kommt oft mehrfach vor)
+  let cursor = 0;
+  const found = blanks.map((b, i) => {
+    let r = cursor ? matchTemplate(flat, leftOf(i), rightOf(i), 1, cursor) : null;
+    if (r != null) return (cursor = matchTemplate.end), r;
+    r = matchTemplate(flat, leftOf(i), rightOf(i));
+    if (r != null && matchTemplate.end > cursor) cursor = matchTemplate.end;
+    return r;
+  });
   if (found.every(Boolean)) return done(found.map(stripEnd));
   // ganzer Satz als Antwort, das Adverb o. Ä. gehört nur in eine Lücke: übrige Lücken bleiben leer
   if (n >= 2 && !/\n/.test(String(text).trim())) {
@@ -2122,7 +2130,7 @@ function matchSqueezed(flat, blanks) {
   return out;
 }
 
-function matchTemplate(flat, left, right, minLen = 1) {
+function matchTemplate(flat, left, right, minLen = 1, from = 0) {
   right = String(right || '').replace(/^\s*[(\[][^)\]]{1,30}[)\]]\s*/, ''); // Hinweis „(go)“ hinter der Lücke steht nicht in der Antwort
   const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const tail = (s, k) => words2(s).slice(-k);
@@ -2133,8 +2141,9 @@ function matchTemplate(flat, left, right, minLen = 1) {
   const sepRe = '[\\s,;:="„“\'()-]*';
   const pre = L.length ? L.map(esc).join(sepRe) + sepRe : '(?:^|[.!?]\\s+)';
   const post = R.length ? sepRe + R.map(esc).join(sepRe) : '\\s*(?:[.!?;,]|$)';
-  const re = new RegExp(`${pre}(.{${minLen},60}?)${post}`, 'i');
-  const m = flat.match(re);
+  const re = new RegExp(`${pre}(.{${minLen},60}?)${post}`, 'id');
+  const m = from ? flat.slice(from).match(re) : flat.match(re);
+  matchTemplate.end = m ? from + m.indices[1][1] : 0;
   return m ? m[1].trim() : null;
 }
 const words2 = (s) => normalizeText(s || '', { stripMd: true }).replace(/[_…]+/g, ' ').split(/\s+/).map((w) => w.replace(/^[^\wÄÖÜäöüß]+|[^\wÄÖÜäöüß]+$/g, '')).filter(Boolean);
