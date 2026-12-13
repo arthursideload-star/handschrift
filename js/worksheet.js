@@ -454,7 +454,7 @@ export function detectAnchors(pages) {
     for (let guard = 0; guard < 4 && last; guard++) {
       const wantN = last.main + 1;
       const W = pages[last.page].wPt || 595;
-      const first = far.find((f) => f.main === wantN && f.page === last.page && f.x0 > last.x0 + 0.15 * W && chain.some((c) => c.page === f.page && Math.abs(yOf(c) - f.y0) < 4));
+      const first = far.find((f) => f.main === wantN && f.page === last.page && f.x0 > last.x0 + 0.15 * W && (chain.some((c) => c.page === f.page && Math.abs(yOf(c) - f.y0) < 4) || far.some((g) => g.page === f.page && g.x0 < f.x0 - 0.15 * W && Math.abs(g.y0 - f.y0) < 4)));
       if (!first) break;
       const col = [first];
       for (;;) {
