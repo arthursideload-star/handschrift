@@ -10,7 +10,9 @@ import { templatesToColumn, templatesFromColumn, templatesSignature } from './te
 // Row Level Security in the database makes sure everybody only sees their own row.
 const SUPABASE_URL = 'https://bzoqgzvnoxiygxulncjp.supabase.co';
 const SUPABASE_KEY = 'sb_publishable__nme3P2nKV-ap1K1LQ-Ciw_7oDqcDYp';
-const SUPABASE_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1/+esm';
+// Selbst gehostet (js/vendor/supabase.js, erzeugt von scripts/vendor-supabase.mjs): ein fremdes CDN könnte sonst Code
+// einschleusen, der die Anmelde-Sitzung liest.
+const SUPABASE_JS = './vendor/supabase.js';
 export const AUTH_STORAGE_KEY = 'handschrift.auth';
 
 const TABLE = 'fonts';
@@ -250,6 +252,7 @@ function mergeFonts(a, b) {
   const glyphs = {};
   for (const src of [a, b]) {
     for (const [ch, list] of Object.entries((src && src.glyphs) || {})) {
+      if (!Array.isArray(list) || !ch || ch.length > 4) continue; // „__proto__“ & Co. aus manipulierten Daten ignorieren
       const seen = new Set((glyphs[ch] || []).map((v) => JSON.stringify(v)));
       for (const v of list) {
         const k = JSON.stringify(v);

@@ -16,6 +16,8 @@
   // Die Zieladresse steht nicht hier (öffentliches Repository), sondern als Secret: npx wrangler secret put CONTACT_TO
   "send_email": [{ "name": "EMAIL" }],
   // höchstens 5 Absendungen pro Minute und Besucher (Schlüssel = IP-Adresse, wird nicht gespeichert)
-  "ratelimits": [{ "name": "CONTACT_LIMIT", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } }],
+  "ratelimits": [{ "name": "CONTACT_LIMIT", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } },
+  // KI-Foto-Erkennung (/api/tafel): höchstens 30 Anfragen pro Minute und Adresse (Schul-WLAN: viele Schüler hinter einer Adresse)
+  { "name": "TAFEL_LIMIT", "namespace_id": "1002", "simple": { "limit": 30, "period": 60 } }],
   "workers_dev": false
 }

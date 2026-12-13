@@ -10,11 +10,32 @@ const TYPES = {
 };
 const MAX_BYTES = 24 * 1024 * 1024;
 
+/**
+ * Kommt der POST von unserer eigenen Seite? Ohne diese Prüfung könnte jede fremde Webseite den Browser eines Besuchers
+ * dazu bringen, beliebige Dateien über deinehandschrift.com „herunterzuladen“ (Phishing/Schadsoftware unter
+ * vertrauenswürdigem Domain-Namen). Browser schicken bei POST immer „Origin“ bzw. „Sec-Fetch-Site“; fehlen beide
+ * (kein Browser), schadet es nicht – dann könnte der Absender die Datei auch selbst ausliefern.
+ */
+export function sameSite(req) {
+  const fetchSite = req.headers.get('sec-fetch-site');
+  if (fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'none') return false;
+  const origin = req.headers.get('origin');
+  if (!origin) return true;
+  try {
+    return new URL(origin).host === new URL(req.url).host;
+  } catch {
+    return false; // „Origin: null“ (z. B. Rahmen mit sandbox) ist nicht unsere Seite
+  }
+}
+
 export async function handleDownload(req) {
   const url = new URL(req.url);
-  const base = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
+  // Die Antwort ist nur eine Datei zum Speichern; sie wird in einem versteckten, gleich-originigen Rahmen geladen
+  // (js/util.js) – deshalb SAMEORIGIN statt DENY.
+  const base = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-frame-options': 'SAMEORIGIN', 'content-security-policy': "default-src 'none'; frame-ancestors 'self'" };
   if (req.method === 'GET' && url.searchParams.has('ping')) return new Response(null, { status: 204, headers: base });
   if (req.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: base });
+  if (!sameSite(req)) return new Response('Nicht erlaubt', { status: 403, headers: base });
   if (Number(req.headers.get('content-length') || 0) > MAX_BYTES * 1.4 + 4096) return new Response('Datei zu groß', { status: 413, headers: base });
   let form;
   try {

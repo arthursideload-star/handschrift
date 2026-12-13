@@ -65,7 +65,7 @@ export default async function (run) {
   run.base = https.base;
   // Fake-Supabase (signedIn) wird nur geliefert, solange wir „online“ sind; offline bricht der CDN-Zugriff ab wie im echten Leben.
   let netDown = false;
-  const CDN = /cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js/;
+  const CDN = /\/js\/vendor\/supabase\.js/;
   const hookCdn = () => run.context.route(CDN, (r) => (netDown ? r.abort('internetdisconnected') : r.fallback()));
 
   await run.step('Erster Besuch (online): Service Worker wird registriert und füllt den Cache', async () => {

@@ -7,7 +7,7 @@ import { buildFont } from '../lib/glyphs.mjs';
 
 export const title = 'Login-Bot';
 
-const CDN = /cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js/;
+const CDN = /\/js\/vendor\/supabase\.js/;
 const USERS = {
   'schueler@example.com': { password: 'geheim1234' },
   'neu@example.com': { password: 'geheim1234', unconfirmed: true },

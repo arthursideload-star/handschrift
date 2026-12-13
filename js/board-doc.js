@@ -247,7 +247,7 @@ export function parseMarkup(markup) {
       if (last() && last().type === 'box') last().items.push(it);
       else blocks.push({ type: 'box', items: [it] });
     } else if (RE_TABLE.test(line) && line.length > 1) {
-      if (RE_TABLE_SEP.test(line)) {
+      if (line.length < 400 && RE_TABLE_SEP.test(line)) {
         if (last() && last().type === 'table' && last().rows.length === 1) last().header = true;
         continue;
       }

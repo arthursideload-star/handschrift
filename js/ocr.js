@@ -12,15 +12,24 @@ export const OCR_URLS = {
   lang: `${CDN}/@tesseract.js-data/deu@1.0.0/4.0.0_best_int`,
 };
 
+// Subresource Integrity für das Skript, das im Seiten-Kontext läuft (sha384 der versionierten npm-Datei).
+// Worker, WASM-Kern und Sprachpaket lädt Tesseract.js selbst; sie laufen nur in einem Web Worker (ohne Zugriff auf
+// Anmeldung oder Seite). Bei neuer Version: curl -s <URL> | openssl dgst -sha384 -binary | openssl base64 -A
+export const OCR_SRI = { lib: 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F' };
+
 let libPromise = null;
 let workerPromise = null;
 let progressCb = null;
 
-function loadScript(src) {
+function loadScript(src, integrity) {
   return new Promise((resolve, reject) => {
     if (document.querySelector(`script[data-ocr="${src}"]`) && window.Tesseract) return resolve();
     const s = document.createElement('script');
     s.src = src;
+    if (integrity) {
+      s.integrity = integrity;
+      s.crossOrigin = 'anonymous';
+    }
     s.async = true;
     s.dataset.ocr = src;
     s.onload = resolve;
@@ -33,7 +42,7 @@ async function getWorker() {
   if (!workerPromise) {
     workerPromise = (async () => {
       if (!window.Tesseract) {
-        libPromise ||= loadScript(OCR_URLS.lib);
+        libPromise ||= loadScript(OCR_URLS.lib, OCR_SRI.lib);
         await libPromise;
       }
       return window.Tesseract.createWorker('deu', 1, {

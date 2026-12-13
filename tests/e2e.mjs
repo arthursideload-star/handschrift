@@ -56,8 +56,10 @@ try {
   page.on('dialog', (d) => d.accept());
 
   const step = (msg) => console.log('•', msg);
-  const idb = (fn, arg) => page.evaluate(
-    ([src, a]) =>
+  // IndexedDB der App lesen/schreiben. Bewusst OHNE new Function/eval im Seitenkontext: die Content-Security-Policy
+  // der App verbietet das (und der Test soll sie nicht umgehen). op: 'seed' (Testdaten schreiben) oder ein Schlüssel zum Lesen.
+  const idb = (op, arg) => page.evaluate(
+    ([op, a]) =>
       new Promise((resolve, reject) => {
         const req = indexedDB.open('handschrift', 1);
         req.onupgradeneeded = () => req.result.createObjectStore('kv');
@@ -65,23 +67,23 @@ try {
           const db = req.result;
           const tx = db.transaction('kv', 'readwrite');
           const st = tx.objectStore('kv');
-          const r = new Function('st', 'a', src)(st, a);
+          let r;
+          if (op === 'seed') {
+            st.put(a.font, 'font');
+            st.put({ ...a.settings }, 'settings');
+            st.put({ name: 'Notizbuch.goodnotes', buffer: new Uint8Array(a.buf).buffer }, 'gnTemplate');
+          } else r = st.get(op);
           tx.oncomplete = () => resolve(r && r.result !== undefined ? r.result : null);
           tx.onerror = () => reject(tx.error);
         };
       }),
-    [fn, arg],
+    [op, arg],
   );
 
   // ---- seed: font + OLD single template (version 1) → migration
   await page.goto(BASE);
   const oldBuf = [...files['Notizbuch.goodnotes']];
-  await idb(
-    `st.put(a.font, 'font');
-     st.put({ ...a.settings }, 'settings');
-     st.put({ name: 'Notizbuch.goodnotes', buffer: new Uint8Array(a.buf).buffer }, 'gnTemplate');`,
-    { font: makeFont(), buf: oldBuf, settings: { paper: 'liniert' } },
-  );
+  await idb('seed', { font: makeFont(), buf: oldBuf, settings: { paper: 'liniert' } });
   await page.reload();
   await page.waitForSelector('#app-version');
   assert.match(await page.textContent('#app-version'), /\d+/);
@@ -92,7 +94,7 @@ try {
   assert.deepEqual(names, ['Kariert']);
   assert.equal(await page.$eval('#gn-list .gn-item', (e) => e.classList.contains('is-default')), true);
   assert.equal(await page.$eval('#gn-list .gn-kind', (e) => e.value), 'kariert');
-  const stored = await idb(`return st.get('gnTemplate');`);
+  const stored = await idb('gnTemplate');
   assert.equal(stored.version, 2);
   assert.equal(stored.items[0].id, 'legacy');
   assert.equal(stored.items[0].kind, 'kariert');
@@ -182,7 +184,7 @@ try {
   let bytes = await download('#export-gn');
   await checkGn(bytes, 'grid', STD, 'kariert paper on dotted template');
   await page.waitForTimeout(500); // settings are saved debounced (300 ms)
-  assert.equal((await idb(`return st.get('settings');`)).gnPick.write, dotsId);
+  assert.equal((await idb('settings')).gnPick.write, dotsId);
   await page.reload();
   await page.waitForSelector('[data-gn-pick="write"]:not([hidden])');
   assert.equal(await page.$eval('[data-gn-pick="write"]', (s) => s.value), dotsId);
@@ -241,7 +243,7 @@ try {
     await page.click('#gn-list .gn-item:first-child .gn-del');
     await page.waitForFunction((k) => document.querySelectorAll('#gn-list .gn-item').length === k - 1, n);
   }
-  assert.equal(await idb(`return st.get('gnTemplate');`), null);
+  assert.equal(await idb('gnTemplate'), null);
   assert.equal(await page.isVisible('#gn-builtin'), true, 'hint: built-in template in use');
   await page.click('[data-tab="write"]');
   assert.equal(await page.isVisible('[data-gn-pick="write"]'), false);

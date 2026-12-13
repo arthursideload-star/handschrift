@@ -50,6 +50,9 @@ const step = (m) => console.log('•', m);
 try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 }, acceptDownloads: true });
   await signedIn(ctx);
+  // Zack (Maskottchen) aus: seine Begrüßungs-Sprechblase erscheint zeitabhängig nach der Anmeldung und kann sonst die
+  // Zieh-Punkte der Antwortfelder verdecken (Test soll nicht vom Zeitpunkt abhängen). Zack prüft tests/zack.spec.mjs.
+  await ctx.addInitScript(() => { try { localStorage.setItem('handschrift.zack', 'off'); } catch (_) { /* ignore */ } });
   await routeCdn(ctx);
   await ctx.addInitScript(() => {
     Object.defineProperty(navigator, 'share', { value: undefined });

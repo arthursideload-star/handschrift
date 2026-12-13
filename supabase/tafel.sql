@@ -2,7 +2,8 @@
 -- Der Server ruft public.tafel_take(p_limit) mit dem Anmelde-Token des Nutzers auf: die Funktion zählt
 -- eine Erkennung für auth.uid() und sagt, ob heute noch eine frei ist. Die Zähltabelle liegt im Schema
 -- "private" und ist über die API weder lesbar noch änderbar; gespeichert werden nur Nutzer-ID, Tag, Anzahl
--- (keine Bilder, keine Texte). Einspielen: im Supabase-SQL-Editor ausführen (Migration "handschrift_tafel").
+-- (keine Bilder, keine Texte). Einspielen: im Supabase-SQL-Editor ausführen (Migrationen "handschrift_tafel" und
+-- "handschrift_tafel_rls"; beides ist im Dezember 2026 in der echten Datenbank eingespielt worden).
 
 create schema if not exists private;
 revoke all on schema private from anon, authenticated;
@@ -14,6 +15,9 @@ create table if not exists private.tafel_usage (
   primary key (user_id, day)
 );
 revoke all on private.tafel_usage from anon, authenticated;
+-- zusätzliche Absicherung wie bei den übrigen Tabellen in "private": Row Level Security an, keine Policies
+-- (die Funktion unten läuft als Eigentümer und ist davon nicht betroffen)
+alter table private.tafel_usage enable row level security;
 
 create or replace function public.tafel_take(p_limit integer default 30)
 returns json
@@ -24,10 +28,16 @@ as $$
 declare
   uid uuid := auth.uid();
   lim integer := greatest(1, least(coalesce(p_limit, 30), 500));
+  -- Gesamtgrenze für ALLE Konten zusammen pro Tag. Konten sind gratis (und lassen sich per Skript anlegen), das
+  -- Limit je Konto allein schützt also nicht vor Kostenmissbrauch. Bei Bedarf anpassen (Kosten je Foto: siehe README).
+  global_cap constant integer := 500;
   n integer;
 begin
   if uid is null then
     raise exception 'not authenticated' using errcode = '28000';
+  end if;
+  if (select coalesce(sum(count), 0) from private.tafel_usage where day = current_date) >= global_cap then
+    return json_build_object('ok', false, 'used', 0, 'limit', lim, 'global', true);
   end if;
   -- alte Tage aufräumen (nur eigene Zeilen, klein gehalten)
   delete from private.tafel_usage where user_id = uid and day < current_date - 7;

@@ -10,6 +10,13 @@ export const PDF_URLS = {
   lib: `${CDN}/pdfjs-dist@${PDFJS}/build/pdf.min.js`,
   worker: `${CDN}/pdfjs-dist@${PDFJS}/build/pdf.worker.min.js`,
 };
+// Subresource Integrity: Der Browser führt die Dateien nur aus, wenn sie genau diesen Prüfsummen entsprechen
+// (sha384 der unveränderlichen, versionierten npm-Dateien). Bei neuer pdf.js-Version die Werte neu berechnen:
+//   curl -s <URL> | openssl dgst -sha384 -binary | openssl base64 -A
+export const PDF_SRI = {
+  lib: 'sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e',
+  worker: 'sha384-SnzOobpRMLXZ52iJvZm/C0fYw0OQemTXzTjIsdsfMcrCtCEe9qgzxTd3RSklO5x2',
+};
 export const MAX_PAGES = 8; // jede Seite ist ein großes Bild im Speicher (iPad!)
 
 let libPromise = null;
@@ -20,13 +27,16 @@ async function getPdfjs() {
         await new Promise((resolve, reject) => {
           const s = document.createElement('script');
           s.src = PDF_URLS.lib;
+          s.integrity = PDF_SRI.lib;
+          s.crossOrigin = 'anonymous';
           s.onload = resolve;
           s.onerror = () => reject(new Error('Der PDF-Leser konnte nicht geladen werden. Prüf deine Internetverbindung.'));
           document.head.appendChild(s);
         });
       }
       // Ein Worker darf nicht direkt von einer anderen Adresse starten: Code holen und lokal starten.
-      const code = await (await fetch(PDF_URLS.worker)).text();
+      // Der Worker-Code wird vor dem Start gegen die Prüfsumme geprüft (fetch bricht bei Abweichung ab).
+      const code = await (await fetch(PDF_URLS.worker, { integrity: PDF_SRI.worker })).text();
       window.pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
       return window.pdfjsLib;
     })().catch((e) => {
@@ -172,7 +182,9 @@ export async function loadWorksheet(file, onProgress = () => {}) {
 async function loadPdf(file, onProgress) {
   onProgress({ status: 'PDF wird gelesen', progress: 0 });
   const pdfjs = await getPdfjs();
-  const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+  // isEvalSupported:false: pdf.js darf Schriftcode nie per new Function ausführen. Sonst konnte ein präpariertes PDF
+  // (CVE-2024-4367, pdf.js ≤ 4.1) Code in der App ausführen und die Anmeldung lesen. (Die CSP erlaubt ohnehin kein eval.)
+  const doc = await pdfjs.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
   const n = Math.min(doc.numPages, MAX_PAGES);
   const pages = [];
   for (let i = 1; i <= n; i++) {
