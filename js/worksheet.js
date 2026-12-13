@@ -735,7 +735,7 @@ function classifySegment(seg, lines, contentW) {
     if (l.x1 < seg.x0 - 30 || l.x0 > seg.x1 + 30) continue;
     const all = charsOf(l);
     const ch = all.filter((c) => !/[\s_.…·]/.test(c.ch));
-    let left = ch.filter((c) => c.x < seg.x0 + 1);
+    let left = ch.filter((c) => c.x < seg.x0 + 1), leftStr = null;
     // Text rechts hinter einer großen Lücke (Wortkasten am Rand auf gleicher Höhe) gehört nicht zur Lücke
     let right = ch.filter((c) => c.x > seg.x1 - 1);
     {
@@ -744,14 +744,19 @@ function classifySegment(seg, lines, contentW) {
     }
     // „Der Briefträger ______ ein Paket.“: Text vor der Linie steht in einem eigenen Zeilenstück
     if (!left.length) {
-      const L2 = lines.find((o) => o !== l && o.x1 <= seg.x0 + 2 && o.x1 > seg.x0 - 40 && o.y0 < seg.y + 2 && o.y1 > seg.y - 0.9 * o.h && hasLetters(o.text));
-      if (L2) left = charsOf(L2).filter((c) => !/[\s_.…·]/.test(c.ch));
+      // (Symbole/Bildchen zwischen Satzanfang und Lücke: das Zeilenstück davor kann bis ~110 pt entfernt enden)
+      const L2 = lines.filter((o) => o !== l && o.x1 <= seg.x0 + 2 && o.x1 > seg.x0 - 110 && o.y0 < seg.y + 2 && o.y1 > seg.y - 0.9 * o.h && hasLetters(o.text)).sort((p, q) => q.x1 - p.x1)[0];
+      if (L2) (left = charsOf(L2).filter((c) => !/[\s_.…·]/.test(c.ch))), (leftStr = textBefore(L2, seg.x0).replace(/^[\s,;:.!?]+/, ''));
     }
     const leftNear = left.filter((c) => c.x > seg.x0 - 60);
     // Satzzeichen direkt hinter der Linie („… im Jahr ____.“) → Lücke
     const punct = all.some((c) => /[.,;:!?)]/.test(c.ch) && c.x > seg.x1 - 3 && c.x < seg.x1 + 8);
     if (!left.length && !right.length && !punct) continue;
-    if ((right.length && right.some((c) => c.x < seg.x1 + 40)) || punct) return { kind: 'blank', line: l, left: left.map((c) => c.ch).join(''), right: right.map((c) => c.ch).join('') };
+    if ((right.length && right.some((c) => c.x < seg.x1 + 40)) || punct) {
+      // mit Wortabständen (PDF-Text): der Satzabgleich vergleicht Wörter; Foto-Texterkennung liefert die Abstände ohnehin selbst
+      const spaced = (arr) => (arr.length ? all.filter((c) => c.x >= arr[0].x && c.x <= arr[arr.length - 1].x && !/[_.…·]/.test(c.ch)).map((c) => c.ch).join('').replace(/\s+/g, ' ').trim() : '');
+      return { kind: 'blank', line: l, left: leftStr != null ? leftStr : spaced(left), right: spaced(right) };
+    }
     if (leftNear.length) {
       const leftText = textBefore(l, seg.x0);
       const long = seg.x1 - seg.x0 > 0.35 * contentW;
@@ -1945,7 +1950,8 @@ export function splitCloze(raw, text, blanks, question = '') {
   // Lücke am Zeilenende: gedruckter Text dahinter steht am Anfang der nächsten Zeile (links der nächsten Lücke)
   const rightOf = (i) => {
     const b = blanks[i], nx = blanks[i + 1];
-    return !String(b.right || '').trim() && nx && nx.y > b.y + 5 && segLeft(i + 1).trim() ? segLeft(i + 1) : b.right;
+    // (nur ein Satzzeichen hinter der Lücke zählt als leer: „… sind ___ , / Lenis Füße sind ___“)
+    return !/[\p{L}\p{N}]/u.test(String(b.right || '')) && nx && nx.y > b.y + 5 && segLeft(i + 1).trim() ? segLeft(i + 1) : b.right;
   };
   // Lücke am Zeilenanfang: gedruckter Text davor steht am Ende der Zeile davor (rechts der vorigen Lücke)
   const leftOf = (i) => {
