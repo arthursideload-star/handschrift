@@ -1,14 +1,21 @@
--- Sicherheits-Härtung der Datenbank – vom Besitzer im Supabase-SQL-Editor auszuführen (nicht automatisch).
--- Stand der Prüfung (Dezember 2026): Der Trigger auto_confirm_user ist in der echten Datenbank AKTIV, und
--- supabase/tafel.sql ist noch NICHT eingespielt.
+-- Sicherheits-Härtung der Datenbank: Stand und offene Punkte (Dezember 2026).
+--
+-- ERLEDIGT (in der echten Datenbank, Projekt "handschrift"):
+--   - supabase/tafel.sql ist eingespielt (Migrationen "handschrift_tafel" und "handschrift_tafel_rls"): Tageslimit je
+--     Konto UND Gesamtlimit für alle Konten (500 Erkennungen pro Tag, anpassbar: "global_cap" in public.tafel_take).
+--     Getestet mit einem Block, der am Ende abbricht (nichts gespeichert): 1. und 2. Aufruf ok, 3. über dem Limit
+--     abgelehnt, ohne Anmeldung abgelehnt; anon darf die Funktion nicht aufrufen.
+--
+-- BEWUSST SO GELASSEN (Entscheidung des Besitzers):
+--   - Der Trigger auto_confirm_user bleibt AKTIV. Registrierungen werden ohne E-Mail-Bestätigung freigeschaltet, damit
+--     sich Schüler ohne Code-Mail anmelden und nicht abbrechen. Folge: Jeder kann ein Konto mit einer beliebigen
+--     Adresse anlegen. Abgefedert wird das dadurch, dass teure Dinge (KI-Erkennung) Limits je Adresse und je Tag für
+--     alle Konten zusammen haben (TAFEL_LIMIT in wrangler.jsonc, public.tafel_take). Abschnitt 1 unten ist nur für den
+--     Fall, dass du das später ändern willst.
 --
 -- ============================================================================================================
--- 1) E-Mail-Bestätigung wieder einschalten  (WICHTIG – erst Voraussetzungen erfüllen!)
+-- 1) OPTIONAL, nur wenn du die E-Mail-Bestätigung später doch einschalten willst
 -- ============================================================================================================
--- Problem: Der Trigger (supabase/schema.sql, „TEMPORARY“) bestätigt jede Registrierung sofort, ohne dass die E-Mail-
--- Adresse geprüft wird. Folgen: Jeder kann ein Konto mit der Adresse eines anderen anlegen (Namen/Schul-Adressen
--- vortäuschen, fremde Adressen mit Mails zuspammen) und mit Wegwerf-Konten Limits umgehen.
---
 -- Voraussetzungen, BEVOR du den Block unten ausführst (sonst kann sich niemand mehr registrieren, weil keine
 -- Bestätigungs-Mail ankommt):
 --   a) Supabase → Authentication → SMTP Settings: eigenen SMTP-Dienst eintragen (z. B. Resend, Brevo, Postmark,
@@ -21,29 +28,26 @@
 --   drop trigger if exists auto_confirm_user on auth.users;
 --   drop function if exists private.auto_confirm_user();
 --
--- (Bereits bestätigte Konten bleiben bestätigt – es gibt aktuell 0 unbestätigte.)
---
 -- ============================================================================================================
--- 2) KI-Tageslimit einspielen
--- ============================================================================================================
--- supabase/tafel.sql ausführen (legt private.tafel_usage und public.tafel_take an, jetzt mit Gesamtgrenze
--- für alle Konten). Bis dahin lehnt der Server die KI-Erkennung ab (Erkennung auf dem Gerät geht weiter).
---
--- ============================================================================================================
--- 3) Kein SQL, sondern Schalter im Supabase-Dashboard
+-- 2) Schalter im Supabase-Dashboard (kein SQL; per Werkzeug nicht erreichbar, daher von Hand)
 -- ============================================================================================================
 --   - Authentication → Sign In / Providers → Email → „Prevent use of leaked passwords“ AN
---     (prüft Passwörter gegen HaveIBeenPwned; je nach Tarif nur im Pro-Plan verfügbar).
---   - Authentication → Sign In / Providers → Email → Mindestlänge des Passworts auf 8–10 setzen.
---   - Authentication → Attack Protection: CAPTCHA (Cloudflare Turnstile) aktivieren – bremst Massen-Registrierungen.
+--     (prüft Passwörter gegen HaveIBeenPwned). ACHTUNG: laut Supabase-Dokumentation nur im Pro-Plan und höher
+--     verfügbar; im Free-Plan gibt es den Schalter nicht.
+--   - Authentication → Sign In / Providers → Email → Mindestlänge des Passworts auf 8 oder mehr setzen.
 --   - Authentication → URL Configuration: „Site URL“ = https://deinehandschrift.com und unter „Redirect URLs“ nur
 --     die echten Adressen (https://deinehandschrift.com/** und ggf. die GitHub-Pages-Adresse), keine Platzhalter.
+--   - CAPTCHA (Authentication → Attack Protection) NICHT einfach einschalten: Supabase verlangt dann bei jeder
+--     Registrierung, Anmeldung und jedem Passwort-Reset ein Captcha-Token (options.captchaToken). Die App schickt
+--     noch keines, Login und Registrierung wären sofort kaputt. Erst die Turnstile-Einbindung in der App bauen
+--     (und die Adresse challenges.cloudflare.com in die CSP in scripts/security-headers.mjs aufnehmen), dann
+--     im Dashboard aktivieren.
 --
 -- ============================================================================================================
 -- Prüfen (nur lesend)
 -- ============================================================================================================
 select tgname as trigger_name, tgenabled as an
   from pg_trigger
- where tgrelid = 'auth.users'::regclass and not tgisinternal;          -- auto_confirm_user sollte danach fehlen
+ where tgrelid = 'auth.users'::regclass and not tgisinternal;          -- auto_confirm_user: bleibt (siehe oben)
 
-select to_regclass('private.tafel_usage') is not null as tafel_limit_eingespielt;
+select to_regclass('private.tafel_usage') is not null as tafel_limit_eingespielt;   -- sollte true sein

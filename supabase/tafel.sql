@@ -2,7 +2,8 @@
 -- Der Server ruft public.tafel_take(p_limit) mit dem Anmelde-Token des Nutzers auf: die Funktion zählt
 -- eine Erkennung für auth.uid() und sagt, ob heute noch eine frei ist. Die Zähltabelle liegt im Schema
 -- "private" und ist über die API weder lesbar noch änderbar; gespeichert werden nur Nutzer-ID, Tag, Anzahl
--- (keine Bilder, keine Texte). Einspielen: im Supabase-SQL-Editor ausführen (Migration "handschrift_tafel").
+-- (keine Bilder, keine Texte). Einspielen: im Supabase-SQL-Editor ausführen (Migrationen "handschrift_tafel" und
+-- "handschrift_tafel_rls"; beides ist im Dezember 2026 in der echten Datenbank eingespielt worden).
 
 create schema if not exists private;
 revoke all on schema private from anon, authenticated;
@@ -14,6 +15,9 @@ create table if not exists private.tafel_usage (
   primary key (user_id, day)
 );
 revoke all on private.tafel_usage from anon, authenticated;
+-- zusätzliche Absicherung wie bei den übrigen Tabellen in "private": Row Level Security an, keine Policies
+-- (die Funktion unten läuft als Eigentümer und ist davon nicht betroffen)
+alter table private.tafel_usage enable row level security;
 
 create or replace function public.tafel_take(p_limit integer default 30)
 returns json

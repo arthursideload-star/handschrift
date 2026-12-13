@@ -69,9 +69,12 @@ alter default privileges in schema public revoke all on tables from anon, authen
 alter default privileges in schema public revoke all on functions from anon, authenticated, public;
 alter default privileges in schema public revoke all on sequences from anon, authenticated;
 
--- SICHERHEITSLÜCKE, solange aktiv: bestätigt jede Registrierung ohne E-Mail-Prüfung (siehe supabase/sicherheit.sql,
--- dort stehen Voraussetzungen und das Entfernen).
--- TEMPORARY (migration "auto_confirm_signups_until_smtp"): the project uses Supabase's
+-- BEWUSSTE ENTSCHEIDUNG DES BESITZERS (Dezember 2026): Der Trigger bleibt an, damit sich Schüler ohne Bestätigungs-Mail
+-- registrieren können. Preis: Registrierungen werden ohne E-Mail-Prüfung bestätigt (fremde Adressen lassen sich
+-- eintragen, Wegwerf-Konten sind möglich). Deshalb hängen teure Funktionen nicht am Konto allein, sondern haben
+-- Limits je Adresse und pro Tag für alle Konten zusammen (supabase/tafel.sql, TAFEL_LIMIT). Das Entfernen
+-- (optional, später) steht mit Voraussetzungen in supabase/sicherheit.sql.
+-- Ursprünglicher Grund (migration "auto_confirm_signups_until_smtp"): the project uses Supabase's
 -- built-in SMTP, which only delivers to org team members and is heavily rate limited, so
 -- confirmation mails never reach real users. Until custom SMTP is configured (Auth >
 -- SMTP Settings), every new user is confirmed automatically. REMOVE this trigger (and
