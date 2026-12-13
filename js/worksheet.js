@@ -777,7 +777,8 @@ function roomAbove(page, x0, x1, y, max = 40) {
     // einzelne Pünktchen (Rauschen) zählen nicht: erst ab 2 belegten Feldern in einer Zeile
     const need = Math.max(2, Math.round((x1 - x0) * 0.02));
     for (let d = 3; d < room; d += 1) {
-      if (occCount(occ, x0 + 1, y - d - 1, x1 - 1, y - d) >= need) {
+      // dicht über der Lücke (< 8 pt) zählt nur mehr als Rauschen/Randpixel des davorstehenden Worts
+      if (occCount(occ, x0 + 1, y - d - 1, x1 - 1, y - d) >= (d < 8 ? Math.max(3, need) : need)) {
         room = d;
         break;
       }
