@@ -31,8 +31,10 @@ for (const [path, f] of Object.entries(files)) {
 }
 // /api/tafel (Foto → Handschrift) bindet das Anthropic-SDK ein: echtes import, wrangler bündelt es (esbuild).
 // Seitenaufrufe für die Zentrale: scripts/pageviews.mjs (nur eine Zahl pro Stunde und Seite, keine Personendaten).
+// /api/besucher (iPhone-Widget „Besucher“): scripts/besucher-api.mjs, nur Summen, ohne Login.
 const src = `import { handleTafel } from '../scripts/tafel-handler.mjs';
 import { handleKontakt } from '../scripts/kontakt-handler.mjs';
+import { handleBesucher } from '../scripts/besucher-api.mjs';
 import { countPageView } from '../scripts/pageviews.mjs';
 import { secure } from '../scripts/security-headers.mjs';
 const BASE_CSP = ${JSON.stringify(BASE_CSP)};
@@ -49,6 +51,7 @@ async function handle(req, env, ctx) {
     if (url.pathname === '/_download') return handleDownload(req);
     if (url.pathname === '/api/tafel') return handleTafel(req, env);
     if (url.pathname === '/api/kontakt') return handleKontakt(req, env);
+    if (url.pathname === '/api/besucher') return handleBesucher(req);
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
     let path;
     try { path = decodeURIComponent(url.pathname); } catch { return new Response('Ungültige Adresse', { status: 400 }); } // kaputtes %-Zeichen darf keinen Serverfehler auslösen
