@@ -943,7 +943,7 @@ export function computeRegions(page, anchors) {
     const nextA = sc ? sorted.slice(k + 1).find((b) => b.scol == null || b.scol === a.scol) : a.col != null ? sorted.slice(k + 1).find((b) => b.col === a.col) : sorted[k + 1];
     const zoneEnd = nextA ? lines[nextA.line].y0 - 2 : bottomLimit;
     const colRight = sc
-      ? Math.min(Infinity, ...sorted.filter((b) => b.scol != null && b.scol > a.scol && b.main === a.main).map((b) => lines[b.line].x0 - 4))
+      ? Math.min(Infinity, ...sorted.filter((b) => b.scol != null && b.scol > a.scol && b.main === a.main && Math.abs(lines[b.line].y0 - start.y0) < 0.8 * (start.y1 - start.y0)).map((b) => lines[b.line].x0 - 4))
       : a.col != null ? Math.min(Infinity, ...sorted.filter((b) => b.col > a.col).map((b) => lines[b.line].x0 - 4)) : Infinity;
     const colLeft = sc ? (a.scol > 0 ? start.x0 - 10 : -Infinity) : a.col > 0 ? start.x0 - 10 : -Infinity;
     const inCol = (s) => (a.col == null && !sc) || ((s.x0 + s.x1) / 2 < colRight + 2 && (s.x0 + s.x1) / 2 > colLeft);
@@ -1083,6 +1083,7 @@ export function computeRegions(page, anchors) {
       continue;
     }
     // kein freier Platz unter der Aufgabe, aber rechts neben der kurzen Aufgabenzeile („a) Walter doesn't like school.  → He“)
+    let rowEndRect = null;
     {
       const rowH = start.y1 - start.y0;
       const next = lines.filter((l) => l !== start && l.x0 > start.x0 + 10 && (l.y0 + l.y1) / 2 > start.y0 - 1 && (l.y0 + l.y1) / 2 < start.y1 + 1).map((l) => l.x0);
@@ -1096,10 +1097,16 @@ export function computeRegions(page, anchors) {
         regions.push(region({ ...base, kind: 'free', rowEnd: true, rects: [{ x0: x0e, x1: x1e, y0: start.y0 - 2, y1: start.y1 + 2 }] }, [{ x0: x0e, x1: x1e, y0: start.y0 - 2, y1: start.y1 + 2 }]));
         continue;
       }
+      if ((a.col != null || sc) && x1e - x0e >= 30 && busy <= 2) rowEndRect = { x0: x0e, x1: x1e, y0: start.y0 - 2, y1: start.y1 + 2 };
     }
     // f) freier Platz: zuerst direkt unter der Frage, sonst der nächste freie Bereich (nicht über Bilder/Text)
     let rects = freeRects(page, F, x, right, qBottom, zone.y1);
     if (!rects.length && page.scan) rects = freeRects(page, F, x, right, qBottom, zone.y1, true);
+    // Spalten nebeneinander: unter der Aufgabe nur ein schmaler Streifen (zwischen den Spalten), aber rechts neben der Aufgabenzeile ist Platz
+    if (rowEndRect && rects.every((q) => q.x1 - q.x0 < 24)) {
+      regions.push(region({ ...base, kind: 'free', rowEnd: true, rects: [rowEndRect] }, [rowEndRect]));
+      continue;
+    }
     if (rects.length) {
       regions.push(region({ ...base, kind: 'free', rects }, rects));
       continue;
