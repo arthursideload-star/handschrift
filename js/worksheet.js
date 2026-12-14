@@ -438,6 +438,8 @@ export function detectAnchors(pages) {
   }
   // eine einzelne hohe Zahl („25. 305“ – Foto-OCR liest eine Rechnung als Nummer) ist keine Aufgabe
   if (chain.length === 1 && chain[0].main >= 10 && chain[0].w < 1.25 && chain[0].dot == null) chain.length = 0;
+  // eine einzelne „Aufgabe“ ganz unten auf der Seite („Seite (1) …“ in der Fußzeile) ist keine Aufgabe
+  if (chain.length === 1 && pages[chain[0].page].hPt && pages[chain[0].page].lines[chain[0].line].y0 > pages[chain[0].page].hPt * 0.92) chain.length = 0;
   const hl = rs ? null : headedLists(cands);
   if (rs) (chain.length = 0), chain.push(...rs);
   else if (hl) (chain.length = 0), chain.push(...hl);
