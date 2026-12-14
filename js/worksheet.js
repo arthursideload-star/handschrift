@@ -2728,6 +2728,46 @@ function textZones(page) {
  * (Wortliste mit Feldern rechts daneben): je Wort ein Lückenfeld aus den Lücken/Linien in seiner Zeile.
  * @returns {{ items: {id,text}[], total }|null}  (die erzeugten Felder werden in `regions` eingetragen)
  */
+/**
+ * Antworten ohne Aufgabennummern in der Form „Name: Lena“, „Datum: 14.03.2025“: gehört vor der Lücke/Linie das gleiche Wort
+ * („Name: ______“), entsteht dort ein Feld und die Antwort steht darin. Gibt die zugeordneten Zeilen zurück.
+ */
+function labelFields(sheet, raw, regions) {
+  const nm = (x) => String(x || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  const items = [];
+  String(raw).replace(/\r/g, '').split('\n').forEach((ln) => {
+    const m = ln.match(/^\s*(?:[-*•]|\d{1,2}[.)])?\s*\**([^:*|]{2,40}?)\**\s*:\s*\**\s*(\S.{0,80}?)\s*$/);
+    if (m && nm(m[1]).length >= 3) items.push({ ln, key: nm(m[1]), val: m[2].replace(/\*+/g, '').trim() });
+  });
+  if (items.length < 2) return null;
+  const found = [];
+  const taken = new Set();
+  sheet.pages.forEach((page, pi) => {
+    if (!page.lines) return;
+    const F = pageFields(page);
+    for (const sg of F.segs) {
+      if ((sg.kind !== 'blank' && sg.kind !== 'line') || taken.has(sg)) continue;
+      const ln = sg.line && sg.line.text != null ? sg.line : null;
+      const left = nm(sg.left != null && sg.left !== '' ? sg.left : ln ? textBefore(ln, sg.x0) : '');
+      if (!left) continue;
+      const it = items.find((q) => !q.used && left.endsWith(q.key));
+      if (!it) continue;
+      it.used = true;
+      taken.add(sg);
+      found.push({ pi, sg, it, page });
+    }
+  });
+  if (found.length < 2) return null;
+  const out = [];
+  found.forEach(({ pi, sg, it, page }, i) => {
+    const bl = { x0: sg.x0, x1: sg.x1, y: sg.y, left: sg.left != null && sg.left !== '' ? sg.left : textBefore(sg.line, sg.x0), right: sg.right != null && sg.right !== '' ? sg.right : textAfter(sg.line, sg.x1), room: roomAbove(page, sg.x0, sg.x1, sg.y, 30), line: sg.line.text };
+    const r = region({ id: `L${i + 1}`, kind: 'cloze', blanks: [bl], heads: null, table: null, anchor: null, x: sg.x0, right: sg.x1, qBottom: sg.y - 14, question: '', zone: { y0: sg.y - 14, y1: sg.y + 3 } }, [{ x0: sg.x0, x1: sg.x1, y0: sg.y - 14, y1: sg.y + 3 }]);
+    regions[pi].push(r);
+    out.push({ id: r.id, text: it.val });
+  });
+  return { items: out, lines: new Set(items.filter((q) => q.used).map((q) => q.ln)) };
+}
+
 function fillKeyedRows(sheet, raw, regions) {
   const tbl = mdTableRows(raw);
   const body = tbl.header ? tbl.rows.slice(1) : tbl.rows;
@@ -3059,6 +3099,16 @@ function fillSheetCore(sheet, analysis, raw, base, pending) {
   const answers = parseAnswers(raw, { known: new Set(ids) });
   let intro = answers.find((a) => a.id === '0');
   const real = answers.filter((a) => a.id !== '0');
+  if (!real.length && intro) {
+    const lf = labelFields(sheet, raw, regions);
+    if (lf) {
+      for (const it of lf.items) put(it.id, it.text, it.text);
+      const rest = String(raw).replace(/\r/g, '').split('\n').filter((l) => !lf.lines.has(l) && l.trim() && !CHAT_LINE(l));
+      notes.push(`Die Angaben mit Beschriftung („Name: …“) wurden den passenden Feldern auf dem Blatt zugeordnet (${lf.items.length}).`);
+      if (rest.length) intro = { ...intro, text: rest.join('\n'), raw: rest.join('\n') };
+      else intro = null;
+    }
+  }
   if (!real.length && intro) {
     const dist = distributeUnnumbered(raw);
     if (dist) {
