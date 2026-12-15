@@ -1,0 +1,19 @@
+{
+  "_hinweis": "Notizen-Markup wie im Modus „Notizen (Tafelbild)“ der App (# Überschrift, - Stichpunkt, > Kasten, | Tabelle |). Dieselben Texte nutzen die Aufnahme „heute“ (capture.mjs) und die neuen Designs (notizen.mjs).",
+  "pastell": {
+    "paper": "punkte",
+    "markup": "# Die Zelle\n## Bestandteile\n- Zellkern: Steuerzentrale, DNA\n- Mitochondrien: Kraftwerke\n- Membran: Grenze nach außen\n- Ribosomen: bauen Proteine\n> Merke: Pflanzenzellen haben zusätzlich eine Zellwand, eine große Vakuole und Chloroplasten.\n## Pflanze vs. Tier\n| Pflanzenzelle | Tierzelle |\n|---|---|\n| Zellwand | keine Zellwand |\n| Chloroplasten | kleine Vakuolen |\n| große Vakuole | Zentriolen |"
+  },
+  "clean": {
+    "paper": "leer",
+    "markup": "# Französische Revolution\n## Ursachen\n- Hunger und hohe Brotpreise\n- Steuern nur für den 3. Stand\n- Ideen der Aufklärung\n## Verlauf\n- 1789 Sturm auf die Bastille\n- 1792 Frankreich wird Republik\n- 1793 Schreckensherrschaft\n## Folgen\n- Menschen- und Bürgerrechte\n- Ende des Absolutismus\n- Aufstieg Napoleons\n> Fazit: Freiheit, Gleichheit, Brüderlichkeit"
+  },
+  "bunt": {
+    "paper": "kariert",
+    "markup": "# if-clauses\n## Typ I: real, möglich\nif + present → will + Infinitiv\n  If it rains, I will stay home.\n## Typ II: unwahrscheinlich\nif + past → would + Infinitiv\n  If I had time, I would travel.\n## Typ III: vorbei, zu spät\nif + past perfect → would have + PP\n  If I had learned, I would have passed.\n> Tipp: kein will im if-Satz!"
+  },
+  "mint": {
+    "paper": "liniert",
+    "markup": "# Klimazonen der Erde\n- Tropen: heiß und feucht\n- Subtropen: heiß und trocken\n- Gemäßigt: 4 Jahreszeiten\n- Polar: kalt und eisig\n> Merkhilfe: Je näher am Äquator, desto wärmer.\n## Beispiele\n- Brasilien\n- Ägypten\n- Deutschland\n- Grönland"
+  }
+}
