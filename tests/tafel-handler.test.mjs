@@ -136,6 +136,22 @@ test('Anmeldung und Tageslimit', async () => {
   assert.equal((await res.json()).error, 'rate_limited');
 });
 
+test('Server-Schlüssel für tafel_take: nur mit TAFEL_KEY gesendet, fehlender/falscher Schlüssel → KI aus, kein KI-Aufruf', async () => {
+  const client = fakeClient();
+  let f = fakeFetch();
+  await handleTafel(req(), { ...env, TAFEL_KEY: 'k'.repeat(64) }, { client, fetch: f, sdk });
+  assert.equal(f.calls[0].init.headers['x-tafel-key'], 'k'.repeat(64));
+  assert.equal(f.calls[0].init.headers.authorization, 'Bearer tok', 'Nutzer-Token bleibt dabei (auth.uid())');
+  f = fakeFetch();
+  await handleTafel(req(), env, { client, fetch: f, sdk });
+  assert.equal(f.calls[0].init.headers['x-tafel-key'], undefined, 'ohne Secret kein leerer Header');
+  const before = client.calls.length;
+  const res = await handleTafel(req(), env, { client, fetch: fakeFetch({ rpc: { status: 200, json: { ok: false, error: 'key', used: 0, limit: 30 } } }), sdk });
+  assert.equal(res.status, 503);
+  assert.equal((await res.json()).error, 'not_configured');
+  assert.equal(client.calls.length, before, 'ohne gültigen Schlüssel kein KI-Aufruf');
+});
+
 test('Anfrage wird geprüft: Bildanzahl, Format, Größe, kaputte Daten', async () => {
   assert.equal(validateBody({}).error, 'bad_request');
   assert.equal(validateBody({ images: [] }).error, 'bad_request');

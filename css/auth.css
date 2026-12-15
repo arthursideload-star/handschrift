@@ -15,7 +15,7 @@ body.auth-locked > main { visibility: hidden; }
     radial-gradient(900px 500px at 110% 110%, rgba(29, 122, 70, 0.08), transparent 60%),
     var(--bg);
 }
-.gate[hidden] { display: none; }
+.gate[hidden] { display: none !important; } /* .gate.lp-on setzt display und würde hidden sonst überstimmen (Startseite bliebe nach der Anmeldung über der App) */
 
 .gate-card {
   width: min(920px, 100%);

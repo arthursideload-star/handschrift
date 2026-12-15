@@ -39,6 +39,8 @@ jobs:
           [ -f 404.html ] && cp 404.html _site/ || true
           cp impressum.html datenschutz.html agb.html kontakt.html _site/
           touch _site/.nojekyll
+      - name: Content-Security-Policy als <meta> (GitHub Pages kann keine Sicherheits-Header setzen)
+        run: node scripts/pages-csp.mjs _site
       - uses: actions/configure-pages@v5
         with:
           enablement: true
