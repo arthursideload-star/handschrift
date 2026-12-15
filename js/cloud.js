@@ -211,6 +211,20 @@ export async function updatePassword(password) {
   return check(await client().auth.updateUser({ password }));
 }
 
+// „Weiter mit Google“: Supabase leitet die ganze Seite zu Google und danach (mit Sitzung im #-Teil der Adresse) zurück
+// zur App; der Client liest sie beim Start selbst (detectSessionInUrl) und meldet SIGNED_IN. `select_account` zeigt
+// Google jedes Mal die Kontoauswahl – wichtig auf geteilten iPads, auf denen sonst das zuletzt benutzte Konto durchrutscht.
+// Voraussetzung (nur im Dashboard möglich): Authentication → Providers → Google an, App-Adresse unter Redirect URLs.
+// Ohne das zeigt Supabase eine Fehlerseite statt Google (siehe README).
+export async function signInWithGoogle() {
+  return check(
+    await client().auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: appUrl(), queryParams: { prompt: 'select_account' } },
+    }),
+  );
+}
+
 // Signs out on this device. Local letters stay; works offline too.
 export async function signOut() {
   clearTimeout(pushTimer);

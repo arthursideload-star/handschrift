@@ -4,7 +4,7 @@ Getippten Text in die **eigene Handschrift** umwandeln – als Bild, PDF oder al
 
 ## So funktioniert's
 
-0. **Anmelden** – beim ersten Öffnen ein Konto erstellen (E-Mail + Passwort, Bestätigung per Code oder Link aus der Mail) oder anmelden. Wer schon ohne Konto Buchstaben gezeichnet hat, nimmt sie beim ersten Anmelden mit. Danach geht die App auch offline.
+0. **Anmelden** – beim ersten Öffnen ein Konto erstellen (**„Weiter mit Google“** oder E-Mail + Passwort, Bestätigung per Code oder Link aus der Mail) oder anmelden. Wer schon ohne Konto Buchstaben gezeichnet hat, nimmt sie beim ersten Anmelden mit. Danach geht die App auch offline.
 1. **Meine Schrift** – jedes Zeichen 3× mit Apple Pencil (oder Maus) auf die Hilfslinien schreiben. Umschalter **Druckschrift / Schreibschrift**: für Schreibschrift nur die Buchstaben mit An- und Abstrich zeichnen; beim Schreiben werden die Buchstaben eines Wortes automatisch verbunden (Ziffern/Satzzeichen kommen aus der Druckschrift). Gespeichert wird auf dem Gerät (IndexedDB) und automatisch im eigenen Konto (Supabase). Über „Schrift sichern" zusätzlich als Datei sichern.
 2. **Schreiben** – Text eintippen oder aus ChatGPT einfügen, Papier/Stift/Unordentlichkeit einstellen, exportieren. Wie nah die Schrift am Seitenrand beginnt, stellt „Abstand zum Rand“ ein.
    - **Zeitstrahl** – eine Zeile pro Ereignis (`1789: Sturm auf die Bastille`), optional mit Überschrift. Waagerecht (Querformat) oder senkrecht (Hochformat, geht bei vielen Ereignissen auf mehrere Seiten weiter).
@@ -80,7 +80,7 @@ Meldeweg für Lücken: `SECURITY.md` bzw. `/.well-known/security.txt`. Was dahin
 - Reines HTML/CSS/JS (ES-Module), kein Build-Schritt.
 - `js/layout.js` – Text → Glyphen mit Zufallsvariation (Variante, Größe, Drehung, Grundlinie, Wackeln, Zeilendrift, Zeilenanfang, Wort-Höhe). Zu klein gezeichnete Großbuchstaben/Ziffern werden an der eigenen x-Höhe gemessen und vergrößert. Schreibschrift: Aus- und Einstiegspunkt jedes Buchstabens werden erkannt (Hauptstrich, untere Zone) und mit einer weichen Kurve verbunden.
 - `js/diagrams.js` – Zeitstrahl, Mindmap und Tabelle: Eingabe parsen, Beschriftung mit `layoutText`, handgezeichnete Linien/Ellipsen/Pfeile, automatisch auf die Seite eingepasst.
-- `js/auth-gate.js` – Login-Pflicht: Vollbild-Willkommensseite (Anmelden / Konto erstellen / „Check deine E-Mails“ mit Code / Passwort vergessen / Neues Passwort). Die App (`init()` in `main.js`) startet erst nach dem Anmelden. Wer schon einmal angemeldet war, kommt offline mit den lokalen Daten rein. Danach feuert `document` das Event `handschrift:authed` (`detail: { user, offline, initial }`); wer später lädt, prüft `document.body.dataset.auth === 'unlocked'`.
+- `js/auth-gate.js` – Login-Pflicht: Vollbild-Willkommensseite (Weiter mit Google / Anmelden / Konto erstellen / „Check deine E-Mails“ mit Code / Passwort vergessen / Neues Passwort). Die App (`init()` in `main.js`) startet erst nach dem Anmelden. Wer schon einmal angemeldet war, kommt offline mit den lokalen Daten rein. Danach feuert `document` das Event `handschrift:authed` (`detail: { user, offline, initial }`); wer später lädt, prüft `document.body.dataset.auth === 'unlocked'`.
 - `js/zack.js`, `js/zack-companion.js`, `js/zack-places.js`, `js/zack-doodle.js`, `js/zack-writes.js`, `js/zack-gate.js`, `js/zack-friends.js` (die Nebenfiguren Karo und Gummi), `js/zack-texts.js`, `js/zack-rig.js` – das Maskottchen Zack (Begleiter mit Sprechblase, der je Bereich an anderen Plätzen steht, umherstreift, auf Dinge zeigt, müde wird und eingefügte Texte schreibt; Figuren auf Startseite, Anmeldung und im Rundgang; Aussehen, Regeln und Ausschalten in `MASKOTTCHEN.md`). `zack-rig.js` wird von `scripts/maskottchen/zack.py` erzeugt.
 - `js/cloud.js` – Supabase: Anmelde-Funktionen, deutsche Fehlermeldungen, Abgleich von Schrift, Einstellungen und GoodNotes-Vorlage (eine Zeile pro Konto, Row Level Security).
 - `js/pdf.js` – eigener Vektor-PDF-Writer.
@@ -109,6 +109,21 @@ Arbeitsblatt, Foto-Erkennung und Download im Browser: `node tests/worksheet.e2e.
 Tests für Zack: `node tests/zack.test.mjs` (in `npm test` enthalten) und `node tests/zack.spec.mjs` (Playwright, Browser, Port 4298).
 
 Tests für den Login: `node tests/auth.spec.mjs` (Playwright, Supabase wird durch `tests/fake-supabase.js` ersetzt – kein Netz nötig; Screenshots in `tests/screenshots/`).
+
+### „Weiter mit Google“ einrichten (nur im Dashboard möglich)
+
+Der Knopf steht im Code (`signInWithGoogle()` in `js/cloud.js`, Oberfläche in `js/auth-gate.js`). **Vor dem Deploy** einmalig:
+
+1. **Google Cloud Console** → *APIs & Dienste → OAuth-Zustimmungsbildschirm*: App-Name, Support-E-Mail, Datenschutz-/AGB-Links (`https://deinehandschrift.com/datenschutz.html`, `/agb.html`), bei „Autorisierte Domains“ `deinehandschrift.com` und `supabase.co`. Veröffentlichen („In Produktion“), sonst dürfen nur Testnutzer rein. Es reichen die Standard-Bereiche `openid`, `email`, `profile`.
+2. *Anmeldedaten → OAuth-Client-ID erstellen* (Typ **Webanwendung**). Bei „Autorisierte JavaScript-Quellen“ `https://deinehandschrift.com` (und `https://www.deinehandschrift.com`), bei „Autorisierte Weiterleitungs-URIs“ **genau** `https://bzoqgzvnoxiygxulncjp.supabase.co/auth/v1/callback`.
+3. **Supabase → Authentication → Sign In / Providers → Google**: einschalten, Client-ID und Client-Secret eintragen. (Das Secret gehört nur dorthin – nie in den Code oder ins Repository.)
+4. **Supabase → Authentication → URL Configuration**: die App-Adresse(n) unter *Redirect URLs* (`https://deinehandschrift.com/**`, `https://www.deinehandschrift.com/**`) – ohne Eintrag landet man nach Google auf der Site URL.
+
+**Ohne Schritt 3 zeigt der Knopf statt Google eine Supabase-Fehlerseite (`provider is not enabled`).** Also erst einrichten und ausprobieren, dann deployen.
+
+Ablauf im Code: `signInWithOAuth({ provider: 'google', options: { redirectTo: App-Adresse, queryParams: { prompt: 'select_account' } } })` wechselt die ganze Seite zu Google (Kontoauswahl bei jedem Mal – wichtig auf geteilten iPads) und kommt mit der Sitzung im `#`-Teil der Adresse zurück; der Supabase-Client liest sie beim Start (`detectSessionInUrl`), danach läuft alles wie beim normalen Anmelden (Abgleich der Schrift, `handschrift:authed`). Ein Merker in `sessionStorage` (`handschrift.google`) sorgt dafür, dass nach der Rückkehr erst abgeglichen und dann die App geöffnet wird und dass ein Abbruch bei Google eine passende Meldung zeigt. Der Fluss ist der normale (implizite) wie bei den Mail-Links; PKCE würde die Bestätigungs-Links aus Mails an das Gerät binden, auf dem man sich angemeldet hat.
+
+**Konten werden nach E-Mail-Adresse verbunden:** Meldet sich jemand mit Google an, dessen Adresse schon ein E-Mail-Konto hat, verbindet Supabase beide automatisch zu *einem* Konto. Supabase schützt davor, dass jemand vorab ein Konto mit fremder Adresse anlegt, indem es **unbestätigte** E-Mail-Konten dabei entfernt. Solange der Trigger `auto_confirm_user` neue E-Mail-Konten ohne Prüfung als bestätigt markiert (siehe unten), greift dieser Schutz nicht: Wer vorab mit der Adresse eines anderen ein Passwort-Konto anlegt, behielte nach dessen erster Google-Anmeldung den Zugang zu diesem Konto. Beheben: E-Mail-Bestätigung wie im nächsten Abschnitt einrichten.
 
 ### Supabase-Einstellungen für echte Bestätigungs-Mails
 
