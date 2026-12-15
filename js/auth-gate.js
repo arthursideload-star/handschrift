@@ -1,7 +1,7 @@
 // Login gate: the app is only usable when signed in.
 //
 // main.js calls startAuthGate(init). Until someone is signed in, a full-screen
-// welcome screen (Anmelden / Konto erstellen) is shown, header + main are hidden
+// welcome screen (Weiter mit Google / Anmelden / Konto erstellen) is shown, header + main are hidden
 // and `inert`, and the app is NOT initialised (no tabs, no editor).
 //
 // Hook for other modules (e.g. the first-visit tutorial):
@@ -19,6 +19,8 @@ import * as store from './store.js';
 import { toast } from './util.js';
 
 const LAST_USER_KEY = 'handschrift.lastUser'; // { id, email } of the last signed-in user (offline entry)
+const GOOGLE_KEY = 'handschrift.google'; // sessionStorage: „gerade zu Google geschickt“ (Zeitpunkt), überlebt den Seitenwechsel
+const GOOGLE_TTL = 10 * 60 * 1000; // ms, so lange gilt der Merker (Kontoauswahl, Passwort, Zwei-Faktor bei Google …)
 const CODE_LENGTH = 6; // must match "Email OTP Length" in the Supabase dashboard
 const PW_MIN = 8;
 const RESEND_COOLDOWN = 60; // s
@@ -36,6 +38,9 @@ const st = {
   interactive: false, // the user just signed in through the gate → wait for sync
   recovery: false, // reset-password link: show "Neues Passwort"
   fromLink: '', // 'signup' when the page was opened from the confirmation link
+  fromGoogle: false, // the page was opened by the redirect back from Google
+  googleOn: false, // der Server hat gemeldet: Google ist als Anmeldeweg eingeschaltet
+  googleAsked: false,
   linkError: '',
   resendAt: 0,
   localGlyphs: 0,
@@ -64,21 +69,43 @@ export function startAuthGate(init) {
   }, START_TIMEOUT);
   window.addEventListener('online', updateNetNote);
   window.addEventListener('offline', updateNetNote);
+  // „Zurück“ von der Google-Seite: der Browser holt die Anmeldeseite aus dem Zwischenspeicher – mit dem noch
+  // gesperrten „Weiter zu Google …“-Knopf. Dann die Ansicht neu aufbauen.
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted && !st.unlocked && st.view === 'auth') render('auth');
+  });
+}
+
+// Der Merker wird bei jedem Seitenstart gelesen und gelöscht: nur der Start direkt nach dem Google-Besuch zählt.
+function takeGoogleMark() {
+  try {
+    const at = Number(sessionStorage.getItem(GOOGLE_KEY));
+    sessionStorage.removeItem(GOOGLE_KEY);
+    return at > 0 && Date.now() - at < GOOGLE_TTL;
+  } catch (_) {
+    return false;
+  }
 }
 
 function readUrl() {
   const params = new URLSearchParams(location.hash.slice(1));
   const query = new URLSearchParams(location.search);
+  st.fromGoogle = takeGoogleMark();
   if (params.get('access_token')) {
     if (params.get('type') === 'recovery') st.recovery = true;
     if (params.get('type') === 'signup') st.fromLink = 'signup';
+    // Zurück von Google: wie nach der Anmeldung im Formular erst die Schrift abgleichen, dann die App öffnen
+    // (sonst startet die App und lädt sich beim Abgleich auf einem neuen Gerät gleich nochmal neu).
+    if (st.fromGoogle && !st.recovery && !st.fromLink) st.interactive = true;
   }
   const errCode = params.get('error_code') || query.get('error_code');
   const errDesc = params.get('error_description') || query.get('error_description');
   if (errCode || errDesc) {
-    st.linkError = /expired|otp/i.test(`${errCode} ${errDesc}`)
-      ? 'Der Link aus der Mail ist abgelaufen oder wurde schon benutzt. Melde dich an oder lass dir eine neue Mail schicken.'
-      : 'Der Link aus der Mail hat nicht funktioniert. Melde dich an oder probier es nochmal.';
+    st.linkError = st.fromGoogle
+      ? 'Die Anmeldung mit Google hat nicht geklappt oder wurde abgebrochen. Probier es nochmal – oder nimm E-Mail und Passwort.'
+      : /expired|otp/i.test(`${errCode} ${errDesc}`)
+        ? 'Der Link aus der Mail ist abgelaufen oder wurde schon benutzt. Melde dich an oder lass dir eine neue Mail schicken.'
+        : 'Der Link aus der Mail hat nicht funktioniert. Melde dich an oder probier es nochmal.';
     st.tab = 'login';
     history.replaceState(null, '', location.pathname); // don't let anything re-read the error
   }
@@ -382,6 +409,34 @@ function goToCard(tab) {
 
 const EYE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path class="eye-off" d="M4 4l16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
 const SPINNER = `<span class="gate-spinner" aria-hidden="true"></span>`;
+// Das mehrfarbige „G“ in Googles Original-Farben (Vorgabe der Google-Markenrichtlinien für „Mit Google anmelden“).
+const GOOGLE_G = `<svg class="gate-google-g" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>`;
+
+// Google-Knopf für beide Reiter: Google legt bei der ersten Anmeldung automatisch ein Konto an, deshalb steht die
+// Zustimmung (wie beim Häkchen unter „Konto erstellen“) als Satz darunter.
+// Der Block ist erst sichtbar, wenn der Server meldet, dass Google eingeschaltet ist (cloud.googleEnabled, siehe render):
+// ein Knopf ohne eingerichtetes Google würde auf eine Supabase-Fehlerseite führen.
+function googleBlock() {
+  return `
+    <div class="gate-google-wrap" data-google${st.googleOn ? '' : ' hidden'}>
+      <button type="button" class="gate-google" data-act="google">${GOOGLE_G}<span>Weiter mit Google</span></button>
+      <p class="gate-msg" data-msg-google role="alert"></p>
+      <p class="gate-google-note">Mit Google weiterzumachen heißt: Ich habe die <a href="/agb.html" target="_blank" rel="noopener">AGB</a> und die <a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a> gelesen und stimme den AGB zu. Bin ich unter 18, sind meine Eltern oder Sorgeberechtigten einverstanden.</p>
+      <div class="gate-or" role="separator"><span>oder mit E-Mail</span></div>
+    </div>`;
+}
+
+// Fragt (einmal) den Server, ob Google an ist, und blendet den Block dann ein – ohne das Formular neu aufzubauen
+// (sonst wäre schon Getipptes weg).
+function checkGoogle() {
+  if (st.googleAsked) return;
+  st.googleAsked = true;
+  cloud.googleEnabled().then((on) => {
+    st.googleOn = on;
+    if (!on) st.googleAsked = false; // Netz weg o. Ä.: beim nächsten Aufbau der Ansicht nochmal fragen
+    root.querySelectorAll('[data-google]').forEach((n) => (n.hidden = !on));
+  });
+}
 
 function pwField({ id, label, autocomplete, hint = '', toggle = true }) {
   return `
@@ -431,6 +486,7 @@ const views = {
         <h2 id="gate-title">${login ? 'Willkommen zurück!' : 'Leg dein Konto an'}</h2>
         <p class="muted small">${login ? 'Melde dich mit deiner E-Mail und deinem Passwort an.' : 'Kostenlos. Du bekommst eine Mail, um deine Adresse zu bestätigen.'}</p>
         ${st.linkError ? `<p class="gate-notice" data-kind="warn">${esc(st.linkError)}</p>` : ''}
+        ${googleBlock()}
         ${emailField(st.email)}
         ${
           login
@@ -501,6 +557,7 @@ function render(view, { msg = '', kind = 'error', notice = '', focus = false } =
   if (view === 'auth') {
     renderLocalNote();
     updateNetNote();
+    checkGoogle();
   }
   if (view === 'check') startResendTicker();
   if (focus) {
@@ -513,8 +570,10 @@ function render(view, { msg = '', kind = 'error', notice = '', focus = false } =
   }
 }
 
-function say(text, kind = 'error') {
-  const m = root.querySelector('[data-msg]');
+// Meldung unter dem Formular – oder, mit where = 'google', direkt unter dem Google-Knopf (oben im Formular).
+// (Eigenes Attribut statt data-msg: Zack liest das erste [data-msg] im Formular, um auf Fehler zu reagieren.)
+function say(text, kind = 'error', where = '') {
+  const m = root.querySelector(where === 'google' ? '[data-msg-google]' : '[data-msg]');
   if (!m) return;
   m.textContent = text;
   m.dataset.kind = kind;
@@ -677,6 +736,38 @@ const actions = {
     } finally {
       done();
       startResendTicker();
+    }
+  },
+
+  // „Weiter mit Google“: die ganze Seite wechselt zu Google und kommt (über Supabase) wieder zurück – danach läuft
+  // alles wie bei der Anmeldung im Formular (cloud.js meldet SIGNED_IN → handleAuth).
+  google: async (b) => {
+    const label = b.innerHTML;
+    const done = busy(null);
+    const restore = () => {
+      done();
+      b.innerHTML = label;
+    };
+    b.innerHTML = `${SPINNER}<span>Weiter zu Google …</span>`;
+    say('', 'error', 'google');
+    try {
+      sessionStorage.setItem(GOOGLE_KEY, String(Date.now()));
+    } catch (_) {
+      /* ohne sessionStorage klappt es trotzdem – nur das Warten auf den Abgleich nach der Rückkehr fällt weg */
+    }
+    try {
+      await cloud.signInWithGoogle();
+      // Normalfall: der Browser wechselt jetzt zu Google, der Knopf bleibt solange gesperrt. Bleibt die Seite doch
+      // stehen, wird er nach ein paar Sekunden wieder frei.
+      setTimeout(restore, 8000);
+    } catch (err) {
+      try {
+        sessionStorage.removeItem(GOOGLE_KEY);
+      } catch (_) {
+        /* nichts zu löschen */
+      }
+      restore();
+      say(err.message, 'error', 'google');
     }
   },
 

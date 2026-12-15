@@ -4,6 +4,8 @@
 //   users: { 'a@b.de': { password: '…', unconfirmed?: true } }
 //   code: '123456'  (valid signup code)
 //   refreshFails: true  (INITIAL_SESSION null but the stored session is kept – token refresh failed offline)
+//   oauth: 'ok' (default: "Weiter mit Google" comes back signed in) | 'cancel' (error in the URL) | 'stay' | 'fail'
+//   googleEmail: 'g@example.com'  (account that comes back from Google)
 // Every call is recorded in window.__sbCalls; the "database" lives in localStorage 'fake.db'.
 
 const cfg = () => window.__FAKE || {};
@@ -62,6 +64,19 @@ export function createClient(_url, _key, opts) {
       save(s);
       emit('SIGNED_IN', s);
       return { data: { session: s, user: s.user }, error: null };
+    },
+    // „Weiter mit Google“: die echte Bibliothek wechselt die Seite zu Google und kommt über Supabase mit der Sitzung im
+    // #-Teil zurück. Hier: oauth = 'ok' (Standard) springt gleich mit Sitzung zurück, 'cancel' mit Fehler im #-Teil
+    // (Abbruch bei Google), 'stay' bleibt stehen (Seite wechselt nicht), 'fail' liefert einen Fehler des Clients.
+    async signInWithOAuth(args) {
+      calls.push(['oauth', args]);
+      const mode = cfg().oauth || 'ok';
+      if (mode === 'fail') return { data: { provider: args.provider, url: null }, error: { message: 'Failed to fetch', status: 0 } };
+      if (mode === 'stay') return { data: { provider: args.provider, url: 'https://accounts.google.test/' }, error: null };
+      const back = mode === 'cancel' ? '#error=access_denied&error_code=access_denied&error_description=Access+denied' : `#access_token=google&token_type=bearer&provider=google&email=${cfg().googleEmail || 'g@example.com'}`;
+      // wie der echte Weg über Google: eine neue Seite wird geladen (nur #… zu ändern wäre kein Neuladen)
+      setTimeout(() => location.assign(`${location.pathname}?oauth=google${back}`), 30);
+      return { data: { provider: args.provider, url: 'https://accounts.google.test/' }, error: null };
     },
     async verifyOtp(args) {
       calls.push(['verifyOtp', args]);

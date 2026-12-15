@@ -28,7 +28,7 @@ function assert(cond, msg) {
 
 let browser;
 
-// New context + page. opts: { fake, cdn: 'ok'|'fail', device, viewport, storage: {local:{}}, offline }
+// New context + page. opts: { fake, cdn: 'ok'|'fail', device, viewport, storage: {local:{}}, offline, google: false (Google im Dashboard aus) }
 async function open(opts = {}) {
   const ctxOpts = opts.device ? { ...devices[opts.device] } : { viewport: opts.viewport || { width: 1024, height: 768 }, deviceScaleFactor: opts.scale || 1 };
   ctxOpts.reducedMotion = 'reduce'; // finished handwriting animation in screenshots
@@ -49,6 +49,15 @@ async function open(opts = {}) {
     state.cdn === 'fail'
       ? route.abort('internetdisconnected')
       : route.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: fakeSrc }),
+  );
+  // Öffentliche Server-Einstellungen: ist Google im Dashboard an? (opts.google = false → aus)
+  await context.route(/\/auth\/v1\/settings/, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
+      body: JSON.stringify({ external: { google: opts.google !== false, email: true } }),
+    }),
   );
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
@@ -284,6 +293,97 @@ test('Login klappt → App; Abmelden → Gate (App wieder gesperrt)', async () =
   assert(s.inert && s.auth === 'locked' && !s.last, 'locked again after sign out');
   // reload: still locked
   await page.reload();
+  await expectLocked(page);
+  assert(!errors.length, errors.join('\n'));
+  await context.close();
+});
+
+test('Weiter mit Google: Knopf in beiden Reitern, Kontoauswahl, Rückkehr → App', async () => {
+  const { page, errors, context } = await open({ scale: 2, fake: { googleEmail: 'schueler@gmail.com' } });
+  await page.goto(BASE);
+  await expectLocked(page);
+  const btn = page.getByRole('button', { name: 'Weiter mit Google' });
+  await btn.waitFor();
+  assert((await btn.getAttribute('type')) === 'button', 'Google-Knopf löst das Formular nicht aus');
+  assert(await page.locator('.gate-google-note a[href="/agb.html"]').count() === 1, 'Zustimmung (AGB) steht unter dem Google-Knopf');
+  assert(await page.locator('.gate-google-note a[href="/datenschutz.html"]').count() === 1, 'Datenschutz steht unter dem Google-Knopf');
+  await shot(page, 'ipad-gate-google-signup');
+  await page.getByRole('tab', { name: 'Anmelden' }).click();
+  assert(await page.getByRole('button', { name: 'Weiter mit Google' }).isVisible(), 'Google-Knopf auch im Reiter „Anmelden“');
+  await shot(page, 'ipad-gate-google-login');
+  // Enter im Formular startet nicht Google
+  await page.getByLabel('E-Mail').fill('x@example.com');
+  await page.getByLabel('Passwort', { exact: true }).fill('falsch');
+  await page.keyboard.press('Enter');
+  await page.getByText('E-Mail oder Passwort stimmt nicht.').waitFor();
+  assert((await calls(page)).every((c) => c[0] !== 'oauth'), 'Enter startet kein Google');
+  // Klick → Seitenwechsel zu Google und zurück mit Sitzung
+  await page.getByRole('button', { name: 'Weiter mit Google' }).click();
+  await expectUnlocked(page);
+  const last = await page.evaluate(() => JSON.parse(localStorage.getItem('handschrift.lastUser')));
+  assert(last.email === 'schueler@gmail.com', 'Google-Konto ist angemeldet: ' + JSON.stringify(last));
+  assert(!(await page.evaluate(() => location.search + location.hash)), 'Adresse nach der Rückkehr aufgeräumt');
+  assert(!(await page.evaluate(() => sessionStorage.getItem('handschrift.google'))), 'Merker nach der Rückkehr gelöscht');
+  assert(!errors.length, errors.join('\n'));
+  await context.close();
+});
+
+test('Google im Dashboard noch aus → kein Knopf, Anmeldung wie bisher', async () => {
+  const { page, errors, context } = await open({ google: false, fake: { users: { 'a@example.com': { password: 'richtig123' } } } });
+  await page.goto(BASE);
+  await expectLocked(page);
+  await page.getByRole('tab', { name: 'Konto erstellen' }).waitFor();
+  await page.waitForTimeout(600); // die Antwort des Servers ist längst da
+  assert((await page.locator('.gate-google').count()) === 1, 'Knopf ist im Seitentext (nur versteckt)');
+  assert(!(await page.locator('.gate-google').isVisible()), 'Knopf bleibt unsichtbar');
+  assert((await page.getByRole('button', { name: 'Weiter mit Google' }).count()) === 0, 'Screenreader findet ihn auch nicht');
+  assert(!(await page.locator('.gate-or').isVisible()), '„oder mit E-Mail“ bleibt weg');
+  await shot(page, 'ipad-gate-google-off');
+  await fillLogin(page, 'a@example.com', 'richtig123');
+  await page.keyboard.press('Enter');
+  await expectUnlocked(page);
+  assert(!errors.length, errors.join('\n'));
+  await context.close();
+});
+
+test('Weiter mit Google: Aufruf mit Kontoauswahl und App-Adresse als Rückkehr', async () => {
+  const { page, errors, context } = await open({ fake: { oauth: 'stay' } });
+  await page.goto(BASE);
+  await page.getByRole('button', { name: 'Weiter mit Google' }).click();
+  await page.getByRole('button', { name: /Weiter zu Google/ }).waitFor();
+  const o = (await calls(page)).find((c) => c[0] === 'oauth');
+  assert(o && o[1].provider === 'google', 'provider google');
+  assert(o[1].options.redirectTo === BASE, 'redirectTo = App-Adresse: ' + o[1].options.redirectTo);
+  assert(o[1].options.queryParams.prompt === 'select_account', 'Google zeigt die Kontoauswahl');
+  assert(await page.getByRole('button', { name: /Weiter zu Google/ }).isDisabled(), 'Knopf ist beim Wechsel gesperrt');
+  assert(await page.locator('.gate-submit').isDisabled(), 'Formular ist beim Wechsel gesperrt');
+  assert(!!(await page.evaluate(() => sessionStorage.getItem('handschrift.google'))), 'Merker für die Rückkehr gesetzt');
+  assert(!errors.length, errors.join('\n'));
+  await context.close();
+});
+
+test('Weiter mit Google: Abbruch bei Google → Hinweis, Anmeldung bleibt offen', async () => {
+  const { page, errors, context } = await open({ fake: { oauth: 'cancel' }, scale: 2 });
+  await page.goto(BASE);
+  await page.getByRole('button', { name: 'Weiter mit Google' }).click();
+  await page.getByText('Die Anmeldung mit Google hat nicht geklappt oder wurde abgebrochen').waitFor();
+  assert(!(await page.getByText('Link aus der Mail').count()), 'kein Hinweis auf einen Mail-Link');
+  assert((await page.getByRole('tab', { name: 'Anmelden' }).getAttribute('aria-selected')) === 'true', 'Reiter Anmelden');
+  assert(!(await page.evaluate(() => location.hash + location.search)), 'Fehler aus der Adresse entfernt');
+  assert(await page.getByRole('button', { name: 'Weiter mit Google' }).isEnabled(), 'nochmal versuchen geht');
+  await expectLocked(page);
+  await shot(page, 'ipad-gate-google-cancel');
+  assert(!errors.length, errors.join('\n'));
+  await context.close();
+});
+
+test('Weiter mit Google: Fehler beim Start → Meldung unter dem Knopf, Knopf wieder frei', async () => {
+  const { page, errors, context } = await open({ fake: { oauth: 'fail' } });
+  await page.goto(BASE);
+  await page.getByRole('button', { name: 'Weiter mit Google' }).click();
+  await page.locator('[data-msg-google]').getByText('Keine Internetverbindung').waitFor();
+  assert(await page.getByRole('button', { name: 'Weiter mit Google' }).isEnabled(), 'Knopf wieder frei');
+  assert(!(await page.evaluate(() => sessionStorage.getItem('handschrift.google'))), 'Merker nach Fehler gelöscht');
   await expectLocked(page);
   assert(!errors.length, errors.join('\n'));
   await context.close();
