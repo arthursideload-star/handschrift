@@ -39,6 +39,8 @@ const st = {
   recovery: false, // reset-password link: show "Neues Passwort"
   fromLink: '', // 'signup' when the page was opened from the confirmation link
   fromGoogle: false, // the page was opened by the redirect back from Google
+  googleOn: false, // der Server hat gemeldet: Google ist als Anmeldeweg eingeschaltet
+  googleAsked: false,
   linkError: '',
   resendAt: 0,
   localGlyphs: 0,
@@ -412,12 +414,28 @@ const GOOGLE_G = `<svg class="gate-google-g" viewBox="0 0 48 48" aria-hidden="tr
 
 // Google-Knopf für beide Reiter: Google legt bei der ersten Anmeldung automatisch ein Konto an, deshalb steht die
 // Zustimmung (wie beim Häkchen unter „Konto erstellen“) als Satz darunter.
+// Der Block ist erst sichtbar, wenn der Server meldet, dass Google eingeschaltet ist (cloud.googleEnabled, siehe render):
+// ein Knopf ohne eingerichtetes Google würde auf eine Supabase-Fehlerseite führen.
 function googleBlock() {
   return `
-    <button type="button" class="gate-google" data-act="google">${GOOGLE_G}<span>Weiter mit Google</span></button>
-    <p class="gate-msg" data-msg-google role="alert"></p>
-    <p class="gate-google-note">Mit Google weiterzumachen heißt: Ich habe die <a href="/agb.html" target="_blank" rel="noopener">AGB</a> und die <a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a> gelesen und stimme den AGB zu. Bin ich unter 18, sind meine Eltern oder Sorgeberechtigten einverstanden.</p>
-    <div class="gate-or" role="separator"><span>oder mit E-Mail</span></div>`;
+    <div class="gate-google-wrap" data-google${st.googleOn ? '' : ' hidden'}>
+      <button type="button" class="gate-google" data-act="google">${GOOGLE_G}<span>Weiter mit Google</span></button>
+      <p class="gate-msg" data-msg-google role="alert"></p>
+      <p class="gate-google-note">Mit Google weiterzumachen heißt: Ich habe die <a href="/agb.html" target="_blank" rel="noopener">AGB</a> und die <a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a> gelesen und stimme den AGB zu. Bin ich unter 18, sind meine Eltern oder Sorgeberechtigten einverstanden.</p>
+      <div class="gate-or" role="separator"><span>oder mit E-Mail</span></div>
+    </div>`;
+}
+
+// Fragt (einmal) den Server, ob Google an ist, und blendet den Block dann ein – ohne das Formular neu aufzubauen
+// (sonst wäre schon Getipptes weg).
+function checkGoogle() {
+  if (st.googleAsked) return;
+  st.googleAsked = true;
+  cloud.googleEnabled().then((on) => {
+    st.googleOn = on;
+    if (!on) st.googleAsked = false; // Netz weg o. Ä.: beim nächsten Aufbau der Ansicht nochmal fragen
+    root.querySelectorAll('[data-google]').forEach((n) => (n.hidden = !on));
+  });
 }
 
 function pwField({ id, label, autocomplete, hint = '', toggle = true }) {
@@ -539,6 +557,7 @@ function render(view, { msg = '', kind = 'error', notice = '', focus = false } =
   if (view === 'auth') {
     renderLocalNote();
     updateNetNote();
+    checkGoogle();
   }
   if (view === 'check') startResendTicker();
   if (focus) {

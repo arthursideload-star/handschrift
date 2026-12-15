@@ -112,14 +112,14 @@ Tests für den Login: `node tests/auth.spec.mjs` (Playwright, Supabase wird durc
 
 ### „Weiter mit Google“ einrichten (nur im Dashboard möglich)
 
-Der Knopf steht im Code (`signInWithGoogle()` in `js/cloud.js`, Oberfläche in `js/auth-gate.js`). **Vor dem Deploy** einmalig:
+Der Knopf steht im Code (`signInWithGoogle()` in `js/cloud.js`, Oberfläche in `js/auth-gate.js`). Zum Einschalten einmalig:
 
 1. **Google Cloud Console** → *APIs & Dienste → OAuth-Zustimmungsbildschirm*: App-Name, Support-E-Mail, Datenschutz-/AGB-Links (`https://deinehandschrift.com/datenschutz.html`, `/agb.html`), bei „Autorisierte Domains“ `deinehandschrift.com` und `supabase.co`. Veröffentlichen („In Produktion“), sonst dürfen nur Testnutzer rein. Es reichen die Standard-Bereiche `openid`, `email`, `profile`.
 2. *Anmeldedaten → OAuth-Client-ID erstellen* (Typ **Webanwendung**). Bei „Autorisierte JavaScript-Quellen“ `https://deinehandschrift.com` (und `https://www.deinehandschrift.com`), bei „Autorisierte Weiterleitungs-URIs“ **genau** `https://bzoqgzvnoxiygxulncjp.supabase.co/auth/v1/callback`.
 3. **Supabase → Authentication → Sign In / Providers → Google**: einschalten, Client-ID und Client-Secret eintragen. (Das Secret gehört nur dorthin – nie in den Code oder ins Repository.)
 4. **Supabase → Authentication → URL Configuration**: die App-Adresse(n) unter *Redirect URLs* (`https://deinehandschrift.com/**`, `https://www.deinehandschrift.com/**`) – ohne Eintrag landet man nach Google auf der Site URL.
 
-**Ohne Schritt 3 zeigt der Knopf statt Google eine Supabase-Fehlerseite (`provider is not enabled`).** Also erst einrichten und ausprobieren, dann deployen.
+**Der Knopf erscheint von selbst, sobald Google eingeschaltet ist:** die App fragt beim Anzeigen der Anmeldung die öffentlichen Einstellungen (`/auth/v1/settings`, `cloud.googleEnabled()`), und nur bei `external.google === true` wird der Block sichtbar. Vorher (oder ohne Netz) bleibt die Anmeldung wie früher – so führt der Knopf nie auf eine Supabase-Fehlerseite (`provider is not enabled`).
 
 Ablauf im Code: `signInWithOAuth({ provider: 'google', options: { redirectTo: App-Adresse, queryParams: { prompt: 'select_account' } } })` wechselt die ganze Seite zu Google (Kontoauswahl bei jedem Mal – wichtig auf geteilten iPads) und kommt mit der Sitzung im `#`-Teil der Adresse zurück; der Supabase-Client liest sie beim Start (`detectSessionInUrl`), danach läuft alles wie beim normalen Anmelden (Abgleich der Schrift, `handschrift:authed`). Ein Merker in `sessionStorage` (`handschrift.google`) sorgt dafür, dass nach der Rückkehr erst abgeglichen und dann die App geöffnet wird und dass ein Abbruch bei Google eine passende Meldung zeigt. Der Fluss ist der normale (implizite) wie bei den Mail-Links; PKCE würde die Bestätigungs-Links aus Mails an das Gerät binden, auf dem man sich angemeldet hat.
 

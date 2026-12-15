@@ -211,6 +211,26 @@ export async function updatePassword(password) {
   return check(await client().auth.updateUser({ password }));
 }
 
+// Ist Google im Supabase-Dashboard eingeschaltet? Der Server verrät das öffentlich (nur Schalter ja/nein, keine Schlüssel).
+// Der Google-Knopf erscheint erst dann – vorher würde er auf eine Fehlerseite von Supabase führen. Kein Netz oder
+// eine unerwartete Antwort heißt „nein“: dann bleibt die Anmeldung wie sie war. Die Antwort wird einmal pro Seitenstart geholt.
+let googleOn = null;
+export function googleEnabled() {
+  googleOn ||= (async () => {
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 6000);
+      const res = await fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_KEY }, signal: ctrl.signal }).finally(() => clearTimeout(timer));
+      if (!res.ok) return false;
+      return (await res.json())?.external?.google === true;
+    } catch (_) {
+      googleOn = null; // nächste Ansicht darf es nochmal versuchen
+      return false;
+    }
+  })();
+  return googleOn;
+}
+
 // „Weiter mit Google“: Supabase leitet die ganze Seite zu Google und danach (mit Sitzung im #-Teil der Adresse) zurück
 // zur App; der Client liest sie beim Start selbst (detectSessionInUrl) und meldet SIGNED_IN. `select_account` zeigt
 // Google jedes Mal die Kontoauswahl – wichtig auf geteilten iPads, auf denen sonst das zuletzt benutzte Konto durchrutscht.

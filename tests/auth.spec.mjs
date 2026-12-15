@@ -28,7 +28,7 @@ function assert(cond, msg) {
 
 let browser;
 
-// New context + page. opts: { fake, cdn: 'ok'|'fail', device, viewport, storage: {local:{}}, offline }
+// New context + page. opts: { fake, cdn: 'ok'|'fail', device, viewport, storage: {local:{}}, offline, google: false (Google im Dashboard aus) }
 async function open(opts = {}) {
   const ctxOpts = opts.device ? { ...devices[opts.device] } : { viewport: opts.viewport || { width: 1024, height: 768 }, deviceScaleFactor: opts.scale || 1 };
   ctxOpts.reducedMotion = 'reduce'; // finished handwriting animation in screenshots
@@ -49,6 +49,15 @@ async function open(opts = {}) {
     state.cdn === 'fail'
       ? route.abort('internetdisconnected')
       : route.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: fakeSrc }),
+  );
+  // Öffentliche Server-Einstellungen: ist Google im Dashboard an? (opts.google = false → aus)
+  await context.route(/\/auth\/v1\/settings/, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
+      body: JSON.stringify({ external: { google: opts.google !== false, email: true } }),
+    }),
   );
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
@@ -315,6 +324,24 @@ test('Weiter mit Google: Knopf in beiden Reitern, Kontoauswahl, Rückkehr → Ap
   assert(last.email === 'schueler@gmail.com', 'Google-Konto ist angemeldet: ' + JSON.stringify(last));
   assert(!(await page.evaluate(() => location.search + location.hash)), 'Adresse nach der Rückkehr aufgeräumt');
   assert(!(await page.evaluate(() => sessionStorage.getItem('handschrift.google'))), 'Merker nach der Rückkehr gelöscht');
+  assert(!errors.length, errors.join('\n'));
+  await context.close();
+});
+
+test('Google im Dashboard noch aus → kein Knopf, Anmeldung wie bisher', async () => {
+  const { page, errors, context } = await open({ google: false, fake: { users: { 'a@example.com': { password: 'richtig123' } } } });
+  await page.goto(BASE);
+  await expectLocked(page);
+  await page.getByRole('tab', { name: 'Konto erstellen' }).waitFor();
+  await page.waitForTimeout(600); // die Antwort des Servers ist längst da
+  assert((await page.locator('.gate-google').count()) === 1, 'Knopf ist im Seitentext (nur versteckt)');
+  assert(!(await page.locator('.gate-google').isVisible()), 'Knopf bleibt unsichtbar');
+  assert((await page.getByRole('button', { name: 'Weiter mit Google' }).count()) === 0, 'Screenreader findet ihn auch nicht');
+  assert(!(await page.locator('.gate-or').isVisible()), '„oder mit E-Mail“ bleibt weg');
+  await shot(page, 'ipad-gate-google-off');
+  await fillLogin(page, 'a@example.com', 'richtig123');
+  await page.keyboard.press('Enter');
+  await expectUnlocked(page);
   assert(!errors.length, errors.join('\n'));
   await context.close();
 });

@@ -95,6 +95,8 @@ body.auth-locked > main { visibility: hidden; }
 .gate-continue { min-height: 46px; border-radius: 12px; width: 100%; }
 .gate-forgot { align-self: center; padding: 6px; }
 
+.gate-google-wrap { display: flex; flex-direction: column; gap: 12px; }
+.gate-google-wrap[hidden] { display: none; } /* display:flex oben würde [hidden] sonst überstimmen */
 /* „Weiter mit Google“: weißer Knopf mit Rand und dem bunten G, wie ihn Google für die Anmeldung vorsieht. */
 .gate-google {
   display: flex; align-items: center; justify-content: center; gap: 12px;
