@@ -834,6 +834,20 @@ export function pageFields(page) {
     .filter((s) => !(s.kind === 'blank' && (POINTS.test(s.right || '') || /(punkte|pkt\.?|p\.)\s*:?\s*$/i.test(s.left || ''))))
     .filter((s) => !(s.kind === 'blank' && s.x1 - s.x0 > 0.6 * (page.wPt || 595))) // Trennlinie unter einer Überschrift
     .filter((s) => !(s.kind === 'blank' && s.src === 'scan' && !s.box && s.x1 - s.x0 < 70 && roomAbove(page, s.x0, s.x1, s.y, 12) < 4)) // kurze Linie unten in einer Abbildung (Foto-Rauschen), kein Platz darüber
+    // Symbol (Glühbirne, Schneeflocke …) über dem Ende einer langen Linie: die Linie nur bis dorthin (oder ab dort) als Schreibfläche nehmen
+    .map((s) => {
+      if (s.src === 'text' || s.x1 - s.x0 < 70 || roomAbove(page, s.x0, s.x1, s.y, 12) >= 7) return s;
+      // nur in einer Tabellenzeile (mehrere Linien auf gleicher Höhe)
+      if (!page.scan || page.scan.hsegs.filter((h) => Math.abs(h.y - s.y) < 2 && h.x1 - h.x0 >= 30).length < 2) return s;
+      const w = s.x1 - s.x0;
+      for (let k = 1; k <= 4; k++) {
+        const cut = k * 0.12 * w;
+        if (w - cut < Math.max(45, 0.5 * w)) break;
+        if (roomAbove(page, s.x0, s.x1 - cut, s.y, 12) >= 7) return { ...s, x1: s.x1 - cut, trimmed: true };
+        if (roomAbove(page, s.x0 + cut, s.x1, s.y, 12) >= 7) return { ...s, x0: s.x0 + cut, trimmed: true };
+      }
+      return s;
+    })
     .filter((s) => s.src === 'text' || ((s.kind === 'blank' || roomAbove(page, s.x0, s.x1, s.y, 12) >= 7) && (!filledBelow(page, s) || (s.label && /[=:]$/.test(s.label)))))
     // Trennlinie über der Fußzeile („Seite 1 – © …“) ist keine Schreiblinie
     .filter((s) => !(s.kind === 'line' && s.src !== 'text' && s.y > page.hPt * 0.9 && lines.some((l) => l.y0 > s.y && l.y0 < s.y + 30 && hasLetters(l.text))));
