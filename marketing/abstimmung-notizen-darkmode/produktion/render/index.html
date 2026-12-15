@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<style>
+@font-face { font-family: Caveat; src: url(/repo/css/fonts/caveat-700.woff2); font-weight: 700; }
+html,body{margin:0;background:#000;overflow:hidden}
+canvas{display:block}
+</style></head>
+<body><canvas id="c" width="1080" height="1920"></canvas>
+<script type="module">
+import { init, renderFrame, CUES, SUBS } from './scenes.js';
+try {
+  const load = (src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Bild fehlt: ' + src)); i.src = src; });
+  const U = 'assets/ui/', N = 'assets/notizen/', M = '/repo/img/maskottchen/';
+  const vo = await (await fetch('data/vo.json')).json();
+  const names = {
+    landingL: U + 'phone_landing_light.png', landingD: U + 'phone_landing_dark.png',
+    writeD: U + 'phone_write_dark.png', ipadWriteL: U + 'ipad_write_light.png', ipadMindD: U + 'ipad_mindmap_dark.png',
+    mindL: U + 'page_mindmap_light.png', timeL: U + 'page_timeline_light.png', exportBar: U + 'export_bar_light.png',
+    heute: U + 'notizen_heute_pastell_light.png',
+    pastell: N + 'pastell.png', clean: N + 'clean.png', bunt: N + 'bunt.png', mint: N + 'mint.png',
+    logo: '/repo/icon.svg',
+    zwinken: M + 'zack-winken.svg', zzeigen: M + 'zack-zeigen.svg', zstaunen: M + 'zack-staunen.svg', zcool: M + 'zack-cool.svg', zjubeln: M + 'zack-jubeln.svg',
+  };
+  const A = {};
+  await Promise.all(Object.entries(names).map(async ([k, v]) => { A[k] = await load(v); }));
+  await Promise.all(['900 100px "Inter Display"', '800 40px "Inter Display"', '700 30px "Inter Display"', '700 60px Caveat', '40px "Noto Color Emoji"'].map((f) => document.fonts.load(f, 'Aä😀')));
+  init(A, vo);
+  const c = document.getElementById('c'), ctx = c.getContext('2d');
+  window.frame = (t, q = 0.95) => { renderFrame(ctx, t); return q ? c.toDataURL('image/jpeg', q) : c.toDataURL('image/png'); };
+  window.CUES = CUES; window.SUBS = SUBS; window.DUR = vo.dur;
+  window.done = true;
+} catch (e) { window.failed = String(e && e.stack || e); }
+</script></body></html>
