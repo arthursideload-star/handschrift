@@ -10,7 +10,8 @@
 //
 // GET /api/tafel → { configured, limit } (ob die KI-Erkennung eingerichtet ist).
 //
-// Umgebung: ANTHROPIC_API_KEY (Secret), optional TAFEL_MODEL, TAFEL_EFFORT, TAFEL_DAILY_LIMIT,
+// Umgebung: ANTHROPIC_API_KEY (Secret), TAFEL_KEY (Secret, Server-Schlüssel für tafel_take, siehe supabase/tafel.sql),
+// optional TAFEL_MODEL, TAFEL_EFFORT, TAFEL_DAILY_LIMIT,
 // SUPABASE_URL, SUPABASE_KEY (öffentlicher Schlüssel; Standard wie in js/cloud.js), TAFEL_ALLOW_NO_LIMIT=1 (nur lokal:
 // ohne die Supabase-Funktion tafel_take nur die Anmeldung prüfen; auf dem Server fehlt die Funktion → KI aus).
 
@@ -108,6 +109,9 @@ const config = (env = {}) => ({
   supabaseUrl: (env.SUPABASE_URL || DEFAULTS.supabaseUrl).replace(/\/$/, ''),
   supabaseKey: env.SUPABASE_KEY || DEFAULTS.supabaseKey,
   allowNoLimit: env.TAFEL_ALLOW_NO_LIMIT === '1',
+  // Server-Schlüssel für public.tafel_take (supabase/tafel.sql): nur damit zählt die Funktion – ein Nutzer kann sie
+  // dann nicht mehr direkt über die Supabase-API aufrufen und das Gesamtlimit für alle aufbrauchen.
+  tafelKey: env.TAFEL_KEY || '',
 });
 
 // ------------------------------------------------------------------ Anmeldung + Tageslimit
@@ -120,13 +124,18 @@ export async function takeQuota(token, cfg, doFetch = fetch) {
   const headers = { apikey: cfg.supabaseKey, authorization: `Bearer ${token}`, 'content-type': 'application/json' };
   let r;
   try {
-    r = await doFetch(`${cfg.supabaseUrl}/rest/v1/rpc/tafel_take`, { method: 'POST', headers, body: JSON.stringify({ p_limit: cfg.limit }) });
+    const rpcHeaders = cfg.tafelKey ? { ...headers, 'x-tafel-key': cfg.tafelKey } : headers;
+    r = await doFetch(`${cfg.supabaseUrl}/rest/v1/rpc/tafel_take`, { method: 'POST', headers: rpcHeaders, body: JSON.stringify({ p_limit: cfg.limit }) });
   } catch {
     return { ok: false, status: 503, error: 'auth_unavailable', message: 'Die Anmeldung konnte gerade nicht geprüft werden. Bitte versuch es gleich noch einmal.' };
   }
   if (r.status === 401 || r.status === 403) return { ok: false, status: 401, error: 'unauthorized', message: 'Bitte melde dich erneut an.' };
   if (r.ok) {
     const d = await r.json().catch(() => null);
+    if (d && d.ok === false && d.error === 'key') {
+      console.error('tafel: Server-Schlüssel fehlt oder passt nicht – TAFEL_KEY (Worker-Secret) und private.set_tafel_key (supabase/tafel.sql) setzen; KI-Erkennung ist bis dahin aus');
+      return { ok: false, status: 503, error: 'not_configured', message: 'Die KI-Erkennung ist gerade nicht verfügbar. Bitte nutze die Erkennung auf dem Gerät.' };
+    }
     if (d && d.ok === false && d.global) return { ok: false, status: 429, error: 'busy_today', message: 'Die KI-Erkennung ist heute für alle ausgelastet. Morgen geht es weiter – oder nutze die Erkennung auf dem Gerät.' };
     if (d && d.ok === false) return { ok: false, status: 429, error: 'limit', message: `Heute sind keine Foto-Erkennungen mehr frei (${d.limit ?? cfg.limit} pro Tag). Morgen geht es weiter – oder nutze die Erkennung auf dem Gerät.` };
     return { ok: true, used: d?.used ?? null, limit: d?.limit ?? cfg.limit };

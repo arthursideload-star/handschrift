@@ -15,6 +15,23 @@
 
 export const SUPABASE_ORIGIN = 'https://bzoqgzvnoxiygxulncjp.supabase.co';
 
+// jsDelivr nur mit genau den Paketen und Versionen, die die App lädt – nicht die ganze Domain: Über
+// cdn.jsdelivr.net/gh/… bzw. /npm/<beliebiges Paket> liefert jsDelivr fremden Code aus, ein eingeschleustes
+// <script src="https://cdn.jsdelivr.net/…"> wäre sonst an der CSP vorbei ausführbar. (Pfade mit „/“ am Ende gelten
+// für alles darunter.) Neue Version in js/pdfimport.js, js/ocr.js oder js/local-ocr.js? Hier mit ändern –
+// tests/security.test.mjs prüft, dass jede CDN-Adresse im Code hier erlaubt ist.
+const JSD = 'https://cdn.jsdelivr.net/npm/';
+export const CDN_SCRIPTS = [
+  `${JSD}pdfjs-dist@3.11.174/build/`, // pdf.js (js/pdfimport.js, mit Integritäts-Hash)
+  `${JSD}tesseract.js@5.1.1/dist/`, // Tesseract (js/ocr.js): Bibliothek mit Integritäts-Hash, Worker
+  `${JSD}tesseract.js-core@5.1.0/`, // Tesseract-Kern (lädt der Worker per importScripts)
+];
+export const CDN_CONNECT = [
+  ...CDN_SCRIPTS,
+  `${JSD}@tesseract.js-data/deu@1.0.0/`, // deutsches Sprachpaket für Tesseract
+  `${JSD}onnxruntime-web@1.31.1/dist/`, // Erkennung auf dem Gerät, Ausweichquelle (SHA-256 geprüft, js/local-ocr.js)
+];
+
 /**
  * Content-Security-Policy als Text.
  * @param {{ scriptHashes?: string[], upgrade?: boolean }} opt  scriptHashes: ['sha256-…'] für Inline-Skripte;
@@ -25,12 +42,12 @@ export function buildCsp({ scriptHashes = [], upgrade = true } = {}) {
   const d = [
     ["default-src", "'self'"],
     // 'wasm-unsafe-eval': WebAssembly der Erkennung auf dem Gerät (ONNX Runtime) und Tesseract; blob: für deren Worker
-    ['script-src', "'self'", "'wasm-unsafe-eval'", 'blob:', 'https://cdn.jsdelivr.net', ...hashes],
+    ['script-src', "'self'", "'wasm-unsafe-eval'", 'blob:', ...CDN_SCRIPTS, ...hashes],
     ['style-src', "'self'", "'unsafe-inline'"],
     ['img-src', "'self'", 'data:', 'blob:'],
     ['font-src', "'self'", 'data:'],
     // Hugging Face leitet Modell-Downloads auf wechselnde Hosts um (nur Ausweichquelle, wenn /models/ fehlt)
-    ['connect-src', "'self'", SUPABASE_ORIGIN, 'https://cdn.jsdelivr.net', 'https://huggingface.co', 'https://*.huggingface.co', 'https://*.hf.co', 'data:', 'blob:'],
+    ['connect-src', "'self'", SUPABASE_ORIGIN, ...CDN_CONNECT, 'https://huggingface.co', 'https://*.huggingface.co', 'https://*.hf.co', 'data:', 'blob:'],
     ['worker-src', "'self'", 'blob:'],
     ['media-src', "'self'", 'blob:', 'data:'],
     ['manifest-src', "'self'"],

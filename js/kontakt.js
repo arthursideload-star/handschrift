@@ -49,7 +49,8 @@ if (form) {
     send.disabled = true;
     send.textContent = 'Wird gesendet …';
     try {
-      const r = await fetch('/api/kontakt', {
+      // Auf der Ausweich-Adresse (GitHub Pages) gibt es keinen Server: Angaben gar nicht erst an GitHub schicken.
+      const r = location.hostname.endsWith('.github.io') ? new Response(null, { status: 404 }) : await fetch('/api/kontakt', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({

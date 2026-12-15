@@ -6,6 +6,11 @@
 --     Getestet mit einem Block, der am Ende abbricht (nichts gespeichert): 1. und 2. Aufruf ok, 3. über dem Limit
 --     abgelehnt, ohne Anmeldung abgelehnt; anon darf die Funktion nicht aufrufen.
 --
+-- OFFEN (Sicherheitsprüfung 15.12.2026, siehe AUDIT-2026-12.md):
+--   - supabase/tafel.sql NOCH EINMAL ausführen und den Server-Schlüssel setzen (Anleitung oben in tafel.sql). Bis dahin
+--     kann jedes angemeldete Konto public.tafel_take direkt aufrufen und das Gesamtlimit für alle verbrauchen (wirkt
+--     erst, wenn die KI-Erkennung eingeschaltet ist).
+--
 -- BEWUSST SO GELASSEN (Entscheidung des Besitzers):
 --   - Der Trigger auto_confirm_user bleibt AKTIV. Registrierungen werden ohne E-Mail-Bestätigung freigeschaltet, damit
 --     sich Schüler ohne Code-Mail anmelden und nicht abbrechen. Folge: Jeder kann ein Konto mit einer beliebigen
@@ -51,3 +56,5 @@ select tgname as trigger_name, tgenabled as an
  where tgrelid = 'auth.users'::regclass and not tgisinternal;          -- auto_confirm_user: bleibt (siehe oben)
 
 select to_regclass('private.tafel_usage') is not null as tafel_limit_eingespielt;   -- sollte true sein
+select to_regclass('private.tafel_key') is not null as tafel_schluessel_eingespielt;  -- nach dem erneuten Einspielen true
+-- danach: select count(*) from private.tafel_key;   -- 1, sobald private.set_tafel_key(...) gelaufen ist

@@ -239,3 +239,12 @@ test('Nebenfiguren: Gummi steht auf der 404-Seite, beide werden mit catch gelade
   assert.match(css, /@media print \{ \.fr,/);
   assert.match(read('js/zack-companion.js'), /classList\.toggle\('zack-off'/);
 });
+
+test('Startseite: nach der Anmeldung verschwindet das Gate wirklich (hidden schlägt .gate.lp-on)', () => {
+  // .gate.lp-on setzt display: block und steht weiter unten – ohne !important bliebe die Startseite nach dem
+  // Anmelden über der App stehen („Angemeldet ✓ – Deine Schrift wird geladen …“), bis man neu lädt.
+  const css = read('css/auth.css');
+  assert.match(css, /\.gate\.lp-on\s*\{[^}]*display:\s*block/);
+  assert.match(css, /\.gate\[hidden\]\s*\{\s*display:\s*none\s*!important;?\s*\}/);
+  assert.match(read('js/auth-gate.js'), /root\.hidden = true;/);
+});
