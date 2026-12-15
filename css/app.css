@@ -137,7 +137,13 @@ summary::-webkit-details-marker { display: none; }
 }
 .editor-head p { margin: 0; }
 .pad-wrap { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
-#pad { display: block; width: 100%; aspect-ratio: 1 / 1; max-height: 64vh; touch-action: none; cursor: crosshair; -webkit-user-select: none; user-select: none; }
+/* touch-action: Stift und ein Finger zeichnen (kein Scrollen mitten im Strich), zwei Finger zoomen die Seite. Ein Finger
+   scrollt, sobald ein Stift benutzt wurde, per Skript (js/editor.js). Die zweite Zeile gilt nur, wo „pinch-zoom“ bekannt ist. */
+#pad {
+  display: block; width: 100%; aspect-ratio: 1 / 1; max-height: 64vh; max-height: 64svh;
+  touch-action: none; touch-action: pinch-zoom;
+  cursor: crosshair; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+}
 .editor-actions { flex-wrap: wrap; }
 .editor-actions .btn { min-height: 46px; }
 .variants { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
@@ -296,6 +302,9 @@ code { background: #efece4; padding: 2px 5px; border-radius: 5px; font-size: 12p
 .btn.nowrap { white-space: nowrap; }
 .hint code { white-space: nowrap; }
 .charset-panel h4.optional { color: var(--accent); }
+/* „Freiwillig“-Bereich der Zeichenliste (Akzente, Französisch, Spanisch, Formelzeichen): eingeklappt, damit das Haupttutorial oben bleibt */
+.charset-panel details.optional-chars { margin-top: 18px; }
+.charset-panel details.optional-chars > summary { min-height: 44px; color: var(--accent); gap: 10px; }
 
 /* ---------- Foto → Handschrift (js/board-ui.js) ---------- */
 .board-dialog {
@@ -337,7 +346,7 @@ code { background: #efece4; padding: 2px 5px; border-radius: 5px; font-size: 12p
 
 /* 2. Ausschnitt */
 .bd-crop-info { margin: 0; }
-.bd-crop { position: relative; align-self: center; flex: 1 1 auto; min-height: 0; display: flex; touch-action: none; user-select: none; -webkit-user-select: none; }
+.bd-crop { position: relative; align-self: center; flex: 1 1 auto; min-height: 0; display: flex; touch-action: manipulation; user-select: none; -webkit-user-select: none; } /* nur die Griffe (.bd-handle) sperren Scrollen/Zoomen */
 .bd-crop .bd-img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; border-radius: 6px; margin: auto; }
 .bd-quad { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .bd-quad polygon { fill: rgba(43, 74, 203, 0.12); stroke: #fff; stroke-width: 3; vector-effect: non-scaling-stroke; stroke-dasharray: 8 5; paint-order: stroke; filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, .9)); }
@@ -441,3 +450,15 @@ mark.unsure { background: #ffe08a; border-radius: 3px; padding: 0 1px; }
   .bd-final .btn.primary { flex: 1; }
 }
 .pv-item.pv-text { display: block; }
+
+/* ------------------------------------------------------------ Touch-Geräte (iPad zuerst, dann Android-Tablets und Handys) */
+@media (pointer: coarse) {
+  /* Die Zeichenfläche so hoch, dass Speichern/Rückgängig darunter ohne Scrollen sichtbar bleiben (svh = Höhe MIT den Safari-Leisten;
+     350 px = Kopfzeile, Titel und Knopfreihe; mindestens 260 px, im Handy-Querformat wird gescrollt). Ohne svh-Unterstützung gilt 64vh oben. */
+  #pad { max-height: max(260px, min(64svh, calc(100svh - 350px))); }
+  /* Safari zoomt beim Antippen in ein Feld mit Schrift unter 16 px hinein und bleibt dann vergrößert stehen */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), select, textarea, .input { font-size: 16px; }
+  .btn, .segmented button, .presets button, .tabs button { min-height: 44px; }
+  .char { height: 44px; }
+  .swatches button, .swatch-custom { width: 40px; height: 40px; }
+}

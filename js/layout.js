@@ -13,8 +13,8 @@ const clean = (strokes) => {
   if (!c) cleaned.set(strokes, (c = strokes.map(cleanStroke)));
   return c;
 };
-import { COMPOSE } from './charset.js';
-import { symbolStrokes } from './symbols.js';
+import { COMPOSE, LIGATURE, INVERTED, splitAccent } from './charset.js';
+import { symbolStrokes, markStrokes } from './symbols.js';
 
 // Inline-Stile je UTF-16-Einheit von `text` (o.styles), Bits wie in js/board-doc.js
 const SUP = 1, SUB = 2, UNDER = 4, STRIKE = 8;
@@ -56,7 +56,7 @@ export function tallFix(ch, strokes, xh) {
   return Math.min(2.2, (xh * TARGET_TALL) / h);
 }
 
-const LETTER = /^[A-Za-zÄÖÜäöüß]$/;
+const LETTER = /^[A-Za-zÀ-ÖØ-öø-ÿŒœŸß]$/; // auch Akzentbuchstaben (Schreibschrift verbindet sie)
 
 // ---- Schreibschrift: where a letter is left (exit) and entered (entry)
 const strokeLen = (s) => {
@@ -123,6 +123,21 @@ function joinStroke(a, b) {
     );
   }
   return out;
+}
+
+/** Den Punkt eines i/j entfernen: der kleine Strich ganz oben (ein Strich allein bleibt). */
+function withoutDot(strokes) {
+  if (strokes.length < 2) return strokes;
+  const all = bbox(strokes);
+  let k = -1, best = Infinity;
+  strokes.forEach((s, i) => {
+    const b = bbox([s]);
+    const c = (b.y0 + b.y1) / 2;
+    if (b.h < all.h * 0.3 && c < best) (best = c), (k = i);
+  });
+  if (k < 0) return strokes;
+  const rest = strokes.filter((_, i) => i !== k);
+  return bbox([strokes[k]]).y1 <= bbox(rest).y0 + 0.05 ? rest : strokes; // nur wenn er wirklich darüber sitzt
 }
 
 const scaleStrokes = (strokes, f) => (f === 1 ? strokes : strokes.map((st) => st.map((v, i) => (i % 3 === 2 ? v : v * f))));
@@ -192,6 +207,8 @@ export function layoutText(text, font, o) {
     if (v && v.length) return v;
     if (!cursive) return null;
     if (COMPOSE[ch] && glyphs[COMPOSE[ch][0]]) return null; // ä from the cursive a + dots
+    const acc = splitAccent(ch);
+    if (acc && (glyphs[acc[0]] || font.glyphs[acc[0]])) return null; // é aus dem Schreibschrift-e + Akzent statt einer Druckschrift-Form
     const p = font.glyphs[ch];
     if (!p || !p.length) return null;
     if (LETTER.test(ch)) missing.add(ch); // only drawn in Druckschrift so far
@@ -205,6 +222,53 @@ export function layoutText(text, font, o) {
     if (i === last) i = (i + 1 + Math.floor(rng() * (list.length - 1))) % list.length;
     lastVariant.set(ch, i);
     return list[i];
+  }
+
+  /** Eine Variante von `ch` (bereinigt, zu kleine Großbuchstaben vergrößert) oder null. */
+  function strokesOf(ch) {
+    const list = variantsFor(ch);
+    if (!list) return null;
+    const st = clean(pickVariant(ch, list).s);
+    return scaleStrokes(st, tallFix(ch, st, xh));
+  }
+  const shiftBy = (strokes, dx, dy) => strokes.map((s) => s.map((v, i) => (i % 3 === 0 ? v + dx : i % 3 === 1 ? v + dy : v)));
+
+  /** é, ñ, ç, ï … : eigener Buchstabe + Akzent (eigene Glyphe, sonst einfache Ersatzform), Akzent mittig darüber bzw. unter dem Buchstaben. */
+  function accentStrokes(base, mark) {
+    let b = strokesOf(base);
+    if (!b) return null;
+    if (base === 'i' || base === 'j') b = withoutDot(b); // der Akzent ersetzt den Punkt
+    const own = variantsFor(mark);
+    let d;
+    if (own) d = clean(pickVariant(mark, own).s);
+    else {
+      d = markStrokes(mark);
+      if (!d) return null;
+      substituted.add(mark);
+    }
+    const bb = bbox(b), db = bbox(d);
+    if (!bb || !db) return null;
+    const dx = (bb.x0 + bb.x1) / 2 - (db.x0 + db.x1) / 2;
+    // über Großbuchstaben geht der Akzent um den Höhenunterschied nach oben; die Cedille hängt immer an der Grundlinie
+    const dy = mark === '¸' || !/[A-Z]/.test(base) ? 0 : Math.min(0, bb.y0 + xh);
+    return [...b, ...shiftBy(d, dx, dy)];
+  }
+
+  /** œ æ Œ Æ: zwei Buchstaben, ein Stück ineinandergeschoben. */
+  function ligatureStrokes(pair) {
+    const a = strokesOf(pair[0]), c = strokesOf(pair[1]);
+    if (!a || !c) return null;
+    const ba = bbox(a), bc = bbox(c);
+    return [...a, ...shiftBy(c, ba.x1 - bc.x0 - 0.18 * Math.min(ba.w, bc.w), 0)];
+  }
+
+  /** ¿ ¡: das ? bzw. ! um 180° gedreht (¿ hängt etwas unter die Zeile). */
+  function invertedStrokes(ch, from) {
+    const s = strokesOf(from);
+    if (!s) return null;
+    const bb = bbox(s);
+    const down = ch === '¿' ? 0.1 : 0;
+    return s.map((st) => st.map((v, i) => (i % 3 === 0 ? bb.x0 + bb.x1 - v : i % 3 === 1 ? bb.y0 + bb.y1 - v + down : v)));
   }
 
   function rawStrokesFor(ch) {
@@ -228,6 +292,19 @@ export function layoutText(text, font, o) {
         const moved = d.map((s) => s.map((v, i) => (i % 3 === 0 ? v + dx : i % 3 === 1 ? v + dy : v)));
         return [...b, ...moved];
       }
+    }
+    const acc = splitAccent(ch);
+    if (acc) {
+      const r = accentStrokes(acc[0], acc[1]);
+      if (r) return r;
+    }
+    if (LIGATURE[ch]) {
+      const r = ligatureStrokes(LIGATURE[ch]);
+      if (r) return r;
+    }
+    if (INVERTED[ch]) {
+      const r = invertedStrokes(ch, INVERTED[ch]);
+      if (r) return r;
     }
     if (o.symbols) {
       // Formelzeichen aus den eigenen Glyphen zusammensetzen (→ aus „-“ und „>“ …), sonst Ersatzform

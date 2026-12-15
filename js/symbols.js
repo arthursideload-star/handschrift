@@ -133,6 +133,20 @@ const FALLBACK = {
   'ω': () => [P([0.06, -0.48], [0.02, -0.28], [0.06, -0.08], [0.16, 0], [0.26, -0.08], [0.3, -0.26], [0.34, -0.08], [0.44, 0], [0.54, -0.08], [0.58, -0.28], [0.54, -0.48])],
 };
 
+// ---------------------------------------------------------------- Akzente (Ersatzformen für é è ê ñ ç ï …)
+// So gezeichnet, wie der Akzent über einem KLEINEN Buchstaben sitzt (x-Höhe y = -0.5); über Großbuchstaben schiebt ihn
+// layout.js nach oben. Die Cedille hängt unter der Grundlinie. Eine eigene Glyphe des Akzents (Meine Schrift → Akzente) gewinnt immer.
+const MARKS = {
+  '´': () => [P([0.0, -0.6], [0.15, -0.84])],
+  '`': () => [P([0.0, -0.84], [0.15, -0.6])],
+  'ˆ': () => [P([0.0, -0.62], [0.14, -0.84], [0.28, -0.62])],
+  '˜': () => [curve((t) => 0.36 * t, (t) => -0.72 - 0.07 * Math.sin(t * Math.PI * 2), 14)],
+  '¨': () => [arc(0.04, -0.74, 0.03, 0.03, 0, 360, 8), arc(0.26, -0.74, 0.03, 0.03, 0, 360, 8)],
+  '¸': () => [P([0.12, 0.0], [0.12, 0.1], [0.2, 0.15], [0.21, 0.24], [0.13, 0.3], [0.03, 0.27])],
+};
+/** Einfache Akzent-Form (Glyphen-Einheiten) oder null. */
+export const markStrokes = (mark) => (MARKS[mark] ? MARKS[mark]() : null);
+
 /** Zahlbereiche ℕ ℤ ℚ ℝ ℂ: eigener Großbuchstabe mit doppeltem Grundstrich. */
 const DOUBLE = { 'ℕ': 'N', 'ℤ': 'Z', 'ℚ': 'Q', 'ℝ': 'R', 'ℂ': 'C' };
 
