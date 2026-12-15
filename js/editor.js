@@ -1,5 +1,5 @@
 // "Meine Schrift": draw each character a few times with Apple Pencil / mouse.
-import { GROUPS as ALL_GROUPS, EXTRA_GROUPS, EXTRA_CHARS, EXTRA_HINT, HINTS } from './charset.js';
+import { GROUPS as ALL_GROUPS, OPTIONAL_GROUPS, OPTIONAL_CHARS, LIGATURE, EXTRA_HINT, HINTS, splitAccent } from './charset.js';
 import { simplify, roundStroke, toQuads, cleanStroke } from './geom.js';
 import { toast } from './util.js';
 
@@ -9,6 +9,10 @@ const TARGET_VARIANTS = 3;
 // Characters that reach up to the top line (capitals, digits, ascenders) vs. small letters.
 const TALL = new Set([...'ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜ0123456789bdfhklß']);
 const SMALL = new Set([...'acemnorsuvwxzäöü']);
+// Akzente werden einzeln gezeichnet: als graues Beispiel steht der Buchstabe dahinter, auf dem sie sitzen
+const GHOST = { '´': 'é', '`': 'è', 'ˆ': 'ê', '˜': 'ñ', '¸': 'ç' };
+// Buchstabe, an dessen Höhe sich Beispiel und Hilfszone richten (é → e, œ → o)
+const baseLetter = (ch) => (splitAccent(ch) || [])[0] || (LIGATURE[ch] || '')[0] || ch;
 
 export function createEditor({ getFont, saveFont, onChange }) {
   const pad = document.getElementById('pad');
@@ -26,6 +30,7 @@ export function createEditor({ getFont, saveFont, onChange }) {
   let GROUPS = ALL_GROUPS;
   let ALL_CHARS = GROUPS.flatMap((g) => [...g.chars]);
   let current = ALL_CHARS[0];
+  let optOpen = false; // „Freiwillig“-Bereich der Zeichenliste aufgeklappt?
   let strokes = []; // strokes being drawn (glyph units)
   let active = null;
   let penSeen = false;
@@ -74,8 +79,10 @@ export function createEditor({ getFont, saveFont, onChange }) {
       ctx.restore();
     };
     // shade the zone the character should fill: tall ones up to the top line
-    const zone = TALL.has(current) ? -1 : SMALL.has(current) ? -0.5 : null;
-    if (zone != null) {
+    const ghostText = GHOST[current] || current;
+    const baseCh = baseLetter(ghostText); // é → e: der Buchstabe füllt die Zone, der Akzent steht darüber
+    const zone = TALL.has(baseCh) ? -1 : SMALL.has(baseCh) ? -0.5 : null;
+    if (zone != null && !GHOST[current]) {
       const [zx0, zy0] = toPx(VIEW.x0, zone, v);
       const [zx1, zy1] = toPx(VIEW.x1, 0, v);
       ctx.save();
@@ -108,13 +115,13 @@ export function createEditor({ getFont, saveFont, onChange }) {
     // size the example so it fills exactly the shaded zone (capitals up to the top line)
     if (zone != null) {
       ctx.font = `${size}px ${family}`;
-      const asc = ctx.measureText(current).actualBoundingBoxAscent;
+      const asc = ctx.measureText(baseCh).actualBoundingBoxAscent;
       if (asc > 0) size *= (-zone * v.s) / asc;
     }
     ctx.font = `${size}px ${family}`;
     ctx.textBaseline = 'alphabetic';
     const [tx, ty] = toPx(0.05, 0, v);
-    ctx.fillText(current === '¨' ? '¨' : current, tx, ty);
+    ctx.fillText(ghostText, tx, ty);
     ctx.restore();
     // ink
     ctx.strokeStyle = '#1b2a4a';
@@ -139,9 +146,72 @@ export function createEditor({ getFont, saveFont, onChange }) {
   }
 
   // ---------- pointer input
+  // Stift (Apple Pencil, S Pen) und Maus zeichnen immer. Ein Finger zeichnet nur, solange noch nie ein Stift benutzt wurde
+  // (iPad ohne Pencil, Handy, Touch-Laptop). Danach gilt er als Bedienung/Handballen und SCROLLT die Seite: Die Fläche
+  // füllt auf dem iPad fast die ganze Breite, ein Wisch darauf darf nicht ins Leere gehen. Zwei Finger zoomen die Seite
+  // (das macht der Browser, `touch-action: pinch-zoom` am Canvas); ein dabei angefangener Strich wird verworfen.
+  const fingers = new Set();
+  let pan = null; // { id, x, y, t, vx, vy, moved } – Seite mit einem Finger verschieben
+  let inertia = 0;
+  const stopInertia = () => {
+    if (inertia) cancelAnimationFrame(inertia);
+    inertia = 0;
+  };
+  function panStart(e) {
+    stopInertia();
+    pan = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, vx: 0, vy: 0, moved: false };
+    try {
+      pad.setPointerCapture(e.pointerId);
+    } catch (_) {
+      /* pointer already gone */
+    }
+  }
+  function panMove(e) {
+    if (!pan.moved && Math.hypot(e.clientX - pan.x, e.clientY - pan.y) < 6) return; // kleines Zittern scrollt nicht
+    const dt = Math.max(1, e.timeStamp - pan.t);
+    const dx = e.clientX - pan.x, dy = e.clientY - pan.y;
+    pan.moved = true;
+    window.scrollBy(-dx, -dy);
+    pan.vx = 0.7 * pan.vx + 0.3 * (-dx / dt);
+    pan.vy = 0.7 * pan.vy + 0.3 * (-dy / dt);
+    pan.x = e.clientX;
+    pan.y = e.clientY;
+    pan.t = e.timeStamp;
+  }
+  function panEnd(fling) {
+    const p = pan;
+    pan = null;
+    if (!p || !fling || !p.moved || Math.hypot(p.vx, p.vy) < 0.15) return;
+    let { vx, vy } = p;
+    let last = performance.now();
+    const step = (now) => {
+      const dt = Math.min(48, now - last);
+      last = now;
+      window.scrollBy(vx * dt, vy * dt);
+      const k = Math.pow(0.94, dt / 16);
+      vx *= k;
+      vy *= k;
+      inertia = Math.hypot(vx, vy) > 0.03 ? requestAnimationFrame(step) : 0;
+    };
+    inertia = requestAnimationFrame(step);
+  }
+
   pad.addEventListener('pointerdown', (e) => {
-    if (e.pointerType === 'pen') penSeen = true;
-    if (e.pointerType === 'touch' && penSeen) return; // palm rejection
+    stopInertia();
+    if (e.pointerType === 'pen') {
+      penSeen = true;
+      pan = null; // eine aufliegende Hand scrollt nicht weiter
+    }
+    if (e.pointerType === 'touch') {
+      fingers.add(e.pointerId);
+      if (fingers.size > 1) {
+        // zweiter Finger = Zoom-Geste: nichts zeichnen, nichts scrollen
+        panEnd(false);
+        if (active) (active = null), draw();
+        return;
+      }
+      if (penSeen) return void panStart(e);
+    }
     e.preventDefault();
     try {
       pad.setPointerCapture(e.pointerId);
@@ -155,6 +225,7 @@ export function createEditor({ getFont, saveFont, onChange }) {
     draw();
   });
   pad.addEventListener('pointermove', (e) => {
+    if (pan && e.pointerId === pan.id) return void panMove(e);
     if (!active || e.pointerId !== active.pointerId) return;
     e.preventDefault();
     const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
@@ -170,7 +241,15 @@ export function createEditor({ getFont, saveFont, onChange }) {
     draw();
   });
   const end = (e) => {
+    if (e.pointerType === 'touch') fingers.delete(e.pointerId);
+    if (pan && e.pointerId === pan.id) return void panEnd(e.type === 'pointerup');
     if (!active || e.pointerId !== active.pointerId) return;
+    if (e.type === 'pointercancel' && e.pointerType === 'touch') {
+      // der Browser hat den Finger übernommen (Zoom, Systemgeste): halber Strich wird nicht gespeichert
+      active = null;
+      draw();
+      return;
+    }
     const s = roundStroke(simplify(cleanStroke(active), 0.0035), 4);
     strokes.push(s);
     active = null;
@@ -178,7 +257,16 @@ export function createEditor({ getFont, saveFont, onChange }) {
   };
   pad.addEventListener('pointerup', end);
   pad.addEventListener('pointercancel', end);
-  pad.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+  // Apple Pencil (touchType „stylus“) darf nie scrollen oder zoomen. Finger nicht sperren: Zoomen (und Scrollen, s. o.)
+  // bleibt möglich – früher wurde jede Berührung der Fläche gesperrt, dort ging dann kein Zoom und kein Scrollen mehr.
+  pad.addEventListener(
+    'touchstart',
+    (e) => {
+      const t = e.changedTouches && e.changedTouches[0];
+      if (t && t.touchType === 'stylus' && e.cancelable) e.preventDefault();
+    },
+    { passive: false },
+  );
 
   function pressureOf(e) {
     if (e.pointerType === 'pen' && e.pressure > 0) return Math.round(e.pressure * 1000) / 1000;
@@ -212,13 +300,15 @@ export function createEditor({ getFont, saveFont, onChange }) {
     draw();
   }
 
-  // freiwillige Formelzeichen: nur in der Druckschrift, nicht im Fortschritt und nicht beim automatischen Weiterspringen
-  const extraGroups = () => (mode === 'print' ? EXTRA_GROUPS : []);
-  const isExtra = (ch) => mode === 'print' && EXTRA_CHARS.includes(ch) && !ALL_CHARS.includes(ch);
+  // freiwillige Zeichen (Akzente, Französisch, Spanisch, Formelzeichen): nur in der Druckschrift, nicht im Fortschritt
+  // und nicht beim automatischen Weiterspringen
+  const optionalGroups = () => (mode === 'print' ? OPTIONAL_GROUPS : []);
+  const isOptional = (ch) => mode === 'print' && OPTIONAL_CHARS.includes(ch) && !ALL_CHARS.includes(ch);
+  const optionalGroupOf = (ch) => (isOptional(ch) ? OPTIONAL_GROUPS.find((g) => g.chars.includes(ch)) : null);
 
   function nextChar(dir, skipDone = false) {
     const font = getFont();
-    const list = skipDone || !isExtra(current) ? ALL_CHARS : [...ALL_CHARS, ...EXTRA_CHARS];
+    const list = skipDone || !isOptional(current) ? ALL_CHARS : [...ALL_CHARS, ...OPTIONAL_CHARS];
     let i = list.indexOf(current);
     if (i < 0) i = dir > 0 ? -1 : list.length;
     for (let k = 0; k < list.length; k++) {
@@ -230,6 +320,7 @@ export function createEditor({ getFont, saveFont, onChange }) {
 
   function select(ch) {
     current = ch;
+    if (isOptional(ch)) optOpen = true; // der „Freiwillig“-Bereich zeigt das gewählte Zeichen
     strokes = [];
     curEl.textContent = ch === ' ' ? '␣' : ch;
     hintEl.textContent =
@@ -237,7 +328,7 @@ export function createEditor({ getFont, saveFont, onChange }) {
         ? `Schreibschrift: ${/[A-ZÄÖÜ]/.test(ch) ? 'Großbuchstabe bis zur oberen Linie. ' : ''}Fang unten links mit dem Anstrich an und hör rechts mit dem Abstrich auf – wie im Heft. Die App verbindet die Buchstaben selbst.`
         : null) ||
       HINTS[ch] ||
-      (isExtra(ch) ? EXTRA_HINT : null) ||
+      (optionalGroupOf(ch) ? optionalGroupOf(ch).hint || EXTRA_HINT : null) ||
       (/[A-ZÄÖÜ]/.test(ch)
         ? 'Großbuchstabe: von der dicken Grundlinie bis ganz nach oben zur oberen Linie – deutlich größer als die Kleinbuchstaben.'
         : TALL.has(ch)
@@ -310,7 +401,7 @@ export function createEditor({ getFont, saveFont, onChange }) {
     const font = getFont();
     charsetEl.innerHTML = '';
     let done = 0;
-    for (const g of [...GROUPS, ...extraGroups()]) {
+    const addGroup = (parent, g) => {
       const h = document.createElement('h4');
       h.textContent = g.name;
       if (g.optional) h.className = 'optional';
@@ -322,11 +413,28 @@ export function createEditor({ getFont, saveFont, onChange }) {
         const b = document.createElement('button');
         b.className = 'char' + (ch === current ? ' current' : '') + (n >= TARGET_VARIANTS ? ' done' : n ? ' partial' : '');
         b.innerHTML = `<span>${ch === '¨' ? '¨' : escapeHtml(ch)}</span>${n ? `<i>${n}</i>` : ''}`;
-        b.title = n ? `${n} Variante(n)` : g.optional ? 'freiwillig – sonst Ersatzform' : 'noch nicht gezeichnet';
+        b.title = n ? `${n} Variante(n)` : g.optional ? 'freiwillig – sonst baut die App es selbst' : 'noch nicht gezeichnet';
         b.onclick = () => select(ch);
         grid.append(b);
       }
-      charsetEl.append(h, grid);
+      parent.append(h, grid);
+    };
+    for (const g of GROUPS) addGroup(charsetEl, g);
+    const opt = optionalGroups();
+    if (opt.length) {
+      // freiwillig und eingeklappt: das Haupttutorial bleibt die Liste darüber
+      const det = document.createElement('details');
+      det.className = 'optional-chars';
+      det.open = optOpen;
+      const sum = document.createElement('summary');
+      const mine = opt.reduce((n, g) => n + [...g.chars].filter((c) => (font.glyphs[c] || []).length).length, 0);
+      sum.textContent = `Freiwillig: Akzente, Französisch, Spanisch, Formelzeichen${mine ? ` (${mine} gezeichnet)` : ''}`;
+      det.append(sum);
+      for (const g of opt) addGroup(det, g);
+      det.addEventListener('toggle', () => {
+        optOpen = det.open;
+      });
+      charsetEl.append(det);
     }
     progressEl.innerHTML = `<b>${done}</b> von ${ALL_CHARS.length} Zeichen gezeichnet`;
     progressEl.style.setProperty('--p', `${(done / ALL_CHARS.length) * 100}%`);

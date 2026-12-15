@@ -1,5 +1,5 @@
 import * as store from './store.js';
-import { normalizeText, ALL_CHARS, EXTRA_CHARS } from './charset.js';
+import { normalizeText, ALL_CHARS, EXTRA_CHARS, OPTIONAL_CHARS, ACCENT_MARKS } from './charset.js';
 import { PAPERS, PAPER_COLORS, PAGE_SIZES, LEGACY_PAPERS, DEFAULT_MARGIN, paperGeometry, paperOps } from './paper.js';
 import { layoutText } from './layout.js';
 import { layoutNotes } from './notes-layout.js';
@@ -64,7 +64,7 @@ const DEFAULTS = {
 };
 
 // Shown next to the logo so you can see which version is running (keep in sync with sw.js).
-const APP_VERSION = 77;
+const APP_VERSION = 78;
 const SAMPLE_TEXT = 'Hallo! Das hier ist meine eigene Handschrift.';
 
 const DIAGRAM_KINDS = ['timeline', 'mindmap', 'table'];
@@ -471,7 +471,7 @@ function compute() {
   const geo = paperGeometry(paper, page, s.lineSpacing || 0, s.margin);
   const notes = s.writeMode === 'notes';
   // Notizen: Gliederung (Überschriften, Stichpunkte, Formeln …) bleibt, Zeichen werden einzeln normalisiert
-  const text = notes ? $('text').value.replace(/\r\n?/g, '\n').trim() : normalizeText($('text').value, { stripMd: s.stripMd });
+  const text = notes ? $('text').value.normalize('NFC').replace(/\r\n?/g, '\n').trim() : normalizeText($('text').value, { stripMd: s.stripMd });
   const capHeight = geo.spacing * 0.62 * (s.size / 100);
   const opts = {
     page,
@@ -555,9 +555,19 @@ function showMissing(miss, res) {
     if (chars.length) miss.dataset.chars = chars.join('');
     const chip = (c) => `<button type="button" class="chip" data-char="${encodeURIComponent(c)}">${escapeHtml(c)}</button>`;
     const subst = [...(res.substituted || [])];
-    const substHtml = subst.length
-      ? `${chars.length ? '<br>' : ''}Diese Formelzeichen stehen in einer einfachen Ersatzform da${subst.some((c) => EXTRA_CHARS.includes(c)) ? ' – unter „Meine Schrift → Formelzeichen“ kannst du sie selbst zeichnen' : ''}: ${subst.map((c) => (EXTRA_CHARS.includes(c) ? chip(c) : escapeHtml(c))).join(' ')}`
-      : '';
+    // Akzente (é è ñ ç …): der Buchstabe ist der eigene, nur der Akzent ist noch eine einfache Ersatzform – freiwillig zu ersetzen
+    const marks = subst.filter((c) => ACCENT_MARKS.includes(c) || c === '¨');
+    const formulas = subst.filter((c) => !marks.includes(c));
+    const substParts = [];
+    if (formulas.length) {
+      substParts.push(
+        `Diese Formelzeichen stehen in einer einfachen Ersatzform da${formulas.some((c) => EXTRA_CHARS.includes(c)) ? ' – unter „Meine Schrift → Formelzeichen“ kannst du sie selbst zeichnen' : ''}: ${formulas.map((c) => (EXTRA_CHARS.includes(c) ? chip(c) : escapeHtml(c))).join(' ')}`,
+      );
+    }
+    if (marks.length) {
+      substParts.push(`Diese Akzente stehen noch in einer einfachen Ersatzform da (freiwillig, tippe einen an und zeichne ihn selbst): ${marks.map(chip).join(' ')}`);
+    }
+    const substHtml = substParts.length ? `${chars.length ? '<br>' : ''}${substParts.join('<br>')}` : '';
     const missHtml = chars.length
       ? (res.cursive ? 'Diese Buchstaben fehlen noch in deiner Schreibschrift (solange nimmt die App die Druckschrift): ' : 'Diese Zeichen fehlen noch in deiner Schrift: ') + chars.map(chip).join(' ')
       : '';
@@ -571,8 +581,8 @@ function showMissing(miss, res) {
     const ch = e.target.closest('[data-char]');
     if (go || ch) {
       showTab('font');
-      // freiwillige Formelzeichen gibt es nur in der Druckschrift
-      setFontMode(ch && EXTRA_CHARS.includes(decodeURIComponent(ch.dataset.char)) ? 'print' : mode);
+      // freiwillige Zeichen (Formeln, Akzente, Französisch, Spanisch) gibt es nur in der Druckschrift
+      setFontMode(ch && OPTIONAL_CHARS.includes(decodeURIComponent(ch.dataset.char)) ? 'print' : mode);
     }
     if (ch) state.editor.select(decodeURIComponent(ch.dataset.char));
   };
