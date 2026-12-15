@@ -2750,7 +2750,8 @@ function labelFields(sheet, raw, regions) {
       const ln = sg.line && sg.line.text != null ? sg.line : null;
       const left = nm(sg.left != null && sg.left !== '' ? sg.left : ln ? textBefore(ln, sg.x0) : '');
       if (!left) continue;
-      const it = items.find((q) => !q.used && left.endsWith(q.key));
+      const left2 = ln ? nm(charsOf(ln).filter((c) => c.x < sg.x0 + 3).map((c) => c.ch).join('').split(/[_.…]{2,}/).filter((q) => q.trim()).pop() || '') : '';
+      const it = items.find((q) => !q.used && (left.endsWith(q.key) || (left2 && left2.endsWith(q.key))));
       if (!it) continue;
       it.used = true;
       taken.add(sg);
