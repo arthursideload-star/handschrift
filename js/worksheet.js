@@ -1907,6 +1907,11 @@ export function splitCloze(raw, text, blanks, question = '') {
     const keep = lines.filter((l) => !(k(l).length >= 6 && printed.includes(k(l))));
     if (keep.length === n) lines = keep;
   }
+  // Wortliste in einer Zeile („das Päckchen, stark, mäkeln, …“) bei vielen Teil-Wort-Lücken: ein Eintrag je Wort
+  if (n > 3 && lines.length < 3) {
+    const ex = lines.flatMap((l) => { const w = l.split(/\s*[,;]\s*/).filter(Boolean); return w.length >= Math.max(4, n * 0.5) && w.every((x) => x.split(/\s+/).length <= 3) ? w : [l]; });
+    if (ex.length > lines.length) lines = ex;
+  }
   // Teil-Wort-Lücken („Wei____en“) und Liste ganzer Wörter: jedes Wort in die Lücke, deren Wortanfang/-ende passt (Reihenfolge egal)
   if (n > 3 && lines.length >= 3) {
     const frag = (b) => ({ l: String(b.left || '').trim().split(/\s+/).pop().toLowerCase(), r: String(b.right || '').trim().split(/\s+/)[0].replace(/[.,;:!?)»“"]+$/, '').toLowerCase(), full: String(b.left || '').trim().toLowerCase() });
@@ -1925,7 +1930,7 @@ export function splitCloze(raw, text, blanks, question = '') {
       }
       return '';
     });
-    if (hits >= n * 0.6) return done(res.map(stripEnd));
+    if (hits >= 4 && hits >= Math.min(n * 0.6, lines.length * 0.75)) return done(res.map(stripEnd));
   }
   // Antworten stehen in anderer Reihenfolge (z. B. spaltenweise statt zeilenweise) und wiederholen die Aufgabe („7 : 4 = 1 Rest 3“): nach dem gedruckten Anfang zuordnen
   if (n > 1 && lines.length >= n * 0.6) {
