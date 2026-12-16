@@ -6,6 +6,7 @@
 import { SB_URL, SB_KEY } from './pageviews.mjs';
 
 export const MAX_AGE = 60;
+const CACHE = `public, max-age=${MAX_AGE}`;
 
 const n = (v) => (Number.isFinite(+v) && +v >= 0 ? Math.round(+v) : 0);
 
@@ -35,8 +36,13 @@ export async function handleZahlen(req, ctx, { fetchImpl = fetch, cache = global
   const key = new Request(new URL('/zahlen.json', req.url).toString());
   if (cache) {
     const hit = await cache.match(key);
-    // Antworten aus dem Cache haben unveränderliche Header; der Worker setzt danach noch Sicherheits-Header → Kopie.
-    if (hit) return head(new Response(hit.body, { status: hit.status, headers: new Headers(hit.headers) }));
+    if (hit) {
+      // Antworten aus dem Cache haben unveränderliche Header (der Worker setzt danach noch Sicherheits-Header) → Kopie.
+      // Cloudflare schreibt bei Treffern die Browser-Cache-Zeit der Zone (4 h) hinein; das Widget soll aber frische Zahlen sehen.
+      const headers = new Headers(hit.headers);
+      headers.set('cache-control', CACHE);
+      return head(new Response(hit.body, { status: hit.status, headers }));
+    }
   }
   let data;
   try {
@@ -50,7 +56,7 @@ export async function handleZahlen(req, ctx, { fetchImpl = fetch, cache = global
   } catch {
     return head(json({ error: 'unavailable' }, 503, 'no-store'));
   }
-  const res = json(data, 200, `public, max-age=${MAX_AGE}`);
+  const res = json(data, 200, CACHE);
   if (cache) {
     const put = cache.put(key, res.clone()).catch(() => {});
     if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(put);
