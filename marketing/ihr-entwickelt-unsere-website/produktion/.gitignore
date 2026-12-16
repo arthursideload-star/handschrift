@@ -1,0 +1,7 @@
+# von den Skripten erzeugt (die fertigen Dateien liegen in ../final)
+audio/*.wav
+!audio/stimme_jonas-design-2.wav
+capture/website-schrift.json
+*.mp4
+*.jpg
+__pycache__/
