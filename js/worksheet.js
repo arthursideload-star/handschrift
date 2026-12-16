@@ -1792,6 +1792,25 @@ export function splitCloze(raw, text, blanks, question = '') {
       if (at >= 0) return done(blanks.map((_, i) => (i === at ? stripEnd(vm[2]) : '')));
     }
   }
+  // Gleichungsliste „7/10 m = 0,7 m; 4 9/100 hl = 4,09 hl; …“ mit genau so vielen Lücken: der Wert nach dem letzten „=“ gehört in die Lücke
+  // (steht links der Lücke nur ein Teil der Rechnung, z. B. Brüche als Stapel, kann sie nicht über den Text links zugeordnet werden)
+  if (n >= 2) {
+    const ps = String(text).split(/\n|;/).map((l) => l.replace(/^\s*[-•*]?\s*(?:\(?[a-z]\)\s*)?/i, '').trim()).filter((l) => l && (!CHAT_LINE(l) || /[=≈]/.test(l)));
+    const sp = ps.map((l) => l.split(/\s*[=≈]\s*/));
+    if (ps.length === n && sp.every((q) => q.length >= 2 && q[0] && q[q.length - 1] && /\d/.test(q[q.length - 1]))) {
+      const dg = (x) => String(x || '').replace(/[^\d]/g, '');
+      const printed = sp.filter((q, i) => dg(q[0]).length >= 3 && dg(blanks[i].left).endsWith(dg(q[0]))).length;
+      if (printed < n / 2) {
+        const res = sp.map((q, i) => {
+          let v = q[q.length - 1].trim();
+          const u = String(blanks[i].right || '').trim().split(/\s+/)[0];
+          if (u && u.length <= 4 && !/\d/.test(u) && v.toLowerCase().endsWith(' ' + u.toLowerCase())) v = v.slice(0, v.length - u.length).trim();
+          return stripEnd(v);
+        });
+        return done(res);
+      }
+    }
+  }
   // Liste „a) x = 6, b) x = 1 …“ und viele Lücken (Rechenschritt-Raster): jeder Wert gehört in die Lücke hinter „x =“, in Leserichtung (Zeilen, dann Spalten)
   if (n >= 6) {
     const ls = String(text).split('\n').map((l) => l.replace(/^\s*[-•*]?\s*(?:\(?[a-z]\)\s*)?/i, '').trim()).filter(Boolean);
