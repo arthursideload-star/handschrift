@@ -1799,7 +1799,7 @@ export function splitCloze(raw, text, blanks, question = '') {
     const sp = ps.map((l) => l.split(/\s*[=≈]\s*/));
     if (ps.length === n && sp.every((q) => q.length >= 2 && q[0] && q[q.length - 1] && /\d/.test(q[q.length - 1]))) {
       const dg = (x) => String(x || '').replace(/[^\d]/g, '');
-      const printed = sp.filter((q, i) => dg(q[0]).length >= 3 && dg(blanks[i].left).endsWith(dg(q[0]))).length;
+      const printed = sp.filter((q) => dg(q[0]).length >= 2 && blanks.some((b) => dg(b.left).endsWith(dg(q[0])))).length;
       if (printed < n / 2) {
         const res = sp.map((q, i) => {
           let v = q[q.length - 1].trim();
