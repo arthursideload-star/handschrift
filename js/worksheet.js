@@ -1302,7 +1302,7 @@ export function parseAnswers(raw, { known = null } = {}) {
   let main = 0;
   let sec = null, lastSub = 0;
   const open = (id, first, line0) => {
-    cur = { id, lines: first ? [first] : [], raws: [first ? line0 : ''] };
+    cur = { id, lines: first ? [first] : [], raws: [first ? line0 : ''], head: !first && /^\d+[a-z]$/.test(id) };
     out.push(cur);
   };
   // Foto nur einer Seite: Antworten zu „Exercise 4“ hinter der letzten Aufgabe des Blatts gehören nicht in die letzte Antwort
@@ -1373,7 +1373,7 @@ export function parseAnswers(raw, { known = null } = {}) {
     } else if ((m = line.match(A_NUM_SUB)) && ok(`${m[1]}${m[2]}`, false)) {
       main = +m[1];
       open(`${m[1]}${m[2]}`, line.slice(m[0].length).trim(), line0);
-    } else if ((!headed || /^\s*(#{1,6}\s|\*\*|__)/.test(line0) || A_NUM_ONLY.test(line)) && ((m = line.match(A_NUM)) || (m = line.match(A_NUM_ONLY))) && ok(m[1], false) && (known ? known.has(m[1]) || [...known].some((k) => k.startsWith(`${m[1]}`) && /^\d+(\.\d+|[a-z])$/.test(k) && k.replace(/(\.\d+|[a-z])$/, '') === m[1]) : !cur || +m[1] === main + 1 || !main)) {
+    } else if (!(cur && cur.head && known && known.has(cur.id) && !/^\s*(#{1,6}\s|\*\*|__)/.test(line0)) && (!headed || /^\s*(#{1,6}\s|\*\*|__)/.test(line0) || A_NUM_ONLY.test(line)) && ((m = line.match(A_NUM)) || (m = line.match(A_NUM_ONLY))) && ok(m[1], false) && (known ? known.has(m[1]) || [...known].some((k) => k.startsWith(`${m[1]}`) && /^\d+(\.\d+|[a-z])$/.test(k) && k.replace(/(\.\d+|[a-z])$/, '') === m[1]) : !cur || +m[1] === main + 1 || !main)) {
       main = +m[1];
       openWithSub(m[1], line.slice(m[0].length), line0);
     } else if (main && (m = line.match(A_SUB)) && (known ? known.has(`${main}${m[1] || m[2]}`) : true)) {
