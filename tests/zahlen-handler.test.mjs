@@ -13,7 +13,9 @@ const req = (method = 'GET') => new Request('https://deinehandschrift.com/zahlen
 
 function fakeCache() {
   const m = new Map();
-  return { m, match: async (k) => m.get(k.url)?.clone(), put: async (k, r) => void m.set(k.url, r) };
+  // wie caches.default: Treffer haben unveränderliche Header
+  const frozen = (r) => { const h = r.headers; h.set = () => { throw new TypeError("Can't modify immutable headers."); }; return r; };
+  return { m, match: async (k) => (m.has(k.url) ? frozen(m.get(k.url).clone()) : undefined), put: async (k, r) => void m.set(k.url, r) };
 }
 
 test('clean gibt nur Zahlen und Tage weiter', () => {
@@ -40,6 +42,8 @@ test('holt die Zahlen aus Supabase und legt sie 60 s in den Cache', async () => 
   const again = await handleZahlen(req(), ctx, { fetchImpl, cache, now: () => NOW });
   assert.equal(again.status, 200);
   assert.equal(calls.length, 1, 'zweiter Abruf kommt aus dem Cache');
+  again.headers.set('x-test', '1'); // wie secure() im Worker: Header müssen änderbar sein
+  assert.deepEqual(await again.json(), clean(ROW, NOW));
 });
 
 test('Fehler bei Supabase: 503, nichts im Cache', async () => {

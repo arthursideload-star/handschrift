@@ -35,7 +35,8 @@ export async function handleZahlen(req, ctx, { fetchImpl = fetch, cache = global
   const key = new Request(new URL('/zahlen.json', req.url).toString());
   if (cache) {
     const hit = await cache.match(key);
-    if (hit) return head(hit);
+    // Antworten aus dem Cache haben unveränderliche Header; der Worker setzt danach noch Sicherheits-Header → Kopie.
+    if (hit) return head(new Response(hit.body, { status: hit.status, headers: new Headers(hit.headers) }));
   }
   let data;
   try {
