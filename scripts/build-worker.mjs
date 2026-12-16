@@ -36,6 +36,7 @@ const src = `import { handleTafel } from '../scripts/tafel-handler.mjs';
 import { handleKontakt } from '../scripts/kontakt-handler.mjs';
 import { handleBesucher } from '../scripts/besucher-api.mjs';
 import { countPageView } from '../scripts/pageviews.mjs';
+import { handleZahlen } from '../scripts/zahlen-handler.mjs';
 import { secure } from '../scripts/security-headers.mjs';
 const BASE_CSP = ${JSON.stringify(BASE_CSP)};
 const FILES = ${JSON.stringify(files)};
@@ -51,6 +52,7 @@ async function handle(req, env, ctx) {
     if (url.pathname === '/_download') return handleDownload(req);
     if (url.pathname === '/api/tafel') return handleTafel(req, env);
     if (url.pathname === '/api/kontakt') return handleKontakt(req, env);
+    if (url.pathname === '/zahlen.json') return handleZahlen(req, ctx); // Summen fürs iPhone-Widget (supabase/widget.sql)
     if (url.pathname === '/api/besucher') return handleBesucher(req);
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
     let path;
