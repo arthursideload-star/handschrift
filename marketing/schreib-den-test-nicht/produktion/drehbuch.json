@@ -1,0 +1,213 @@
+{
+ "titel": "Schreib den Test nicht – Teil 1",
+ "stimmen": {
+  "LEO": {
+   "rolle": "Leo (Ich-Perspektive, 15)",
+   "fish": "a3f28343dfac42358e1f4fdf7562a773",
+   "name": "Nico (Fish Official)",
+   "pitch": 1.12
+  },
+  "EMIL": {
+   "rolle": "Emil, sein Freund",
+   "fish": "c1e7cc926aa5469aa966c353094d4b0b",
+   "name": "Lukas (Fish Official)",
+   "pitch": 1.14
+  },
+  "NOAH": {
+   "rolle": "Noah, Mitschüler",
+   "fish": "7b7c88bf825a4ab3bca27d55c26ddf16",
+   "name": "Leon (Fish Official)",
+   "pitch": 1.16
+  },
+  "BRANDT": {
+   "rolle": "Frau Brandt, Aufsicht",
+   "fish": "b5b77e8422b948efbf13be1e567a406c",
+   "name": "Amelie (Fish Official)",
+   "pitch": 0.97
+  },
+  "VOSS": {
+   "rolle": "Herr Voss, Mann in Schwarz",
+   "fish": "86a132379c9e497785d53a4d1e05a2c1",
+   "name": "Stefan (Fish Official)",
+   "pitch": 0.9
+  },
+  "HAHN": {
+   "rolle": "Herr Hahn, Schulleiter",
+   "fish": "164f91694aef42509dc9ba1b7f8e2c7e",
+   "name": "Markus (Fish Official)",
+   "pitch": 1.0
+  },
+  "ZACK": {
+   "rolle": "Zack, der Stift",
+   "referenz": "audio/zack_referenz.wav",
+   "referenztext": "Getippt? Zack! Handgeschrieben! Keine Schriftart! Deine Schrift! Einmal deine Buchstaben zeichnen!",
+   "name": "Zack-Stimme aus dem Werbevideo (Take c33)",
+   "pitch": 1.0
+  }
+ },
+ "zeilen": [
+  [
+   "L01",
+   "BRANDT",
+   "[stern, cold, measured]",
+   "Ihr habt dreißig Minuten. Niemand verlässt den Raum."
+  ],
+  [
+   "L02",
+   "LEO",
+   "[confused, quiet, unsettled]",
+   "Frau Brandt … das ist kein Mathe-Test."
+  ],
+  [
+   "L03",
+   "EMIL",
+   "[whispering, nervous]",
+   "Was sind das für Fragen?"
+  ],
+  [
+   "L04",
+   "ZACK",
+   "[whispering, secretive, close]",
+   "Psst. Nicht erschrecken."
+  ],
+  [
+   "L06",
+   "EMIL",
+   "[whispering, shocked]",
+   "Wer hat das geschrieben?"
+  ],
+  [
+   "L07",
+   "BRANDT",
+   "[sharp, loud, strict]",
+   "Ruhe! Beantwortet alle Fragen."
+  ],
+  [
+   "L08",
+   "NOAH",
+   "[flat, calm]",
+   "Fertig."
+  ],
+  [
+   "L09",
+   "VOSS",
+   "[calm, cold, low]",
+   "Fertig, Noah? Mitkommen."
+  ],
+  [
+   "L10",
+   "EMIL",
+   "[whispering, scared]",
+   "Wohin bringen die ihn?"
+  ],
+  [
+   "L11",
+   "LEO",
+   "[shouting, panicked]",
+   "Noah! Noah!"
+  ],
+  [
+   "L14",
+   "BRANDT",
+   "[cold, impatient]",
+   "Leo. Abgeben."
+  ],
+  [
+   "L15",
+   "EMIL",
+   "[urgent, worried]",
+   "Frau Brandt, ihm ist schlecht!"
+  ],
+  [
+   "L16",
+   "BRANDT",
+   "[cold, matter-of-fact]",
+   "Herr Voss. Krankenzimmer, die zwei."
+  ],
+  [
+   "L17",
+   "LEO",
+   "[nervous, unsure]",
+   "Das Krankenzimmer ist da lang."
+  ],
+  [
+   "L18",
+   "VOSS",
+   "[calm, cold, low, menacing]",
+   "Planänderung."
+  ],
+  [
+   "L19",
+   "ZACK",
+   "[shouting, urgent]",
+   "Lauf!"
+  ],
+  [
+   "L20",
+   "LEO",
+   "[shouting, out of breath, panicked]",
+   "Herr Hahn! Machen Sie auf!"
+  ],
+  [
+   "L22",
+   "HAHN",
+   "[shocked, quiet, to himself]",
+   "Mein Gott … die haben zu früh angefangen."
+  ],
+  [
+   "L23",
+   "LEO",
+   "[shocked, disbelieving]",
+   "Zu früh?!"
+  ],
+  [
+   "L25",
+   "LEO",
+   "[whispering, horrified]",
+   "Das sind unsere Familien."
+  ],
+  [
+   "L26",
+   "LEO",
+   "[upset, trembling voice]",
+   "Mein Vater ist seit zwei Jahren tot."
+  ],
+  [
+   "L27",
+   "HAHN",
+   "[calm, soft, sinister]",
+   "Hat man dir das erzählt? Dein Vater lebt. Und du bringst mich zu ihm."
+  ],
+  [
+   "L29",
+   "EMIL",
+   "[shouting, desperate]",
+   "Geh, Leo! Hol die Polizei!"
+  ],
+  [
+   "L31",
+   "LEO",
+   "[firm but shaky]",
+   "Lassen Sie alle frei. Dann finde ich meinen Vater."
+  ],
+  [
+   "L33",
+   "LEO",
+   "[unsure, quiet]",
+   "Ich hab seine Nummer nicht."
+  ],
+  [
+   "L34",
+   "HAHN",
+   "[soft, sinister, with a slight smile]",
+   "Nein? Und wer, glaubst du, schreibt dir die ganze Zeit?"
+  ],
+  [
+   "L35",
+   "ZACK",
+   "[whispering, mischievous]",
+   "Du entscheidest. Zack, zack."
+  ]
+ ],
+ "hinweis_schnitt": "L14 ist der Anfang des Takes „Leo. Abgeben. Du hast nichts beantwortet.“ (nach dem zweiten Wort geschnitten)."
+}
