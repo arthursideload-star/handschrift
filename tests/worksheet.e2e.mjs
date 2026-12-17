@@ -240,6 +240,29 @@ try {
   await page.screenshot({ path: join(shots, 'ws-foto.png'), fullPage: true });
   assert.match(await page.textContent('#ws-page-info'), /Antwort/);
 
+  step('Foto mit KI-Prüfung über den Server (Attrappe)');
+  await page.evaluate(() => { document.getElementById('ws-ai-row').hidden = false; document.getElementById('ws-ai').checked = true; });
+  let aiCalls = 0, aiBody = null;
+  await page.route('**/api/blatt-ocr', async (route) => {
+    aiCalls++;
+    aiBody = JSON.parse(route.request().postData());
+    if (aiCalls === 1) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ fixes: [{ i: 0, t: 'Aufgabe' }], extra: [], notes: '', quota: { used: 1, limit: 30 } }) });
+    return route.fulfill({ status: 429, contentType: 'application/json', body: JSON.stringify({ error: 'limit', message: 'Heute sind keine Erkennungen mehr frei.' }) });
+  });
+  await page.evaluate(() => { document.getElementById('ws-info').textContent = ''; });
+  await page.setInputFiles('#ws-file', join(dir, 'blatt-foto.png'));
+  await page.waitForFunction(() => /KI hat/.test(document.getElementById('ws-info').textContent), null, { timeout: 90000 });
+  assert.equal(aiBody.image.media_type, 'image/jpeg');
+  assert.ok(aiBody.words.length > 3 && aiBody.words.every((w) => Number.isInteger(w.i) && w.b.length === 4), 'Wortliste mit Rahmen');
+  assert.match(await page.textContent('#ws-info'), /Erkannte Aufgaben: 1, 2, 3, 3a, 3b/);
+  // Limit erreicht → Erkennung auf dem Gerät bleibt, Blatt wird trotzdem geladen
+  await page.evaluate(() => { document.getElementById('ws-info').textContent = ''; document.getElementById('ws-drop').hidden = false; });
+  await page.setInputFiles('#ws-file', join(dir, 'blatt-foto.png'));
+  await page.waitForFunction(() => /KI nicht erreichbar/.test(document.getElementById('ws-info').textContent), null, { timeout: 90000 });
+  assert.match(await page.textContent('#ws-info'), /Erkannte Aufgaben: 1, 2, 3, 3a, 3b/);
+  await page.unroute('**/api/blatt-ocr');
+  await page.evaluate(() => { document.getElementById('ws-ai').checked = false; });
+
   step('Foto → Handschrift, Erkennung auf dem Gerät (Schreiben-Reiter)');
   await page.click('[data-tab="write"]');
   const photo = await ctx.newPage();

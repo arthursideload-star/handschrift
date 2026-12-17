@@ -93,14 +93,14 @@ content_type: tafel, whiteboard, heft, buch, arbeitsblatt oder sonstiges.
 Steht auf dem Bild gar kein lesbarer Text, gib lines und blocks leer zurück und erkläre es in notes.`;
 
 // ------------------------------------------------------------------ Antworten
-const json = (status, data, extra = {}) =>
+export const json = (status, data, extra = {}) =>
   new Response(JSON.stringify(data), {
     status,
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...extra },
   });
-const fail = (status, error, message) => json(status, { error, message });
+export const fail = (status, error, message) => json(status, { error, message });
 
-const config = (env = {}) => ({
+export const config = (env = {}) => ({
   key: env.ANTHROPIC_API_KEY || '',
   model: env.TAFEL_MODEL || DEFAULTS.model,
   effort: ['low', 'medium', 'high', 'xhigh', 'max'].includes(env.TAFEL_EFFORT) ? env.TAFEL_EFFORT : DEFAULTS.effort,
@@ -307,7 +307,7 @@ export async function handleTafel(req, env = {}, deps = {}) {
   });
 }
 
-function apiError(err, Anthropic) {
+export function apiError(err, Anthropic) {
   const status = err?.status;
   console.error('tafel: Claude-Fehler', err?.constructor?.name, status ?? '');
   if (Anthropic.AuthenticationError && err instanceof Anthropic.AuthenticationError) return fail(503, 'not_configured', 'Die KI-Erkennung ist gerade nicht verfügbar (Server-Schlüssel ungültig).');

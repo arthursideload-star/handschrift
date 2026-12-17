@@ -4,6 +4,8 @@
 // Bild, PDF und radierbare GoodNotes-Datei (das Blatt ist dann der Hintergrund).
 import { analyzeSheet, fillSheet, layoutBox, initialBox, isTextBlock, PT_MM } from './worksheet.js';
 import { loadWorksheet } from './pdfimport.js';
+import { blattStatus } from './blatt-api.js';
+import { getAccessToken } from './cloud.js';
 import { drawStrokes } from './render.js';
 import { buildPdf, pageContent } from './pdf.js';
 import { buildGoodnotes } from './goodnotes.js';
@@ -83,6 +85,8 @@ export function initWorksheet(api) {
   };
   initSelectionBar();
   initOverlay();
+  // Server-Erkennung nur anbieten, wenn der Server sie eingerichtet hat; der Haken gilt je Foto (nicht gespeichert)
+  blattStatus().then((st) => { if (st.configured) $('ws-ai-row').hidden = false; });
   $('ws-export-png').onclick = () => run(exportPng);
   $('ws-export-pdf').onclick = () => run(exportPdf);
   $('ws-export-gn').onclick = () => run(exportGoodnotes);
@@ -105,9 +109,12 @@ async function openFile(file) {
   btn.disabled = true;
   const info = $('ws-info');
   try {
+    const isPhoto = !(file.type === 'application/pdf' || /\.pdf$/i.test(file.name));
+    const wantAi = isPhoto && !$('ws-ai-row').hidden && $('ws-ai').checked;
+    const ai = wantAi ? { token: await getAccessToken().catch(() => null) } : null;
     const sheet = await loadWorksheet(file, ({ status, progress }) => {
       info.textContent = `${status}${progress ? ` … ${Math.round(progress * 100)} %` : ' …'}`;
-    });
+    }, { ai });
     ws.sheet = sheet;
     ws.xf.clear();
     ws.box.clear();
@@ -121,6 +128,7 @@ async function openFile(file) {
     const kindText = Object.entries(kinds).map(([k, n]) => `${n}× ${k}`).join(', ');
     info.innerHTML = `<b>${esc(sheet.name)}</b> · ${sheet.pages.length} Seite${sheet.pages.length === 1 ? '' : 'n'}` +
       (sheet.kind === 'photo' ? ' (Foto)' : '') +
+      (sheet.ai ? (sheet.ai.used ? ` · KI hat ${sheet.ai.changed} Stellen korrigiert` : ` · <i>KI nicht erreichbar${sheet.ai.message ? ` (${esc(sheet.ai.message)})` : ''} – Erkennung auf dem Gerät</i>`) : '') +
       (sheet.pages.some((p) => p.deskew) ? ' · gerade gerückt' : '') +
       (ids.length ? `<br>Erkannte Aufgaben: ${esc(ids.join(', '))}${kindText ? ` · Antwortfelder: ${esc(kindText)}` : ''}` : '<br>Keine Aufgabennummern gefunden – die Lösung kommt unter den Text des Blattes, du kannst sie verschieben.') +
       (sheet.truncated ? '<br>Nur die ersten Seiten wurden geladen.' : '');

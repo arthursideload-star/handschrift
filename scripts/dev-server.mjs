@@ -33,14 +33,15 @@ const sec = (h, csp = BASE_CSP) => {
 http
   .createServer(async (req, res) => {
     try {
-      if (new URL(req.url, 'http://x').pathname === '/api/tafel') {
+      const apiPath = new URL(req.url, 'http://x').pathname;
+      if (apiPath === '/api/tafel' || apiPath === '/api/blatt-ocr') {
         // KI-Erkennung (Foto → Handschrift): braucht npm install und ANTHROPIC_API_KEY in der Umgebung
         const chunks = [];
         for await (const c of req) chunks.push(c);
         let r;
         try {
-          const { handleTafel } = await import('./tafel-handler.mjs');
-          r = await handleTafel(new Request(`http://localhost:${port}${req.url}`, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks), duplex: 'half' }), process.env);
+          const handle = apiPath === '/api/blatt-ocr' ? (await import('./blatt-handler.mjs')).handleBlatt : (await import('./tafel-handler.mjs')).handleTafel;
+          r = await handle(new Request(`http://localhost:${port}${req.url}`, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks), duplex: 'half' }), process.env);
         } catch (err) {
           console.error('api/tafel', err);
           r = new Response(JSON.stringify({ error: 'not_configured', message: 'Die KI-Erkennung ist auf diesem Server nicht eingerichtet.' }), { status: 503, headers: { 'content-type': 'application/json' } });
