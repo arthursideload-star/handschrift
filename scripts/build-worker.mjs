@@ -33,6 +33,7 @@ for (const [path, f] of Object.entries(files)) {
 // Seitenaufrufe für die Zentrale: scripts/pageviews.mjs (nur eine Zahl pro Stunde und Seite, keine Personendaten).
 // /api/besucher (iPhone-Widget „Besucher“): scripts/besucher-api.mjs, nur Summen, ohne Login.
 const src = `import { handleTafel } from '../scripts/tafel-handler.mjs';
+import { handleBlatt } from '../scripts/blatt-handler.mjs';
 import { handleKontakt } from '../scripts/kontakt-handler.mjs';
 import { handleBesucher } from '../scripts/besucher-api.mjs';
 import { countPageView } from '../scripts/pageviews.mjs';
@@ -51,6 +52,7 @@ async function handle(req, env, ctx) {
     const url = new URL(req.url);
     if (url.pathname === '/_download') return handleDownload(req);
     if (url.pathname === '/api/tafel') return handleTafel(req, env);
+    if (url.pathname === '/api/blatt-ocr') return handleBlatt(req, env);
     if (url.pathname === '/api/kontakt') return handleKontakt(req, env);
     if (url.pathname === '/zahlen.json') return handleZahlen(req, ctx); // Summen fürs iPhone-Widget (supabase/widget.sql)
     if (url.pathname === '/api/besucher') return handleBesucher(req);

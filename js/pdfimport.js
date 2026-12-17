@@ -3,6 +3,7 @@
 import { groupLines, dropOcrNoise, PT_MM } from './worksheet.js';
 import { normalizeBackground, binarize, estimateSkew, scanPage, paperBlocks, findSheetQuad, warpPerspective } from './ws-scan.js';
 import { prepareImage, recognizeCanvas } from './ocr.js';
+import { refineLines } from './blatt-api.js';
 
 const PDFJS = '3.11.174';
 const CDN = 'https://cdn.jsdelivr.net/npm';
@@ -174,9 +175,9 @@ function straighten(canvas, extra = []) {
 }
 
 /** → { name, kind, pages: [{ wPt, hPt, canvas, lines, rules }] } */
-export async function loadWorksheet(file, onProgress = () => {}) {
+export async function loadWorksheet(file, onProgress = () => {}, opts = {}) {
   const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
-  return isPdf ? loadPdf(file, onProgress) : loadPhoto(file, onProgress);
+  return isPdf ? loadPdf(file, onProgress) : loadPhoto(file, onProgress, opts);
 }
 
 async function loadPdf(file, onProgress) {
@@ -233,7 +234,7 @@ async function loadPdf(file, onProgress) {
   return { name: file.name, kind: 'pdf', pages, truncated: doc.numPages > n };
 }
 
-async function loadPhoto(file, onProgress) {
+async function loadPhoto(file, onProgress, opts = {}) {
   onProgress({ status: 'Foto wird vorbereitet', progress: 0 });
   const prep = await prepareImage(file, { maxSide: 2400, minSide: 1600 });
   // schräg fotografiert? Erst gerade drehen – dann liegen Zeilen und Linien waagerecht
@@ -248,11 +249,26 @@ async function loadPhoto(file, onProgress) {
   // schlecht und macht aus Schreiblinien „Wörter“)
   const scan = scanOf(color, wPt, true);
   const r = await recognizeCanvas(withoutLines(ocrCanvas, scan, wPt), onProgress);
+  // Wunsch des Nutzers: KI auf dem Server liest die Wörter gegen das Foto nach (nur Korrekturen, Positionen bleiben).
+  // Jeder Fehler → die Erkennung auf dem Gerät gilt.
+  let ai = null;
+  if (opts.ai) {
+    onProgress({ status: 'KI prüft den Text', progress: 0 });
+    try {
+      if (color.width !== ocrCanvas.width || color.height !== ocrCanvas.height) throw Object.assign(new Error('Bildgrößen verschieden'), { code: 'size' });
+      const x = await refineLines(color, r.lines, { token: opts.ai.token, signal: opts.ai.signal });
+      r.lines = x.lines;
+      ai = { used: true, changed: x.changed, quota: x.quota, notes: x.notes };
+    } catch (err) {
+      ai = { used: false, code: err.code || 'error', message: err.message };
+    }
+  }
   const lines = dropOcrNoise(groupLines(ocrItems(r.lines, k)), scan);
   const mmW = wPt / PT_MM;
   return {
     name: file.name || 'Foto',
     kind: 'photo',
+    ai,
     pages: [{ wPt, hPt, canvas: color, lines, scan, rules: scan.hsegs.map((s) => s.y), ocr: true, deskew: st.angle, unwarped: !!uw, map: uw || st.angle ? { quad: !!uw, angle: st.angle, cx: mmW / 2, cy: hPt / PT_MM / 2 } : null }],
   };
 }
