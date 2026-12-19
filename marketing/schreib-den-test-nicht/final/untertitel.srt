@@ -1,111 +1,159 @@
 1
-00:00:00,300 --> 00:00:02,880
-Frau Brandt: Ihr habt dreißig Minuten. Niemand verlässt den Raum.
+00:00:00,250 --> 00:00:03,670
+Frau Brandt: Ihr habt dreißig Minuten. Und niemand verlässt diesen Raum.
 
 2
-00:00:02,900 --> 00:00:05,088
-Leo: Frau Brandt … das ist kein Mathe-Test.
+00:00:03,970 --> 00:00:06,390
+Leo: Frau Brandt … das ist kein Mathetest.
 
 3
-00:00:05,108 --> 00:00:06,339
+00:00:06,460 --> 00:00:07,980
 Emil: Was sind das für Fragen?
 
 4
-00:00:06,749 --> 00:00:08,369
+00:00:08,380 --> 00:00:10,060
 Zack: Psst. Nicht erschrecken.
 
 5
-00:00:09,239 --> 00:00:10,309
-Emil: Wer hat das geschrieben?
+00:00:10,740 --> 00:00:12,395
+Leo: Emil! Schau dir das an.
 
 6
-00:00:10,329 --> 00:00:12,469
-Frau Brandt: Ruhe! Beantwortet alle Fragen.
+00:00:12,415 --> 00:00:14,435
+Emil: Hat sich dein Stift gerade bewegt?
 
 7
-00:00:13,249 --> 00:00:13,969
-Noah: Fertig.
+00:00:14,455 --> 00:00:16,555
+Frau Brandt: Ruhe! Keine Gespräche!
 
 8
-00:00:14,509 --> 00:00:16,169
-Herr Voss: Fertig, Noah? Mitkommen.
+00:00:17,395 --> 00:00:18,254
+Noah: Fertig!
 
 9
-00:00:16,359 --> 00:00:17,659
-Emil: Wohin bringen die ihn?
+00:00:18,674 --> 00:00:20,634
+Herr Voss: Fertig, Noah? Dann komm mit.
 
 10
-00:00:17,869 --> 00:00:19,169
-Leo: Noah! Noah!
+00:00:22,104 --> 00:00:23,704
+Emil: Wohin bringt der ihn?
 
 11
-00:00:20,319 --> 00:00:21,676
-Frau Brandt: Leo. Abgeben.
+00:00:25,354 --> 00:00:26,968
+Leo: Noah! Noah!
 
 12
-00:00:21,696 --> 00:00:23,236
-Emil: Frau Brandt, ihm ist schlecht!
+00:00:27,038 --> 00:00:29,258
+Frau Brandt: Leo! Setz dich sofort hin!
 
 13
-00:00:23,256 --> 00:00:25,716
-Frau Brandt: Herr Voss. Krankenzimmer, die zwei.
+00:00:30,408 --> 00:00:33,228
+Emil: Leo … drüben haben die ganz normal Unterricht.
 
 14
-00:00:26,016 --> 00:00:27,596
-Leo: Das Krankenzimmer ist da lang.
+00:00:33,298 --> 00:00:35,388
+Frau Brandt: Leo. Gib deinen Test ab.
 
 15
-00:00:27,696 --> 00:00:28,716
-Herr Voss: Planänderung.
+00:00:35,408 --> 00:00:37,358
+Leo: Ich … bin noch nicht fertig.
 
 16
-00:00:29,216 --> 00:00:29,872
-Zack: Lauf!
+00:00:37,378 --> 00:00:39,658
+Frau Brandt: Du hast keine einzige Frage beantwortet.
 
 17
-00:00:30,842 --> 00:00:32,690
-Leo: Herr Hahn! Machen Sie auf!
+00:00:39,678 --> 00:00:41,678
+Emil: Frau Brandt! Ihm ist schlecht!
 
 18
-00:00:33,270 --> 00:00:35,590
-Herr Hahn: Mein Gott … die haben zu früh angefangen.
+00:00:41,698 --> 00:00:44,858
+Frau Brandt: Herr Voss. Bringen Sie die beiden ins Krankenzimmer.
 
 19
-00:00:35,610 --> 00:00:36,512
-Leo: Zu früh?!
+00:00:45,558 --> 00:00:47,338
+Leo: Das Krankenzimmer ist da hinten.
 
 20
-00:00:36,692 --> 00:00:38,232
-Leo: Das sind unsere Familien.
+00:00:47,968 --> 00:00:49,088
+Herr Voss: Planänderung.
 
 21
-00:00:39,042 --> 00:00:41,042
-Leo: Mein Vater ist seit zwei Jahren tot.
+00:00:49,288 --> 00:00:50,073
+Zack: Lauf!
 
 22
-00:00:41,062 --> 00:00:44,882
-Herr Hahn: Hat man dir das erzählt? Dein Vater lebt. Und du bringst mich zu ihm.
+00:00:50,373 --> 00:00:51,491
+Herr Voss: Stehen bleiben!
 
 23
-00:00:45,082 --> 00:00:46,882
-Emil: Geh, Leo! Hol die Polizei!
+00:00:52,261 --> 00:00:54,081
+Leo: Herr Hahn! Machen Sie auf!
 
 24
-00:00:46,902 --> 00:00:49,422
-Leo: Lassen Sie alle frei. Dann finde ich meinen Vater.
+00:00:54,401 --> 00:00:55,721
+Herr Hahn: Was ist denn hier los?
 
 25
-00:00:49,442 --> 00:00:50,757
-Leo: Ich hab seine Nummer nicht.
+00:00:55,741 --> 00:00:57,694
+Emil: Die entführen unsere Mitschüler!
 
 26
-00:00:50,777 --> 00:00:53,677
-Herr Hahn: Nein? Und wer, glaubst du, schreibt dir die ganze Zeit?
+00:00:57,714 --> 00:00:59,054
+Leo: Lesen Sie die Fragen!
 
 27
-00:00:54,877 --> 00:00:56,857
-Zack: Du entscheidest. Zack, zack.
+00:00:59,254 --> 00:01:01,659
+Herr Hahn: Mein Gott … die haben zu früh angefangen.
 
 28
-00:00:56,877 --> 00:00:59,877
+00:01:01,679 --> 00:01:02,589
+Leo: Zu früh?!
+
+29
+00:01:02,609 --> 00:01:04,772
+Emil: Leo … sein Bildschirm.
+
+30
+00:01:04,822 --> 00:01:06,337
+Leo: Das sind unsere Familien.
+
+31
+00:01:07,157 --> 00:01:09,021
+Herr Hahn: Das hättet ihr nicht sehen sollen.
+
+32
+00:01:09,671 --> 00:01:11,851
+Leo: Mein Vater ist seit zwei Jahren tot!
+
+33
+00:01:11,901 --> 00:01:15,956
+Herr Hahn: Hat man dir das erzählt? Dein Vater lebt. Und du bringst mich zu ihm.
+
+34
+00:01:16,256 --> 00:01:18,336
+Emil: Lauf, Leo! Hol die Polizei!
+
+35
+00:01:18,356 --> 00:01:19,776
+Leo: Ich lass dich nicht hier!
+
+36
+00:01:19,796 --> 00:01:22,789
+Herr Hahn: Dann ruf deinen Vater an. Und dein Freund darf gehen.
+
+37
+00:01:22,809 --> 00:01:24,309
+Leo: Ich hab nicht mal seine Nummer!
+
+38
+00:01:24,359 --> 00:01:27,689
+Herr Hahn: Nein? Und wer, glaubst du, schreibt dir die ganze Zeit?
+
+39
+00:01:29,339 --> 00:01:31,359
+Zack: Du entscheidest. Zack!
+
+40
+00:01:31,409 --> 00:01:34,909
 Übrigens: Bei jeweils 100 neuen Nutzern auf deinehandschrift.com kommt eine neue Folge! Probier die Website aus und hilf uns, die Geschichte weiterzuerzählen.
