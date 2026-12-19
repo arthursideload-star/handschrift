@@ -1,5 +1,5 @@
-"""Gewählte Takes → audio/vo/<id>.wav (48 kHz mono): Stille abschneiden, Tonhöhe (Jugendstimmen) und Tempo per
-rubberband, Pegel angleichen. Schreibt render/data/vo.json (Dauer, Wortzeiten, Lautstärke-Hüllkurve für Lippen).
+"""Gewählte Takes → audio/vo/<id>.wav (48 kHz mono): Stille am Rand abschneiden, lange Pausen leicht kürzen,
+Pegel angleichen. Fassung 2: keine Tonhöhenänderung, Tempo nur per atempo (verlustarm), natürliche Pausen. Schreibt render/data/vo.json (Dauer, Wortzeiten, Lautstärke-Hüllkurve für Lippen).
   python3 audio/prep_vo.py"""
 import json, os, subprocess, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
@@ -9,10 +9,10 @@ asr = {}
 for line in open(os.path.join(HERE, 'takes', 'asr.jsonl')):
     if line.startswith('{'): asr.update({os.path.basename(k): v for k, v in json.loads(line).items()})
 SR = 48000; FPS = 30
-TEMPO = {'HAHN': 1.12, 'VOSS': 1.12}  # sonst 1.13: TikTok-Tempo
-KEEP_WORDS = {'L14': 2}  # nur die ersten n Wörter des Takes
-MAXPAUSE = {'L02': 0.3, 'L22': 0.3, 'L27': 0.26, 'L34': 0.22}  # sonst 0.14 s
-ATEMPO = {'L34'}  # ohne Tonhöhe: atempo statt rubberband, sonst verschwimmt das „d“ in „schreibt dir“
+TEMPO = {}  # je Sprecher; Standard 1.0 (Originaltempo)
+DEFAULT_TEMPO = float(os.environ.get('VO_TEMPO', '1.04'))
+KEEP_WORDS = {}  # nur die ersten n Wörter des Takes
+MAXPAUSE = {'S02': 0.4, 'S13': 0.35, 'S15': 0.4, 'S27': 0.45, 'S29': 0.35, 'S33': 0.4, 'S38': 0.35}  # sonst 0.28 s
 os.makedirs(os.path.join(HERE, 'vo'), exist_ok=True); os.makedirs(os.path.join(ROOT, 'render', 'data'), exist_ok=True)
 
 def load(f):
@@ -22,24 +22,24 @@ def load(f):
 out = {}
 for lid, spk, tag, text in D['zeilen']:
     take = pick[lid]['take']; src = os.path.join(HERE, 'takes', f'{lid}_t{take}.wav')
-    v = D['stimmen'][spk]; pitch = v.get('pitch', 1.0); tempo = TEMPO.get(spk, 1.13)
+    v = D['stimmen'][spk]; tempo = TEMPO.get(spk, DEFAULT_TEMPO)
     tmp = f'/tmp/_vo_{lid}.wav'
-    af = f'atempo={tempo}' if lid in ATEMPO and pitch == 1.0 else f'rubberband=pitch={pitch}:tempo={tempo}:pitchq=quality:window=short'
+    af = f'atempo={tempo}' if abs(tempo - 1) > 1e-3 else 'anull'
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', src, '-af', f'{af},aresample={SR}', '-ac', '1', tmp], check=True)
     x = load(tmp); os.remove(tmp)
     # Stille: 20-ms-Fenster unter -42 dBFS (relativ zur Spitze) am Rand abschneiden, 40 ms Rand lassen
     win = int(0.02 * SR); n = len(x) // win
     rms = np.sqrt(np.mean(x[:n * win].reshape(n, win) ** 2, axis=1) + 1e-12)
     db = 20 * np.log10(rms / (np.max(np.abs(x)) + 1e-9))
-    on = np.where(db > -42)[0]
-    a = max(0, on[0] * win - int(0.04 * SR)); b = min(len(x), (on[-1] + 1) * win + int(0.06 * SR))
+    on = np.where(db > -46)[0]
+    a = max(0, on[0] * win - int(0.06 * SR)); b = min(len(x), (on[-1] + 1) * win + int(0.1 * SR))
     if lid in KEEP_WORDS:
         w = asr[f'{lid}_t{take}.wav']['words'][KEEP_WORDS[lid] - 1]
         b = min(b, int((w[2] / tempo + 0.07) * SR))
     y = x[a:b]
     # lange Pausen innerhalb der Zeile kürzen
-    mp = MAXPAUSE.get(lid, 0.14); keep = np.ones(len(y), bool); i0 = a // win; i1 = b // win
-    sil = db[i0:i1] < -40; run = 0
+    mp = MAXPAUSE.get(lid, 0.28); keep = np.ones(len(y), bool); i0 = a // win; i1 = b // win
+    sil = db[i0:i1] < -44; run = 0
     cuts = []
     for i, s_ in enumerate(np.append(sil, False)):
         if s_: run += 1
@@ -54,8 +54,8 @@ for lid, spk, tag, text in D['zeilen']:
     # Pegel: aktive Teile auf gleichen RMS (-20 dBFS), Flüstern 4 dB leiser, Rufen 2 dB lauter
     act = y[np.abs(y) > 0.02] if np.any(np.abs(y) > 0.02) else y
     g = 10 ** (-20 / 20) / (np.sqrt(np.mean(act ** 2)) + 1e-9)
-    if 'whisper' in tag: g *= 10 ** (-4 / 20)
-    if 'shout' in tag: g *= 10 ** (2 / 20)
+    if 'whisper' in tag: g *= 10 ** (-3 / 20)
+    if 'shout' in tag: g *= 10 ** (1.5 / 20)
     y = y * g; pk = np.max(np.abs(y))
     if pk > 0.89: y *= 0.89 / pk
     import soundfile as sf

@@ -1,11 +1,11 @@
 """Tonspur für „Schreib den Test nicht – Teil 1“: Stimmen + selbst erzeugte Geräusche und Musik
 (keine fremden Samples). Grundlage: scripts/tiktok/mix.py (Branch claude/magical-thompson-x209xd).
-Aufruf: python3 audio/mix.py   (liest out/events.json aus render/render.mjs und audio/vo/<id>.wav)
-Schreibt out/mix.wav und out/mix_ohne_musik.wav (48 kHz, Stereo, -14 LUFS).
+Aufruf: python3 audio/mix.py   (liest out/events.json aus render3d/render.mjs und audio/vo/<id>.wav)
+Schreibt out/mix.wav (48 kHz, Stereo, -14 LUFS).
 """
 import json, os, subprocess, sys
 import numpy as np
-from scipy.signal import butter, sosfilt, sosfiltfilt
+from scipy.signal import butter, sosfilt, sosfiltfilt, fftconvolve
 
 SR = 48000
 MUSIC = 0.2
@@ -233,9 +233,13 @@ def s_scribble(d=0.95):
     return norm(x * np.minimum(1, t / 0.03) * np.minimum(1, (d - t) / 0.08), 0.32)
 
 
-def s_step(soft=False):
+def s_step(soft=False, heel=False, carpet=False):
     d = 0.18
     x = lp(noise(d), 700) * env(d, 0.002, 0.05) + 0.5 * np.sin(2 * np.pi * 80 * tt(d)) * env(d, 0.002, 0.06)
+    if heel:    # Absatz: harter, heller Klack
+        x = 0.5 * x + 1.2 * bp(noise(d), 1500, 5000) * env(d, 0.0005, 0.012) + 0.6 * np.sin(2 * np.pi * 1900 * tt(d)) * env(d, 0.0005, 0.02)
+    if carpet:  # Teppich im Büro: dumpf
+        x = lp(x, 320)
     return norm(x, 0.35 if soft else 0.6)
 
 
@@ -268,7 +272,62 @@ def s_grab():
     d = 0.5
     return norm(fit(s_whoosh(0.25, 0.4), d) + 0.8 * lp(noise(d), 600) * env(d, 0.002, 0.06) + 0.6 * fit(s_boom(True), d), 0.7)
 
-GAIN = {'whoosh': 0.42, 'stamp': 0.7, 'card': 0.5, 'scribble': 0.8, 'clock': 0.35, 'chair': 0.5, 'door': 0.6, 'step': 0.7,
+def place(out, x, t0):
+    i = int(t0 * SR)
+    m = max(0, min(len(x), len(out) - i))
+    out[i:i + m] += x[:m]
+    return out
+
+
+def s_click(f, d=0.07, g=1.0):
+    t = tt(d)
+    ring = sum(a * np.sin(2 * np.pi * f * m * t) * np.exp(-k * t) for m, a, k in ((1, 1.0, 110), (1.47, 0.5, 150), (2.31, 0.3, 210)))
+    return (ring + 0.7 * hp(noise(d), 3000) * env(d, 0.0003, 0.004)) * g
+
+
+def s_lock(soft=False):
+    """Türschloss: Schlüssel kratzt, Riegel schnappt (zwei metallische Klicks)"""
+    d = 0.4
+    x = np.zeros(int(d * SR))
+    place(x, 0.25 * bp(noise(0.12), 1500, 5000) * env(0.12, 0.01, 0.12), 0.0)
+    place(x, s_click(2500, 0.08, 0.8), 0.1)
+    place(x, s_click(1650, 0.1, 1.0), 0.19)
+    place(x, 0.35 * lp(noise(0.1), 400) * env(0.1, 0.001, 0.04), 0.19)
+    return norm(x, 0.32 if soft else 0.65)
+
+
+def s_vandoor():
+    """Schiebetür des Transporters: rollt auf (Rumpeln), rastet ein"""
+    d = 0.95
+    t = tt(d)
+    roll = lp(noise(d), 260) * (0.6 + 0.4 * np.sin(2 * np.pi * 23 * t)) * np.clip(t / 0.08, 0, 1) * np.clip((0.7 - t) / 0.1, 0, 1)
+    rattle = bp(noise(d), 900, 2400) * (np.sin(2 * np.pi * 31 * t) > 0.6) * 0.25 * (t < 0.7)
+    x = roll + rattle
+    place(x, 0.9 * lp(noise(0.25), 500) * env(0.25, 0.001, 0.08) + fit(s_click(900, 0.12, 0.6), 0.25), 0.68)
+    return norm(x, 0.7)
+
+
+def s_gun():
+    """Comic-Spielzeugpistole: aus der Jacke ziehen (Stoff), Schlitten klickt – kein Schuss"""
+    d = 0.6
+    x = np.zeros(int(d * SR))
+    place(x, 0.5 * s_whoosh(0.22, 1.0) + 0.3 * bp(noise(0.22), 2000, 6000) * env(0.22, 0.02, 0.2), 0.0)
+    place(x, s_click(3100, 0.06, 0.7), 0.26)
+    place(x, s_click(2200, 0.09, 1.0), 0.36)
+    return norm(x, 0.6)
+
+
+def s_paper():
+    """Blatt wird aus der Hand genommen: Rascheln"""
+    d = 0.55
+    t = tt(d)
+    am = np.abs(lp(noise(d), 30))
+    am = am / (np.max(am) or 1)
+    x = bp(noise(d), 2000, 9000) * am ** 2 + 0.35 * bp(noise(d), 600, 1800) * am
+    return norm(x * np.sin(np.pi * t / d) ** 0.5, 0.4)
+
+
+GAIN = {'lock': 0.8, 'vandoor': 0.6, 'gun': 0.75, 'paper': 0.7, 'whoosh': 0.42, 'stamp': 0.7, 'card': 0.5, 'scribble': 0.8, 'clock': 0.35, 'chair': 0.5, 'door': 0.6, 'step': 0.7,
         'glass': 0.8, 'slam': 0.5, 'knock': 0.9, 'boom': 0.75, 'sting': 0.7, 'glint': 0.4, 'heart': 0.8, 'grab': 0.8}
 
 
@@ -279,11 +338,15 @@ def make(ev, i):
     if k == 'card': return s_card()
     if k == 'scribble': return s_scribble(ev.get('dur', 0.95))
     if k == 'clock': return s_clock(i)
-    if k == 'chair': return s_chair()
+    if k == 'chair': return s_chair() * (0.55 if ev.get('soft') else 1.0)
     if k == 'door': return s_door()
-    if k == 'step': return s_step(ev.get('soft', False))
+    if k == 'step': return s_step(ev.get('soft', False), ev.get('heel', False), ev.get('carpet', False))
+    if k == 'lock': return s_lock(ev.get('soft', False))
+    if k == 'vandoor': return s_vandoor()
+    if k == 'gun': return s_gun()
+    if k == 'paper': return s_paper()
     if k == 'glass': return s_glass()
-    if k == 'slam': return s_slam()
+    if k == 'slam': return s_slam() * (0.6 if ev.get('soft') else 1.0)
     if k == 'knock': return s_knock()
     if k == 'boom': return s_boom(ev.get('soft', False))
     if k == 'sting': return s_sting()
@@ -325,11 +388,42 @@ def music(total, Q):
     end_pad = sum(np.sin(2 * np.pi * f * t) for f in (110, 164.8, 220)) * 0.03 * win(Q['end'], total + 1, 0.8, 0.5)
     return dark + pulse * 0.4 + rise + box + end_pad
 
+# ---------------------------------------------------------------- Raumklang je Ort (Nachhall in s, Anteil)
+ROOMS = {'klasse': (0.6, 0.11), 'flur': (1.35, 0.17), 'buero': (0.38, 0.06)}
+VOICE_ROOMS = {'klasse': (0.6, 0.09), 'flur': (1.1, 0.085), 'buero': (0.38, 0.05)}   # Stimmen: weniger Hall, damit jedes Wort verständlich bleibt
+DIEGETISCH = {'step', 'chair', 'door', 'slam', 'glass', 'knock', 'lock', 'vandoor', 'gun', 'paper', 'clock', 'grab'}
+
+
+def impulse(rt60, seed):
+    r = np.random.default_rng(seed)
+    t = tt(rt60 * 1.2)
+    x = r.standard_normal(len(t)) * np.exp(-6.91 * t / rt60)
+    x = lp(x, 4500)
+    x[: int(0.006 * SR)] = 0
+    return x / np.sqrt(np.sum(x ** 2))
+
+
+def reverb(x, cues, scale=1.0, rooms=ROOMS):
+    """Nachhall nach Ort: Klassenzimmer bis zum Flur, Flur bis ins Büro, dann Büro (Teppich, trocken)"""
+    n = len(x)
+    t = np.arange(n) / SR
+
+    def edge(a, w=0.04):
+        return np.clip((t - a) / w + 0.5, 0, 1)
+    h, o = cues['hall'], cues['read'] + 0.2
+    masks = {'klasse': 1 - edge(h), 'flur': edge(h) * (1 - edge(o)), 'buero': edge(o)}
+    out = np.zeros(n)
+    for i, (k, (rt, wet)) in enumerate(rooms.items()):
+        out += fftconvolve(x * masks[k], impulse(rt, 11 + i))[:n] * wet * scale
+    return out
+
+
 def main():
     ev = json.load(open(os.path.join(OUT, 'events.json')))
     total = ev['total']
     n = int((total + 0.3) * SR)
-    voice = np.zeros(n)
+    voice, vsend = np.zeros(n), np.zeros(n)
+    SEND = {'ZACK': 0.0, 'LEO': 0.55}   # Zack ist in Leos Hand (trocken), Leo ist die Kamera (näher)
     for ln in ev['lines']:
         raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', os.path.join(HERE, 'vo', ln['id'] + '.wav'), '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'],
                              capture_output=True, check=True).stdout
@@ -340,24 +434,31 @@ def main():
         i = int(ln['start'] * SR)
         m = min(len(x), n - i)
         voice[i:i + m] += x[:m]
-    voice = norm(voice, 0.9)
+        vsend[i:i + m] += x[:m] * SEND.get(ln['spk'], 1.0)
+    g = 0.9 / (np.max(np.abs(voice)) or 1); voice *= g; vsend *= g
     voice = voice + 0.2 * bp(voice, 2500, 5000) + 0.15 * lp(voice, 180)
-    voice = norm(voice, 0.9)
-    # leiser Raumklang im Klassenzimmer, Flur etwas halliger: kurze Reflexionen
+    g = 0.9 / (np.max(np.abs(voice)) or 1); voice *= g; vsend *= g
+    # Raumklang: kurze Reflexionen + Nachhall je Ort (Flur halliger, Büro trocken)
     room = np.zeros(n)
     for d_, g_ in ((0.023, 0.12), (0.041, 0.08), (0.067, 0.05)):
-        k = int(d_ * SR); room[k:] += voice[:-k] * g_
-    voice = voice + lp(room, 3000)
+        k = int(d_ * SR); room[k:] += vsend[:-k] * g_
+    voice = voice + lp(room, 3000) + reverb(vsend, ev['cues'], rooms=VOICE_ROOMS)
 
-    sfxL, sfxR = np.zeros(n), np.zeros(n)
+    sfxL, sfxR, ssend = np.zeros(n), np.zeros(n), np.zeros(n)
     for i, e in enumerate(ev['events']):
         x = make(e, i) * GAIN[e['type']]
+        if e.get('out'):   # draußen, durch die geschlossene Scheibe
+            x = lp(x, 1100) * 0.7
         a = int(e['t'] * SR)
         if a >= n: continue
         m = min(len(x), n - a)
+        if e['type'] in DIEGETISCH and not e.get('out'):
+            ssend[a:a + m] += x[:m]
         pan = {'glass': 0.62, 'knock': 0.6, 'clock': 0.45, 'step': 0.5 + 0.08 * (-1) ** i}.get(e['type'], 0.5)
         sfxL[a:a + m] += x[:m] * np.sqrt(1 - pan)
         sfxR[a:a + m] += x[:m] * np.sqrt(pan)
+    rv = reverb(ssend, ev['cues'], 1.2)
+    sfxL += rv; sfxR += rv
     # Grundrauschen des Raums
     amb = lp(rng.standard_normal(n), 900) * 0.012
     sfxL += amb; sfxR += amb
@@ -386,7 +487,7 @@ def main():
         for nm, x in (('stimme', voice * 0.71), ('geraeusche', (sfxL + sfxR) / 2), ('musik', mus)):
             pcm = (np.clip(x, -1, 1) * 32767).astype('<i2').tobytes()
             subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-', os.path.join(OUT, f'spur-{nm}.wav')], input=pcm, check=True)
-    for name, mg in (('mix', 1.0), ('mix_ohne_musik', 0.0)):
+    for name, mg in (('mix', 1.0),):
         L = (voice * 0.71 + sfxL + mus * mg) * fade
         R = (voice * 0.71 + sfxR + mus * mg) * fade
         st = np.stack([L, R], 1)

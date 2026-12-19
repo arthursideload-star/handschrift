@@ -1,41 +1,36 @@
 {
  "titel": "Schreib den Test nicht – Teil 1",
+ "fassung": 2,
  "stimmen": {
   "LEO": {
-   "rolle": "Leo (Ich-Perspektive, 15)",
-   "fish": "a3f28343dfac42358e1f4fdf7562a773",
-   "name": "Nico (Fish Official)",
-   "pitch": 1.12
+   "rolle": "Leo (Ich-Perspektive, 16, Klasse 10B)",
+   "fish": "44f1ec96a51e429f8b87776cbc55a997",
+   "name": "Jonas (Fish Official)"
   },
   "EMIL": {
-   "rolle": "Emil, sein Freund",
-   "fish": "c1e7cc926aa5469aa966c353094d4b0b",
-   "name": "Lukas (Fish Official)",
-   "pitch": 1.14
+   "rolle": "Emil, sein Freund am Fenster",
+   "fish": "86a132379c9e497785d53a4d1e05a2c1",
+   "name": "Stefan (Fish Official)"
   },
   "NOAH": {
-   "rolle": "Noah, Mitschüler",
-   "fish": "7b7c88bf825a4ab3bca27d55c26ddf16",
-   "name": "Leon (Fish Official)",
-   "pitch": 1.16
+   "rolle": "Noah, gibt als Erster ab",
+   "fish": "c1e7cc926aa5469aa966c353094d4b0b",
+   "name": "Lukas (Fish Official)"
   },
   "BRANDT": {
    "rolle": "Frau Brandt, Aufsicht",
    "fish": "b5b77e8422b948efbf13be1e567a406c",
-   "name": "Amelie (Fish Official)",
-   "pitch": 0.97
+   "name": "Amelie (Fish Official)"
   },
   "VOSS": {
-   "rolle": "Herr Voss, Mann in Schwarz",
-   "fish": "86a132379c9e497785d53a4d1e05a2c1",
-   "name": "Stefan (Fish Official)",
-   "pitch": 0.9
+   "rolle": "Herr Voss, Mann in Schwarz (Pistole)",
+   "fish": "b992c12a6259446ca8777d773e0dabd9",
+   "name": "Maximilian (Fish Official)"
   },
   "HAHN": {
    "rolle": "Herr Hahn, Schulleiter",
    "fish": "164f91694aef42509dc9ba1b7f8e2c7e",
-   "name": "Markus (Fish Official)",
-   "pitch": 1.0
+   "name": "Markus (Fish Official)"
   },
   "ZACK": {
    "rolle": "Zack, der Stift",
@@ -47,167 +42,238 @@
  },
  "zeilen": [
   [
-   "L01",
+   "S01",
    "BRANDT",
-   "[stern, cold, measured]",
-   "Ihr habt dreißig Minuten. Niemand verlässt den Raum."
+   "[cold, stern, measured]",
+   "Ihr habt dreißig Minuten. Und niemand verlässt diesen Raum."
   ],
   [
-   "L02",
+   "S02",
    "LEO",
-   "[confused, quiet, unsettled]",
-   "Frau Brandt … das ist kein Mathe-Test."
+   "[whispering, confused, unsettled]",
+   "Frau Brandt … das ist kein Mathetest."
   ],
   [
-   "L03",
+   "S03",
    "EMIL",
-   "[whispering, nervous]",
+   "[whispering, uneasy]",
    "Was sind das für Fragen?"
   ],
   [
-   "L04",
+   "S04",
    "ZACK",
    "[whispering, secretive, close]",
    "Psst. Nicht erschrecken."
   ],
   [
-   "L06",
-   "EMIL",
-   "[whispering, shocked]",
-   "Wer hat das geschrieben?"
+   "S05",
+   "LEO",
+   "[whispering, urgent]",
+   "Emil! Schau dir das an."
   ],
   [
-   "L07",
-   "BRANDT",
-   "[sharp, loud, strict]",
-   "Ruhe! Beantwortet alle Fragen."
-  ],
-  [
-   "L08",
-   "NOAH",
-   "[flat, calm]",
-   "Fertig."
-  ],
-  [
-   "L09",
-   "VOSS",
-   "[calm, cold, low]",
-   "Fertig, Noah? Mitkommen."
-  ],
-  [
-   "L10",
+   "S06",
    "EMIL",
    "[whispering, scared]",
-   "Wohin bringen die ihn?"
+   "Hat sich dein Stift gerade bewegt?"
   ],
   [
-   "L11",
+   "S07",
+   "BRANDT",
+   "[sharp, loud, angry]",
+   "Ruhe! Keine Gespräche!"
+  ],
+  [
+   "S08",
+   "NOAH",
+   "[relaxed, pleased]",
+   "Fertig!"
+  ],
+  [
+   "S09",
+   "VOSS",
+   "[cold, calm, low]",
+   "Fertig, Noah? Dann komm mit."
+  ],
+  [
+   "S10",
+   "EMIL",
+   "[whispering, alarmed]",
+   "Wohin bringt der ihn?"
+  ],
+  [
+   "S11",
    "LEO",
    "[shouting, panicked]",
    "Noah! Noah!"
   ],
   [
-   "L14",
+   "S12",
    "BRANDT",
-   "[cold, impatient]",
-   "Leo. Abgeben."
+   "[angry, loud]",
+   "Leo! Setz dich sofort hin!"
   ],
   [
-   "L15",
+   "S13",
    "EMIL",
-   "[urgent, worried]",
-   "Frau Brandt, ihm ist schlecht!"
+   "[whispering, shocked]",
+   "Leo … drüben haben die ganz normal Unterricht."
   ],
   [
-   "L16",
+   "S14",
    "BRANDT",
-   "[cold, matter-of-fact]",
-   "Herr Voss. Krankenzimmer, die zwei."
+   "[cold, firm]",
+   "Leo. Gib deinen Test ab."
   ],
   [
-   "L17",
+   "S15",
    "LEO",
-   "[nervous, unsure]",
-   "Das Krankenzimmer ist da lang."
+   "[nervous, hesitant]",
+   "Ich … bin noch nicht fertig."
   ],
   [
-   "L18",
+   "S16",
+   "BRANDT",
+   "[suspicious, slow, cold]",
+   "Du hast keine einzige Frage beantwortet."
+  ],
+  [
+   "S17",
+   "EMIL",
+   "[loud, pretending to be worried]",
+   "Frau Brandt! Ihm ist schlecht!"
+  ],
+  [
+   "S18",
+   "BRANDT",
+   "[cold, commanding]",
+   "Herr Voss. Bringen Sie die beiden ins Krankenzimmer."
+  ],
+  [
+   "S19",
+   "LEO",
+   "[uneasy, unsure]",
+   "Das Krankenzimmer ist da hinten."
+  ],
+  [
+   "S20",
    "VOSS",
-   "[calm, cold, low, menacing]",
+   "[cold, quiet, threatening]",
    "Planänderung."
   ],
   [
-   "L19",
+   "S21",
    "ZACK",
    "[shouting, urgent]",
    "Lauf!"
   ],
   [
-   "L20",
+   "S22",
+   "VOSS",
+   "[shouting, angry]",
+   "Stehen bleiben!"
+  ],
+  [
+   "S23",
    "LEO",
-   "[shouting, out of breath, panicked]",
+   "[shouting, panicked]",
    "Herr Hahn! Machen Sie auf!"
   ],
   [
-   "L22",
+   "S24",
    "HAHN",
-   "[shocked, quiet, to himself]",
+   "[surprised, concerned]",
+   "Was ist denn hier los?"
+  ],
+  [
+   "S25",
+   "EMIL",
+   "[panicked, breathless]",
+   "Die entführen unsere Mitschüler!"
+  ],
+  [
+   "S26",
+   "LEO",
+   "[urgent, breathless]",
+   "Lesen Sie die Fragen!"
+  ],
+  [
+   "S27",
+   "HAHN",
+   "[quiet, shaken, to himself]",
    "Mein Gott … die haben zu früh angefangen."
   ],
   [
-   "L23",
+   "S28",
    "LEO",
-   "[shocked, disbelieving]",
+   "[shocked]",
    "Zu früh?!"
   ],
   [
-   "L25",
+   "S29",
+   "EMIL",
+   "[whispering, horrified]",
+   "Leo … sein Bildschirm."
+  ],
+  [
+   "S30",
    "LEO",
    "[whispering, horrified]",
    "Das sind unsere Familien."
   ],
   [
-   "L26",
-   "LEO",
-   "[upset, trembling voice]",
-   "Mein Vater ist seit zwei Jahren tot."
+   "S31",
+   "HAHN",
+   "[calm, cold, sinister]",
+   "Das hättet ihr nicht sehen sollen."
   ],
   [
-   "L27",
+   "S32",
+   "LEO",
+   "[voice breaking, angry]",
+   "Mein Vater ist seit zwei Jahren tot!"
+  ],
+  [
+   "S33",
    "HAHN",
-   "[calm, soft, sinister]",
+   "[soft, sinister, slow]",
    "Hat man dir das erzählt? Dein Vater lebt. Und du bringst mich zu ihm."
   ],
   [
-   "L29",
+   "S34",
    "EMIL",
-   "[shouting, desperate]",
-   "Geh, Leo! Hol die Polizei!"
+   "[struggling, shouting]",
+   "Lauf, Leo! Hol die Polizei!"
   ],
   [
-   "L31",
+   "S35",
    "LEO",
-   "[firm but shaky]",
-   "Lassen Sie alle frei. Dann finde ich meinen Vater."
+   "[desperate, firm]",
+   "Ich lass dich nicht hier!"
   ],
   [
-   "L33",
-   "LEO",
-   "[unsure, quiet]",
-   "Ich hab seine Nummer nicht."
-  ],
-  [
-   "L34",
+   "S36",
    "HAHN",
-   "[soft, sinister, with a slight smile]",
+   "[calm, menacing]",
+   "Dann ruf deinen Vater an. Und dein Freund darf gehen."
+  ],
+  [
+   "S37",
+   "LEO",
+   "[desperate]",
+   "Ich hab nicht mal seine Nummer!"
+  ],
+  [
+   "S38",
+   "HAHN",
+   "[slow, knowing, sinister]",
    "Nein? Und wer, glaubst du, schreibt dir die ganze Zeit?"
   ],
   [
-   "L35",
+   "S39",
    "ZACK",
    "[whispering, mischievous]",
-   "Du entscheidest. Zack, zack."
+   "Du entscheidest. Zack!"
   ]
- ],
- "hinweis_schnitt": "L14 ist der Anfang des Takes „Leo. Abgeben. Du hast nichts beantwortet.“ (nach dem zweiten Wort geschnitten)."
+ ]
 }
