@@ -13,7 +13,7 @@
     "messung:tafelfotos": "node tests/tafel-real/run.mjs --engine app"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.17.0"
+    "@anthropic-ai/sdk": "^1.22.0"
   },
   "devDependencies": {
     "wrangler": "4.173.1"
