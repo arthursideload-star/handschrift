@@ -1,0 +1,326 @@
+{
+ "titel": "Schreib den Test nicht – Teil 1",
+ "fassung": 3,
+ "stimmen": {
+  "LEO": {
+   "rolle": "Leo (Ich-Perspektive, 16, Klasse 10B)",
+   "name": "Qwen3-TTS, entworfene Stimme (synthetisch, keine echte Person)",
+   "qwen": {
+    "normal": {
+     "beschreibung": "Male, 16 years old, German teenage boy, youthful light tenor voice that is not fully deep yet, a bit unsure. Tense and worried, talking to his best friend. native speaker of standard German (Hochdeutsch) without any foreign accent, natural everyday speech, not a narrator, not an announcer, no theatrical exaggeration.",
+     "referenztext": "Ich weiß auch nicht, was heute los ist. Eigentlich sollte das ein ganz normaler Test sein, aber irgendwas stimmt hier nicht. Ich hab ein echt komisches Gefühl.",
+     "referenz": "audio/stimmen/LEO.wav"
+    },
+    "fluestern": {
+     "beschreibung": "Male, 16 years old, German teenage boy, youthful light tenor voice. Whispering quietly and urgently to his friend so that the teacher cannot hear, a real whisper with breath. native speaker of standard German (Hochdeutsch) without any foreign accent, natural everyday speech, not a narrator, not an announcer, no theatrical exaggeration.",
+     "referenztext": "Hey, hör mal. Nicht so laut, sonst hört sie uns. Ich glaube, die beobachten uns die ganze Zeit. Wir müssen hier irgendwie raus.",
+     "referenz": "audio/stimmen/LEO_fluestern.wav"
+    }
+   }
+  },
+  "EMIL": {
+   "rolle": "Emil, sein Freund am Fenster",
+   "name": "Qwen3-TTS, entworfene Stimme (synthetisch, keine echte Person)",
+   "qwen": {
+    "normal": {
+     "beschreibung": "Male, 16 years old, German teenage boy, youthful light tenor voice that is not fully deep yet, a bit unsure. Tense and worried, talking to his best friend. native speaker of standard German (Hochdeutsch) without any foreign accent, natural everyday speech, not a narrator, not an announcer, no theatrical exaggeration.",
+     "referenztext": "Ich weiß auch nicht, was heute los ist. Eigentlich sollte das ein ganz normaler Test sein, aber irgendwas stimmt hier nicht. Ich hab ein echt komisches Gefühl.",
+     "referenz": "audio/stimmen/EMIL.wav",
+     "hinweis": "Ein anderer Zufallsentwurf derselben Beschreibung wie Leo, deutlich andere Stimme (heller). Eigene Emil-Beschreibungen klangen zu kindlich."
+    },
+    "fluestern": {
+     "beschreibung": "Male, 16 years old, German teenage boy, his voice has already broken: a normal youthful baritone-tenor, a little raspy, clearly lower than a child, not squeaky, quick and lively way of talking. Whispering quietly and nervously to his friend so that the teacher cannot hear, a real whisper with breath. native speaker of standard German (Hochdeutsch) without any foreign accent, natural everyday speech, not a narrator, not an announcer, no theatrical exaggeration.",
+     "referenztext": "Psst, Leo. Guck mal unauffällig nach vorne. Die Frau Brandt starrt die ganze Zeit zu uns rüber. Ich finde das echt gruselig.",
+     "referenz": "audio/stimmen/EMIL_fluestern.wav"
+    }
+   }
+  },
+  "NOAH": {
+   "rolle": "Noah, gibt als Erster ab",
+   "name": "Qwen3-TTS, entworfene Stimme (synthetisch, keine echte Person)",
+   "qwen": {
+    "normal": {
+     "beschreibung": "Male, 15 years old, German teenage boy, soft, friendly young voice that has just broken, relaxed and a bit proud, not squeaky. native speaker of standard German (Hochdeutsch) without any foreign accent, natural everyday speech, not a narrator, not an announcer, no theatrical exaggeration.",
+     "referenztext": "Ich bin schon fertig, war eigentlich voll einfach. Ich hab einfach alles hingeschrieben, was mir eingefallen ist. Kann ich jetzt gehen?",
+     "referenz": "audio/stimmen/NOAH.wav"
+    }
+   }
+  },
+  "BRANDT": {
+   "rolle": "Frau Brandt, Aufsicht",
+   "name": "Qwen3-TTS, entworfene Stimme (synthetisch, keine echte Person)",
+   "qwen": {
+    "normal": {
+     "beschreibung": "Female, about 60 years old, strict German school teacher, low, slightly husky voice, crisp clipped articulation, cold and authoritative, speaking to a class. native speaker of standard German (Hochdeutsch) without any foreign accent, natural everyday speech, not a narrator, not an announcer, no theatrical exaggeration.",
+     "referenztext": "Setzt euch bitte auf eure Plätze. Taschen unter den Tisch, Handys aus. Ich sage es nur einmal: Wer redet, bekommt eine Sechs.",
+     "referenz": "audio/stimmen/BRANDT.wav"
+    }
+   }
+  },
+  "VOSS": {
+   "rolle": "Herr Voss, Mann in Schwarz (Pistole)",
+   "name": "Qwen3-TTS, entworfene Stimme (synthetisch, keine echte Person)",
+   "qwen": {
+    "normal": {
+     "beschreibung": "Male, about 45 years old, deep bass-baritone, quiet, emotionless and controlled, cold and intimidating like a security agent. native speaker of standard German (Hochdeutsch) without any foreign accent, natural everyday speech, not a narrator, not an announcer, no theatrical exaggeration.",
+     "referenztext": "Ganz ruhig. Niemand muss hier nervös werden. Ihr macht einfach, was ich sage, und dann passiert auch niemandem etwas. Verstanden?",
+     "referenz": "audio/stimmen/VOSS.wav"
+    }
+   }
+  },
+  "HAHN": {
+   "rolle": "Herr Hahn, Schulleiter",
+   "name": "Qwen3-TTS, entworfene Stimme (synthetisch, keine echte Person)",
+   "qwen": {
+    "normal": {
+     "beschreibung": "Male, about 65 years old, school principal, warm but slightly husky older baritone, well-spoken and calm, with something sinister underneath. native speaker of standard German (Hochdeutsch) without any foreign accent, natural everyday speech, not a narrator, not an announcer, no theatrical exaggeration.",
+     "referenztext": "Kommt doch erst mal rein und setzt euch. Ich bin seit über zwanzig Jahren Schulleiter an dieser Schule. Hier passiert nichts, wovon ich nichts weiß.",
+     "referenz": "audio/stimmen/HAHN.wav"
+    }
+   }
+  },
+  "ZACK": {
+   "rolle": "Zack, der Stift",
+   "referenz": "audio/zack_referenz.wav",
+   "referenztext": "Getippt? Zack! Handgeschrieben! Keine Schriftart! Deine Schrift! Einmal deine Buchstaben zeichnen!",
+   "name": "Zack-Stimme aus dem Werbevideo (Take c33)",
+   "pitch": 1.0
+  }
+ },
+ "zeilen": [
+  [
+   "S01",
+   "BRANDT",
+   "[cold, stern, measured]",
+   "Ihr habt dreißig Minuten. Und niemand verlässt diesen Raum."
+  ],
+  [
+   "S02",
+   "LEO",
+   "[whispering, confused, unsettled]",
+   "Frau Brandt … das ist kein Mathetest."
+  ],
+  [
+   "S03",
+   "EMIL",
+   "[whispering, uneasy]",
+   "Was sind das für Fragen?"
+  ],
+  [
+   "S04",
+   "ZACK",
+   "[whispering, secretive, close]",
+   "Psst. Nicht erschrecken."
+  ],
+  [
+   "S05",
+   "LEO",
+   "[whispering, urgent]",
+   "Emil! Schau dir das an."
+  ],
+  [
+   "S06",
+   "EMIL",
+   "[whispering, scared]",
+   "Hat sich dein Stift gerade bewegt?"
+  ],
+  [
+   "S07",
+   "BRANDT",
+   "[sharp, loud, angry]",
+   "Ruhe! Keine Gespräche!"
+  ],
+  [
+   "S08",
+   "NOAH",
+   "[relaxed, pleased]",
+   "Fertig!"
+  ],
+  [
+   "S09",
+   "VOSS",
+   "[cold, calm, low]",
+   "Fertig, Noah? Dann komm mit."
+  ],
+  [
+   "S10",
+   "EMIL",
+   "[whispering, alarmed]",
+   "Wohin bringt der ihn?"
+  ],
+  [
+   "S11",
+   "LEO",
+   "[shouting, panicked]",
+   "Noah! Noah!"
+  ],
+  [
+   "S12",
+   "BRANDT",
+   "[angry, loud]",
+   "Leo! Setz dich sofort hin!"
+  ],
+  [
+   "S13",
+   "EMIL",
+   "[whispering, shocked]",
+   "Leo … drüben haben die ganz normal Unterricht."
+  ],
+  [
+   "S14",
+   "BRANDT",
+   "[cold, firm]",
+   "Leo. Gib deinen Test ab."
+  ],
+  [
+   "S15",
+   "LEO",
+   "[nervous, hesitant]",
+   "Ich … bin noch nicht fertig."
+  ],
+  [
+   "S16",
+   "BRANDT",
+   "[suspicious, slow, cold]",
+   "Du hast keine einzige Frage beantwortet."
+  ],
+  [
+   "S17",
+   "EMIL",
+   "[loud, pretending to be worried]",
+   "Frau Brandt! Ihm ist schlecht!"
+  ],
+  [
+   "S18",
+   "BRANDT",
+   "[cold, commanding]",
+   "Herr Voss. Bringen Sie die beiden ins Krankenzimmer."
+  ],
+  [
+   "S19",
+   "LEO",
+   "[uneasy, unsure]",
+   "Das Krankenzimmer ist da hinten."
+  ],
+  [
+   "S20",
+   "VOSS",
+   "[cold, quiet, threatening]",
+   "Planänderung."
+  ],
+  [
+   "S21",
+   "ZACK",
+   "[shouting, urgent]",
+   "Lauf!"
+  ],
+  [
+   "S22",
+   "VOSS",
+   "[shouting, angry]",
+   "Stehen bleiben!"
+  ],
+  [
+   "S23",
+   "LEO",
+   "[shouting, panicked]",
+   "Herr Hahn! Machen Sie auf!"
+  ],
+  [
+   "S24",
+   "HAHN",
+   "[surprised, concerned]",
+   "Was ist denn hier los?"
+  ],
+  [
+   "S25",
+   "EMIL",
+   "[panicked, breathless]",
+   "Die entführen unsere Mitschüler!"
+  ],
+  [
+   "S26",
+   "LEO",
+   "[urgent, breathless]",
+   "Lesen Sie die Fragen!"
+  ],
+  [
+   "S27",
+   "HAHN",
+   "[quiet, shaken, to himself]",
+   "Mein Gott … die haben zu früh angefangen."
+  ],
+  [
+   "S28",
+   "LEO",
+   "[shocked]",
+   "Zu früh?!"
+  ],
+  [
+   "S29",
+   "EMIL",
+   "[whispering, horrified]",
+   "Leo … sein Bildschirm."
+  ],
+  [
+   "S30",
+   "LEO",
+   "[whispering, horrified]",
+   "Das sind unsere Familien."
+  ],
+  [
+   "S31",
+   "HAHN",
+   "[calm, cold, sinister]",
+   "Das hättet ihr nicht sehen sollen."
+  ],
+  [
+   "S32",
+   "LEO",
+   "[voice breaking, angry]",
+   "Mein Vater ist seit zwei Jahren tot!"
+  ],
+  [
+   "S33",
+   "HAHN",
+   "[soft, sinister, slow]",
+   "Hat man dir das erzählt? Dein Vater lebt. Und du bringst mich zu ihm."
+  ],
+  [
+   "S34",
+   "EMIL",
+   "[struggling, shouting]",
+   "Lauf, Leo! Hol die Polizei!"
+  ],
+  [
+   "S35",
+   "LEO",
+   "[desperate, firm]",
+   "Ich lass dich nicht hier!"
+  ],
+  [
+   "S36",
+   "HAHN",
+   "[calm, menacing]",
+   "Dann ruf deinen Vater an. Und dein Freund darf gehen."
+  ],
+  [
+   "S37",
+   "LEO",
+   "[desperate]",
+   "Ich hab nicht mal seine Nummer!"
+  ],
+  [
+   "S38",
+   "HAHN",
+   "[slow, knowing, sinister]",
+   "Nein? Und wer, glaubst du, schreibt dir die ganze Zeit?"
+  ],
+  [
+   "S39",
+   "ZACK",
+   "[whispering, mischievous]",
+   "Du entscheidest. Zack!"
+  ]
+ ]
+}
