@@ -424,6 +424,7 @@ def main():
     n = int((total + 0.3) * SR)
     voice, vsend = np.zeros(n), np.zeros(n)
     SEND = {'ZACK': 0.0, 'LEO': 0.55}   # Zack ist in Leos Hand (trocken), Leo ist die Kamera (näher)
+    TAG = {z[0]: z[2] for z in json.load(open(os.path.join(ROOT, 'drehbuch.json')))['zeilen']}
     for ln in ev['lines']:
         raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', os.path.join(HERE, 'vo', ln['id'] + '.wav'), '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'],
                              capture_output=True, check=True).stdout
@@ -434,7 +435,8 @@ def main():
         i = int(ln['start'] * SR)
         m = min(len(x), n - i)
         voice[i:i + m] += x[:m]
-        vsend[i:i + m] += x[:m] * SEND.get(ln['spk'], 1.0)
+        # Geflüstert wird direkt neben Leo: kaum Raumanteil, das klingt nah
+        vsend[i:i + m] += x[:m] * SEND.get(ln['spk'], 1.0) * (0.45 if 'whisper' in TAG.get(ln['id'], '') else 1.0)
     g = 0.9 / (np.max(np.abs(voice)) or 1); voice *= g; vsend *= g
     voice = voice + 0.2 * bp(voice, 2500, 5000) + 0.15 * lp(voice, 180)
     g = 0.9 / (np.max(np.abs(voice)) or 1); voice *= g; vsend *= g

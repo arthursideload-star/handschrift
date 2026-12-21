@@ -1,6 +1,6 @@
-"""Sprachaufnahmen über Fish Audio (POST /v1/tts, kostenloses Modell s2.1-pro-free).
-Stimmen: Fish-Official-Stimmen (synthetisch per Voice Design, keine echten Personen) und für Zack die
-Zack-Stimme aus dem Werbevideo (Take c33, Branch claude/busy-volta-jv5in5) als Zero-Shot-Referenz.
+"""Sprachaufnahmen über Fish Audio (POST /v1/tts, kostenloses Modell s2.1-pro-free), seit Fassung 3 nur noch für Zack:
+die Zack-Stimme aus dem Werbevideo (Take c33, Branch claude/busy-volta-jv5in5) als Zero-Shot-Referenz.
+Alle anderen Figuren spricht audio/gen_vo_qwen.py (Qwen3-TTS, lokal).
   python3 audio/gen_vo.py            # alle fehlenden Takes (TAKES=2)
   python3 audio/gen_vo.py L04 L19    # nur diese Zeilen neu
 """
@@ -47,6 +47,7 @@ def job(args):
             time.sleep(5 * (attempt + 1))
 
 
-jobs = [(lid, spk, tag, text, t) for lid, spk, tag, text in D['zeilen'] if not only or lid in only for t in range(1, TAKES + 1)]
+jobs = [(lid, spk, tag, text, t) for lid, spk, tag, text in D['zeilen'] if 'qwen' not in D['stimmen'][spk] and (not only or lid in only)
+        for t in range(1, TAKES + 1)]
 with ThreadPoolExecutor(4) as ex:
     list(ex.map(job, jobs))

@@ -1,36 +1,83 @@
 {
  "titel": "Schreib den Test nicht – Teil 1",
- "fassung": 2,
+ "fassung": 3,
  "stimmen": {
   "LEO": {
    "rolle": "Leo (Ich-Perspektive, 16, Klasse 10B)",
-   "fish": "44f1ec96a51e429f8b87776cbc55a997",
-   "name": "Jonas (Fish Official)"
+   "name": "Qwen3-TTS, entworfene Stimme (synthetisch, keine echte Person)",
+   "qwen": {
+    "normal": {
+     "beschreibung": "Male, 16 years old, German teenage boy, youthful light tenor voice that is not fully deep yet, a bit unsure. Tense and worried, talking to his best friend. native speaker of standard German (Hochdeutsch) without any foreign accent, natural everyday speech, not a narrator, not an announcer, no theatrical exaggeration.",
+     "referenztext": "Ich weiß auch nicht, was heute los ist. Eigentlich sollte das ein ganz normaler Test sein, aber irgendwas stimmt hier nicht. Ich hab ein echt komisches Gefühl.",
+     "referenz": "audio/stimmen/LEO.wav"
+    },
+    "fluestern": {
+     "beschreibung": "Male, 16 years old, German teenage boy, youthful light tenor voice. Whispering quietly and urgently to his friend so that the teacher cannot hear, a real whisper with breath. native speaker of standard German (Hochdeutsch) without any foreign accent, natural everyday speech, not a narrator, not an announcer, no theatrical exaggeration.",
+     "referenztext": "Hey, hör mal. Nicht so laut, sonst hört sie uns. Ich glaube, die beobachten uns die ganze Zeit. Wir müssen hier irgendwie raus.",
+     "referenz": "audio/stimmen/LEO_fluestern.wav"
+    }
+   }
   },
   "EMIL": {
    "rolle": "Emil, sein Freund am Fenster",
-   "fish": "86a132379c9e497785d53a4d1e05a2c1",
-   "name": "Stefan (Fish Official)"
+   "name": "Qwen3-TTS, entworfene Stimme (synthetisch, keine echte Person)",
+   "qwen": {
+    "normal": {
+     "beschreibung": "Male, 16 years old, German teenage boy, youthful light tenor voice that is not fully deep yet, a bit unsure. Tense and worried, talking to his best friend. native speaker of standard German (Hochdeutsch) without any foreign accent, natural everyday speech, not a narrator, not an announcer, no theatrical exaggeration.",
+     "referenztext": "Ich weiß auch nicht, was heute los ist. Eigentlich sollte das ein ganz normaler Test sein, aber irgendwas stimmt hier nicht. Ich hab ein echt komisches Gefühl.",
+     "referenz": "audio/stimmen/EMIL.wav",
+     "hinweis": "Ein anderer Zufallsentwurf derselben Beschreibung wie Leo, deutlich andere Stimme (heller). Eigene Emil-Beschreibungen klangen zu kindlich."
+    },
+    "fluestern": {
+     "beschreibung": "Male, 16 years old, German teenage boy, his voice has already broken: a normal youthful baritone-tenor, a little raspy, clearly lower than a child, not squeaky, quick and lively way of talking. Whispering quietly and nervously to his friend so that the teacher cannot hear, a real whisper with breath. native speaker of standard German (Hochdeutsch) without any foreign accent, natural everyday speech, not a narrator, not an announcer, no theatrical exaggeration.",
+     "referenztext": "Psst, Leo. Guck mal unauffällig nach vorne. Die Frau Brandt starrt die ganze Zeit zu uns rüber. Ich finde das echt gruselig.",
+     "referenz": "audio/stimmen/EMIL_fluestern.wav"
+    }
+   }
   },
   "NOAH": {
    "rolle": "Noah, gibt als Erster ab",
-   "fish": "c1e7cc926aa5469aa966c353094d4b0b",
-   "name": "Lukas (Fish Official)"
+   "name": "Qwen3-TTS, entworfene Stimme (synthetisch, keine echte Person)",
+   "qwen": {
+    "normal": {
+     "beschreibung": "Male, 15 years old, German teenage boy, soft, friendly young voice that has just broken, relaxed and a bit proud, not squeaky. native speaker of standard German (Hochdeutsch) without any foreign accent, natural everyday speech, not a narrator, not an announcer, no theatrical exaggeration.",
+     "referenztext": "Ich bin schon fertig, war eigentlich voll einfach. Ich hab einfach alles hingeschrieben, was mir eingefallen ist. Kann ich jetzt gehen?",
+     "referenz": "audio/stimmen/NOAH.wav"
+    }
+   }
   },
   "BRANDT": {
    "rolle": "Frau Brandt, Aufsicht",
-   "fish": "b5b77e8422b948efbf13be1e567a406c",
-   "name": "Amelie (Fish Official)"
+   "name": "Qwen3-TTS, entworfene Stimme (synthetisch, keine echte Person)",
+   "qwen": {
+    "normal": {
+     "beschreibung": "Female, about 60 years old, strict German school teacher, low, slightly husky voice, crisp clipped articulation, cold and authoritative, speaking to a class. native speaker of standard German (Hochdeutsch) without any foreign accent, natural everyday speech, not a narrator, not an announcer, no theatrical exaggeration.",
+     "referenztext": "Setzt euch bitte auf eure Plätze. Taschen unter den Tisch, Handys aus. Ich sage es nur einmal: Wer redet, bekommt eine Sechs.",
+     "referenz": "audio/stimmen/BRANDT.wav"
+    }
+   }
   },
   "VOSS": {
    "rolle": "Herr Voss, Mann in Schwarz (Pistole)",
-   "fish": "b992c12a6259446ca8777d773e0dabd9",
-   "name": "Maximilian (Fish Official)"
+   "name": "Qwen3-TTS, entworfene Stimme (synthetisch, keine echte Person)",
+   "qwen": {
+    "normal": {
+     "beschreibung": "Male, about 45 years old, deep bass-baritone, quiet, emotionless and controlled, cold and intimidating like a security agent. native speaker of standard German (Hochdeutsch) without any foreign accent, natural everyday speech, not a narrator, not an announcer, no theatrical exaggeration.",
+     "referenztext": "Ganz ruhig. Niemand muss hier nervös werden. Ihr macht einfach, was ich sage, und dann passiert auch niemandem etwas. Verstanden?",
+     "referenz": "audio/stimmen/VOSS.wav"
+    }
+   }
   },
   "HAHN": {
    "rolle": "Herr Hahn, Schulleiter",
-   "fish": "164f91694aef42509dc9ba1b7f8e2c7e",
-   "name": "Markus (Fish Official)"
+   "name": "Qwen3-TTS, entworfene Stimme (synthetisch, keine echte Person)",
+   "qwen": {
+    "normal": {
+     "beschreibung": "Male, about 65 years old, school principal, warm but slightly husky older baritone, well-spoken and calm, with something sinister underneath. native speaker of standard German (Hochdeutsch) without any foreign accent, natural everyday speech, not a narrator, not an announcer, no theatrical exaggeration.",
+     "referenztext": "Kommt doch erst mal rein und setzt euch. Ich bin seit über zwanzig Jahren Schulleiter an dieser Schule. Hier passiert nichts, wovon ich nichts weiß.",
+     "referenz": "audio/stimmen/HAHN.wav"
+    }
+   }
   },
   "ZACK": {
    "rolle": "Zack, der Stift",
