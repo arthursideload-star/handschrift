@@ -73,7 +73,7 @@ export function stripMarkdown(s) {
       l = l.replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1');
       l = l.replace(/(^|[\s(])\*(?!\s)([^*\n]+?)\*(?=[\s.,;:!?)]|$)/g, '$1$2'); // *italic*
       l = l.replace(/`+([^`]*)`+/g, '$1');
-      l = l.replace(/!?\[([^\]]+)\]\([^)]*\)/g, '$1'); // links
+      l = l.replace(/!?\[([^\]]{1,300})\]\([^)]{0,2000}\)/g, '$1'); // links
       l = l.replace(/\\[()[\]]/g, ''); // \( \) \[ \]
       l = l.replace(/\$+/g, '');
       l = l.replace(/\\cdot/g, '*').replace(/\\times/g, 'x').replace(/\\div/g, ':');
@@ -86,11 +86,17 @@ export function stripMarkdown(s) {
     .replace(/\n{3,}/g, '\n\n');
 }
 
+function cutSpaces(l) {
+  let n = l.length;
+  while (n && l[n - 1] === ' ') n--;
+  return l.slice(0, n);
+}
+
 export function normalizeText(text, { stripMd = true, math = false } = {}) {
   let s = text || '';
   for (const [re, rep] of math ? REPLACE : [...REPLACE, ...CALC]) s = s.replace(re, rep);
   if (stripMd) s = stripMarkdown(s);
-  return s.replace(/[ ]+\n/g, '\n').trim();
+  return s.split('\n').map((l) => (l.endsWith(' ') ? cutSpaces(l) : l)).join('\n').trim();
 }
 
 // Zeichenweise Normalisierung für das Notizen-Layout (Foto → Handschrift): gleiche Regeln wie oben,

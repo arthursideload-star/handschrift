@@ -56,9 +56,10 @@ test('canonical und hreflang passen zueinander', () => {
 
 test('interne Links und Anker führen zu Dateien', () => {
   for (const { p, h } of html) {
-    for (const [, ref] of h.matchAll(/(?:href|src)="(\/[^"]*|#[^"]*)"/g)) {
-      if (ref === '/js/demo.js') continue; // gehört nicht zu diesen Seiten, siehe nächster Test
-      const [path, hash] = ref.split('#');
+    for (const [, ref] of h.matchAll(/(?:href|src)="(?!https:|mailto:)([^"]*)"/g)) {
+      assert.ok(!ref.startsWith('/'), `${p.path}: ${ref} muss relativ sein (github.io/handschrift/)`);
+      const hash = ref.split('#')[1];
+      const path = ref.startsWith('#') ? '' : new URL(ref, `http://x${p.path}`).pathname;
       if (!path) { assert.ok(h.includes(`id="${hash}"`), `${p.path}: ${ref}`); continue; }
       const clean = path.split('?')[0];
       const file = clean.endsWith('/') ? `${clean}index.html` : /\.\w+$/.test(clean) ? clean : `${clean}.html`;
@@ -70,7 +71,7 @@ test('interne Links und Anker führen zu Dateien', () => {
 test('Vorschau-Element und Modul-Skript auf jeder Seite, Datei vorhanden', () => {
   for (const { p, h } of html) {
     assert.match(h, /<div class="demo" data-demo data-demo-lang="(de|en)" data-demo-paper="\w+" data-demo-text="[^"]+"><\/div>/, p.path);
-    assert.ok(h.includes('<script type="module" src="/js/demo.js"></script>'), p.path);
+    assert.ok(/<script type="module" src="\.\.?\/js\/demo\.js"><\/script>/.test(h), p.path);
     assert.ok(h.includes('<noscript>'), p.path);
     assert.ok(p.demo.text.length <= 140, `${p.path}: Demo-Text ${p.demo.text.length}`);
   }

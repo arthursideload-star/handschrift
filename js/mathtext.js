@@ -12,6 +12,7 @@ import { normalizeText } from './charset.js';
 
 const ATOM0 = 0xe000;
 const MAX_ATOMS = 2000;
+const MAX_ARG = 2000; // Zeichen in einer Klammer; sonst wird es bei tausenden offenen Klammern quälend langsam
 const MAX_DEPTH = 6;
 const SUP_ON = '\ue800', SUB_ON = '\ue801', OFF = '\ue802';
 const PUA = /[\ue000-\ue8ff]/g;
@@ -36,7 +37,8 @@ const MORE = {
 /** Ende der Klammer, die bei s[i] === open aufgeht (Position der schließenden), sonst -1. */
 function matching(s, i, open, close) {
   let d = 0;
-  for (let k = i; k < s.length; k++) {
+  const last = Math.min(s.length, i + MAX_ARG);
+  for (let k = i; k < last; k++) {
     if (s[k] === '\\') k++;
     else if (s[k] === open) d++;
     else if (s[k] === close && --d === 0) return k;

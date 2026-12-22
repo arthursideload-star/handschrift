@@ -33,7 +33,7 @@ Link mit vorausgefülltem Text: `…/#text=Dein%20Text` (der Text bleibt hinter 
 
 ## Wachstum: Seiten für Google, ChatGPT-Verbindung, Einladen, Englisch
 
-- **Themenseiten** (`/lernzettel`, `/chatgpt`, `/goodnotes`, `/mathe`, `/arbeitsblatt`, `/mindmap`, `/eigene-handschrift` und `/en/…`): Texte in `scripts/seiten-inhalt.mjs`, erzeugen mit `node scripts/seiten.mjs` (schreibt HTML, `sitemap.xml`, `robots.txt`). Die HTML-Dateien nicht von Hand ändern.
+- **Themenseiten** (`/lernzettel`, `/chatgpt`, `/goodnotes`, `/mathe`, `/arbeitsblatt`, `/mindmap`, `/eigene-handschrift` und `/en/…`): Texte in `scripts/seiten-inhalt.mjs`, erzeugen mit `node scripts/seiten.mjs` (schreibt HTML und `sitemap.xml`; `robots.txt` ist von Hand). Die HTML-Dateien nicht von Hand ändern.
 - **Demo ohne Konto**: `js/demo.js` mit `js/beispielschrift.json` (erzeugt von `scripts/beispielschrift.mjs`). **Vorschaubild** für geteilte Links: `img/vorschau.png` (`node scripts/vorschau.mjs`).
 - **ChatGPT/Claude verbinden**: MCP-Server unter `/mcp` (`scripts/mcp-handler.mjs`). Er baut aus einem Text nur den Link oben und speichert nichts. Anleitung für Nutzer auf `/chatgpt`.
 - **Rückmeldung nach dem Export, Freunde einladen, Seiten pro Monat zählen**: `js/nachher.js`. Dafür muss der Besitzer einmal `supabase/wachstum.sql` im Supabase-SQL-Editor ausführen; bis dahin läuft die App ohne diese Teile normal weiter. Es wird nur gezählt, es gibt kein Seitenlimit.
@@ -118,6 +118,8 @@ Arbeitsblatt, Foto-Erkennung und Download im Browser: `node tests/worksheet.e2e.
 **Echte Tafelfotos** (`tests/tafel-real/`): 18 frei lizenzierte Fotos von Wikimedia Commons (grüne, schwarze, graue Tafeln; Schreib- und Druckschrift, Formeln, Matrizen, Skizzen, farbige Kreide, Licht-/Schattenprobleme, schräg und aus der Ferne; Autor, Lizenz, Quelle und Prüfsumme je Bild in `sources.json`) mit Referenzabschriften von Hand (`refs/`). `node tests/tafel-real/fetch.mjs` lädt die Bilder (nicht im Repository), `node tests/tafel-real/run.mjs --engine app [--quad auto]` schickt sie durch genau den Weg der App und bewertet: Zeichen- und Wortfehler (CER/WER, Zuordnung unabhängig von der Reihenfolge), fehlende, erfundene und falsche Wörter (markiert/unmarkiert), Spalten vermengt, Reihenfolge. `--engine tesseract` misst den alten Weg, `--engine paddle --det/--rec/--input/--side/--detopts` Varianten. Ergebnisse: `tests/tafel-real/results/*.json` (mit der erkannten Ausgabe – `rescore.mjs` bewertet sie nach einer Korrektur der Referenzen neu, ohne neue Erkennung; `report.mjs` erzeugt die Tabellen), Übersicht mit Vorher/Nachher je Foto: `tests/tafel-real/ERGEBNIS.md`.
 
 Tests für Zack: `node tests/zack.test.mjs` (in `npm test` enthalten) und `node tests/zack.spec.mjs` (Playwright, Browser, Port 4298).
+
+Tests für Text-Links, Demo, Zurückholen und Rückfrage: `node tests/links.spec.mjs` (Playwright, Port 4297).
 
 Tests für den Login: `node tests/auth.spec.mjs` (Playwright, Supabase wird durch `tests/fake-supabase.js` ersetzt – kein Netz nötig; Screenshots in `tests/screenshots/`).
 

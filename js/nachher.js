@@ -44,6 +44,7 @@ if (typeof location !== 'undefined') {
   }
   document.addEventListener('handschrift:authed', redeem);
   document.addEventListener('handschrift:exported', (e) => {
+    if (e.detail?.written === false) return; // leeres Schreibblatt, Test-Dateien
     callRpc('log_pages', { pages: Math.max(1, e.detail?.pages || 1) }); // nur eine Zahl pro Monat, kein Limit
     setTimeout(() => askFeedback(e.detail || {}), 1600);
   });

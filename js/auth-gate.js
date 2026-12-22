@@ -297,17 +297,18 @@ function startDemo() {
   if (!el) return;
   import('./demo.js')
     .then((m) => {
-      const linked = localStorage.getItem('handschrift.link');
-      const own = linked && !['table', 'mindmap', 'timeline'].includes(linked) ? localStorage.getItem('handschrift.text') : '';
+      let link = null;
+      try {
+        link = JSON.parse(localStorage.getItem('handschrift.link'));
+      } catch (_) {
+        /* kein Link */
+      }
       m.mountDemo(el, {
         lang: document.documentElement.lang,
-        text: own || undefined,
-        onStart: (text) => {
-          // langer Text aus einem Link: die Demo zeigt nur den Anfang, der ganze Text bleibt gespeichert
-          if (!own || own.slice(0, text.length) !== text) {
-            localStorage.setItem('handschrift.text', text);
-            localStorage.setItem('handschrift.link', 'auto');
-          }
+        text: link?.text || undefined,
+        onStart: (text, changed) => {
+          // unverändert: Beispielsatz nicht übernehmen, ein langer Text aus einem Link bleibt ganz gespeichert (die Demo zeigt nur den Anfang)
+          if (changed && text.trim()) localStorage.setItem('handschrift.link', JSON.stringify({ text, form: link?.form || null }));
           goToCard('signup');
         },
       });
@@ -365,7 +366,7 @@ function landingHtml() {
 
       <nav class="lp-section lp-links" aria-label="Mehr über Handschrift">
         <h2>Mehr dazu</h2>
-        <p><a href="/lernzettel.html">Lernzettel</a><a href="/chatgpt.html">ChatGPT in Handschrift</a><a href="/goodnotes.html">Radierbar in GoodNotes</a><a href="/mathe.html">Brüche und Formeln</a><a href="/arbeitsblatt.html">Arbeitsblatt ausfüllen</a><a href="/mindmap.html">Mindmap und Zeitstrahl</a><a href="/eigene-handschrift.html">Eigene Handschrift anlegen</a></p>
+        <p><a href="./lernzettel.html">Lernzettel</a><a href="./chatgpt.html">ChatGPT in Handschrift</a><a href="./goodnotes.html">Radierbar in GoodNotes</a><a href="./mathe.html">Brüche und Formeln</a><a href="./arbeitsblatt.html">Arbeitsblatt ausfüllen</a><a href="./mindmap.html">Mindmap und Zeitstrahl</a><a href="./eigene-handschrift.html">Eigene Handschrift anlegen</a></p>
       </nav>
     </div>`;
 }
@@ -411,7 +412,7 @@ function mount() {
       </section>
       <section class="gate-main" aria-live="polite"></section>
     </div>
-    ${landing ? `<footer class="lp-foot" data-lp><span>© Handschrift</span><span>Deine Texte bleiben auf deinem Gerät – gespeichert werden nur deine Buchstaben, Einstellungen und eine einfache Statistik (zuletzt online, Anzahl Exporte und Seiten).</span><span class="lp-legal"><a href="/impressum.html" target="_blank" rel="noopener">Impressum</a> · <a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutz</a> · <a href="/agb.html" target="_blank" rel="noopener">AGB</a> · <a href="/kontakt.html" target="_blank" rel="noopener">Kontakt</a></span></footer>` : ''}`;
+    ${landing ? `<footer class="lp-foot" data-lp><span>© Handschrift</span><span>Deine Texte bleiben auf deinem Gerät – gespeichert werden nur deine Buchstaben, Einstellungen und eine einfache Statistik (zuletzt online, Anzahl Exporte und Seiten).</span><span class="lp-legal"><a href="./impressum.html" target="_blank" rel="noopener">Impressum</a> · <a href="./datenschutz.html" target="_blank" rel="noopener">Datenschutz</a> · <a href="./agb.html" target="_blank" rel="noopener">AGB</a> · <a href="./kontakt.html" target="_blank" rel="noopener">Kontakt</a></span></footer>` : ''}`;
   document.body.append(root);
   startShow();
   if (landing) startDemo();
@@ -459,7 +460,7 @@ function googleBlock() {
     <div class="gate-google-wrap" data-google${st.googleOn ? '' : ' hidden'}>
       <button type="button" class="gate-google" data-act="google">${GOOGLE_G}<span>Weiter mit Google</span></button>
       <p class="gate-msg" data-msg-google role="alert"></p>
-      <p class="gate-google-note">Mit Google weiterzumachen heißt: Ich habe die <a href="/agb.html" target="_blank" rel="noopener">AGB</a> und die <a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a> gelesen und stimme den AGB zu. Bin ich unter 18, sind meine Eltern oder Sorgeberechtigten einverstanden.</p>
+      <p class="gate-google-note">Mit Google weiterzumachen heißt: Ich habe die <a href="./agb.html" target="_blank" rel="noopener">AGB</a> und die <a href="./datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a> gelesen und stimme den AGB zu. Bin ich unter 18, sind meine Eltern oder Sorgeberechtigten einverstanden.</p>
       <div class="gate-or" role="separator"><span>oder mit E-Mail</span></div>
     </div>`;
 }
@@ -532,12 +533,12 @@ const views = {
             : pwField({ id: 'gate-pw', label: 'Passwort', autocomplete: 'new-password', hint: `Mindestens ${PW_MIN} Zeichen.` }) +
               pwField({ id: 'gate-pw2', label: 'Passwort wiederholen', autocomplete: 'new-password', toggle: false })
         }
-        ${login ? '' : `<label class="gate-terms"><input type="checkbox" id="gate-terms" name="gate-terms" required> <span>Ich habe die <a href="/agb.html" target="_blank" rel="noopener">AGB</a> und die <a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a> gelesen und stimme den AGB zu. Bin ich unter 18, sind meine Eltern oder Sorgeberechtigten einverstanden.</span></label>`}
+        ${login ? '' : `<label class="gate-terms"><input type="checkbox" id="gate-terms" name="gate-terms" required> <span>Ich habe die <a href="./agb.html" target="_blank" rel="noopener">AGB</a> und die <a href="./datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a> gelesen und stimme den AGB zu. Bin ich unter 18, sind meine Eltern oder Sorgeberechtigten einverstanden.</span></label>`}
         <p class="gate-msg" data-msg role="alert"></p>
         <button type="submit" class="btn primary gate-submit">${login ? 'Anmelden' : 'Konto erstellen'}</button>
         ${login ? `<button type="button" class="link gate-forgot" data-act="forgot">Passwort vergessen?</button>` : ''}
       </form>
-      <p class="muted small gate-legal"><a href="/impressum.html" target="_blank" rel="noopener">Impressum</a> · <a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutz</a> · <a href="/agb.html" target="_blank" rel="noopener">AGB</a> · <a href="/kontakt.html" target="_blank" rel="noopener">Kontakt</a></p>
+      <p class="muted small gate-legal"><a href="./impressum.html" target="_blank" rel="noopener">Impressum</a> · <a href="./datenschutz.html" target="_blank" rel="noopener">Datenschutz</a> · <a href="./agb.html" target="_blank" rel="noopener">AGB</a> · <a href="./kontakt.html" target="_blank" rel="noopener">Kontakt</a></p>
       <p class="gate-net" data-net hidden>Du bist offline. Du brauchst einmal Internet zum Anmelden.</p>
       <p class="gate-local" data-local hidden></p>`;
   },

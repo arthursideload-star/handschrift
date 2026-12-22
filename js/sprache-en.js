@@ -215,6 +215,7 @@ export const DICT = {
   'Als Text lassen': 'Keep as text',
   'Alles klar': 'OK',
   'Alten Text zurückholen': 'Bring back the old text',
+  'Hier stand vorher ein anderer Text.': 'There was a different text here before.',
   'Weiterzeichnen': 'Keep drawing',
   'Ausblenden': 'Hide',
   'Du hast noch keine Buchstaben gezeichnet.': 'You have not drawn any letters yet.',

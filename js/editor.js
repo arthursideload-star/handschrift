@@ -452,6 +452,7 @@ export function createEditor({ getFont, saveFont, onChange }) {
     /** Switch between Druckschrift and Schreibschrift (getFont must follow). */
     setMode(m) {
       mode = m === 'cursive' ? 'cursive' : 'print';
+      wanted = null;
       GROUPS = mode === 'cursive' ? ALL_GROUPS.slice(0, 3) : ALL_GROUPS; // letters, umlauts, ß
       ALL_CHARS = GROUPS.flatMap((g) => [...g.chars]);
       select(firstOpen() || ALL_CHARS[0]);

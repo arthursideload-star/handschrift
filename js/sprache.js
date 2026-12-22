@@ -7,8 +7,8 @@ const SKIP = 'textarea, script, style, canvas, code, .char, .chip, #cur-char, [t
 
 // Themenseiten, die es auch auf Englisch gibt (scripts/seiten-inhalt.mjs)
 const PAGES = {
-  '/lernzettel.html': '/en/study-notes.html', '/chatgpt.html': '/en/chatgpt.html', '/goodnotes.html': '/en/goodnotes.html',
-  '/mathe.html': '/en/math.html', '/arbeitsblatt.html': '/en/worksheet.html', '/mindmap.html': '/en/study-notes.html', '/eigene-handschrift.html': '/en/',
+  './lernzettel.html': './en/study-notes.html', './chatgpt.html': './en/chatgpt.html', './goodnotes.html': './en/goodnotes.html',
+  './mathe.html': './en/math.html', './arbeitsblatt.html': './en/worksheet.html', './mindmap.html': './en/study-notes.html', './eigene-handschrift.html': './en/',
 };
 
 let dict = null;

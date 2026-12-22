@@ -215,14 +215,16 @@ async function init() {
   document.querySelector('[data-gn-open]').onclick = () => document.querySelector('[data-tab="gn"]').click();
   document.querySelector('[data-gn-back]').onclick = () => showTab(lastForm);
   const hasFont = Object.keys(state.font.glyphs).length > 0;
-  showTab(!hasFont ? 'font' : DIAGRAM_KINDS.includes(linked) ? linked : 'write');
+  if (DIAGRAM_KINDS.includes(linked?.form)) lastForm = linked.form; // ohne Schrift geht es erst zu „Meine Schrift“, „Schreiben“ führt dann hierher
+  showTab(!hasFont ? 'font' : lastForm);
+  if (linked) showIncoming(linked);
 
   $('text').addEventListener('input', (e) => {
     localStorage.setItem('handschrift.text', $('text').value);
     if (e.inputType !== 'insertFromPaste') hideSuggest(); // tippt weiter: Vorschlag ist erledigt
     scheduleRender();
   });
-  $('text').addEventListener('paste', () => setTimeout(suggestForm, 0));
+  $('text').addEventListener('paste', () => setTimeout(() => suggestForm(), 0));
   $('paste').onclick = async () => {
     try {
       $('text').value = await navigator.clipboard.readText();
@@ -338,29 +340,86 @@ function syncForms() {
 // ------------------------------------------------------------------ Text aus einem Link (#text=…&form=…)
 // Schon vor der Anmeldung gesichert: Wer den Link ohne Konto öffnet, hat seinen Text nach dem Anmelden noch da –
 // auch wenn Google oder eine Bestätigungs-Mail die Seite zwischendurch neu lädt.
-const LINK_KEY = 'handschrift.link';
+// Der gespeicherte Text des Nutzers wird erst in takeIncoming() ersetzt und lässt sich dort zurückholen.
+const LINK_KEY = 'handschrift.link'; // { text, form }
+const LINK_MAX = 20000;
 function captureLink() {
   const link = readLink(location.hash, location.search);
   if (!link) return;
   try {
-    const diagram = DIAGRAM_KINDS.includes(link.form);
-    localStorage.setItem(diagram ? `handschrift.${link.form}` : 'handschrift.text', link.text);
-    if (diagram && link.form !== 'mindmap') localStorage.setItem(`handschrift.${link.form}.title`, '');
-    localStorage.setItem(LINK_KEY, link.form || 'auto');
+    localStorage.setItem(LINK_KEY, JSON.stringify({ text: link.text.slice(0, LINK_MAX), form: link.form }));
   } catch (_) {
     return; // kein Speicher: Adresse stehen lassen
   }
-  history.replaceState(null, '', location.pathname); // don't keep the text in the address bar
+  // Text aus der Adresse nehmen, alles andere (?lang=en …) bleibt
+  const q = new URLSearchParams(location.search);
+  q.delete('text');
+  q.delete('form');
+  history.replaceState(null, '', location.pathname + (q.size ?? [...q].length ? `?${q}` : ''));
 }
 
-/** Nach dem Anmelden: Textfeld füllen, Form einstellen. Gibt die Form aus dem Link zurück (oder null). */
+const readJson = (storage, key) => {
+  try {
+    return JSON.parse(storage.getItem(key));
+  } catch (_) {
+    return null;
+  }
+};
+
+/**
+ * Nach dem Anmelden: Text aus dem Link übernehmen. Gibt { form, undo } zurück (oder null); show() zeigt danach die Hinweise.
+ * Lädt der erste Abgleich mit der Cloud die Seite gleich neu, gelten Form und „Alten Text zurückholen“ noch einmal.
+ */
 function takeIncoming() {
-  $('text').value = localStorage.getItem('handschrift.text') ?? t(SAMPLE_TEXT);
-  const form = localStorage.getItem(LINK_KEY);
+  const AGAIN = 'handschrift.linkAgain';
+  const link = readJson(localStorage, LINK_KEY);
   localStorage.removeItem(LINK_KEY);
-  if (form === 'text' || form === 'notes') update({ writeMode: form });
-  if (form === 'auto') setTimeout(suggestForm, 0);
-  return form;
+  let r = null;
+  if (link && typeof link.text === 'string') {
+    const diagram = DIAGRAM_KINDS.includes(link.form);
+    const keys = diagram ? [textKey(link.form), textKey(`${link.form}.title`)] : ['handschrift.text'];
+    const old = keys.map((k) => [k, localStorage.getItem(k)]);
+    const known = [link.text, t(SAMPLE_TEXT), diagram && t(EXAMPLES[link.form])];
+    r = { form: link.form, undo: old[0][1]?.trim() && !known.includes(old[0][1]) ? old : null };
+    localStorage.setItem(keys[0], link.text);
+    if (diagram && link.form !== 'mindmap') localStorage.setItem(keys[1], '');
+    sessionStorage.setItem(AGAIN, JSON.stringify({ ...r, at: Date.now() }));
+  } else {
+    const again = readJson(sessionStorage, AGAIN);
+    sessionStorage.removeItem(AGAIN);
+    if (again && Date.now() - again.at < 20000) r = again;
+  }
+  $('text').value = localStorage.getItem('handschrift.text') ?? t(SAMPLE_TEXT);
+  // Nicht speichern: Das würde als Änderung an den Einstellungen gelten und sich mit dem ersten Cloud-Abgleich beißen
+  if (r && (r.form === 'text' || r.form === 'notes')) {
+    state.settings.writeMode = r.form;
+    syncSettingsUi();
+  }
+  return r;
+}
+
+function showIncoming({ form, undo }) {
+  const kind = DIAGRAM_KINDS.includes(form) ? form : null;
+  if (!kind && !form) suggestForm(undo && (() => restoreTexts(undo)));
+  else if (undo) offerUndo(kind, undo);
+}
+
+/** Leiste „Alten Text zurückholen“, wenn ein Link oder Vorschlag einen gespeicherten Text ersetzt hat. */
+function offerUndo(kind, old) {
+  showSuggest('Hier stand vorher ein anderer Text.', [
+    ['Alles klar', () => {}, true],
+    ['Alten Text zurückholen', () => restoreTexts(old)],
+  ], kind);
+}
+
+function restoreTexts(old) {
+  for (const [key, value] of old) {
+    const el = $(key === 'handschrift.text' ? 'text' : key.replace('handschrift.', '').replace('.title', '-title').replace(/^(\w+)$/, '$1-text'));
+    if (!el || value == null) continue;
+    el.value = value;
+    localStorage.setItem(key, value);
+  }
+  scheduleRender();
 }
 
 // ------------------------------------------------------------------ Vorschlag unter dem Textfeld
@@ -376,8 +435,15 @@ function hideSuggest() {
   $('suggest').hidden = true;
 }
 
-function showSuggest(text, actions) {
-  const box = $('suggest');
+function showSuggest(text, actions, kind = null) {
+  let box = $('suggest');
+  if (kind) {
+    const ta = $(`${kind}-text`);
+    box = ta.parentElement.querySelector('.suggest') || document.createElement('div');
+    box.className = 'suggest';
+    box.setAttribute('role', 'status');
+    ta.after(box);
+  }
   box.innerHTML = `<p>${escapeHtml(text)}</p><div class="row wrap"></div>`;
   for (const [label, fn, primary] of actions) {
     const b = document.createElement('button');
@@ -385,7 +451,7 @@ function showSuggest(text, actions) {
     b.className = `btn small${primary ? ' primary' : ' ghost'}`;
     b.textContent = label;
     b.onclick = () => {
-      hideSuggest();
+      box.hidden = true;
       fn();
     };
     box.lastElementChild.append(b);
@@ -399,6 +465,7 @@ function useForm(form) {
     return update({ writeMode: form });
   }
   let body = $('text').value;
+  const old = [textKey(form), textKey(`${form}.title`)].map((k) => [k, localStorage.getItem(k)]);
   // Eine einzelne Zeile vor der Tabelle ist ihre Überschrift
   if (form === 'table') {
     const lines = body.split('\n');
@@ -412,15 +479,17 @@ function useForm(form) {
   $(`${form}-text`).value = body.trim();
   $(`${form}-text`).dispatchEvent(new Event('input'));
   showTab(form);
+  if (old[0][1]?.trim() && ![body.trim(), t(EXAMPLES[form])].includes(old[0][1])) offerUndo(form, old);
 }
 
-function suggestForm() {
+function suggestForm(undo = null) {
   const form = detectForm($('text').value);
   const mode = state.settings.writeMode === 'notes' ? 'notes' : 'text';
-  if (!form || form === mode) return hideSuggest();
+  if (!form || form === mode) return undo ? showSuggest('Hier stand vorher ein anderer Text.', [['Alles klar', () => {}, true], ['Alten Text zurückholen', undo]]) : hideSuggest();
   const actions = [[`Als ${FORM_NAMES[form]} schreiben`, () => useForm(form), true]];
   if (form === 'mindmap' && mode !== 'notes') actions.push(['Als Notizen', () => useForm('notes')]);
   actions.push([mode === 'notes' ? 'So lassen' : 'Als Text lassen', () => {}]);
+  if (undo) actions.push(['Alten Text zurückholen', undo]);
   showSuggest(SUGGEST[form], actions);
 }
 
@@ -726,6 +795,8 @@ function showPages(wrap, res) {
   document.dispatchEvent(new CustomEvent('handschrift:preview', { detail: { res, canvas: wrap.querySelector('canvas'), wrap } }));
 }
 
+const isLetter = (c) => /^\p{L}+$/u.test(c) && !EXTRA_CHARS.includes(c);
+
 function showMissing(miss, res) {
   const glyphCount = Object.keys(state.font.glyphs).length;
   const mode = res.cursive ? 'cursive' : 'print';
@@ -764,18 +835,25 @@ function showMissing(miss, res) {
     const back = currentTab;
     if (e.target.closest('[data-draw-all]')) {
       const chars = [...res.missing].filter((c) => ALL_CHARS.includes(c)).sort((a, b) => ALL_CHARS.indexOf(a) - ALL_CHARS.indexOf(b));
-      showTab('font');
-      setFontMode(mode);
-      state.editor.queue(chars, () => {
+      const done = () => {
         showTab(back);
         toast('Alle Zeichen da. Dein Text ist jetzt komplett in deiner Schrift.', 'ok');
-      });
+      };
+      const draw = (m, list, next) => {
+        if (!list.length) return next();
+        setFontMode(m);
+        state.editor.queue(list, next);
+      };
+      showTab('font');
+      if (mode === 'cursive') draw('cursive', chars.filter(isLetter), () => draw('print', chars.filter((c) => !isLetter(c)), done));
+      else draw('print', chars, done);
       return;
     }
     if (go || ch) {
       showTab('font');
-      // freiwillige Formelzeichen gibt es nur in der Druckschrift
-      setFontMode(ch && EXTRA_CHARS.includes(decodeURIComponent(ch.dataset.char)) ? 'print' : mode);
+      // Ziffern, Satz- und Formelzeichen gibt es nur in der Druckschrift
+      const c = ch && decodeURIComponent(ch.dataset.char);
+      setFontMode(c && (EXTRA_CHARS.includes(c) || !isLetter(c)) ? 'print' : mode);
     }
     if (ch) state.editor.select(decodeURIComponent(ch.dataset.char));
   };
@@ -903,7 +981,7 @@ async function exportDiagnostics() {
   const files = diagnosticFiles(tpl, strokes, res.pen, bg, thumb).map(
     ([name, blob]) => new File([blob], `Test-${name}.goodnotes`, { type: 'application/octet-stream' }),
   );
-  await deliverFiles(files);
+  await deliverFiles(files, { written: false });
 }
 
 // ------------------------------------------------------------------ Zeitstrahl + Mindmap

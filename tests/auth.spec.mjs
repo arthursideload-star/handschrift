@@ -211,8 +211,8 @@ test('Registrierung ohne Häkchen bei den AGB → Hinweis, kein Konto', async ()
   await shot(page, 'gate-signup-agb-error');
   assert((await page.locator('#gate-terms').getAttribute('aria-invalid')) === 'true', 'checkbox marked invalid');
   assert(await page.locator('.gate').isVisible(), 'gate stays open without consent');
-  assert(await page.locator('.gate-terms a[href="/agb.html"]').count() === 1, 'AGB link next to the checkbox');
-  assert(await page.locator('.gate-legal a[href="/impressum.html"]').count() === 1, 'Impressum link on the gate');
+  assert(await page.locator('.gate-terms a[href="./agb.html"]').count() === 1, 'AGB link next to the checkbox');
+  assert(await page.locator('.gate-legal a[href="./impressum.html"]').count() === 1, 'Impressum link on the gate');
   assert(await page.locator('.lp-legal a').count() === 4, 'Impressum, Datenschutz, AGB, Kontakt on the landing page');
   assert(errors.length === 0, 'no page errors: ' + errors.join('; '));
   await context.close();
@@ -305,8 +305,8 @@ test('Weiter mit Google: Knopf in beiden Reitern, Kontoauswahl, Rückkehr → Ap
   const btn = page.getByRole('button', { name: 'Weiter mit Google' });
   await btn.waitFor();
   assert((await btn.getAttribute('type')) === 'button', 'Google-Knopf löst das Formular nicht aus');
-  assert(await page.locator('.gate-google-note a[href="/agb.html"]').count() === 1, 'Zustimmung (AGB) steht unter dem Google-Knopf');
-  assert(await page.locator('.gate-google-note a[href="/datenschutz.html"]').count() === 1, 'Datenschutz steht unter dem Google-Knopf');
+  assert(await page.locator('.gate-google-note a[href="./agb.html"]').count() === 1, 'Zustimmung (AGB) steht unter dem Google-Knopf');
+  assert(await page.locator('.gate-google-note a[href="./datenschutz.html"]').count() === 1, 'Datenschutz steht unter dem Google-Knopf');
   await shot(page, 'ipad-gate-google-signup');
   await page.getByRole('tab', { name: 'Anmelden' }).click();
   assert(await page.getByRole('button', { name: 'Weiter mit Google' }).isVisible(), 'Google-Knopf auch im Reiter „Anmelden“');

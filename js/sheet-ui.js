@@ -66,7 +66,7 @@ function mount() {
   el.querySelector('[data-act=pdf]').onclick = async () => {
     try {
       const bytes = await buildSheetPdf();
-      await deliverFiles([new File([bytes], 'Handschrift-Schreibblatt.pdf', { type: 'application/pdf' })]);
+      await deliverFiles([new File([bytes], 'Handschrift-Schreibblatt.pdf', { type: 'application/pdf' })], { written: false });
     } catch (err) {
       console.error(err);
       toast('Schreibblatt konnte nicht erstellt werden.', 'error');

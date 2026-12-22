@@ -57,6 +57,8 @@ export function renderPage(p) {
   const h1 = esc(p.h1).replace(/\*([^*]+)\*/, '<span class="hand">$1</span>');
   const og = [['og:type', 'website'], ['og:site_name', 'Handschrift'], ['og:locale', p.lang === 'de' ? 'de_DE' : 'en_US'], ['og:title', p.title],
     ['og:description', p.description], ['og:url', url], ['og:image', `${SITE}/img/vorschau.png`], ['og:image:width', '1200'], ['og:image:height', '630']];
+  // Adressen relativ, damit die Seiten auch unter github.io/handschrift/ laufen
+  const up = p.path.startsWith('/en/') ? '../' : './';
   return `<!doctype html>
 <!-- Erzeugt von scripts/seiten.mjs, nicht von Hand ändern (Texte: scripts/seiten-inhalt.mjs) -->
 <html lang="${p.lang}">
@@ -134,7 +136,7 @@ ${others.map((x) => `        <li><a href="${x.path}">${esc(x.nav)}</a></li>`).jo
   <script type="module" src="/js/demo.js"></script>
 </body>
 </html>
-`;
+`.replace(/(href|src)="\/(?!\/)/g, `$1="${up}`);
 }
 
 export function renderSitemap() {

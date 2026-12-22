@@ -522,6 +522,12 @@ export function layoutText(text, font, o) {
       if (atom.kind === 'arrow') strokes.push(handPoly([[a.x1 - 0.12 * C, y - 0.09 * C], [a.x1 + 0.05 * C, y], [a.x1 - 0.12 * C, y + 0.09 * C]]));
       g = { strokes, x0: a.x0, x1: a.x1 + 0.05 * C, y0: y - 0.09 * C, y1: a.y1 };
     }
+    // breiter als die Zeile: verkleinern statt über den Rand schreiben
+    const room = o.geo.right - o.geo.left;
+    if (ctx === main && !slots && g.x1 - g.x0 > room) {
+      const f = room / (g.x1 - g.x0);
+      g = { strokes: g.strokes.map((s) => s.map((v, i) => (i % 3 === 2 ? v : v * f))), x0: g.x0 * f, x1: g.x1 * f, y0: g.y0 * f, y1: g.y1 * f };
+    }
     const lift = (style & SUP ? -SUP_RAISE * cap : style & SUB ? SUB_DROP * cap : 0) * ctx.size;
     return lift ? shiftGlyph(g, lift) : g;
   }

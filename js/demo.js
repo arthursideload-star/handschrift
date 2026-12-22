@@ -8,13 +8,13 @@ import { renderPage } from './render.js';
 const T = {
   de: {
     label: 'Schreib hier etwas', sheet: 'Beispielschrift', mess: 'Unordentlichkeit', paper: 'Papier',
-    papers: { liniert: 'Liniert', kariert: 'Kariert', leer: 'Blanko' },
+    papers: { liniert: 'Liniert', kariert: 'Kariert', leer: 'Blanko' }, dots: 'Gepunktet',
     cta: 'Mit meiner Schrift schreiben', note: 'Kostenlos. Du zeichnest deine Buchstaben einmal, danach schreibt die App mit deiner Schrift.',
     more: 'Der Rest passt auf die nächste Seite.', fail: 'Die Vorschau lädt gerade nicht. Probier es gleich nochmal.', start: 'Der Herbst ist meine liebste Jahreszeit.',
   },
   en: {
     label: 'Write something here', sheet: 'Sample handwriting', mess: 'Messiness', paper: 'Paper',
-    papers: { liniert: 'Lined', kariert: 'Grid', leer: 'Blank' },
+    papers: { liniert: 'Lined', kariert: 'Grid', leer: 'Blank' }, dots: 'Dotted',
     cta: 'Write it in my handwriting', note: 'Free. You draw your letters once, then the app writes with your handwriting.',
     more: 'The rest goes on the next page.', fail: 'The preview is not loading right now. Please try again.', start: 'Autumn is my favourite season.',
   },
@@ -54,7 +54,7 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * @param {HTMLElement} el
- * @param {{ text?: string, paper?: string, lang?: string, cta?: string, href?: string, onStart?: (text: string) => void }} [o]
+ * @param {{ text?: string, paper?: string, lang?: string, cta?: string, href?: string, onStart?: (text: string, changed: boolean) => void }} [o]
  */
 export function mountDemo(el, o = {}) {
   if (el.dataset.demoOn) return;
@@ -62,7 +62,9 @@ export function mountDemo(el, o = {}) {
   const lang = (o.lang || el.dataset.demoLang) === 'en' ? 'en' : 'de';
   const t = T[lang];
   const st = { paper: o.paper || el.dataset.demoPaper || 'liniert', mess: 35, seed: 7 };
-  if (!t.papers[st.paper]) st.paper = 'liniert';
+  const kinds = { ...t.papers };
+  if (st.paper === 'gepunktet') (kinds.gepunktet = t.dots), delete kinds.leer; // GoodNotes-Seiten: Punkte statt Blanko
+  if (!kinds[st.paper]) st.paper = 'liniert';
   el.classList.add('demo');
   el.innerHTML = `
     <div class="demo-in">
@@ -89,10 +91,11 @@ export function mountDemo(el, o = {}) {
   q('.demo-note').textContent = t.note;
   q('.demo-cta').textContent = o.cta || t.cta;
   canvas.setAttribute('role', 'img');
-  ta.value = (o.text || el.dataset.demoText || t.start).slice(0, MAX);
+  const initial = (o.text || el.dataset.demoText || t.start).slice(0, MAX);
+  ta.value = initial;
 
   const papers = q('.demo-papers');
-  for (const [k, name] of Object.entries(t.papers)) {
+  for (const [k, name] of Object.entries(kinds)) {
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.v = k;
@@ -111,12 +114,12 @@ export function mountDemo(el, o = {}) {
     draw();
   };
   const cta = q('.demo-cta');
-  const link = () => `${o.href || (lang === 'en' ? '/?lang=en' : '/')}#text=${encodeURIComponent(ta.value)}`;
+  const link = () => `${o.href || new URL(lang === 'en' ? '../?lang=en' : '..', import.meta.url).href}#text=${encodeURIComponent(ta.value)}`;
   cta.href = '#';
   cta.onclick = (e) => {
     if (o.onStart) {
       e.preventDefault();
-      o.onStart(ta.value);
+      o.onStart(ta.value, ta.value !== initial);
     } else cta.href = link();
   };
   const sync = () => papers.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === st.paper)));

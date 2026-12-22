@@ -47,13 +47,14 @@ export function debounce(fn, ms) {
 // Offer files to the user: on iPad use the share sheet (→ "In GoodNotes öffnen"),
 // otherwise trigger normal downloads.
 // `pages`: Anzahl Seiten, wenn eine Datei mehrere enthält (PDF).
-export async function deliverFiles(files, { pages = files.length } = {}) {
+/** pages: Seiten in den Dateien · written: false = nichts Geschriebenes (leeres Schreibblatt, Test-Dateien) */
+export async function deliverFiles(files, { pages = files.length, written = true } = {}) {
   const result = await offerFiles(files);
   // Für die Statistik (js/cloud.js → public.log_export): nur die Art, kein Inhalt, kein Dateiname.
   if (result !== 'aborted') {
     const ext = (files[0]?.name.match(/\.([a-z]+)$/i) || [])[1]?.toLowerCase();
     const kind = ext === 'png' ? 'png' : ext === 'pdf' ? 'pdf' : ext === 'goodnotes' ? 'goodnotes' : null;
-    if (kind) document.dispatchEvent(new CustomEvent('handschrift:exported', { detail: { kind, files: files.length, pages } }));
+    if (kind) document.dispatchEvent(new CustomEvent('handschrift:exported', { detail: { kind, files: files.length, pages, written } }));
   }
   return result;
 }
