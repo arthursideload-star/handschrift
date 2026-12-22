@@ -62,10 +62,6 @@ function mount() {
 
   const result = el.querySelector('.sheet-result');
   const input = el.querySelector('input[type=file]');
-  store
-    .get('font')
-    .then((f) => { if (!f || !f.glyphs || !Object.keys(f.glyphs).length) el.open = true; })
-    .catch(() => {});
 
   el.querySelector('[data-act=pdf]').onclick = async () => {
     try {

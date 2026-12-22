@@ -1,0 +1,134 @@
+<!doctype html>
+<!-- Erzeugt von scripts/seiten.mjs, nicht von Hand ändern (Texte: scripts/seiten-inhalt.mjs) -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>ChatGPT Text to Your Own Handwriting | Handschrift</title>
+  <meta name="description" content="Get ChatGPT answers into your own handwriting with a ready prompt, an iPad and iPhone shortcut, or a custom connector. Free app.">
+  <link rel="canonical" href="https://deinehandschrift.com/en/chatgpt">
+  <link rel="alternate" hreflang="en" href="https://deinehandschrift.com/en/chatgpt">
+  <link rel="alternate" hreflang="de" href="https://deinehandschrift.com/chatgpt">
+  <link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/en/chatgpt">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Handschrift">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="ChatGPT Text to Your Own Handwriting | Handschrift">
+  <meta property="og:description" content="Get ChatGPT answers into your own handwriting with a ready prompt, an iPad and iPhone shortcut, or a custom connector. Free app.">
+  <meta property="og:url" content="https://deinehandschrift.com/en/chatgpt">
+  <meta property="og:image" content="https://deinehandschrift.com/img/vorschau.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#f4f2ec">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon-180.png">
+  <link rel="stylesheet" href="/css/demo.css">
+  <link rel="stylesheet" href="/css/seiten.css">
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareApplication","name":"Handschrift","url":"https://deinehandschrift.com/en/chatgpt","applicationCategory":"EducationalApplication","operatingSystem":"Web","inLanguage":"en","description":"Get ChatGPT answers into your own handwriting with a ready prompt, an iPad and iPhone shortcut, or a custom connector. Free app.","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Do I need a paid ChatGPT plan?","acceptedAnswer":{"@type":"Answer","text":"Not for copying, the prompt or the shortcut. Only the ChatGPT connector depends on your plan."}},{"@type":"Question","name":"Do formulas come out right?","acceptedAnswer":{"@type":"Answer","text":"Fractions and roots from ChatGPT are written as real fractions and roots. Still check long formulas."}},{"@type":"Question","name":"Do I need an account?","acceptedAnswer":{"@type":"Answer","text":"For your own handwriting and export, yes. It is free."}}]},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Text to handwriting","item":"https://deinehandschrift.com/en/"},{"@type":"ListItem","position":2,"name":"ChatGPT","item":"https://deinehandschrift.com/en/chatgpt"}]}]}</script>
+</head>
+<body>
+  <a class="skip" href="#inhalt">Skip to content</a>
+  <header class="top">
+    <nav aria-label="Main">
+      <a class="brand" href="/en/">Handschrift</a>
+      <a class="lang" href="/chatgpt" lang="de" hreflang="de">Deutsch</a>
+      <a class="btn small" href="/?lang=en">Start for free</a>
+    </nav>
+  </header>
+  <main id="inhalt">
+    <div class="hero">
+      <div>
+        <h1>From ChatGPT to your <span class="hand">handwriting</span></h1>
+        <p class="lead">Copy and paste, or skip the copying with a shortcut or a connector.</p>
+        <p><a class="btn" href="/?lang=en">Start for free</a></p>
+      </div>
+      <div class="visual">
+        <div class="demo" data-demo data-demo-lang="en" data-demo-paper="liniert" data-demo-text="# Cell respiration&#10;- happens in the mitochondria&#10;- sugar and oxygen become energy"></div>
+        <noscript><p class="note">The preview needs JavaScript.</p></noscript>
+      </div>
+    </div>
+    <article>
+      <section>
+        <h2>The simple way</h2>
+        <p>Copy the answer, open the app, paste it and choose the notes layout. Read it first: AI makes mistakes, and your study notes should only contain what is true.</p>
+      </section>
+      <section id="prompt">
+        <h2>Ready prompt</h2>
+        <p>Copy this and add your topic at the end. The answer will then fit the app.</p>
+        <pre tabindex="0"><code>Write short study notes on the topic below.
+Use only these formats:
+&quot;# &quot; for headings
+&quot;- &quot; for bullet points
+tables like | column | column |
+$$ formula $$ for formulas
+No bold text, no emojis, no introduction, no closing line.
+
+Topic: </code></pre>
+      </section>
+      <section id="shortcut">
+        <h2>Shortcut for iPad and iPhone</h2>
+        <ol>
+          <li>Open the Shortcuts app and create a new shortcut.</li>
+          <li>In its details, let it appear in the Share Sheet and receive text.</li>
+          <li>Add the action “URL Encode”. Its input is the text you received.</li>
+          <li>Add the action “Open URLs”. Enter <code>https://deinehandschrift.com/#text=</code> followed directly by the variable with the encoded text.</li>
+          <li>Name the shortcut “Handschrift”.</li>
+        </ol>
+        <p>Then: select text, tap Share, choose Handschrift. Browsers do not send anything after the <code>#</code> to the server, so the text stays on your device.</p>
+      </section>
+      <section id="connect">
+        <h2>Connect as a custom connector</h2>
+        <p>You can also connect ChatGPT or Claude directly (MCP). The address is:</p>
+        <pre tabindex="0"><code>https://deinehandschrift.com/mcp</code></pre>
+        <p>The AI then answers with a link that opens the app with your text. To build that link, the text passes through our server. It is not stored.</p>
+        <ul>
+          <li>ChatGPT (web): go to chatgpt.com/plugins, select the plus button, then “Add custom MCP server” and enter the address. OpenAI lists custom MCP servers for Business, Enterprise and Edu plans, where admins can restrict it. If you do not see the option, use the prompt or the shortcut.</li>
+          <li>Claude: under Customize, Connectors, add a custom web connector with this address. Anthropic says this also works on the free plan, limited to one custom connector.</li>
+        </ul>
+        <p>Menu names and plans change, so check the provider’s help pages if in doubt. See also <a href="/en/study-notes">study notes</a> and <a href="/en/math">maths</a>.</p>
+      </section>
+      <section class="faq">
+        <h2>Questions</h2>
+        <details>
+          <summary>Do I need a paid ChatGPT plan?</summary>
+          <p>Not for copying, the prompt or the shortcut. Only the ChatGPT connector depends on your plan.</p>
+        </details>
+        <details>
+          <summary>Do formulas come out right?</summary>
+          <p>Fractions and roots from ChatGPT are written as real fractions and roots. Still check long formulas.</p>
+        </details>
+        <details>
+          <summary>Do I need an account?</summary>
+          <p>For your own handwriting and export, yes. It is free.</p>
+        </details>
+      </section>
+    </article>
+    <aside class="cta">
+      <h2>Write in your own handwriting</h2>
+      <p>Free, in your browser. Create an account, draw your letters, start writing.</p>
+      <p><a class="btn" href="/?lang=en">Start for free</a></p>
+    </aside>
+    <nav class="more" aria-label="More pages">
+      <h2>More pages</h2>
+      <ul>
+        <li><a href="/en/">Overview</a></li>
+        <li><a href="/en/study-notes">Study notes</a></li>
+        <li><a href="/en/goodnotes">GoodNotes</a></li>
+        <li><a href="/en/math">Maths</a></li>
+        <li><a href="/en/worksheet">Worksheets</a></li>
+      </ul>
+    </nav>
+  </main>
+  <footer>
+    <nav aria-label="Legal">
+      <a href="/impressum.html">Impressum</a>
+      <a href="/datenschutz.html">Privacy (German)</a>
+      <a href="/agb.html">Terms (German)</a>
+      <a href="/kontakt.html">Contact</a>
+      <a href="/chatgpt" lang="de" hreflang="de">Deutsch</a>
+    </nav>
+  </footer>
+  <script type="module" src="/js/demo.js"></script>
+</body>
+</html>

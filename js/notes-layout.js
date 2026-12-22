@@ -8,6 +8,7 @@
 
 import { layoutText } from './layout.js';
 import { parseMarkup, renderInline } from './board-doc.js';
+import { extractMath, cleanLatex, prepareMarkup } from './mathtext.js';
 import { handPath, handDot } from './diagrams.js';
 import { mulberry32 } from './util.js';
 
@@ -30,6 +31,15 @@ const inkCount = (t) => {
   return n;
 };
 
+/** Zeichen mit Tinte, auch in Brüchen und Wurzeln. */
+const inkOf = ({ text, atoms }) =>
+  inkCount(text) + (atoms || []).reduce((n, a) => n - 1 + inkOf(a.a) + (a.b ? inkOf(a.b) : 0) + (a.n ? inkOf(a.n) : 0), 0);
+/** Eine Textstelle: Brüche und Wurzeln heraus, dann die Stile des Markups. */
+function inline(text, opts) {
+  const { text: t, atoms } = extractMath(text);
+  return { ...renderInline(cleanLatex(t), opts), atoms };
+}
+
 /**
  * @param {string} markup  Tafel-Markup
  * @param {object} font    eigene Schrift { glyphs, cursive? }
@@ -46,7 +56,7 @@ export function layoutNotes(markup, font, o) {
   const cap = o.capHeight;
   const m = o.messiness ?? 0.35;
   const rng = mulberry32(((o.seed || 1) * 2654435761) >>> 0);
-  const blocks = parseMarkup(markup);
+  const blocks = parseMarkup(prepareMarkup(markup));
   const missing = new Set();
   const substituted = new Set();
   const stats = { chars: 0, placed: 0, unsure: 0, blocks: blocks.length };
@@ -76,10 +86,10 @@ export function layoutNotes(markup, font, o) {
   const line = (pts, mm = m) => handPath(pts, rng, mm * 0.6);
 
   // ---- Text eines Elements auf einen Streifen setzen (Zeilen mit y = k · spacing)
-  function strip(text, left, right, { scale = 1, align = 'left', jitter = 1 } = {}) {
-    const r = renderInline(text, { markUnsure: o.markUnsure !== false });
+  function strip(text, left, right, { scale = 1, align = 'left', jitter = 1, display = false } = {}) {
+    const r = inline(text, { markUnsure: o.markUnsure !== false });
     stats.unsure += r.unsure;
-    stats.chars += inkCount(r.text);
+    stats.chars += inkOf(r);
     if (!r.text.trim()) return [];
     const c = cap * scale;
     const res = layoutText(r.text, font, {
@@ -93,8 +103,10 @@ export function layoutNotes(markup, font, o) {
       seed: ((o.seed || 1) + ++calls * 7919) >>> 0,
       cursive: !!o.cursive,
       styles: r.styles,
+      atoms: r.atoms,
       symbols: true,
       align,
+      display,
       indentJitter: jitter,
     });
     res.missing.forEach((ch) => missing.add(ch));
@@ -105,7 +117,7 @@ export function layoutNotes(markup, font, o) {
 
   /** Breite eines Texts in einer Zeile (zum Bemessen von Tabellenspalten; zählt nicht mit). */
   function measure(text, scale) {
-    const r = renderInline(text, { markUnsure: o.markUnsure !== false });
+    const r = inline(text, { markUnsure: o.markUnsure !== false });
     if (!r.text.trim()) return 0;
     const res = layoutText(r.text, font, {
       page: o.page,
@@ -118,6 +130,7 @@ export function layoutNotes(markup, font, o) {
       seed: 1,
       cursive: !!o.cursive,
       styles: r.styles,
+      atoms: r.atoms,
       symbols: true,
       indentJitter: 0,
     });
@@ -126,12 +139,14 @@ export function layoutNotes(markup, font, o) {
 
   /** Eine Streifen-Zeile auf die nächste Schreiblinie legen. */
   function place(row) {
-    if (free() <= 0) newPage();
+    const up = row?.up || 0;
+    if (free() <= up) newPage();
+    slot += up; // Platz über einer hohen Formel
     const y = baseline();
     if (row) draw(row.strokes.map((s) => move(s, 0, y - row.y)));
-    const at = { page: pageIdx, slot, y };
-    slot++;
-    lineCount++;
+    const at = { page: pageIdx, slot, y, y0: y - up * sp, y1: y + (row?.down || 0) * sp };
+    slot += 1 + (row?.down || 0);
+    lineCount += 1 + up + (row?.down || 0);
     return at;
   }
 
@@ -140,9 +155,9 @@ export function layoutNotes(markup, font, o) {
     if (!spots.length) return;
     const byPage = new Map();
     for (const s of spots) {
-      const p = byPage.get(s.page) || { y0: s.y, y1: s.y };
-      p.y0 = Math.min(p.y0, s.y);
-      p.y1 = Math.max(p.y1, s.y);
+      const p = byPage.get(s.page) || { y0: s.y0, y1: s.y1 };
+      p.y0 = Math.min(p.y0, s.y0);
+      p.y1 = Math.max(p.y1, s.y1);
       byPage.set(s.page, p);
     }
     const keys = [...byPage.keys()];
@@ -221,8 +236,9 @@ export function layoutNotes(markup, font, o) {
   }
 
   function formula(b) {
-    const sets = b.lines.map((l) => strip(l.text, geo.left + cap, geo.right - cap, { align: 'center', jitter: 0.15 }));
-    keep(Math.min(perPage, sets.reduce((a, r) => a + Math.max(1, r.length), 0)));
+    const sets = b.lines.map((l) => strip(l.text, geo.left + cap, geo.right - cap, { align: 'center', jitter: 0.15, display: true }));
+    const need = (r) => r.reduce((a, row) => a + 1 + (row.up || 0) + (row.down || 0), 0);
+    keep(Math.min(perPage, sets.reduce((a, r) => a + Math.max(1, need(r)), 0)));
     for (const rows of sets) for (const row of rows.length ? rows : [null]) place(row);
   }
 
@@ -262,7 +278,7 @@ export function layoutNotes(markup, font, o) {
     const xs = [geo.left];
     for (const w of widths) xs.push(xs[xs.length - 1] + w);
     // Zellen setzen
-    const laid = b.rows.map((r) => r.map((cell, c) => strip(cell, xs[c] + pad, xs[c + 1] - pad, { scale: TABLE_SCALE, jitter: 0.2 })));
+    const laid = b.rows.map((r) => r.map((cell, c) => strip(cell, xs[c] + pad, xs[c + 1] - pad, { scale: TABLE_SCALE, jitter: 0.2 }).flatMap((row) => [...Array(row.up || 0).fill(null), row, ...Array(row.down || 0).fill(null)])));
     const heights = laid.map((cells) => Math.max(1, ...cells.map((rows) => rows.length)));
     const bands = []; // je Tabellenzeile: { page, y0 (erste Grundlinie), y1 (letzte), header }
     laid.forEach((cells, ri) => {

@@ -1,12 +1,14 @@
 # Handschrift
 
-Getippten Text in die **eigene Handschrift** umwandeln – als Bild, PDF oder als **radierbare GoodNotes-Datei**. Läuft im Browser, kostenlos. Zum Benutzen braucht man ein (kostenloses) Konto – damit ist die eigene Schrift auf jedem iPad da.
+Getippten Text in die **eigene Handschrift** umwandeln – als Bild, PDF oder als **radierbare GoodNotes-Datei**. Läuft im Browser, kostenlos. Ausprobieren geht auf der Startseite ohne Konto (mit einer Beispielschrift); für die eigene Schrift und den Export braucht man ein (kostenloses) Konto – damit ist die Schrift auf jedem iPad da.
+
+Das Menü hat drei Punkte: **Schreiben** (mit den Formen Text, Notizen, Tabelle, Mindmap, Zeitstrahl), **Arbeitsblatt**, **Meine Schrift**. Eigene GoodNotes-Vorlagen stehen unter „Papier genauer“ und im Fuß der Seite.
 
 ## So funktioniert's
 
 0. **Anmelden** – beim ersten Öffnen ein Konto erstellen (**„Weiter mit Google“** oder E-Mail + Passwort, Bestätigung per Code oder Link aus der Mail) oder anmelden. Wer schon ohne Konto Buchstaben gezeichnet hat, nimmt sie beim ersten Anmelden mit. Danach geht die App auch offline.
-1. **Meine Schrift** – jedes Zeichen 3× mit Apple Pencil (oder Maus) auf die Hilfslinien schreiben. Umschalter **Druckschrift / Schreibschrift**: für Schreibschrift nur die Buchstaben mit An- und Abstrich zeichnen; beim Schreiben werden die Buchstaben eines Wortes automatisch verbunden (Ziffern/Satzzeichen kommen aus der Druckschrift). Gespeichert wird auf dem Gerät (IndexedDB) und automatisch im eigenen Konto (Supabase). Über „Schrift sichern" zusätzlich als Datei sichern.
-2. **Schreiben** – Text eintippen oder aus ChatGPT einfügen, Papier/Stift/Unordentlichkeit einstellen, exportieren. Wie nah die Schrift am Seitenrand beginnt, stellt „Abstand zum Rand“ ein.
+1. **Meine Schrift** – in Runden zeichnen: in Runde 1 jedes Zeichen einmal, dann kann man schon schreiben; in den Runden danach kommen mehr Fassungen je Zeichen dazu (3, später bis 10), damit sich die Schrift weniger wiederholt. Man kann jederzeit aufhören, die App merkt sich, wo es weitergeht. Fehlen einem Text Zeichen, lassen sich genau diese zeichnen. Freiwillig: Buchstabenpaare wie `ch`, `ei`, `tt` in einem Zug. Apple Pencil, Finger oder Maus auf den Hilfslinien. Umschalter **Druckschrift / Schreibschrift**: für Schreibschrift nur die Buchstaben mit An- und Abstrich zeichnen; beim Schreiben werden die Buchstaben eines Wortes automatisch verbunden (Ziffern/Satzzeichen kommen aus der Druckschrift). Gespeichert wird auf dem Gerät (IndexedDB) und automatisch im eigenen Konto (Supabase). Über „Schrift sichern" zusätzlich als Datei sichern.
+2. **Schreiben** – Text eintippen, aus ChatGPT einfügen oder aus einem Foto, einer Word-Datei oder einem PDF laden, Papier/Stift/Unordentlichkeit einstellen, exportieren. Brüche und Wurzeln werden richtig gezeichnet (`\frac{1}{2}`, `\sqrt{x}`, ½). Sieht ein eingefügter Text nach Tabelle, Zeitstrahl, Mindmap oder Notizen aus, schlägt die App die Form vor. Wie nah die Schrift am Seitenrand beginnt, stellt „Abstand zum Rand“ ein.
    - **Zeitstrahl** – eine Zeile pro Ereignis (`1789: Sturm auf die Bastille`), optional mit Überschrift. Waagerecht (Querformat) oder senkrecht (Hochformat, geht bei vielen Ereignissen auf mehrere Seiten weiter).
    - **Mindmap** – Stichpunkte, eingerückt = Unterpunkt; die erste Zeile kommt in die Mitte. Äste wahlweise bunt.
    - **Tabelle** – eine Zeile pro Reihe, Zellen mit `|` getrennt (Markdown-Tabellen aus ChatGPT gehen direkt), Kopfzeile doppelt unterstrichen, lange Tabellen gehen mit wiederholter Kopfzeile auf der nächsten Seite weiter.
@@ -27,7 +29,15 @@ Getippten Text in die **eigene Handschrift** umwandeln – als Bild, PDF oder al
 
 **Rundgang:** Beim ersten Besuch zeigt ein kurzer, überspringbarer Rundgang (`js/tour.js`, Schritte als Daten-Array `STEPS`) die wichtigsten Stellen. Er merkt sich das Ende in `localStorage` (`handschrift.tourDone`); über „Rundgang starten“ in der Fußzeile lässt er sich wiederholen. Start per `maybeStartTour()` (bei Login-Fenster erst nach dem Ereignis `handschrift:authed`).
 
-Link mit vorausgefülltem Text: `…/#text=Dein%20Text` (der Text bleibt hinter dem `#` und wird nicht an einen Server geschickt).
+Link mit vorausgefülltem Text: `…/#text=Dein%20Text` (der Text bleibt hinter dem `#` und wird nicht an einen Server geschickt), wahlweise mit Form: `…/#text=…&form=notizen` (`text`, `notizen`, `tabelle`, `mindmap`, `zeitstrahl`).
+
+## Wachstum: Seiten für Google, ChatGPT-Verbindung, Einladen, Englisch
+
+- **Themenseiten** (`/lernzettel`, `/chatgpt`, `/goodnotes`, `/mathe`, `/arbeitsblatt`, `/mindmap`, `/eigene-handschrift` und `/en/…`): Texte in `scripts/seiten-inhalt.mjs`, erzeugen mit `node scripts/seiten.mjs` (schreibt HTML, `sitemap.xml`, `robots.txt`). Die HTML-Dateien nicht von Hand ändern.
+- **Demo ohne Konto**: `js/demo.js` mit `js/beispielschrift.json` (erzeugt von `scripts/beispielschrift.mjs`). **Vorschaubild** für geteilte Links: `img/vorschau.png` (`node scripts/vorschau.mjs`).
+- **ChatGPT/Claude verbinden**: MCP-Server unter `/mcp` (`scripts/mcp-handler.mjs`). Er baut aus einem Text nur den Link oben und speichert nichts. Anleitung für Nutzer auf `/chatgpt`.
+- **Rückmeldung nach dem Export, Freunde einladen, Seiten pro Monat zählen**: `js/nachher.js`. Dafür muss der Besitzer einmal `supabase/wachstum.sql` im Supabase-SQL-Editor ausführen; bis dahin läuft die App ohne diese Teile normal weiter. Es wird nur gezählt, es gibt kein Seitenlimit.
+- **Englisch**: `/?lang=en` oder der Link „English“. `js/sprache.js` übersetzt die fertige Oberfläche anhand von `js/sprache-en.js` (deutscher Text → englischer Text). Neue oder geänderte Texte dort nachtragen, sonst erscheinen sie auf Deutsch.
 
 ## Foto → Handschrift
 
@@ -79,6 +89,7 @@ Meldeweg für Lücken: `SECURITY.md` bzw. `/.well-known/security.txt`. Was dahin
 
 - Reines HTML/CSS/JS (ES-Module), kein Build-Schritt.
 - `js/layout.js` – Text → Glyphen mit Zufallsvariation (Variante, Größe, Drehung, Grundlinie, Wackeln, Zeilendrift, Zeilenanfang, Wort-Höhe). Zu klein gezeichnete Großbuchstaben/Ziffern werden an der eigenen x-Höhe gemessen und vergrößert. Schreibschrift: Aus- und Einstiegspunkt jedes Buchstabens werden erkannt (Hauptstrich, untere Zone) und mit einer weichen Kurve verbunden.
+- `js/mathtext.js` – bereitet eingefügten Text auf: Markdown und LaTeX weg, Brüche/Wurzeln als eigene Bausteine, hoch/tief/unterstrichen. `js/formen.js` – erkennt die passende Form und liest Links. `js/doc-import.js` – Word, PDF und Textdateien lesen.
 - `js/diagrams.js` – Zeitstrahl, Mindmap und Tabelle: Eingabe parsen, Beschriftung mit `layoutText`, handgezeichnete Linien/Ellipsen/Pfeile, automatisch auf die Seite eingepasst.
 - `js/auth-gate.js` – Login-Pflicht: Vollbild-Willkommensseite (Weiter mit Google / Anmelden / Konto erstellen / „Check deine E-Mails“ mit Code / Passwort vergessen / Neues Passwort). Die App (`init()` in `main.js`) startet erst nach dem Anmelden. Wer schon einmal angemeldet war, kommt offline mit den lokalen Daten rein. Danach feuert `document` das Event `handschrift:authed` (`detail: { user, offline, initial }`); wer später lädt, prüft `document.body.dataset.auth === 'unlocked'`.
 - `js/zack.js`, `js/zack-companion.js`, `js/zack-places.js`, `js/zack-doodle.js`, `js/zack-writes.js`, `js/zack-gate.js`, `js/zack-friends.js` (die Nebenfiguren Karo und Gummi), `js/zack-texts.js`, `js/zack-rig.js` – das Maskottchen Zack (Begleiter mit Sprechblase, der je Bereich an anderen Plätzen steht, umherstreift, auf Dinge zeigt, müde wird und eingefügte Texte schreibt; Figuren auf Startseite, Anmeldung und im Rundgang; Aussehen, Regeln und Ausschalten in `MASKOTTCHEN.md`). `zack-rig.js` wird von `scripts/maskottchen/zack.py` erzeugt.

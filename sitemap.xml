@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://deinehandschrift.com/</loc>
+  </url>
+  <url>
+    <loc>https://deinehandschrift.com/lernzettel</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://deinehandschrift.com/en/study-notes"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/lernzettel"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/en/study-notes"/>
+  </url>
+  <url>
+    <loc>https://deinehandschrift.com/chatgpt</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://deinehandschrift.com/en/chatgpt"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/chatgpt"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/en/chatgpt"/>
+  </url>
+  <url>
+    <loc>https://deinehandschrift.com/goodnotes</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://deinehandschrift.com/en/goodnotes"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/goodnotes"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/en/goodnotes"/>
+  </url>
+  <url>
+    <loc>https://deinehandschrift.com/mathe</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://deinehandschrift.com/en/math"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/mathe"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/en/math"/>
+  </url>
+  <url>
+    <loc>https://deinehandschrift.com/arbeitsblatt</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://deinehandschrift.com/en/worksheet"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/arbeitsblatt"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/en/worksheet"/>
+  </url>
+  <url>
+    <loc>https://deinehandschrift.com/mindmap</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/mindmap"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/mindmap"/>
+  </url>
+  <url>
+    <loc>https://deinehandschrift.com/eigene-handschrift</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://deinehandschrift.com/en/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/eigene-handschrift"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/en/"/>
+  </url>
+  <url>
+    <loc>https://deinehandschrift.com/en/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://deinehandschrift.com/en/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/eigene-handschrift"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/en/"/>
+  </url>
+  <url>
+    <loc>https://deinehandschrift.com/en/study-notes</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://deinehandschrift.com/en/study-notes"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/lernzettel"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/en/study-notes"/>
+  </url>
+  <url>
+    <loc>https://deinehandschrift.com/en/chatgpt</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://deinehandschrift.com/en/chatgpt"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/chatgpt"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/en/chatgpt"/>
+  </url>
+  <url>
+    <loc>https://deinehandschrift.com/en/goodnotes</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://deinehandschrift.com/en/goodnotes"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/goodnotes"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/en/goodnotes"/>
+  </url>
+  <url>
+    <loc>https://deinehandschrift.com/en/math</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://deinehandschrift.com/en/math"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/mathe"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/en/math"/>
+  </url>
+  <url>
+    <loc>https://deinehandschrift.com/en/worksheet</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://deinehandschrift.com/en/worksheet"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/arbeitsblatt"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/en/worksheet"/>
+  </url>
+</urlset>

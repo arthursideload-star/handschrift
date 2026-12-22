@@ -178,7 +178,9 @@ export function blocked(box, skip) {
 
 export function layoutEnv(skip) {
   const vw = document.documentElement.clientWidth || innerWidth;
-  const vh = innerHeight;
+  // Auf dem Handy liegt das Menü unten: Zack steht darauf statt davor
+  const nav = document.querySelector('.tabs')?.getBoundingClientRect();
+  const vh = nav && nav.height && nav.bottom >= innerHeight - 1 && nav.top > innerHeight / 2 ? Math.round(nav.top) : innerHeight;
   const { S, head } = figureSize(vw, vh);
   const topbar = document.querySelector('.topbar')?.getBoundingClientRect();
   return {

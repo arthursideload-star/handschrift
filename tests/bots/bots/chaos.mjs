@@ -260,7 +260,7 @@ export default async function (run) {
     await sleep(600);
     await page().evaluate(() => { document.querySelector('[data-tab="write"]').click(); });
     for (let i = 0; i < 40; i++) {
-      await page().locator(`.tabs [data-tab="${tabs[i % tabs.length]}"]`).click({ noWaitAfter: true, timeout: 3000 });
+      await page().locator(`[data-tab="${tabs[i % tabs.length]}"]`).click({ noWaitAfter: true, timeout: 3000 });
       if (i % 5 === 0 && (await page().locator('#tab-write').isVisible())) await text().type('x', { delay: 0 }).catch(() => {});
     }
     await sleep(500);

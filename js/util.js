@@ -46,13 +46,14 @@ export function debounce(fn, ms) {
 
 // Offer files to the user: on iPad use the share sheet (→ "In GoodNotes öffnen"),
 // otherwise trigger normal downloads.
-export async function deliverFiles(files) {
+// `pages`: Anzahl Seiten, wenn eine Datei mehrere enthält (PDF).
+export async function deliverFiles(files, { pages = files.length } = {}) {
   const result = await offerFiles(files);
   // Für die Statistik (js/cloud.js → public.log_export): nur die Art, kein Inhalt, kein Dateiname.
   if (result !== 'aborted') {
     const ext = (files[0]?.name.match(/\.([a-z]+)$/i) || [])[1]?.toLowerCase();
     const kind = ext === 'png' ? 'png' : ext === 'pdf' ? 'pdf' : ext === 'goodnotes' ? 'goodnotes' : null;
-    if (kind) document.dispatchEvent(new CustomEvent('handschrift:exported', { detail: { kind, files: files.length } }));
+    if (kind) document.dispatchEvent(new CustomEvent('handschrift:exported', { detail: { kind, files: files.length, pages } }));
   }
   return result;
 }
@@ -81,7 +82,7 @@ function shareOnTap(files) {
   btn.type = 'button';
   btn.textContent = files.length > 1 ? `📤 ${files.length} Dateien sichern / teilen` : `📤 ${files[0].name} sichern / teilen`;
   btn.style.cssText =
-    'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;padding:14px 22px;border:0;border-radius:14px;background:#0a84ff;color:#fff;font:600 16px system-ui;box-shadow:0 6px 24px rgba(0,0,0,.25)';
+    'position:fixed;left:50%;bottom:calc(24px + var(--nav-h, 0px));transform:translateX(-50%);z-index:9999;padding:14px 22px;border:0;border-radius:14px;background:#0a84ff;color:#fff;font:600 16px system-ui;box-shadow:0 6px 24px rgba(0,0,0,.25)';
   document.body.appendChild(btn);
   return new Promise((resolve) => {
     btn.onclick = async () => {
@@ -206,7 +207,7 @@ function showResultBar(files) {
   bar.id = 'result-bar';
   bar.setAttribute('role', 'status');
   bar.style.cssText =
-    'position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:9998;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px);padding:12px 16px;border-radius:14px;background:#1d2433;color:#fff;font:500 14px system-ui;box-shadow:0 8px 30px rgba(0,0,0,.3);pointer-events:none';
+    'position:fixed;left:50%;bottom:calc(20px + var(--nav-h, 0px));transform:translateX(-50%);z-index:9998;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px);padding:12px 16px;border-radius:14px;background:#1d2433;color:#fff;font:500 14px system-ui;box-shadow:0 8px 30px rgba(0,0,0,.3);pointer-events:none';
   const label = document.createElement('span');
   label.textContent = files.length > 1 ? `${files.length} Dateien erstellt.` : `${files[0].name} erstellt.`;
   bar.appendChild(label);

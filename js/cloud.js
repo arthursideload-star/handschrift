@@ -96,6 +96,21 @@ function logExport(kind) {
   if (kind) statsRpc('log_export', { kind });
 }
 
+// Einzelne Server-Funktion aufrufen (supabase/wachstum.sql) → { ok, data }. Fehlt sie auf dem Server noch, wird das
+// gemerkt und nicht weiter gefragt; die Statistik oben ist davon unabhängig.
+const missingRpc = new Set();
+export async function callRpc(name, args) {
+  if (!sb || !user || typeof sb.rpc !== 'function' || missingRpc.has(name)) return { ok: false };
+  try {
+    const { data, error } = await sb.rpc(name, args);
+    if (!error) return { ok: true, data };
+    if (error.code === 'PGRST202' || error.code === '42883') missingRpc.add(name);
+  } catch (_) {
+    /* offline */
+  }
+  return { ok: false };
+}
+
 export const getUser = () => user;
 /** Aktuelles Anmelde-Token (für eigene Server-Endpunkte wie /api/tafel) oder null. */
 export async function getAccessToken() {
@@ -560,6 +575,7 @@ function openDialog(view) {
   bind[view]?.(dlg);
   if (!dlg.open) dlg.showModal();
   setStatus(status);
+  if (view === 'account') document.dispatchEvent(new CustomEvent('handschrift:account', { detail: { dialog: dlg } }));
 }
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -570,9 +586,11 @@ const views = {
       <h2>Dein Konto</h2>
       <p>Angemeldet als <b>${esc(accountEmail())}</b></p>
       <p class="muted small" data-status></p>
+      <p class="muted small" data-pages hidden></p>
       <p class="muted small">Deine Buchstaben, Einstellungen und die GoodNotes-Vorlage werden automatisch gespeichert. Auf einem anderen iPad einfach mit derselben E-Mail anmelden.</p>
       <div class="cloud-actions">
         <button type="button" class="btn" data-act="sync"${sb && user ? '' : ' disabled'}>Jetzt abgleichen</button>
+        <button type="button" class="btn" data-invite>Freunde einladen</button>
         <button type="button" class="btn danger" data-act="signout">Abmelden</button>
       </div>
       <p class="muted small">Beim Abmelden bleibt deine Schrift auf diesem Gerät, die App ist dann aber gesperrt, bis du dich wieder anmeldest. Auf fremden/Schul-iPads nach dem Benutzen abmelden.</p>

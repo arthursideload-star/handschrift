@@ -1,14 +1,21 @@
 // "Meine Schrift": draw each character a few times with Apple Pencil / mouse.
-import { GROUPS as ALL_GROUPS, EXTRA_GROUPS, EXTRA_CHARS, EXTRA_HINT, HINTS } from './charset.js';
+import { GROUPS as ALL_GROUPS, EXTRA_GROUPS, EXTRA_HINT, HINTS, PAIRS, PAIR_HINT } from './charset.js';
 import { simplify, roundStroke, toQuads, cleanStroke } from './geom.js';
 import { toast } from './util.js';
 
 // Visible glyph area in glyph units (baseline 0, cap line -1).
-const VIEW = { x0: -0.35, x1: 1.85, y0: -1.45, y1: 0.75 };
+const VIEW_CHAR = { x0: -0.35, x1: 1.85, y0: -1.45, y1: 0.75 };
+const VIEW_PAIR = { x0: -0.35, x1: 2.65, y0: -1.45, y1: 0.75 }; // Buchstabenpaare brauchen mehr Breite
+// Gezeichnet wird in Runden: erst jedes Zeichen einmal (dann kann man schon schreiben), dann jedes dreimal, dann – wer
+// mag – bis zu zehnmal. So ist die Schrift nach einer Runde benutzbar statt erst nach dreimal so vielen Zeichen.
+const ROUNDS = [1, 3, 10];
 const TARGET_VARIANTS = 3;
+const MAX_VARIANTS = 10;
 // Characters that reach up to the top line (capitals, digits, ascenders) vs. small letters.
 const TALL = new Set([...'ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜ0123456789bdfhklß']);
 const SMALL = new Set([...'acemnorsuvwxzäöü']);
+/** Zone, die das Zeichen füllen soll: -1 bis zur oberen Linie, -0.5 bis zur Mittellinie, null = keine Vorgabe. */
+const zoneOf = (ch) => ([...ch].some((c) => TALL.has(c)) ? -1 : [...ch].every((c) => SMALL.has(c)) || PAIRS.includes(ch) ? -0.5 : null);
 
 export function createEditor({ getFont, saveFont, onChange }) {
   const pad = document.getElementById('pad');
@@ -18,6 +25,7 @@ export function createEditor({ getFont, saveFont, onChange }) {
   const variantsEl = document.getElementById('variants');
   const charsetEl = document.getElementById('charset');
   const progressEl = document.getElementById('font-progress');
+  const roundEl = document.getElementById('cur-round');
   const autoNext = document.getElementById('auto-next');
 
   // 'print' = Druckschrift (all characters), 'cursive' = Schreibschrift (letters only;
@@ -30,6 +38,8 @@ export function createEditor({ getFont, saveFont, onChange }) {
   let active = null;
   let penSeen = false;
   let dpr = 1;
+  let VIEW = VIEW_CHAR;
+  let wanted = null; // { chars, done } – nur diese Zeichen zeichnen (z. B. die im Text fehlenden), danach done()
 
   // ---------- coordinate mapping
   const view = () => {
@@ -74,7 +84,7 @@ export function createEditor({ getFont, saveFont, onChange }) {
       ctx.restore();
     };
     // shade the zone the character should fill: tall ones up to the top line
-    const zone = TALL.has(current) ? -1 : SMALL.has(current) ? -0.5 : null;
+    const zone = zoneOf(current);
     if (zone != null) {
       const [zx0, zy0] = toPx(VIEW.x0, zone, v);
       const [zx1, zy1] = toPx(VIEW.x1, 0, v);
@@ -192,6 +202,11 @@ export function createEditor({ getFont, saveFont, onChange }) {
       return;
     }
     const font = getFont();
+    if ((font.glyphs[current] || []).length >= MAX_VARIANTS) {
+      toast(`${MAX_VARIANTS} Varianten reichen. Lösch eine, wenn du sie ersetzen willst.`);
+      return;
+    }
+    const roundBefore = round().i;
     (font.glyphs[current] ||= []).push({ s: strokes });
     strokes = [];
     await saveFont();
@@ -199,7 +214,57 @@ export function createEditor({ getFont, saveFont, onChange }) {
     renderCharset();
     draw();
     onChange();
-    if (autoNext.checked && font.glyphs[current].length >= TARGET_VARIANTS) select(nextChar(1, true));
+    if (wanted) return nextWanted();
+    if (!autoNext.checked) return;
+    if (isExtra(current)) {
+      if (font.glyphs[current].length >= TARGET_VARIANTS) select(nextChar(1));
+      return;
+    }
+    const now = round();
+    if (now.i !== roundBefore) select(firstOpen() || current);
+    else if (font.glyphs[current].length >= now.goal) select(nextChar(1, true));
+  }
+
+  // Runde = das kleinste Ziel, das noch nicht jedes Zeichen erreicht hat
+  function round() {
+    const g = getFont().glyphs;
+    const count = (c) => (g[c] || []).length;
+    for (const [i, goal] of ROUNDS.entries()) {
+      const open = ALL_CHARS.filter((c) => count(c) < goal).length;
+      if (open) return { i, goal, open };
+    }
+    return { i: ROUNDS.length, goal: MAX_VARIANTS, open: 0 };
+  }
+  let lastRound = null;
+  function renderRound() {
+    const r = round();
+    if (lastRound && lastRound.mode === mode && r.i === lastRound.i + 1) celebrate(r);
+    lastRound = { mode, i: r.i };
+    if (!roundEl) return;
+    const left = r.open === 1 ? 'noch 1 Zeichen' : `noch ${r.open} Zeichen`;
+    roundEl.textContent = wanted
+      ? `Für deinen Text: noch ${wanted.chars.length} Zeichen`
+      : [`Runde 1: jedes Zeichen einmal, ${left}`, `Runde 2: jedes dreimal, ${left}`, `Extra: bis zu ${MAX_VARIANTS} Varianten, dann wiederholt sich fast nichts`][r.i] || 'Alles gezeichnet';
+  }
+  function celebrate(r) {
+    if (r.i === 1) toast('Runde 1 geschafft: Du kannst jetzt mit deiner Schrift schreiben. Mit Runde 2 sieht sie noch echter aus.', 'ok', 7000);
+    else if (r.i === 2) toast('Runde 2 geschafft: Von jedem Zeichen gibt es drei Varianten. Mehr ist freiwillig.', 'ok', 7000);
+  }
+
+  /** Nur bestimmte Zeichen zeichnen; ist das letzte gespeichert, geht es mit done() zurück. */
+  function queue(chars, done) {
+    if (!chars.length) return done?.();
+    wanted = { chars: [...chars], done };
+    select(wanted.chars[0]);
+  }
+  function nextWanted() {
+    const g = getFont().glyphs;
+    wanted.chars = wanted.chars.filter((c) => !(g[c] || []).length);
+    if (wanted.chars.length) return select(wanted.chars[0]);
+    const { done } = wanted;
+    wanted = null;
+    renderRound();
+    done?.();
   }
 
   function undo() {
@@ -213,26 +278,34 @@ export function createEditor({ getFont, saveFont, onChange }) {
   }
 
   // freiwillige Formelzeichen: nur in der Druckschrift, nicht im Fortschritt und nicht beim automatischen Weiterspringen
-  const extraGroups = () => (mode === 'print' ? EXTRA_GROUPS : []);
-  const isExtra = (ch) => mode === 'print' && EXTRA_CHARS.includes(ch) && !ALL_CHARS.includes(ch);
+  // (Buchstabenpaare wie „ch“ und „sch“ gibt es in beiden Schriften)
+  const extraGroups = () => (mode === 'print' ? EXTRA_GROUPS : EXTRA_GROUPS.filter((g) => g.pairs));
+  const extras = () => extraGroups().flatMap((g) => [...g.chars]);
+  const isExtra = (ch) => !ALL_CHARS.includes(ch) && extras().includes(ch);
 
   function nextChar(dir, skipDone = false) {
     const font = getFont();
-    const list = skipDone || !isExtra(current) ? ALL_CHARS : [...ALL_CHARS, ...EXTRA_CHARS];
+    const list = skipDone || !isExtra(current) ? ALL_CHARS : [...ALL_CHARS, ...extras()];
+    const goal = Math.max(1, round().goal);
     let i = list.indexOf(current);
     if (i < 0) i = dir > 0 ? -1 : list.length;
     for (let k = 0; k < list.length; k++) {
       i = (i + dir + list.length) % list.length;
-      if (!skipDone || (font.glyphs[list[i]] || []).length < TARGET_VARIANTS) return list[i];
+      if (!skipDone || (font.glyphs[list[i]] || []).length < goal) return list[i];
     }
     return list[(Math.max(0, list.indexOf(current)) + dir + list.length) % list.length];
   }
 
   function select(ch) {
+    if (wanted && !wanted.chars.includes(ch)) wanted = null; // selbst ein anderes Zeichen gewählt
     current = ch;
     strokes = [];
+    const pair = PAIRS.includes(ch);
+    VIEW = pair ? VIEW_PAIR : VIEW_CHAR;
+    curEl.classList.toggle('pair', pair);
     curEl.textContent = ch === ' ' ? '␣' : ch;
     hintEl.textContent =
+      (pair ? PAIR_HINT : null) ||
       (mode === 'cursive' && ch !== '¨'
         ? `Schreibschrift: ${/[A-ZÄÖÜ]/.test(ch) ? 'Großbuchstabe bis zur oberen Linie. ' : ''}Fang unten links mit dem Anstrich an und hör rechts mit dem Abstrich auf – wie im Heft. Die App verbindet die Buchstaben selbst.`
         : null) ||
@@ -254,7 +327,7 @@ export function createEditor({ getFont, saveFont, onChange }) {
     const list = getFont().glyphs[current] || [];
     variantsEl.innerHTML = '';
     if (!list.length) {
-      variantsEl.innerHTML = `<p class="muted small">Noch keine Variante. Ziel: ${TARGET_VARIANTS} Stück, damit nicht jeder Buchstabe gleich aussieht.</p>`;
+      variantsEl.innerHTML = `<p class="muted small">Noch nicht gezeichnet. Je mehr Varianten, desto weniger wiederholt sich deine Schrift (bis zu ${MAX_VARIANTS}).</p>`;
       return;
     }
     list.forEach((variant, idx) => {
@@ -284,11 +357,12 @@ export function createEditor({ getFont, saveFont, onChange }) {
   function thumb(canvas, glyphStrokes) {
     const c = canvas.getContext('2d');
     const s = canvas.width / (VIEW.x1 - VIEW.x0);
+    const top = (canvas.height - (VIEW.y1 - VIEW.y0) * s) / 2;
     c.fillStyle = '#fff';
     c.fillRect(0, 0, canvas.width, canvas.height);
     c.strokeStyle = '#c5d0dc';
     c.lineWidth = 1;
-    const by = (0 - VIEW.y0) * s;
+    const by = (0 - VIEW.y0) * s + top;
     c.beginPath();
     c.moveTo(0, by);
     c.lineTo(canvas.width, by);
@@ -300,8 +374,8 @@ export function createEditor({ getFont, saveFont, onChange }) {
     for (const st of glyphStrokes) {
       const q = toQuads(st);
       c.beginPath();
-      c.moveTo((q.start[0] - VIEW.x0) * s, (q.start[1] - VIEW.y0) * s);
-      for (const [cx, cy, x, y] of q.segs) c.quadraticCurveTo((cx - VIEW.x0) * s, (cy - VIEW.y0) * s, (x - VIEW.x0) * s, (y - VIEW.y0) * s);
+      c.moveTo((q.start[0] - VIEW.x0) * s, (q.start[1] - VIEW.y0) * s + top);
+      for (const [cx, cy, x, y] of q.segs) c.quadraticCurveTo((cx - VIEW.x0) * s, (cy - VIEW.y0) * s + top, (x - VIEW.x0) * s, (y - VIEW.y0) * s + top);
       c.stroke();
     }
   }
@@ -320,9 +394,9 @@ export function createEditor({ getFont, saveFont, onChange }) {
         const n = (font.glyphs[ch] || []).length;
         if (n && !g.optional) done++;
         const b = document.createElement('button');
-        b.className = 'char' + (ch === current ? ' current' : '') + (n >= TARGET_VARIANTS ? ' done' : n ? ' partial' : '');
+        b.className = 'char' + (g.pairs ? ' wide' : '') + (ch === current ? ' current' : '') + (n >= TARGET_VARIANTS ? ' done' : n ? ' partial' : '');
         b.innerHTML = `<span>${ch === '¨' ? '¨' : escapeHtml(ch)}</span>${n ? `<i>${n}</i>` : ''}`;
-        b.title = n ? `${n} Variante(n)` : g.optional ? 'freiwillig – sonst Ersatzform' : 'noch nicht gezeichnet';
+        b.title = n ? `${n} Variante(n)` : g.pairs ? 'freiwillig: in einem Zug geschrieben' : g.optional ? 'freiwillig – sonst Ersatzform' : 'noch nicht gezeichnet';
         b.onclick = () => select(ch);
         grid.append(b);
       }
@@ -330,6 +404,7 @@ export function createEditor({ getFont, saveFont, onChange }) {
     }
     progressEl.innerHTML = `<b>${done}</b> von ${ALL_CHARS.length} Zeichen gezeichnet`;
     progressEl.style.setProperty('--p', `${(done / ALL_CHARS.length) * 100}%`);
+    renderRound();
   }
 
   document.getElementById('pad-save').onclick = saveVariant;
@@ -350,12 +425,19 @@ export function createEditor({ getFont, saveFont, onChange }) {
 
   new ResizeObserver(resize).observe(pad);
 
+  // Weiterzeichnen: das erste Zeichen, das in der laufenden Runde noch fehlt
+  const firstOpen = () => {
+    const { goal, i } = round();
+    return i >= ROUNDS.length - 1 ? null : ALL_CHARS.find((c) => (getFont().glyphs[c] || []).length < goal);
+  };
+
   let shown = false;
   return {
+    queue,
     show() {
       if (!shown) {
         shown = true;
-        select(ALL_CHARS.find((c) => (getFont().glyphs[c] || []).length < TARGET_VARIANTS) || current);
+        select(firstOpen() || current);
       }
       resize();
       renderCharset();
@@ -372,8 +454,7 @@ export function createEditor({ getFont, saveFont, onChange }) {
       mode = m === 'cursive' ? 'cursive' : 'print';
       GROUPS = mode === 'cursive' ? ALL_GROUPS.slice(0, 3) : ALL_GROUPS; // letters, umlauts, ß
       ALL_CHARS = GROUPS.flatMap((g) => [...g.chars]);
-      const font = getFont();
-      select(ALL_CHARS.find((c) => (font.glyphs[c] || []).length < TARGET_VARIANTS) || ALL_CHARS[0]);
+      select(firstOpen() || ALL_CHARS[0]);
     },
   };
 }

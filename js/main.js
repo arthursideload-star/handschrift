@@ -1,5 +1,7 @@
 import * as store from './store.js';
-import { normalizeText, ALL_CHARS, EXTRA_CHARS } from './charset.js';
+import { ALL_CHARS, EXTRA_CHARS } from './charset.js';
+import { prepareText } from './mathtext.js';
+import { detectForm, readLink, FORM_NAMES } from './formen.js';
 import { PAPERS, PAPER_COLORS, PAGE_SIZES, LEGACY_PAPERS, DEFAULT_MARGIN, paperGeometry, paperOps } from './paper.js';
 import { layoutText } from './layout.js';
 import { layoutNotes } from './notes-layout.js';
@@ -17,6 +19,8 @@ import { startAuthGate } from './auth-gate.js';
 import { cleanFont } from './fontcheck.js';
 import { initBoard } from './board-ui.js';
 import { initWorksheet, renderWorksheet } from './worksheet-ui.js';
+import { startLang, t } from './sprache.js';
+import './nachher.js'; // Rückfrage nach dem Export, Freunde einladen, Seiten zählen
 import './tour.js'; // first-visit tour, starts on 'handschrift:authed'
 // Zack, das Maskottchen (schwebender Begleiter). Dynamisch geladen: fällt er aus, läuft die App trotzdem.
 import('./zack-companion.js').then((m) => m.initCompanion()).catch((err) => console.warn('Zack konnte nicht starten', err));
@@ -64,10 +68,11 @@ const DEFAULTS = {
 };
 
 // Shown next to the logo so you can see which version is running (keep in sync with sw.js).
-const APP_VERSION = 81;
+const APP_VERSION = 82;
 const SAMPLE_TEXT = 'Hallo! Das hier ist meine eigene Handschrift.';
 
 const DIAGRAM_KINDS = ['timeline', 'mindmap', 'table'];
+const TABS = ['write', ...DIAGRAM_KINDS]; // alles, was im Menü unter „Schreiben“ liegt
 const DIAGRAM_NAMES = { timeline: 'Zeitstrahl', mindmap: 'Mindmap', table: 'Tabelle' };
 const EXAMPLES = {
   tableTitle: 'Die Planeten',
@@ -172,7 +177,7 @@ async function init() {
 
   $('app-version').textContent = `Version ${APP_VERSION}`;
   buildSettingsUi();
-  readIncomingText();
+  const linked = takeIncoming();
   DIAGRAM_KINDS.forEach(initDiagramTab);
 
   const editor = createEditor({
@@ -199,28 +204,41 @@ async function init() {
   });
 
   document.querySelectorAll('[data-tab]').forEach((b) =>
-    b.addEventListener('click', () => showTab(b.dataset.tab)),
+    b.addEventListener('click', (e) => {
+      if (b.tagName === 'A') e.preventDefault(); // Link im Fuß
+      // „Schreiben“ im Menü führt zurück zu der Form, in der man zuletzt war (nochmal tippen: zum Text)
+      const toLast = b.closest('.tabs') && b.dataset.tab === 'write' && !TABS.includes(currentTab);
+      showTab(toLast ? lastForm : b.dataset.tab);
+      if (b.dataset.tab === 'gn') scrollTo(0, 0);
+    }),
   );
-  showTab(Object.keys(state.font.glyphs).length ? 'write' : 'font');
+  document.querySelector('[data-gn-open]').onclick = () => document.querySelector('[data-tab="gn"]').click();
+  document.querySelector('[data-gn-back]').onclick = () => showTab(lastForm);
+  const hasFont = Object.keys(state.font.glyphs).length > 0;
+  showTab(!hasFont ? 'font' : DIAGRAM_KINDS.includes(linked) ? linked : 'write');
 
-  $('text').addEventListener('input', () => {
+  $('text').addEventListener('input', (e) => {
     localStorage.setItem('handschrift.text', $('text').value);
+    if (e.inputType !== 'insertFromPaste') hideSuggest(); // tippt weiter: Vorschlag ist erledigt
     scheduleRender();
   });
+  $('text').addEventListener('paste', () => setTimeout(suggestForm, 0));
   $('paste').onclick = async () => {
     try {
       $('text').value = await navigator.clipboard.readText();
       $('text').dispatchEvent(new Event('input'));
+      suggestForm();
     } catch (_) {
       toast('Einfügen nicht erlaubt – halte ins Textfeld gedrückt und wähle „Einsetzen“.');
     }
   };
+  initDocImport();
   // Foto → Handschrift: Assistent (Foto, Ausschnitt, Erkennen, Prüfen) → Text im Modus „Notizen“
   const board = initBoard({
     toast,
     hasText: () => {
       const cur = $('text').value.trim();
-      return !!cur && cur !== SAMPLE_TEXT;
+      return !!cur && cur !== t(SAMPLE_TEXT);
     },
     onDone: (markup, { append, unsure }) => {
       const ta = $('text');
@@ -237,7 +255,15 @@ async function init() {
     },
   });
   $('photo-btn').onclick = () => board.open();
-  document.querySelectorAll('#set-writemode button').forEach((b) => (b.onclick = () => update({ writeMode: b.dataset.v })));
+  document.querySelectorAll('#set-writemode button').forEach(
+    (b) =>
+      (b.onclick = () => {
+        hideSuggest();
+        Object.assign(state.settings, { writeMode: b.dataset.v });
+        showTab('write');
+        update({});
+      }),
+  );
   $('clear-text').onclick = () => {
     $('text').value = '';
     $('text').dispatchEvent(new Event('input'));
@@ -283,40 +309,181 @@ function fail(err) {
   toast(err && err.message ? err.message : String(err), 'error', 6000);
 }
 
+// Unter „Schreiben“ liegen fünf Formen: Text und Notizen (tab-write), Tabelle, Mindmap, Zeitstrahl.
+let currentTab = '';
+let lastForm = 'write';
+
 function showTab(name) {
-  document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
+  currentTab = name;
+  const writing = TABS.includes(name);
+  if (writing) lastForm = name;
+  document.querySelectorAll('[data-tab]').forEach((b) => {
+    const on = b.dataset.tab === name || (writing && b.dataset.tab === 'write' && !!b.closest('.tabs'));
+    b.classList.toggle('active', on);
+    if (b.closest('.tabs')) on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
+  });
+  $('forms').hidden = !writing;
+  $('forms').dataset.form = name;
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.id === `tab-${name}`));
+  syncForms();
   if (name === 'font') state.editor.show();
-  if (name === 'write' || name === 'worksheet' || DIAGRAM_KINDS.includes(name)) render();
+  if (writing || name === 'worksheet') render();
 }
 
-function readIncomingText() {
-  let incoming = null;
-  const h = location.hash;
-  if (h.startsWith('#text=')) {
-    const raw = h.slice(6).replace(/\+/g, ' ');
-    try {
-      incoming = decodeURIComponent(raw);
-    } catch (_) {
-      // e.g. "#text=50% Rabatt" – a literal % is not valid percent-encoding: decode what we can
-      incoming = raw.replace(/(%[0-9a-f]{2})+/gi, (m) => {
-        try {
-          return decodeURIComponent(m);
-        } catch (_) {
-          return m;
-        }
-      });
+function syncForms() {
+  const form = lastForm === 'write' ? (state.settings.writeMode === 'notes' ? 'notes' : 'text') : lastForm;
+  document.querySelectorAll('#forms button').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.v || b.dataset.tab) === form)));
+}
+
+// ------------------------------------------------------------------ Text aus einem Link (#text=…&form=…)
+// Schon vor der Anmeldung gesichert: Wer den Link ohne Konto öffnet, hat seinen Text nach dem Anmelden noch da –
+// auch wenn Google oder eine Bestätigungs-Mail die Seite zwischendurch neu lädt.
+const LINK_KEY = 'handschrift.link';
+function captureLink() {
+  const link = readLink(location.hash, location.search);
+  if (!link) return;
+  try {
+    const diagram = DIAGRAM_KINDS.includes(link.form);
+    localStorage.setItem(diagram ? `handschrift.${link.form}` : 'handschrift.text', link.text);
+    if (diagram && link.form !== 'mindmap') localStorage.setItem(`handschrift.${link.form}.title`, '');
+    localStorage.setItem(LINK_KEY, link.form || 'auto');
+  } catch (_) {
+    return; // kein Speicher: Adresse stehen lassen
+  }
+  history.replaceState(null, '', location.pathname); // don't keep the text in the address bar
+}
+
+/** Nach dem Anmelden: Textfeld füllen, Form einstellen. Gibt die Form aus dem Link zurück (oder null). */
+function takeIncoming() {
+  $('text').value = localStorage.getItem('handschrift.text') ?? t(SAMPLE_TEXT);
+  const form = localStorage.getItem(LINK_KEY);
+  localStorage.removeItem(LINK_KEY);
+  if (form === 'text' || form === 'notes') update({ writeMode: form });
+  if (form === 'auto') setTimeout(suggestForm, 0);
+  return form;
+}
+
+// ------------------------------------------------------------------ Vorschlag unter dem Textfeld
+// „Das sieht nach einer Tabelle aus.“ [Als Tabelle schreiben] [Als Text lassen]
+const SUGGEST = {
+  table: 'Das sieht nach einer Tabelle aus.',
+  timeline: 'Das sieht nach einem Zeitstrahl aus.',
+  mindmap: 'Das sieht nach Stichpunkten mit Unterpunkten aus.',
+  notes: 'Dein Text hat Überschriften, Stichpunkte oder Formeln.',
+};
+
+function hideSuggest() {
+  $('suggest').hidden = true;
+}
+
+function showSuggest(text, actions) {
+  const box = $('suggest');
+  box.innerHTML = `<p>${escapeHtml(text)}</p><div class="row wrap"></div>`;
+  for (const [label, fn, primary] of actions) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `btn small${primary ? ' primary' : ' ghost'}`;
+    b.textContent = label;
+    b.onclick = () => {
+      hideSuggest();
+      fn();
+    };
+    box.lastElementChild.append(b);
+  }
+  box.hidden = false;
+}
+
+function useForm(form) {
+  if (!DIAGRAM_KINDS.includes(form)) {
+    showTab('write');
+    return update({ writeMode: form });
+  }
+  let body = $('text').value;
+  // Eine einzelne Zeile vor der Tabelle ist ihre Überschrift
+  if (form === 'table') {
+    const lines = body.split('\n');
+    const i = lines.findIndex((l) => l.trim());
+    if (i >= 0 && !/[|\t]/.test(lines[i])) {
+      $('table-title').value = lines[i].replace(/^#+\s*|\*\*/g, '').trim();
+      body = lines.slice(i + 1).join('\n');
+    } else $('table-title').value = '';
+  }
+  if (form === 'timeline') $('timeline-title').value = '';
+  $(`${form}-text`).value = body.trim();
+  $(`${form}-text`).dispatchEvent(new Event('input'));
+  showTab(form);
+}
+
+function suggestForm() {
+  const form = detectForm($('text').value);
+  const mode = state.settings.writeMode === 'notes' ? 'notes' : 'text';
+  if (!form || form === mode) return hideSuggest();
+  const actions = [[`Als ${FORM_NAMES[form]} schreiben`, () => useForm(form), true]];
+  if (form === 'mindmap' && mode !== 'notes') actions.push(['Als Notizen', () => useForm('notes')]);
+  actions.push([mode === 'notes' ? 'So lassen' : 'Als Text lassen', () => {}]);
+  showSuggest(SUGGEST[form], actions);
+}
+
+// ------------------------------------------------------------------ Word- und PDF-Dateien (js/doc-import.js)
+function initDocImport() {
+  const input = $('doc-file');
+  input.onchange = () => {
+    const f = input.files[0];
+    input.value = '';
+    if (f) importDoc(f).catch(fail);
+  };
+  const area = $('tab-write');
+  const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+  let depth = 0;
+  area.addEventListener('dragenter', (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    depth++;
+    area.classList.add('dropping');
+  });
+  area.addEventListener('dragover', (e) => hasFiles(e) && e.preventDefault());
+  area.addEventListener('dragleave', (e) => {
+    if (hasFiles(e) && --depth <= 0) {
+      depth = 0;
+      area.classList.remove('dropping');
     }
-  }
-  const q = new URLSearchParams(location.search).get('text');
-  if (q) incoming = q;
-  if (incoming != null) {
-    $('text').value = incoming;
-    localStorage.setItem('handschrift.text', incoming);
-    history.replaceState(null, '', location.pathname); // don't keep the text in the address bar
-  } else {
-    $('text').value = localStorage.getItem('handschrift.text') ?? $('text').value;
-  }
+  });
+  area.addEventListener('drop', (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    depth = 0;
+    area.classList.remove('dropping');
+    const f = e.dataTransfer.files[0];
+    if (!f) return;
+    if (f.type.startsWith('image/')) return toast('Für Fotos nimm den Knopf „Foto“: dort wählst du den Ausschnitt und prüfst den Text.');
+    importDoc(f).catch(fail);
+  });
+}
+
+async function importDoc(file) {
+  toast(`„${file.name}“ wird gelesen …`, 'info', 20000);
+  const { readDocument } = await import('./doc-import.js');
+  const doc = await readDocument(file, {
+    onProgress: ({ status }) => status && toast(status, 'info', 20000),
+  });
+  if (!doc.markup.trim()) throw new Error(doc.warnings[0] || 'In der Datei steht kein Text, den ich lesen kann.');
+  const before = { text: $('text').value, mode: state.settings.writeMode };
+  const put = (text, writeMode) => {
+    $('text').value = text;
+    localStorage.setItem('handschrift.text', text);
+    showTab('write');
+    update({ writeMode });
+  };
+  put(doc.markup, doc.structured ? 'notes' : 'text');
+  const pages = state.result ? state.result.pages.length : 0;
+  toast(`Fertig: ${pages} Seite${pages === 1 ? '' : 'n'} in deiner Handschrift.`, 'ok');
+  const undo = before.text.trim() && before.text.trim() !== t(SAMPLE_TEXT);
+  if (doc.warnings.length || undo) {
+    showSuggest([`„${doc.name || file.name}“ ist geladen.`, ...doc.warnings].join(' '), [
+      ['Alles klar', () => {}, true],
+      ...(undo ? [['Alten Text zurückholen', () => put(before.text, before.mode)]] : []),
+    ]);
+  } else hideSuggest();
 }
 
 // ------------------------------------------------------------------ settings UI
@@ -431,6 +598,7 @@ function syncSettingsUi() {
   document.querySelectorAll('#set-writemode button').forEach((b) => b.classList.toggle('on', b.dataset.v === (notes ? 'notes' : 'text')));
   $('set-strip').closest('label').style.display = notes ? 'none' : ''; // .check setzt display, hidden allein reicht nicht
   $('notes-help').hidden = !notes;
+  syncForms();
   for (const k of DIAGRAM_KINDS) {
     document.querySelectorAll(`#${k}-orient button`).forEach((b) => {
       b.classList.toggle('on', b.dataset.v === s[`${k}Orient`]);
@@ -470,8 +638,10 @@ function compute() {
   showPaperSource(paper, item);
   const geo = paperGeometry(paper, page, s.lineSpacing || 0, s.margin);
   const notes = s.writeMode === 'notes';
-  // Notizen: Gliederung (Überschriften, Stichpunkte, Formeln …) bleibt, Zeichen werden einzeln normalisiert
-  const text = notes ? $('text').value.replace(/\r\n?/g, '\n').trim() : normalizeText($('text').value, { stripMd: s.stripMd });
+  // Notizen: Gliederung (Überschriften, Stichpunkte, Formeln …) bleibt, Zeichen werden einzeln normalisiert.
+  // Fließtext: Brüche, Wurzeln und Hochzahlen aus LaTeX/ChatGPT werden zu Bausteinen (js/mathtext.js)
+  const prep = notes ? { text: $('text').value.replace(/\r\n?/g, '\n').trim() } : prepareText($('text').value, { stripMd: s.stripMd });
+  const text = prep.text;
   const capHeight = geo.spacing * 0.62 * (s.size / 100);
   const opts = {
     page,
@@ -484,7 +654,7 @@ function compute() {
     seed: s.seed,
     cursive: s.script === 'cursive',
   };
-  const res = notes ? layoutNotes(text, state.font, opts) : layoutText(text, state.font, opts);
+  const res = notes ? layoutNotes(text, state.font, opts) : layoutText(text, state.font, { ...opts, styles: prep.styles, atoms: prep.atoms, symbols: true });
   res.cursive = s.script === 'cursive';
   res.page = page;
   res.paper = paperOps(paper, s.paperColor, page, s.lineSpacing || 0, s.margin);
@@ -513,6 +683,27 @@ function renderWrite() {
   showPages($('pages'), res);
   $('page-info').textContent = `${res.pages.length} Seite${res.pages.length === 1 ? '' : 'n'}`;
   showMissing($('missing'), res);
+  showResume();
+}
+
+// „Weiterzeichnen“: Schrift angefangen, aber nicht fertig – ein Tipp führt genau dorthin, wo man aufgehört hat.
+let resumeOff = false;
+function showResume() {
+  const box = $('resume');
+  const open = ALL_CHARS.filter((c) => !(state.font.glyphs[c] || []).length);
+  const drawn = ALL_CHARS.length - open.length;
+  box.hidden = resumeOff || !drawn || !open.length || !$('missing').hidden;
+  if (box.hidden) return;
+  const pct = Math.round((drawn / ALL_CHARS.length) * 100);
+  box.innerHTML = `<span class="resume-bar" style="--p:${pct}%" aria-hidden="true"></span><span>Deine Schrift ist zu ${pct} % fertig. Es fehlen noch ${open.length} Zeichen.</span><button type="button" class="btn small" data-resume>Weiterzeichnen</button><button type="button" class="resume-x" data-later aria-label="Ausblenden">×</button>`;
+  box.querySelector('[data-resume]').onclick = () => {
+    showTab('font');
+    setFontMode('print');
+  };
+  box.querySelector('[data-later]').onclick = () => {
+    resumeOff = true;
+    box.hidden = true;
+  };
 }
 
 function showPages(wrap, res) {
@@ -561,7 +752,8 @@ function showMissing(miss, res) {
     const missHtml = chars.length
       ? (res.cursive ? 'Diese Buchstaben fehlen noch in deiner Schreibschrift (solange nimmt die App die Druckschrift): ' : 'Diese Zeichen fehlen noch in deiner Schrift: ') + chars.map(chip).join(' ')
       : '';
-    miss.innerHTML = missHtml + substHtml;
+    const allBtn = chars.length > 1 ? ` <button type="button" class="btn small" data-draw-all>Diese ${chars.length} jetzt zeichnen</button>` : '';
+    miss.innerHTML = missHtml + allBtn + substHtml;
   } else {
     delete miss.dataset.state;
     miss.hidden = true;
@@ -569,6 +761,17 @@ function showMissing(miss, res) {
   miss.onclick = (e) => {
     const go = e.target.closest('[data-go]');
     const ch = e.target.closest('[data-char]');
+    const back = currentTab;
+    if (e.target.closest('[data-draw-all]')) {
+      const chars = [...res.missing].filter((c) => ALL_CHARS.includes(c)).sort((a, b) => ALL_CHARS.indexOf(a) - ALL_CHARS.indexOf(b));
+      showTab('font');
+      setFontMode(mode);
+      state.editor.queue(chars, () => {
+        showTab(back);
+        toast('Alle Zeichen da. Dein Text ist jetzt komplett in deiner Schrift.', 'ok');
+      });
+      return;
+    }
     if (go || ch) {
       showTab('font');
       // freiwillige Formelzeichen gibt es nur in der Druckschrift
@@ -635,14 +838,14 @@ async function exportPdf(computeFn, name) {
     content: pageContent({ pageMm: res.page, paper: res.paper, strokes: p.strokes, pen: res.pen }),
   }));
   const bytes = await buildPdf(pages);
-  await deliverFiles([new File([bytes], `${name}-${stamp()}.pdf`, { type: 'application/pdf' })]);
+  await deliverFiles([new File([bytes], `${name}-${stamp()}.pdf`, { type: 'application/pdf' })], { pages: pages.length });
 }
 
 // "Schreiben" for GoodNotes: the page must have the template's size.
 function writeForTemplate() {
   if (state.settings.pageFormat !== 'vorlage') {
     update({ pageFormat: 'vorlage' });
-    toast('Seitenformat an die GoodNotes-Vorlage angepasst – für Bild/PDF kannst du es links wieder umstellen.');
+    toast('Seitenformat an GoodNotes angepasst. Für Bild und PDF stellst du es unter „Papier genauer“ um.');
   }
   return compute();
 }
@@ -650,7 +853,7 @@ function writeForTemplate() {
 async function exportGoodnotes(computeFn, name) {
   if (!usableTemplates().length) {
     showTab('gn');
-    toast('Die eingebaute GoodNotes-Vorlage konnte nicht geladen werden (offline?). Mit Internet neu laden oder unter „GoodNotes“ eine eigene Vorlage hinzufügen.', 'error', 7000);
+    toast('Die eingebaute GoodNotes-Vorlage konnte nicht geladen werden (offline?). Mit Internet neu laden oder hier eine eigene Vorlage hinzufügen.', 'error', 7000);
     return;
   }
   const res = computeFn();
@@ -712,8 +915,8 @@ function initDiagramTab(kind) {
   const s = state.settings;
   const ta = $(`${kind}-text`);
   const titleEl = $(`${kind}-title`);
-  ta.value = localStorage.getItem(textKey(kind)) ?? EXAMPLES[kind];
-  if (titleEl) titleEl.value = localStorage.getItem(textKey(`${kind}.title`)) ?? EXAMPLES[`${kind}Title`];
+  ta.value = localStorage.getItem(textKey(kind)) ?? t(EXAMPLES[kind]);
+  if (titleEl) titleEl.value = localStorage.getItem(textKey(`${kind}.title`)) ?? t(EXAMPLES[`${kind}Title`]);
   const changed = () => {
     localStorage.setItem(textKey(kind), ta.value);
     if (titleEl) localStorage.setItem(textKey(`${kind}.title`), titleEl.value);
@@ -737,8 +940,8 @@ function initDiagramTab(kind) {
     ta.focus();
   };
   sec.querySelector('[data-example]').onclick = () => {
-    ta.value = EXAMPLES[kind];
-    if (titleEl) titleEl.value = EXAMPLES[`${kind}Title`];
+    ta.value = t(EXAMPLES[kind]);
+    if (titleEl) titleEl.value = t(EXAMPLES[`${kind}Title`]);
     changed();
   };
 
@@ -841,7 +1044,6 @@ function renderDiagram(kind) {
 // ------------------------------------------------------------------ GoodNotes templates
 // Several templates (one per paper). Stored under 'gnTemplate' as { version: 2, items }
 // (see templates.js); the old single template { name, buffer } is migrated on load.
-const TABS = ['write', ...DIAGRAM_KINDS];
 const paperKeyOf = (tab) => (tab === 'write' ? state.settings.paper : state.settings[`${tab}Paper`]);
 const ownTemplates = () => state.templates.filter((t) => t.tpl);
 // Own templates win; without any, the built-in Standard template makes "GoodNotes radierbar" work for everyone.
@@ -1117,7 +1319,8 @@ document.addEventListener('handschrift:data-replaced', async () => {
 
 // Login first: init() only runs once someone is signed in (js/auth-gate.js, which also
 // starts the cloud sync). Afterwards the event 'handschrift:authed' fires on document.
-startAuthGate(init);
+captureLink();
+startLang().then(() => startAuthGate(init));
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   // A new version took over (e.g. the old cache-first worker was replaced): reload once

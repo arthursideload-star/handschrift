@@ -15,6 +15,8 @@ const types = {
   '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json',
+  '.xml': 'application/xml; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
   '.webmanifest': 'application/manifest+json',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
@@ -69,8 +71,24 @@ http
         res.end(Buffer.from(await r.arrayBuffer()));
         return;
       }
-      let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+      if (apiPath === '/mcp') {
+        const chunks = [];
+        for await (const c of req) chunks.push(c);
+        const { handleMcp } = await import('./mcp-handler.mjs');
+        const origin = `http://localhost:${port}`;
+        const r = await handleMcp(new Request(origin + req.url, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks), duplex: 'half' }), { SITE_ORIGIN: origin });
+        res.writeHead(r.status, sec(Object.fromEntries(r.headers)));
+        res.end(Buffer.from(await r.arrayBuffer()));
+        return;
+      }
+      let path = decodeURIComponent(apiPath);
+      if (path === '/en') {
+        res.writeHead(301, { location: '/en/' });
+        res.end();
+        return;
+      }
       if (path.endsWith('/')) path += 'index.html';
+      else if (!extname(path)) path += '.html'; // /lernzettel → lernzettel.html, wie im Worker
       const file = normalize(join(root, path));
       if (file !== root && !file.startsWith(root + sep)) throw new Error('outside');
       const s = await stat(file);

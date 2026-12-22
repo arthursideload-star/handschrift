@@ -17,6 +17,12 @@ export const ALL_CHARS = GROUPS.flatMap((g) => [...g.chars]);
 export const EXTRA_CHARS = '→⇒πΔΣαβγδελμρσφωθ√∞';
 export const EXTRA_GROUPS = [{ name: 'Formelzeichen (freiwillig)', chars: EXTRA_CHARS, optional: true }];
 
+// Freiwillige Buchstabenpaare, die man oft in einem Zug schreibt. Sind sie gezeichnet, setzt js/layout.js sie
+// abwechselnd mit den Einzelbuchstaben ein. Längere zuerst („sch“ vor „ch“).
+export const PAIRS = ['sch', 'ch', 'ck', 'ei', 'ie', 'en', 'er', 'st', 'tt', 'll', 'ss', 'ff', 'mm', 'nn', 'th'];
+EXTRA_GROUPS.push({ name: 'Buchstabenpaare (freiwillig)', chars: PAIRS, optional: true, pairs: true });
+export const PAIR_HINT = 'Freiwillig – schreib das Paar in einem Zug, so wie du es im Heft machst. Dann sehen Wörter weniger nach Baukasten aus.';
+
 export const HINTS = {
   '¨': 'Nur die zwei Umlaut-Punkte – so hoch, wie sie über einem kleinen „a“ stehen. Daraus baut die App ä, ö, ü, Ä, Ö, Ü, falls du die nicht einzeln zeichnest.',
   '.': 'Punkt auf der Grundlinie.',
@@ -39,6 +45,12 @@ export const COMPOSE = {
   Ü: ['U', '¨', -0.5],
 };
 
+// ×, · und ÷: als einfache Zeichen, außer die Formelzeichen dürfen bleiben (math)
+const CALC = [
+  [/×/g, 'x'],
+  [/·|⋅/g, '*'],
+  [/÷/g, ':'],
+];
 const REPLACE = [
   [/\r\n?/g, '\n'],
   [/[“”„‟«»″]/g, '"'],
@@ -46,9 +58,6 @@ const REPLACE = [
   [/[–—−‐‑]/g, '-'],
   [/…/g, '...'],
   [/[  -​  　\t]/g, ' '],
-  [/×/g, 'x'],
-  [/·|⋅/g, '*'],
-  [/÷/g, ':'],
 ];
 
 // Remove the Markdown / LaTeX decoration ChatGPT tends to add.
@@ -77,9 +86,9 @@ export function stripMarkdown(s) {
     .replace(/\n{3,}/g, '\n\n');
 }
 
-export function normalizeText(text, { stripMd = true } = {}) {
+export function normalizeText(text, { stripMd = true, math = false } = {}) {
   let s = text || '';
-  for (const [re, rep] of REPLACE) s = s.replace(re, rep);
+  for (const [re, rep] of math ? REPLACE : [...REPLACE, ...CALC]) s = s.replace(re, rep);
   if (stripMd) s = stripMarkdown(s);
   return s.replace(/[ ]+\n/g, '\n').trim();
 }
