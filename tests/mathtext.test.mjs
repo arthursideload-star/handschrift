@@ -68,3 +68,11 @@ test('gezeichnetes Buchstabenpaar wird benutzt', () => {
   const without = layoutText('ich '.repeat(40), font, { ...opts, messiness: 0 }).pages.flatMap((p) => p.strokes).length;
   assert.ok(count < without - 20 && count > without - 40 * 3, `${count} statt ${without}`);
 });
+
+test('Tabelle, Mindmap und Zeitstrahl schreiben Brüche und Hochzahlen', async () => {
+  const { parseTable, parseMindmap, parseTimeline } = await import('../js/diagrams.js');
+  assert.equal(parseTable('| Bruch | Dezimal |\n|---|---|\n| \\frac{1}{2} | 0,5 |').rows[1][0], '\\frac{1}{2}');
+  assert.equal(parseMindmap('Potenzen\n- x^2\n- **fett**').children[0].label, 'x^2');
+  assert.equal(parseMindmap('Potenzen\n- x^2\n- **fett**').children[1].label, 'fett');
+  assert.equal(parseTimeline('1. Stunde: \\sqrt{16} = 4').events[0].text, '\\sqrt{16} = 4');
+});

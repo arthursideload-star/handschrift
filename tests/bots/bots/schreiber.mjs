@@ -38,36 +38,36 @@ export default async function (run) {
 
   // ------------------------------------------------------------ 1. Druckschrift zeichnen
   const printLimit = quick ? 14 : Infinity;
-  const printStats = await run.step('Druckschrift: alle Zeichen 3× zeichnen' + (quick ? ' (schnell: 14 Zeichen)' : ''), async () => {
+  const printStats = await run.step('Druckschrift: alle Zeichen zeichnen (Runde 1)' + (quick ? ' (schnell: 14 Zeichen)' : ''), async () => {
     await run.tab('font');
     await run.expandAll();
     const t0 = Date.now();
-    const st = await drawAlphabet(run, { mode: 'print', perChar: 3, limit: printLimit });
+    const st = await drawAlphabet(run, { mode: 'print', perChar: 1, limit: printLimit });
     run.note(`Druckschrift: ${st.drawn} Zeichen / ${st.saves} Varianten in ${Math.round((Date.now() - t0) / 1000)} s gezeichnet`);
     const prog = await page().locator('#font-progress').textContent();
     expect(new RegExp(`${Math.min(printLimit, st.total)}\\D+${st.total}`).test(prog) || st.drawn >= Math.min(printLimit, st.total), `Fortschrittsanzeige passt nicht: „${prog}“`);
     if (st.autoNextBroken > 2) {
-      run.issue({ key: 'autonext', sev: 'P2', title: '„Nach 3 Varianten automatisch weiter“ springt nicht zuverlässig zum nächsten Zeichen', evidence: `${st.autoNextBroken}× musste der Bot manuell „›“ klicken`, repro: ['Meine Schrift', 'Zeichen 3× zeichnen und speichern', 'Haken „Nach 3 Varianten …“ ist gesetzt – es bleibt beim selben Zeichen'], where: 'js/editor.js:saveVariant (select(nextChar(1, true)))' });
+      run.issue({ key: 'autonext', sev: 'P2', title: '„Nach dem Speichern weiter“ springt nicht zuverlässig zum nächsten Zeichen', evidence: `${st.autoNextBroken}× musste der Bot manuell „›“ klicken`, repro: ['Meine Schrift', 'Zeichen zeichnen und speichern', 'Haken „Nach dem Speichern …“ ist gesetzt – es bleibt beim selben Zeichen'], where: 'js/editor.js:saveVariant (select(nextChar(1, true)))' });
     }
     return st;
   }, { shot: true });
 
   await run.step('Druckschrift: Variantenvorschau + Zeichenübersicht stimmen', async () => {
-    const done = await page().locator('#charset .char.done').count();
-    const total = await page().locator('#charset .char').count();
-    expect(done >= Math.min(printLimit, total) - 1, `nur ${done}/${total} Zeichen als „fertig“ markiert`);
+    const done = await page().locator('#charset .char.done, #charset .char.partial').count(); // Runde 1: jedes Zeichen einmal
+    const total = await page().locator('#charset .char:not(.wide)').count();
+    expect(done >= Math.min(printLimit, total) - 1, `nur ${done}/${total} Zeichen als gezeichnet markiert`);
     await page().locator('#charset .char').first().click();
     const n = await page().locator('#variants .variant').count();
-    expect(n === 3, `Zeichen „a“ zeigt ${n} Varianten statt 3`);
+    expect(n === 1, `Zeichen „a“ zeigt ${n} Varianten statt 1`);
   });
 
   // ------------------------------------------------------------ 2. Schreibschrift zeichnen
-  await run.step('Schreibschrift: Buchstaben 3× zeichnen' + (quick ? ' (schnell: 10)' : ''), async () => {
+  await run.step('Schreibschrift: Buchstaben zeichnen (Runde 1)' + (quick ? ' (schnell: 10)' : ''), async () => {
     await page().locator('#font-mode button[data-v="cursive"]').click();
     await sleep(200);
-    const total = await page().locator('#charset .char').count();
+    const total = await page().locator('#charset .char:not(.wide)').count(); // ohne die freiwilligen Buchstabenpaare
     expect(total >= 50 && total <= 70, `Schreibschrift-Modus zeigt ${total} Kacheln (erwartet nur Buchstaben)`);
-    const st = await drawAlphabet(run, { mode: 'cursive', perChar: 3, limit: quick ? 10 : Infinity });
+    const st = await drawAlphabet(run, { mode: 'cursive', perChar: 1, limit: quick ? 10 : Infinity });
     run.note(`Schreibschrift: ${st.drawn} Zeichen / ${st.saves} Varianten`);
   }, { shot: true });
 
