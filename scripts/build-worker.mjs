@@ -77,7 +77,9 @@ async function handle(req, env, ctx) {
 export default {
   async fetch(req, env, ctx) {
     // secure() setzt nur fehlende Header: Seiten haben ihre eigene CSP (mit Hashes), alles andere bekommt die Grundregel.
-    return secure(await handle(req, env, ctx), BASE_CSP);
+    const res = secure(await handle(req, env, ctx), BASE_CSP);
+    if (new URL(req.url).hostname.startsWith('test.')) res.headers.set('x-robots-tag', 'noindex, nofollow'); // Testseite nicht in Suchmaschinen
+    return res;
   },
 };
 `;

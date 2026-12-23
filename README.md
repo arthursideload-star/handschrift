@@ -25,6 +25,8 @@ Getippten Text in die **eigene Handschrift** umwandeln – als Bild, PDF oder al
    - **Papier der Vorlage behalten** aus: das gewählte Papier der App (liniert, kariert, gepunktet, leer, Cornell) wird als Hintergrund-PDF eingesetzt.
    - an: das Papier der Vorlage bleibt; die App erkennt dessen Linien/Kästchen/Punkte im PDF und schreibt genau darauf.
 
+**Farben und Dunkelmodus:** Der runde Knopf oben rechts öffnet den Farbmischer (`js/theme-ui.js`): Hell/Dunkel/Auto, fertige Designs, eigene Mischung. Die Farben rechnet `js/theme.js` und setzt CSS-Variablen; „Standard hell“ sind die Werte aus den CSS-Dateien. Die Wahl bleibt auf dem Gerät, Blatt und Exporte ändern sich nicht. Testseite: `wrangler.test.jsonc` → test.deinehandschrift.com.
+
 **Rundgang:** Beim ersten Besuch zeigt ein kurzer, überspringbarer Rundgang (`js/tour.js`, Schritte als Daten-Array `STEPS`) die wichtigsten Stellen. Er merkt sich das Ende in `localStorage` (`handschrift.tourDone`); über „Rundgang starten“ in der Fußzeile lässt er sich wiederholen. Start per `maybeStartTour()` (bei Login-Fenster erst nach dem Ereignis `handschrift:authed`).
 
 Link mit vorausgefülltem Text: `…/#text=Dein%20Text` (der Text bleibt hinter dem `#` und wird nicht an einen Server geschickt).
