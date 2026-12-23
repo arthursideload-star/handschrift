@@ -237,7 +237,7 @@ async function unlock({ offline }) {
   }
   const u = cloud.getUser() || lastUser();
   document.dispatchEvent(
-    new CustomEvent('handschrift:authed', { detail: { user: u ? { id: u.id, email: u.email || '' } : null, offline, initial } }),
+    new CustomEvent('handschrift:authed', { detail: { user: u ? { id: u.id, email: u.email || '', createdAt: u.created_at || null } : null, offline, initial } }),
   );
 }
 
@@ -415,6 +415,7 @@ function mount() {
     ${landing ? `<footer class="lp-foot" data-lp><span>© Handschrift</span><span>Deine Texte bleiben auf deinem Gerät – gespeichert werden nur deine Buchstaben, Einstellungen und eine einfache Statistik (zuletzt online, Anzahl Exporte und Seiten).</span><span class="lp-legal"><a href="./impressum.html" target="_blank" rel="noopener">Impressum</a> · <a href="./datenschutz.html" target="_blank" rel="noopener">Datenschutz</a> · <a href="./agb.html" target="_blank" rel="noopener">AGB</a> · <a href="./kontakt.html" target="_blank" rel="noopener">Kontakt</a></span></footer>` : ''}`;
   document.body.append(root);
   startShow();
+  if (landing) import('./anim.js').then((m) => m.flyInTiles(root)).catch(() => {});
   if (landing) startDemo();
   // Zack ist Dekoration: lädt er nicht, bleibt die Anmeldung wie sie ist.
   import('./zack-gate.js').then((m) => m.mountGateZack(root)).catch((err) => console.warn('Zack (Anmeldung) konnte nicht starten', err));

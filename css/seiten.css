@@ -18,7 +18,7 @@ a { color: var(--accent); }
 .brand { margin-right: auto; font-weight: 700; color: var(--ink); text-decoration: none; padding: 8px 0; }
 .lang { font-size: 15px; padding: 8px 0; }
 
-.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 22px; border-radius: 11px; background: var(--accent); color: #fff; font-weight: 650; text-decoration: none; }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 22px; border-radius: 11px; background: var(--accent); color: var(--accent-ink, #fff); font-weight: 650; text-decoration: none; }
 .btn:hover { filter: brightness(1.08); }
 .btn.small { min-height: 40px; padding: 0 14px; font-size: 14px; }
 
@@ -38,7 +38,7 @@ p, ul, ol { margin: 10px 0; }
 ul, ol { padding-left: 22px; }
 li { margin: 6px 0; }
 code { font: .9em/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-p code, li code { background: #e9e6dd; border-radius: 4px; padding: 1px 5px; overflow-wrap: anywhere; }
+p code, li code { background: var(--soft-2, #e9e6dd); border-radius: 4px; padding: 1px 5px; overflow-wrap: anywhere; }
 pre { margin: 14px 0; padding: 16px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 
 /* Anleitung mit Bildern: am Handy untereinander, sonst nebeneinander */

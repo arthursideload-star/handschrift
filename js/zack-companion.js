@@ -436,7 +436,8 @@ export function initCompanion() {
     if (draw) w.finish(); else w.cancel();
     if (home) { pl.moving = false; goHome(); } // läuft von wo er gerade ist zurück (bricht auch einen laufenden Lauf ab)
   }
-  async function writeFlow({ res, canvas }) {
+  async function writeFlow(detail) {
+    const { res, canvas } = detail;
     if (st.off || !st.authed || st.away.size || reduced() || pl.moving || pl.writing || document.hidden || st.asleep) return;
     const r = canvas?.getBoundingClientRect();
     if (!r || r.bottom < 80 || r.top > innerHeight - 80) return; // Seite nicht im Bild
@@ -446,6 +447,7 @@ export function initCompanion() {
     const tipBox = (x, y) => ({ x: x - S * 0.3, y: y - S * TIP_Y, S, clip: 0 });
     const f = w.first;
     if (f.x < 0 || f.y < 60 || f.x > innerWidth || f.y > innerHeight) { w.finish(); return; }
+    detail.claimed = true; // js/anim.js schreibt dann nicht zusätzlich
     pl.writing = w;
     hide();
     endVisit(false, true);
@@ -456,7 +458,7 @@ export function initCompanion() {
     const flag = () => { userAbort = true; };
     const evs = ['pointerdown', 'keydown', 'touchstart'];
     for (const ev of evs) addEventListener(ev, flag, { capture: true, once: true, passive: true });
-    const ok = await glide({ id: 'write', spot: { kind: 'stand', face: 'right' }, box: tipBox(f.x, f.y), S, head: false }, { ms: 600, ink: false });
+    const ok = await glide({ id: 'write', spot: { kind: 'stand', face: 'right' }, box: tipBox(f.x, f.y), S, head: false }, { ms: 220, ink: false });
     for (const ev of evs) removeEventListener(ev, flag, true);
     if (pl.writing !== w) return; // inzwischen abgebrochen
     let completed = false;

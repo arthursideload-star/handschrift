@@ -286,6 +286,18 @@ export function createEditor({ getFont, saveFont, onChange, onTestDone }) {
     }
     if (list.length) {
       (font.glyphs[current] ||= []).push(...list);
+      // js/anim.js lässt den Buchstaben ins Kästchen fliegen: Bildschirmpunkte jetzt merken, gleich ist das Feld leer
+      const v = view();
+      const char = current;
+      const lines = strokes.map((x) => {
+        const pts = [];
+        for (let i = 0; i < x.s.length; i += 3) {
+          const [px, py] = toPx(x.s[i], x.s[i + 1], { ...v, cell: x.cell });
+          pts.push([px + v.r.left, py + v.r.top]);
+        }
+        return pts;
+      });
+      setTimeout(() => document.dispatchEvent(new CustomEvent('handschrift:glyph-saved', { detail: { char, lines } })));
       history.push({ ch: current, mode, n: list.length, strokes, fields });
       if (history.length > 30) history.shift();
     }
@@ -573,6 +585,7 @@ export function createEditor({ getFont, saveFont, onChange, onTestDone }) {
         b.className = 'char' + (g.pairs ? ' wide' : '') + (ch === current ? ' current' : '') + (n >= TARGET_VARIANTS ? ' done' : n ? ' partial' : '');
         b.innerHTML = `<span>${ch === '¨' ? '¨' : escapeHtml(ch)}</span>${n ? `<i>${n}</i>` : ''}`;
         b.title = n ? `${n} Variante(n)` : g.pairs ? 'freiwillig: in einem Zug geschrieben' : g.optional ? 'freiwillig – sonst Ersatzform' : 'noch nicht gezeichnet';
+        b.dataset.char = ch;
         b.onclick = () => select(ch);
         grid.append(b);
       }

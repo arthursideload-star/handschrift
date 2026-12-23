@@ -12,7 +12,7 @@ const count = (s) => Math.floor(s.length / 3);
 const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - ((-2 * k + 2) ** 2) / 2);
 
 /** Wie lange das Schreiben dauert: kurze Texte gehen schnell, lange werden nicht ewig (1,3 bis 3,2 Sekunden). */
-export const writeMs = (chars) => Math.min(3200, Math.max(1300, 900 + chars * 7));
+export const writeMs = (chars) => Math.min(1100, Math.max(600, 500 + chars * 2));
 
 export function prepareWrite(canvas, res) {
   const page = res?.pages?.[0];

@@ -24,6 +24,7 @@ const BOT = /(?<!cu)bot\b|bot\/|crawl|spider|slurp|scrape|preview|facebookextern
 /** Ist diese Anfrage ein echter Seitenaufruf im Browser? (ohne Seitenart: die entscheidet der Aufrufer) */
 export function isPageView(req) {
   if (req.method !== 'GET') return false;
+  if (/^https?:\/\/test\./.test(String(req.url))) return false; // Testseite zählt nicht mit
   const h = (n) => req.headers.get(n) || '';
   const ua = h('user-agent').trim();
   if (!ua || BOT.test(ua)) return false;

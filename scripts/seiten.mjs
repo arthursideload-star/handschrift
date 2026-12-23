@@ -78,6 +78,7 @@ ${og.map(([k, v]) => `  <meta property="${k}" content="${esc(v)}">`).join('\n')}
   <meta name="theme-color" content="#f4f2ec">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icon-180.png">
+  <script src="/js/theme.js"></script>
   <link rel="stylesheet" href="/css/demo.css">
   <link rel="stylesheet" href="/css/seiten.css">
   <script type="application/ld+json">${jsonLd(p, ui)}</script>

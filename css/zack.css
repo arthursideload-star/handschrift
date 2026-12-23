@@ -191,7 +191,7 @@ body.auth-locked .zc { display: none; }
 .fr-btn.fr-hop img { animation: fr-hop .5s cubic-bezier(.3, 1.6, .5, 1); }
 .fr-bubble {
   position: absolute; z-index: 3; left: 50%; bottom: calc(100% - 6px); width: max-content; max-width: 190px; padding: 6px 12px 8px;
-  background: #dfe6fb; color: var(--ink, #1d2433); border: 2.5px solid var(--ink, #1d2433); border-radius: 16px 16px 16px 4px;
+  background: #dfe6fb; color: #1d2433; border: 2.5px solid #1d2433; border-radius: 16px 16px 16px 4px;
   box-shadow: 3px 3px 0 rgba(29, 36, 51, 0.16); font: 700 20px/1.1 "Caveat", "Segoe Print", "Bradley Hand", cursive; text-align: left;
   --fr-x: -50%; transform: translateX(calc(var(--fr-x) + var(--fr-dx, 0px))); transform-origin: 50% 100%; animation: fr-pop .35s cubic-bezier(.2, 1.25, .4, 1);
 }
