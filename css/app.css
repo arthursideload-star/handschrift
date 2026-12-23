@@ -481,14 +481,13 @@ mark.unsure { background: var(--mark, #ffe08a); border-radius: 3px; padding: 0 1
 .theme-chip i { width: 20px; height: 20px; border-radius: 50%; }
 .theme-chip .theme-del { min-width: 34px; justify-content: center; padding: 0 6px 0 0; font-size: 18px; color: var(--muted); }
 .theme-foot { display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
-.theme-wave { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 200; pointer-events: none; }
 /* Umschalt-Kreis: keine Überblendung, nur das neue Bild wächst */
 .theme-switching::view-transition-old(root), .theme-switching::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 /* Konto und Farbknopf bleiben immer zusammen rechts */
 .top-right { display: flex; align-items: center; gap: 10px; }
 /* Schmaler Bildschirm: „gespeichert“ weglassen (Fehler und Offline bleiben sichtbar), Reiter etwas enger */
 @media (min-width: 981px) and (max-width: 1420px) {
-  .sync-status[data-state="ok"] { display: none; }
+  .sync-status:not([data-state="offline"]):not([data-state="error"]) { display: none; }
   .topbar { column-gap: 10px; }
   .tabs button { padding: 7px 9px; }
   .brand { display: grid; grid-template-columns: auto auto; row-gap: 0; }
@@ -499,4 +498,36 @@ mark.unsure { background: var(--mark, #ffe08a); border-radius: 3px; padding: 0 1
   .app-version { grid-column: 2; line-height: 1; margin: -4px 0 0; }
 }
 @media (prefers-reduced-motion: reduce) { .theme-btn { transition: none; } }
-@media print { .theme-btn, .theme-panel, .theme-wave { display: none; } }
+@media print { .theme-btn, .theme-panel { display: none; } }
+
+/* ------------------------------------------------------------ Animationen (js/anim.js) */
+.anim-intro, .anim-flip, .anim-center, .anim-sky, .anim-glyph, .anim-drop { position: fixed; pointer-events: none; }
+.anim-intro { inset: 0; z-index: 400; background: var(--bg); display: flex; align-items: center; justify-content: center; }
+.anim-intro-in { display: flex; align-items: flex-end; }
+.anim-hallo { font: 700 clamp(64px, 16vw, 130px)/1 'Caveat', cursive; color: var(--accent); white-space: nowrap; }
+.anim-intro img { width: clamp(90px, 20vw, 150px); }
+.anim-flip { left: 0; right: 0; bottom: 0; z-index: 90; overflow: hidden; }
+.anim-page { position: absolute; inset: 0; transform-origin: left center; background: var(--panel, #fffefb) repeating-linear-gradient(transparent 0 37px, var(--line) 37px 38px); box-shadow: 8px 0 30px rgba(0,0,0,.22); }
+.anim-center { inset: 0; z-index: 300; display: grid; place-items: center; }
+.anim-center > * { grid-area: 1 / 1; }
+.anim-shadow { filter: drop-shadow(0 0 1px var(--accent)) drop-shadow(0 10px 16px rgba(0,0,0,.35)); }
+.anim-sheet { width: 170px; height: 220px; background: #fffefb repeating-linear-gradient(transparent 0 23px, #8ea2ff 23px 25px); }
+.anim-hook svg { width: 150px; height: 150px; overflow: visible; }
+.anim-hook path { fill: none; stroke: var(--ok); stroke-width: 11; stroke-linecap: round; stroke-dasharray: 1 1; stroke-dashoffset: 1.01; }
+.anim-sky { inset: 0; z-index: 300; display: grid; place-items: center; }
+.anim-star { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px #fff; }
+.anim-orb { position: relative; width: 110px; height: 110px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 40px rgba(245,197,66,.45); }
+.anim-orb i { position: absolute; left: 0; top: 0; width: 96px; height: 96px; border-radius: 50%; background: #1d2433; }
+.anim-glyph { z-index: 300; }
+.anim-glyph svg { width: 100%; height: 100%; overflow: visible; }
+.anim-glyph polyline { fill: none; stroke: #2b4acb; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.anim-drop { z-index: 300; border-radius: 50%; }
+.anim-wait { opacity: 0; }
+.has-kringel .tabs button { position: relative; }
+.has-kringel .tabs button.active { background: transparent; box-shadow: none; color: var(--accent); }
+.kringel { position: absolute; inset: -1px -3px; pointer-events: none; }
+.kringel svg { width: 100%; height: 100%; overflow: visible; }
+.kringel path { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 1 1; animation: kringel .45s ease-out both; }
+@keyframes kringel { from { stroke-dashoffset: 1.01; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .kringel path { animation: none; } .anim-wait { opacity: 1; } }
+@media print { .anim-intro, .anim-flip, .anim-center, .anim-sky, .anim-glyph, .anim-drop { display: none; } }

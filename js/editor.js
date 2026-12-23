@@ -193,11 +193,14 @@ export function createEditor({ getFont, saveFont, onChange }) {
     }
     const font = getFont();
     (font.glyphs[current] ||= []).push({ s: strokes });
+    const v = view();
+    const flight = { char: current, strokes, map: (x, y) => { const [px, py] = toPx(x, y, v); return [px + v.r.left, py + v.r.top]; } };
     strokes = [];
     await saveFont();
     renderVariants();
     renderCharset();
     draw();
+    document.dispatchEvent(new CustomEvent('handschrift:glyph-saved', { detail: flight })); // js/anim.js
     onChange();
     if (autoNext.checked && font.glyphs[current].length >= TARGET_VARIANTS) select(nextChar(1, true));
   }
@@ -323,6 +326,7 @@ export function createEditor({ getFont, saveFont, onChange }) {
         b.className = 'char' + (ch === current ? ' current' : '') + (n >= TARGET_VARIANTS ? ' done' : n ? ' partial' : '');
         b.innerHTML = `<span>${ch === '¨' ? '¨' : escapeHtml(ch)}</span>${n ? `<i>${n}</i>` : ''}`;
         b.title = n ? `${n} Variante(n)` : g.optional ? 'freiwillig – sonst Ersatzform' : 'noch nicht gezeichnet';
+        b.dataset.char = ch;
         b.onclick = () => select(ch);
         grid.append(b);
       }

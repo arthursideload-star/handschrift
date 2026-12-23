@@ -27,6 +27,8 @@ Getippten Text in die **eigene Handschrift** umwandeln – als Bild, PDF oder al
 
 **Farben und Dunkelmodus:** Der runde Knopf oben rechts öffnet den Farbmischer (`js/theme-ui.js`): Hell/Dunkel/Auto, fertige Designs, eigene Mischung. Die Farben rechnet `js/theme.js` und setzt CSS-Variablen; „Standard hell“ sind die Werte aus den CSS-Dateien. Die Wahl bleibt auf dem Gerät, Blatt und Exporte ändern sich nicht. Testseite: `wrangler.test.jsonc` → test.deinehandschrift.com.
 
+**Animationen** (`js/anim.js`): Zack-Begrüßung einmal am Tag, schnelles Live-Schreiben nach Einfügen und „Neu würfeln“, Umblättern beim Reiterwechsel, Kringel am aktiven Reiter, Papierflieger nach dem Export, Sonne/Mond beim Hell-Dunkel-Wechsel, Buchstabe fliegt ins Kästchen, segelnde Blätter auf der Startseite, Tintenklecks auf großen Knöpfen. Bei „Bewegung reduzieren“ läuft nichts davon.
+
 **Rundgang:** Beim ersten Besuch zeigt ein kurzer, überspringbarer Rundgang (`js/tour.js`, Schritte als Daten-Array `STEPS`) die wichtigsten Stellen. Er merkt sich das Ende in `localStorage` (`handschrift.tourDone`); über „Rundgang starten“ in der Fußzeile lässt er sich wiederholen. Start per `maybeStartTour()` (bei Login-Fenster erst nach dem Ereignis `handschrift:authed`).
 
 Link mit vorausgefülltem Text: `…/#text=Dein%20Text` (der Text bleibt hinter dem `#` und wird nicht an einen Server geschickt).

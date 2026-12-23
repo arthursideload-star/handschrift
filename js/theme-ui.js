@@ -1,5 +1,7 @@
-// Runder Knopf oben rechts mit dem Farbmischer, dazu die Farbwelle beim Wiederkommen.
+// Runder Knopf oben rechts mit dem Farbmischer. Sonne/Mond beim Umschalten kommt aus js/anim.js.
 // Die Farben selbst rechnet js/theme.js.
+import { sunMoon } from './anim.js';
+
 const theme = window.HSTheme;
 const btn = document.getElementById('theme-btn');
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -12,7 +14,8 @@ const reach = ([x, y]) => Math.hypot(Math.max(x, window.innerWidth - x), Math.ma
 
 // Umschalten: das neue Design breitet sich als Kreis vom Knopf aus (wo der Browser es kann, sonst sofort)
 function change(patch) {
-  const run = () => { if (patch) theme.set(patch); else theme.reset(); render(); };
+  const was = theme.isDark();
+  const run = () => { if (patch) theme.set(patch); else theme.reset(); render(); if (theme.isDark() !== was) sunMoon(!was); };
   if (calm() || !document.startViewTransition) return run();
   const [x, y] = origin();
   const root = document.documentElement;
@@ -23,76 +26,6 @@ function change(patch) {
       { duration: 620, easing: 'cubic-bezier(.65,0,.25,1)', pseudoElement: '::view-transition-new(root)' });
   }).catch(() => {});
   vt.finished.finally(() => root.classList.remove('theme-switching'));
-}
-
-/* ------------------------------------------------------------ Farbwelle */
-let waving = false;
-// Drei Farbschichten fluten nacheinander vom Knopf aus über die Seite und geben sie von derselben Stelle wieder frei.
-// Die Kanten schwappen leicht, damit es nach Farbe aussieht und nicht nach einem Zirkelkreis.
-function wave() {
-  if (waving || calm()) return;
-  waving = true;
-  const canvas = document.createElement('canvas');
-  canvas.className = 'theme-wave';
-  canvas.setAttribute('aria-hidden', 'true');
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const w = window.innerWidth, h = window.innerHeight;
-  canvas.width = w * dpr;
-  canvas.height = h * dpr;
-  document.body.append(canvas);
-  const ctx = canvas.getContext('2d');
-  ctx.scale(dpr, dpr);
-
-  const c = theme.colors();
-  const tone = theme.isDark()
-    ? [theme.mix(c.accent, c.bg, 0.72), theme.mix(c.accent, c.bg, 0.5), theme.mix(c.accent, c.bg, 0.22)]
-    : [theme.mix(c.accent, '#ffffff', 0.62), theme.mix(c.accent, '#ffffff', 0.32), c.accent];
-  const [x, y] = origin();
-  const far = reach([x, y]) + 90;
-  const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
-  const IN = 620, OUT = 700, GAP = 90, HOLD = 420;
-
-  function edge(radius, phase, amp) {
-    const steps = 260;
-    for (let i = 0; i <= steps; i++) {
-      const a = (i / steps) * Math.PI * 2;
-      const r = Math.max(0, radius + amp * (Math.sin(a * 7 + phase) + 0.6 * Math.sin(a * 13 - phase * 1.7)));
-      ctx[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * r, y + Math.sin(a) * r);
-    }
-    ctx.closePath();
-  }
-
-  const start = performance.now();
-  const total = GAP * 2 + HOLD + GAP * 2 + OUT;
-  function frame(now) {
-    const t = now - start;
-    ctx.clearRect(0, 0, w, h);
-    tone.forEach((color, i) => {
-      const outer = ease((t - i * GAP) / IN) * far;
-      const inner = ease((t - (GAP * 2 + HOLD) - (2 - i) * GAP) / OUT) * far;
-      if (outer <= 0 || inner >= far) return;
-      const amp = 16 * Math.sin(Math.PI * Math.min(1, outer / far)) + 5;
-      ctx.beginPath();
-      edge(outer, t / 140 + i * 2, amp);
-      if (inner > 0) edge(inner, -t / 160 + i, 16 * Math.sin(Math.PI * (inner / far)) + 5);
-      ctx.fillStyle = color;
-      ctx.fill('evenodd');
-    });
-    if (t < total && canvas.isConnected) requestAnimationFrame(frame);
-    else done();
-  }
-  function done() { canvas.remove(); waving = false; }
-  requestAnimationFrame(frame);
-  setTimeout(done, total + 1500); // falls der Browser im Hintergrund keine Bilder zeichnet
-}
-
-// „Wiederkommen“: höchstens einmal am Tag, nie beim allerersten Besuch (auf der Testseite bei jedem Laden, zum Anschauen)
-function greet() {
-  const key = 'handschrift.lastWave';
-  const today = new Date().toDateString();
-  let last = null;
-  try { last = localStorage.getItem(key); localStorage.setItem(key, today); } catch { return; }
-  if (last && (last !== today || location.hostname.startsWith('test.'))) wave();
 }
 
 /* ------------------------------------------------------------ Mischer */
@@ -217,5 +150,4 @@ if (theme && btn) {
   document.addEventListener('pointerdown', (e) => { if (panel && !panel.hidden && !panel.contains(e.target) && !btn.contains(e.target)) open(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && panel && !panel.hidden) { open(false); btn.focus(); } });
   window.addEventListener('resize', () => { if (panel && !panel.hidden) open(true); });
-  greet();
 }

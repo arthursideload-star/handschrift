@@ -205,9 +205,9 @@ test('Texte: Tipps mit Ziel haben Selektor und gültige Art; Schreiben und Wecke
 });
 
 test('writeMs: kurze Texte schnell, lange nicht ewig', () => {
-  assert.equal(writeMs(10), 1300);
-  assert.ok(writeMs(200) > 1300 && writeMs(200) < 3200);
-  assert.equal(writeMs(100000), 3200);
+  assert.equal(writeMs(10), 600);
+  assert.ok(writeMs(200) > 600 && writeMs(200) < 1100);
+  assert.equal(writeMs(100000), 1100);
 });
 
 // ------------------------------------------------------------ Karo und Gummi (Runde 3)

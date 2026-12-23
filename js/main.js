@@ -5,6 +5,7 @@ import { layoutText } from './layout.js';
 import { layoutNotes } from './notes-layout.js';
 import { parseTimeline, parseMindmap, parseTable, layoutTimeline, layoutMindmap, layoutTable } from './diagrams.js';
 import { renderPage, drawStrokes } from './render.js';
+import { writeNext } from './anim.js';
 import { bbox } from './geom.js';
 import { buildPdf, pageContent, PT_PER_MM } from './pdf.js';
 import { analyzeTemplate, buildGoodnotes, diagnosticFiles } from './goodnotes.js';
@@ -64,7 +65,7 @@ const DEFAULTS = {
 };
 
 // Shown next to the logo so you can see which version is running (keep in sync with sw.js).
-const APP_VERSION = 83;
+const APP_VERSION = 84;
 const SAMPLE_TEXT = 'Hallo! Das hier ist meine eigene Handschrift.';
 
 const DIAGRAM_KINDS = ['timeline', 'mindmap', 'table'];
@@ -224,6 +225,7 @@ async function init() {
     },
     onDone: (markup, { append, unsure }) => {
       const ta = $('text');
+      writeNext();
       ta.value = append ? `${ta.value.replace(/\s+$/, '')}\n\n${markup}` : markup;
       localStorage.setItem('handschrift.text', ta.value);
       update({ writeMode: 'notes' });
