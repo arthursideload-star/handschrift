@@ -120,6 +120,7 @@
   </main>
   <footer class="wrap">© Handschrift</footer>
   <script>
+    try { sessionStorage.setItem('handschrift.from404', '1'); } catch (e) {} // danach begrüßt die App mit „Willkommen zurück“
     var back = document.getElementById('back');
     // Ohne Verlauf (Link direkt geöffnet) führt „Zurück“ zur Startseite.
     back.onclick = function () { if (history.length > 1 && document.referrer.indexOf(location.origin) === 0) history.back(); else location.href = '/'; };

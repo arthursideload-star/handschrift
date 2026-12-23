@@ -603,23 +603,29 @@ mark.unsure { background: var(--mark, #ffe08a); border-radius: 3px; padding: 0 1
 @media print { .theme-btn, .theme-panel { display: none; } }
 
 /* ------------------------------------------------------------ Animationen (js/anim.js) */
-.anim-intro, .anim-flip, .anim-center, .anim-sky, .anim-glyph, .anim-drop { position: fixed; pointer-events: none; }
-.anim-intro { inset: 0; z-index: 400; background: var(--bg); display: flex; align-items: center; justify-content: center; }
-.anim-intro-in { display: flex; align-items: flex-end; }
-.anim-hallo { font: 700 clamp(64px, 16vw, 130px)/1 'Caveat', cursive; color: var(--accent); white-space: nowrap; }
-.anim-intro img { width: clamp(90px, 20vw, 150px); }
-.anim-flip { left: 0; right: 0; bottom: 0; z-index: 90; overflow: hidden; }
-.anim-page { position: absolute; inset: 0; transform-origin: left center; background: var(--panel, #fffefb) repeating-linear-gradient(transparent 0 37px, var(--line) 37px 38px); box-shadow: 8px 0 30px rgba(0,0,0,.22); }
-.anim-center { inset: 0; z-index: 300; display: grid; place-items: center; }
-.anim-center > * { grid-area: 1 / 1; }
-.anim-shadow { filter: drop-shadow(0 0 1px var(--accent)) drop-shadow(0 10px 16px rgba(0,0,0,.35)); }
-.anim-sheet { width: 170px; height: 220px; background: #fffefb repeating-linear-gradient(transparent 0 23px, #8ea2ff 23px 25px); }
-.anim-hook svg { width: 150px; height: 150px; overflow: visible; }
-.anim-hook path { fill: none; stroke: var(--ok); stroke-width: 11; stroke-linecap: round; stroke-dasharray: 1 1; stroke-dashoffset: 1.01; }
-.anim-sky { inset: 0; z-index: 300; display: grid; place-items: center; }
-.anim-star { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: var(--field, #fff); box-shadow: 0 0 6px #fff; }
-.anim-orb { position: relative; width: 110px; height: 110px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 40px rgba(245,197,66,.45); }
-.anim-orb i { position: absolute; left: 0; top: 0; width: 96px; height: 96px; border-radius: 50%; background: #1d2433; }
+.anim-glyph, .anim-drop, .anim-shape { position: fixed; pointer-events: none; }
+/* Ebenen über allem (Begrüßung, Export); Popover-Grundstil zurücksetzen */
+.anim-over { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; z-index: 400; display: grid; place-items: center; }
+.anim-over > * { grid-area: 1 / 1; }
+.anim-over .anim-shape { position: absolute; left: 50%; top: 50%; opacity: 0; }
+.anim-shape svg { display: block; width: 100%; height: 100%; }
+.anim-shape { z-index: 300; }
+.anim-intro { background: var(--bg); color: var(--ink); }
+.anim-intro-in { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.anim-hallo { font: 700 clamp(48px, 10vw, 120px)/1.25 'Caveat', cursive; color: var(--accent); white-space: nowrap; padding: 0 .25em; }
+.anim-intro img { width: clamp(130px, 24vmin, 230px); }
+.anim-export { background: color-mix(in srgb, var(--bg) 82%, transparent); color: var(--ink); }
+.anim-plane svg { display: block; width: 100%; height: auto; filter: drop-shadow(0 14px 18px rgba(0,0,0,.28)); }
+.anim-trail { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); opacity: 0; }
+.anim-done { display: flex; flex-direction: column; align-items: center; text-align: center; opacity: 0; position: relative; }
+.anim-done b { font: 700 clamp(64px, 14vmin, 130px)/1 'Caveat', cursive; color: var(--accent); }
+.anim-done span { font-size: clamp(20px, 3.5vmin, 30px); font-weight: 800; }
+.anim-done img { position: absolute; width: clamp(110px, 22vmin, 210px); right: -38%; bottom: -8%; }
+.anim-hook svg { display: block; width: clamp(210px, 42vmin, 390px); height: auto; overflow: visible; }
+.anim-hook circle { fill: #1f9254; stroke: #fff; stroke-width: 4; }
+.anim-hook path { fill: none; stroke: #fff; stroke-width: 11; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 1; stroke-dashoffset: 1.01; }
+.wob-word { display: inline-block; white-space: nowrap; }
+.wob-ch { display: inline-block; }
 .anim-glyph { z-index: 300; }
 .anim-glyph svg { width: 100%; height: 100%; overflow: visible; }
 .anim-glyph polyline { fill: none; stroke: #2b4acb; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
@@ -632,4 +638,4 @@ mark.unsure { background: var(--mark, #ffe08a); border-radius: 3px; padding: 0 1
 .kringel path { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 1 1; animation: kringel .45s ease-out both; }
 @keyframes kringel { from { stroke-dashoffset: 1.01; } to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) { .kringel path { animation: none; } .anim-wait { opacity: 1; } }
-@media print { .anim-intro, .anim-flip, .anim-center, .anim-sky, .anim-glyph, .anim-drop { display: none; } }
+@media print { .anim-over, .anim-glyph, .anim-drop, .anim-shape { display: none; } }

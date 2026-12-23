@@ -29,7 +29,7 @@ Das Menü hat drei Punkte: **Schreiben** (mit den Formen Text, Notizen, Tabelle,
 
 **Farben und Dunkelmodus:** Der runde Knopf oben rechts öffnet den Farbmischer (`js/theme-ui.js`): Hell/Dunkel/Auto, fertige Designs, eigene Mischung. Die Farben rechnet `js/theme.js` und setzt CSS-Variablen; „Standard hell“ sind die Werte aus den CSS-Dateien. Die Wahl bleibt auf dem Gerät, Blatt und Exporte ändern sich nicht. Testseite: `wrangler.test.jsonc` → test.deinehandschrift.com.
 
-**Animationen** (`js/anim.js`): Zack-Begrüßung einmal am Tag, schnelles Live-Schreiben nach Einfügen und „Neu würfeln“, Umblättern beim Reiterwechsel, Kringel am aktiven Reiter, Papierflieger nach dem Export, Sonne/Mond beim Hell-Dunkel-Wechsel, Buchstabe fliegt ins Kästchen, segelnde Blätter auf der Startseite, Tintenklecks auf großen Knöpfen. Bei „Bewegung reduzieren“ läuft nichts davon.
+**Animationen** (`js/anim.js`): Begrüßung („Hallo!“ beim neuen Konto, sonst „Willkommen zurück!“ beim Wiederkommen), schnelles Live-Schreiben nach Einfügen und „Neu würfeln“, Kringel am aktiven Reiter, großer Papierflieger und Haken nach dem Export, wackelnde Schrift unter dem Finger, Buchstabe fliegt ins Kästchen, segelnde Blätter auf der Startseite, Tintenklecks auf großen Knöpfen. Bei „Bewegung reduzieren“ läuft nichts davon.
 
 **Rundgang:** Beim ersten Besuch zeigt ein kurzer, überspringbarer Rundgang (`js/tour.js`, Schritte als Daten-Array `STEPS`) die wichtigsten Stellen. Er merkt sich das Ende in `localStorage` (`handschrift.tourDone`); über „Rundgang starten“ in der Fußzeile lässt er sich wiederholen. Start per `maybeStartTour()` (bei Login-Fenster erst nach dem Ereignis `handschrift:authed`).
 

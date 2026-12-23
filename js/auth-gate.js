@@ -237,7 +237,7 @@ async function unlock({ offline }) {
   }
   const u = cloud.getUser() || lastUser();
   document.dispatchEvent(
-    new CustomEvent('handschrift:authed', { detail: { user: u ? { id: u.id, email: u.email || '' } : null, offline, initial } }),
+    new CustomEvent('handschrift:authed', { detail: { user: u ? { id: u.id, email: u.email || '', createdAt: u.created_at || null } : null, offline, initial } }),
   );
 }
 

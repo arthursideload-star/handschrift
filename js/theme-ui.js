@@ -1,7 +1,5 @@
-// Runder Knopf oben rechts mit dem Farbmischer. Sonne/Mond beim Umschalten kommt aus js/anim.js.
+// Runder Knopf oben rechts mit dem Farbmischer. Die Farben selbst rechnet js/theme.js.
 // Die Farben selbst rechnet js/theme.js.
-import { sunMoon } from './anim.js';
-
 const theme = window.HSTheme;
 const btn = document.getElementById('theme-btn');
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -14,8 +12,7 @@ const reach = ([x, y]) => Math.hypot(Math.max(x, window.innerWidth - x), Math.ma
 
 // Umschalten: das neue Design breitet sich als Kreis vom Knopf aus (wo der Browser es kann, sonst sofort)
 function change(patch) {
-  const was = theme.isDark();
-  const run = () => { if (patch) theme.set(patch); else theme.reset(); render(); if (theme.isDark() !== was) sunMoon(!was); };
+  const run = () => { if (patch) theme.set(patch); else theme.reset(); render(); };
   if (calm() || !document.startViewTransition) return run();
   const [x, y] = origin();
   const root = document.documentElement;
