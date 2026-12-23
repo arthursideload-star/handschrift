@@ -40,7 +40,7 @@ Link mit vorausgefülltem Text: `…/#text=Dein%20Text` (der Text bleibt hinter 
 - **Regler im Chat**: Unordentlichkeit, Zeilenabstand, Schriftgröße und Rand (`REGLER` in `js/chat-blatt.js`) gelten für Ansicht und Dateien; im Link stehen sie als `r=35_100_0_7`. Nach jeder Änderung an der Ansicht die Nummer in `WIDGET_URI` erhöhen, sonst zeigen Chats die alte.
 - **Bilder-Anleitung** auf `/chatgpt`: `node scripts/anleitung.mjs` zeichnet `img/anleitung/*.svg`.
 - **Demo ohne Konto**: `js/demo.js` mit `js/beispielschrift.json` (echte Stiftstriche aus dem Datensatz „UJI Pen Characters v2“, CC BY 4.0, Quellenangabe im Impressum; erzeugt von `scripts/beispielschrift.mjs`). **Vorschaubild** für geteilte Links: `img/vorschau.png` (`node scripts/vorschau.mjs`).
-- **Rückmeldung nach dem Export, Freunde einladen, Seiten pro Monat zählen**: `js/nachher.js`. Dafür muss der Besitzer einmal `supabase/wachstum.sql` im Supabase-SQL-Editor ausführen; bis dahin läuft die App ohne diese Teile normal weiter. Es wird nur gezählt, es gibt kein Seitenlimit.
+- **Rückmeldung nach dem Export, Freunde einladen, Seiten pro Monat zählen**: `js/nachher.js`. Tabellen und Funktionen dafür stehen in `supabase/wachstum.sql` (am 23.12.2026 ausgeführt); fehlen sie, läuft die App ohne diese Teile normal weiter. Es wird nur gezählt, es gibt kein Seitenlimit.
 - **Englisch**: `/?lang=en` oder der Link „English“. `js/sprache.js` übersetzt die fertige Oberfläche anhand von `js/sprache-en.js` (deutscher Text → englischer Text). Neue oder geänderte Texte dort nachtragen, sonst erscheinen sie auf Deutsch.
 
 ## Foto → Handschrift
