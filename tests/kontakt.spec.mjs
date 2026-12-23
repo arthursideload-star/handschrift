@@ -145,7 +145,7 @@ test('Impressum, Datenschutz, AGB und Startseite verlinken das Kontaktformular',
   await page.goto(BASE + '/impressum.html');
   assert(await page.locator('main a[href="/kontakt.html"]').count() >= 2, 'Impressum: Link im Kontaktabschnitt fehlt');
   await page.goto(BASE + '/');
-  assert(await page.locator('.site-footer .legal-links a[href="/kontakt.html"]').count() === 1, 'Startseite: Footer-Link fehlt');
+  assert(await page.locator('.site-footer .legal-links a[href="./kontakt.html"]').count() === 1, 'Startseite: Footer-Link fehlt');
   await context.close();
 });
 

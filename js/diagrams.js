@@ -6,13 +6,17 @@
 
 import { layoutText } from './layout.js';
 import { normalizeText } from './charset.js';
+import { prepareText } from './mathtext.js';
 import { bbox } from './geom.js';
 import { mulberry32 } from './util.js';
 
 // Branch / accent colours (readable on white, yellow and grey paper).
 export const PALETTE = ['#d1495b', '#2e86ab', '#3c9d5d', '#e08e0b', '#7b4fb0', '#00897b', '#c2185b', '#5d6d7e'];
 
-const label = (s) => normalizeText(s, { stripMd: true }).replace(/\n+/g, ' ').trim();
+// Beschriftungen mit Formeln (\frac, \sqrt, x^2, ½) bleiben als Quelltext stehen und werden erst beim Schreiben aufbereitet
+const MATH = /[\\^√¼-¾⅐-⅞]/;
+const label = (s) => (MATH.test(s) ? s.replace(/\*\*(.+?)\*\*/g, '$1') : normalizeText(s, { stripMd: true })).replace(/\s*\n+\s*/g, ' ').trim();
+const prepare = (s) => (MATH.test(s) ? prepareText(s) : { text: s, styles: null, atoms: [] });
 
 // ------------------------------------------------------------------ parsing
 
@@ -125,17 +129,23 @@ function makeWriter(font, base) {
   function block(text, cap, maxWidth, align = 'left') {
     const spacing = cap * 1.55;
     // never break inside a word: widen the block to the longest word
-    const words = text.split(/\s+/).filter((w) => w.length > 3);
+    const prep = prepare(text);
+    const words = [...prep.text.matchAll(/\S+/g)]
+      .filter((w) => w[0].length > 3 || prep.atoms.length)
+      .map((w) => ({ text: w[0], styles: prep.styles && prep.styles.slice(w.index, w.index + w[0].length), atoms: prep.atoms }));
     if (words.length) {
       const longest = Math.max(...words.map((w) => raw(w, cap, 1e6, 'left', spacing).w));
       maxWidth = Math.max(maxWidth, longest + cap * 0.4);
     }
-    const out = raw(text, cap, maxWidth, align, spacing);
+    const out = raw(prep, cap, maxWidth, align, spacing);
     out.maxWidth = maxWidth;
     return out;
   }
-  function raw(text, cap, maxWidth, align, spacing) {
+  function raw({ text, styles, atoms }, cap, maxWidth, align, spacing) {
     const res = layoutText(text, font, {
+      styles,
+      atoms,
+      symbols: true,
       page: { w: maxWidth, h: 1e9 },
       geo: { spacing, left: 0, right: maxWidth, bottom: 1e12, firstBaseline: cap },
       capHeight: cap,

@@ -1,0 +1,22 @@
+/* „Ausprobieren ohne Konto“ (js/demo.js): Startseite und Seiten aus scripts/seiten.mjs */
+.demo { display: grid; gap: 12px; padding: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 6px 24px rgba(30, 30, 20, .06); }
+.demo-label { display: block; margin-bottom: 6px; font-weight: 700; font-size: 14px; }
+.demo textarea { display: block; width: 100%; box-sizing: border-box; min-height: 92px; resize: vertical; padding: 10px 12px; border: 1px solid #d6d1c4; border-radius: 10px; background: #fff; color: var(--ink); font: 16px/1.45 inherit; font-family: inherit; }
+.demo-sheet { position: relative; margin: 0; aspect-ratio: 128 / 80; background: #fff; border-radius: 6px; overflow: hidden; box-shadow: 0 1px 3px rgba(0, 0, 0, .12), 0 8px 26px rgba(40, 35, 20, .1); }
+.demo-page { display: block; width: 100%; }
+.demo-sheet figcaption { position: absolute; right: 8px; bottom: 8px; padding: 2px 8px; border-radius: 6px; background: rgba(255, 255, 255, .92); color: var(--muted); font-size: 12px; }
+.demo-more { margin: 0; font-size: 13px; color: var(--muted); }
+.demo-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.demo-papers { display: flex; gap: 4px; padding: 3px; background: #ebe8df; border-radius: 10px; }
+.demo-papers button { border: 0; background: transparent; min-height: 36px; padding: 0 12px; border-radius: 8px; font: inherit; font-weight: 600; font-size: 14px; color: #4b5161; cursor: pointer; }
+.demo-papers button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .1); }
+.demo-mess { flex: 1 1 160px; display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; color: #4b5161; }
+.demo-mess input { flex: 1; min-width: 80px; accent-color: var(--accent); }
+.demo-go { display: grid; gap: 8px; }
+.demo-cta { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 22px; border-radius: 12px; background: var(--accent); color: #fff; font-weight: 700; text-decoration: none; cursor: pointer; }
+.demo-note { margin: 0; font-size: 13px; color: var(--muted); }
+.demo :is(button, a, input, textarea):focus-visible { outline: 3px solid rgba(43, 74, 203, .45); outline-offset: 2px; }
+@media (min-width: 760px) {
+  .demo.wide { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: start; }
+  .demo.wide .demo-sheet { grid-column: 2; grid-row: 1 / span 4; }
+}

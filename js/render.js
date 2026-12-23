@@ -68,11 +68,24 @@ function drawInk(ctx, strokes, pen, scale) {
   ctx.stroke();
 }
 
+export const CREDIT_MM = 1.9; // Schriftgröße der Quellenangabe
+
+/** Bild aus dem Chat: { bitmap, credit?, x, y, w, h } in mm */
+function drawImage(ctx, im, scale) {
+  if (!im.bitmap) return;
+  ctx.drawImage(im.bitmap, im.x * scale, im.y * scale, im.w * scale, im.h * scale);
+  if (!im.credit) return;
+  ctx.fillStyle = '#7a7f8c';
+  ctx.font = `${CREDIT_MM * scale}px Helvetica, Arial, sans-serif`;
+  ctx.fillText(im.credit, im.x * scale, (im.y + im.h + CREDIT_MM * 1.15) * scale);
+}
+
 export function renderPage(canvas, page, paper, pen, pageSize, pxPerMm) {
   canvas.width = Math.round(pageSize.w * pxPerMm);
   canvas.height = Math.round(pageSize.h * pxPerMm);
   const ctx = canvas.getContext('2d');
   drawPaper(ctx, paper, pxPerMm);
+  for (const im of page.images || []) drawImage(ctx, im, pxPerMm);
   drawStrokes(ctx, page.strokes, pen, pxPerMm);
   return canvas;
 }

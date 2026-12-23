@@ -7,8 +7,9 @@ import { join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildCsp, SECURITY_HEADERS } from './security-headers.mjs';
 import { inlineScriptHashes } from './csp-hash.mjs';
+import { widgetHtml } from './chat/build.mjs';
 const DOWNLOAD = readFileSync(new URL('./download-handler.mjs', import.meta.url), 'utf8').replace('export async function', 'async function');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.xml': 'application/xml; charset=utf-8' };
 const files = {};
 const walk = (dir, base = '') => {
   for (const n of readdirSync(dir)) {
@@ -18,7 +19,7 @@ const walk = (dir, base = '') => {
   }
 };
 const ROOT = fileURLToPath(new URL('..', import.meta.url)); // .pathname ging unter Windows schief („/C:/…“)
-const SITE = ['index.html', '404.html', 'impressum.html', 'datenschutz.html', 'agb.html', 'kontakt.html', 'dashboard', 'css', 'js', 'img', 'templates', 'icon.svg', 'icon-180.png', 'icon-512.png', 'manifest.webmanifest', 'sw.js', '.well-known'];
+const SITE = ['index.html', '404.html', 'impressum.html', 'datenschutz.html', 'agb.html', 'kontakt.html', 'lernzettel.html', 'chatgpt.html', 'datei.html', 'goodnotes.html', 'mathe.html', 'arbeitsblatt.html', 'mindmap.html', 'eigene-handschrift.html', 'en', 'sitemap.xml', 'robots.txt', 'dashboard', 'css', 'js', 'img', 'templates', 'icon.svg', 'icon-180.png', 'icon-512.png', 'manifest.webmanifest', 'sw.js', '.well-known'];
 for (const item of SITE) {
   const p = join(ROOT, item);
   if (statSync(p).isDirectory()) walk(p, '/' + item);
@@ -38,7 +39,12 @@ import { handleKontakt } from '../scripts/kontakt-handler.mjs';
 import { handleBesucher } from '../scripts/besucher-api.mjs';
 import { countPageView } from '../scripts/pageviews.mjs';
 import { handleZahlen } from '../scripts/zahlen-handler.mjs';
+import { handleMcp } from '../scripts/mcp-handler.mjs';
+import { handleChat } from '../scripts/chat-handler.mjs';
+import { handleChatBild } from '../scripts/chat-bilder.mjs';
+import { handleChatDatei, handleChatZahlen } from '../scripts/chat-export.mjs';
 import { secure } from '../scripts/security-headers.mjs';
+const CHAT_WIDGET = ${JSON.stringify(widgetHtml())}; // Ansicht im Chat (scripts/chat/)
 const BASE_CSP = ${JSON.stringify(BASE_CSP)};
 const FILES = ${JSON.stringify(files)};
 ${DOWNLOAD}
@@ -56,9 +62,15 @@ async function handle(req, env, ctx) {
     if (url.pathname === '/api/kontakt') return handleKontakt(req, env);
     if (url.pathname === '/zahlen.json') return handleZahlen(req, ctx); // Summen fürs iPhone-Widget (supabase/widget.sql)
     if (url.pathname === '/api/besucher') return handleBesucher(req);
+    if (url.pathname === '/api/chat') return handleChat(req, env); // persönliche Adresse für den Chat
+    if (url.pathname.startsWith('/api/chat-bild')) return handleChatBild(req, env); // Bilder für den Chat (1 Stunde) und von Wikimedia Commons
+    if (url.pathname === '/api/chat-datei') return handleChatDatei(req, env); // Dateien aus dem Chat (js/datei.js)
+    if (url.pathname === '/api/chat-zahlen') return handleChatZahlen(req, env); // Exporte im Chat für die Zentrale
+    if (url.pathname === '/mcp' || url.pathname.startsWith('/mcp/')) return handleMcp(req, env, CHAT_WIDGET); // ChatGPT und Claude verbinden (scripts/mcp-handler.mjs)
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
     let path;
     try { path = decodeURIComponent(url.pathname); } catch { return new Response('Ungültige Adresse', { status: 400 }); } // kaputtes %-Zeichen darf keinen Serverfehler auslösen
+    if (path === '/en') return new Response(null, { status: 301, headers: { location: url.origin + '/en/' } });
     if (path === '/dashboard') return new Response(null, { status: 301, headers: { location: url.origin + '/dashboard/' } }); // (Response.redirect hätte unveränderliche Header)
     if (path.endsWith('/')) path += 'index.html';
     const f = FILES[path] || FILES[path + '.html']; // /impressum → impressum.html
@@ -71,6 +83,7 @@ async function handle(req, env, ctx) {
     }
     if (path === '/index.html') countPageView(req, ctx, '/');
     const headers = { 'content-type': f.t, 'cache-control': 'public, max-age=0, must-revalidate', 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin' };
+    if (path === '/datei') headers['x-robots-tag'] = 'noindex, nofollow';
     if (path.startsWith('/dashboard/')) Object.assign(headers, { 'x-robots-tag': 'noindex, nofollow', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' });
     return secure(new Response(req.method === 'HEAD' ? null : body(f), { headers }), f.c || BASE_CSP);
 }

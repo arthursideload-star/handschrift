@@ -133,5 +133,12 @@
     document.body.append(bar);
   }
 
-  window.ZentraleDemo = { rpc, mount };
+  // Exporte im Chat (wie /api/chat-zahlen): rund halb so viele wie auf der Website, erst seit zwei Wochen
+  function chat() {
+    const s = stats();
+    const part = (x, f) => { const o = { png: Math.round(x.png * f), pdf: Math.round(x.pdf * f), goodnotes: Math.round(x.goodnotes * f) }; return { ...o, all: o.png + o.pdf + o.goodnotes, text: Math.round((o.png + o.pdf + o.goodnotes) * 2.3) }; };
+    return { exports: Object.fromEntries(Object.entries(s.exports).map(([k, x]) => [k, part(x, k === 'all' || k === '30d' ? 0.35 : 0.5)])), per_day: s.exports_per_day.map((d, i) => ({ d: d.d, n: i < 16 ? 0 : Math.round(d.n * 0.5) })) };
+  }
+
+  window.ZentraleDemo = { rpc, mount, chat };
 })();

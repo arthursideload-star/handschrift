@@ -1,9 +1,6 @@
 // Beispielbilder für die Startseite (img/beispiele/*.svg) – gezeichnet mit dem echten Layout-Code der App
-// und einer synthetischen Testschrift (tests/bots/lib/glyphs.mjs). Neu erzeugen:
-//   node scripts/beispiele.mjs
-// Echte Exporte mit einer eigenen Handschrift wirken noch natürlicher: einfach als PNG/SVG mit demselben
-// Dateinamen in img/beispiele/ legen.
-import { writeFileSync, mkdirSync } from 'node:fs';
+// und der Beispielschrift (js/beispielschrift.json, echte Handschrift). Neu erzeugen: node scripts/beispiele.mjs
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { layoutText } from '../js/layout.js';
@@ -11,15 +8,15 @@ import { layoutMindmap, parseMindmap, layoutTimeline, parseTimeline, layoutTable
 import { paperGeometry, paperOps } from '../js/paper.js';
 import { normalizeText } from '../js/charset.js';
 import { toQuads } from '../js/geom.js';
-import { buildFont } from '../tests/bots/lib/glyphs.mjs';
+import { unpackGlyphs } from '../js/schriftformat.js';
 
 const OUT = join(fileURLToPath(new URL('..', import.meta.url)), 'img', 'beispiele');
 mkdirSync(OUT, { recursive: true });
-const font = buildFont({ variants: 3 });
+const font = { version: 1, glyphs: unpackGlyphs(JSON.parse(readFileSync(new URL('../js/beispielschrift.json', import.meta.url), 'utf8'))) };
 const INK = '#1f2f6b';
 const f = (v) => Math.round(v * 100) / 100;
 
-function svg({ page, paper, strokes, pen = 0.45, crop }) {
+function svg({ page, paper, strokes, pen = 0.45, crop, print = '' }) {
   const [x0, y0, w, h] = crop || [0, 0, page.w, page.h];
   const ops = paper.ops
     .map((o) => (o.t === 'line' ? `<line x1="${f(o.x1)}" y1="${f(o.y1)}" x2="${f(o.x2)}" y2="${f(o.y2)}" stroke="${o.color}" stroke-width="${o.width}"/>` : `<circle cx="${f(o.x)}" cy="${f(o.y)}" r="${o.r}" fill="${o.color}"/>`))
@@ -32,7 +29,7 @@ function svg({ page, paper, strokes, pen = 0.45, crop }) {
     groups.set(c, (groups.get(c) || '') + d);
   }
   const ink = [...groups].map(([c, d]) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${pen}" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${y0} ${w} ${h}" width="${Math.round(w * 6)}" height="${Math.round(h * 6)}"><rect x="${x0}" y="${y0}" width="${w}" height="${h}" fill="${paper.bg}"/>${ops}${ink}</svg>\n`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${y0} ${w} ${h}" width="${Math.round(w * 6)}" height="${Math.round(h * 6)}"><rect x="${x0}" y="${y0}" width="${w}" height="${h}" fill="${paper.bg}"/>${ops}${print}${ink}</svg>\n`;
 }
 
 const base = { messiness: 0.35, slant: 0, letterSpacing: 1, wordSpacing: 1 };
@@ -70,7 +67,23 @@ const base = { messiness: 0.35, slant: 0, letterSpacing: 1, wordSpacing: 1 };
   writeFileSync(join(OUT, 'tabelle.svg'), svg({ page, paper: paperOps('kariert', 'weiss', page, 0, 8), strokes: res.pages[0].strokes, crop: [0, 0, 160, 86] }));
 }
 
-// 5) Für die 404-Seite (img/404.svg): ein Zettel mit Notiz
+// 5) Arbeitsblatt: gedruckte Fragen, Antworten von Hand
+{
+  const page = { w: 148, h: 105 };
+  const tasks = [['1. Wie heißt der größte Planet?', 'Jupiter'], ['2. Woraus besteht ein Komet?', 'aus Eis und Staub'], ['3. Wie lange braucht die Erde um die Sonne?', '365 Tage, also ein Jahr']];
+  let print = '<text x="10" y="13" font-size="6" font-weight="700">Unser Sonnensystem</text>';
+  const strokes = [];
+  tasks.forEach(([q, a], i) => {
+    const y = 23 + i * 20;
+    print += `<text x="10" y="${y}" font-size="4.4">${q}</text><path d="M10 ${y + 10.5}H138" stroke="#8a8f9c" stroke-width=".3"/>`;
+    const geo = { spacing: 9, left: 13, right: 138, bottom: y + 11, firstBaseline: y + 10 };
+    strokes.push(...layoutText(a, font, { ...base, page, geo, capHeight: 5.2, seed: 6 + i }).pages[0].strokes);
+  });
+  print = `<g font-family="Georgia,'Times New Roman',serif" fill="#1c2030">${print}</g>`;
+  writeFileSync(join(OUT, 'arbeitsblatt.svg'), svg({ page, paper: { bg: '#fff', ops: [] }, strokes, print, crop: [0, 0, 148, 80] }));
+}
+
+// 6) Für die 404-Seite (img/404.svg): ein Zettel mit Notiz
 {
   const page = { w: 120, h: 80 };
   const geo = paperGeometry('liniert', page, 0, 8);

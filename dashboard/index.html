@@ -294,6 +294,7 @@
   .exp-n.flash{animation:glow 1.8s var(--ease)}
   .exp-sub{color:var(--muted);font-size:13px;margin:6px 0 16px}
   .kinds{display:grid;gap:11px}
+  .kinds.from{margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid var(--line)}
   .kind{display:grid;grid-template-columns:96px minmax(0,1fr) 54px;align-items:center;gap:12px;font-size:13.5px}
   .kind span{color:var(--ink-2);font-weight:550;display:flex;align-items:center;gap:7px}
   .kind span i{width:9px;height:9px;border-radius:3px;background:var(--c)}
@@ -302,8 +303,8 @@
   .kind .track i{background:var(--c)}
   .exp-chart{position:relative;min-height:170px;display:flex;flex-direction:column}
   .exp-bars{flex:1;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;align-items:end;padding-top:8px}
-  .exp-bars i{display:block;height:var(--h,2%);min-height:3px;border-radius:3px 3px 1px 1px;background:rgba(43,74,203,.22);transition:height .9s var(--ease),background .2s}
-  .exp-bars i.in{background:var(--accent)}
+  .exp-bars i{display:block;height:var(--h,2%);min-height:3px;border-radius:3px 3px 1px 1px;background:linear-gradient(to top,rgba(15,157,138,.3) var(--chat,0%),rgba(43,74,203,.22) var(--chat,0%));transition:height .9s var(--ease),background .2s}
+  .exp-bars i.in{background:linear-gradient(to top,#0f9d8a var(--chat,0%),var(--accent) var(--chat,0%))}
   .exp-bars i:hover{background:var(--ink)}
   .exp-lab{display:flex;justify-content:space-between;margin-top:6px;font:10.5px var(--mono);color:var(--muted)}
   .exp-note{margin-top:8px;font-size:12.5px;color:var(--muted)}
@@ -711,6 +712,7 @@ async function load() {
   live.classList.remove('tick');
   if (!stats) live.dataset.state = 'load';
   loadViews(t); // läuft parallel, zeichnet seine Karte selbst
+  loadChat(t); // Exporte im Chat, ebenso
   let r;
   try { r = await rpc('dashboard_stats', { token: t }); } catch (_) { r = null; }
   if (r && r.ok && r.data && r.data.error === 'auth') { session.clear(); clearTimeout(pollT); return showLogin('Deine Sitzung ist abgelaufen. Bitte melde dich neu an.'); }
@@ -726,6 +728,17 @@ async function load() {
   }
   void live.offsetWidth; live.classList.add('tick');
   schedule();
+}
+async function loadChat(t) {
+  try {
+    if (DEMO && window.ZentraleDemo) chat = window.ZentraleDemo.chat();
+    else {
+      const r = await fetch('/api/chat-zahlen', { cache: 'no-store', headers: { authorization: `Bearer ${t}` } });
+      const d = r.ok ? await r.json() : null;
+      chat = d && d.exports ? d : chat;
+    }
+  } catch (_) { /* nicht erreichbar: die Website-Zahlen stehen trotzdem da */ }
+  if (stats) renderExports();
 }
 async function loadVersion() {
   try { const t = await (await fetch('/sw.js', { cache: 'no-store' })).text(); const m = t.match(/const VERSION = '([^']+)'/); if (m) version = m[1]; } catch (_) {}
@@ -993,6 +1006,9 @@ const EXP_KEY = 'handschrift.zentrale.expRange';
 let expRange = (() => { try { return localStorage.getItem(EXP_KEY) || '7d'; } catch (_) { return '7d'; } })();
 const EXP_TXT = { '24h': 'in den letzten 24 Stunden', '7d': 'in den letzten 7 Tagen', '30d': 'in den letzten 30 Tagen', all: 'seit Beginn der Zählung' };
 const EXP_DAYS = { '24h': 1, '7d': 7, '30d': 30, all: 30 };
+// Woher: Website (Supabase, dashboard_stats) und Chat (ChatGPT/Claude, scripts/chat-export.mjs → /api/chat-zahlen)
+const FROM = [['web', 'Website', '#2b4acb'], ['chat', 'ChatGPT', '#0f9d8a']];
+let chat = null; // null = noch nichts geladen oder nicht erreichbar
 const KINDS = [['goodnotes', 'GoodNotes', '#2b4acb'], ['pdf', 'PDF', '#5a73e0'], ['png', 'Bild', '#9aa9ea']];
 $('#expRange').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b || b.dataset.r === expRange) return;
@@ -1007,13 +1023,23 @@ function renderExports(switched) {
     box.dataset.ready = '1';
     box.innerHTML = `<div class="exp-body">
       <div><div class="exp-n num" id="expN">0</div><div class="exp-sub" id="expSub"></div>
-        <div class="kinds">${KINDS.map(([k, l, c]) => `<div class="kind" data-kind="${k}" style="--c:${c}"><span><i></i>${l}</span><div class="track"><i></i></div><b class="num">0</b></div>`).join('')}</div></div>
+        <div class="kinds from" role="group" aria-label="Woher">${FROM.map(([k, l, c]) => `<div class="kind" data-from="${k}" style="--c:${c}"><span><i></i>${l}</span><div class="track"><i></i></div><b class="num">0</b></div>`).join('')}</div>
+        <div class="kinds" role="group" aria-label="Dateiart">${KINDS.map(([k, l, c]) => `<div class="kind" data-kind="${k}" style="--c:${c}"><span><i></i>${l}</span><div class="track"><i></i></div><b class="num">0</b></div>`).join('')}</div></div>
       <div class="exp-chart"><div class="exp-bars" id="expBars" role="img"></div><div class="exp-lab"><span id="expL0"></span><span>Heute</span></div><div class="exp-note" id="expNote"></div></div>
     </div>`;
   }
-  const cur = ex[expRange] || { all: 0 }, old = prev && prev.exports && prev.exports[expRange];
-  const nEl = $('#expN');
-  if (!switched && old && old.all !== cur.all) flash(nEl);
+  const web = ex[expRange] || { all: 0 }, inChat = (chat && chat.exports && chat.exports[expRange]) || { all: 0, text: 0 };
+  const cur = { all: web.all + inChat.all };
+  KINDS.forEach(([k]) => { cur[k] = (web[k] || 0) + (inChat[k] || 0); });
+  const nEl = $('#expN'), sig = `${expRange}:${cur.all}`;
+  if (!switched && box.dataset.sig && box.dataset.sig !== sig && box.dataset.sig.split(':')[0] === expRange) flash(nEl);
+  box.dataset.sig = sig;
+  FROM.forEach(([k]) => {
+    const row = $(`.kind[data-from="${k}"]`, box), v = k === 'web' ? web.all : inChat.all, off = k === 'chat' && !chat;
+    $('b', row).textContent = off ? '–' : v.toLocaleString('de-DE');
+    row.title = off ? 'Gerade nicht erreichbar' : '';
+    requestAnimationFrame(() => { $('.track i', row).style.width = (cur.all ? Math.max(v ? 2 : 0, (v / cur.all) * 100) : 0) + '%'; });
+  });
   countTo(nEl, cur.all);
   $('#expSub').textContent = EXP_TXT[expRange];
   KINDS.forEach(([k]) => {
@@ -1021,19 +1047,22 @@ function renderExports(switched) {
     $('b', row).textContent = v.toLocaleString('de-DE');
     requestAnimationFrame(() => { $('.track i', row).style.width = (cur.all ? Math.max(v ? 2 : 0, (v / cur.all) * 100) : 0) + '%'; });
   });
-  const days = stats.exports_per_day || [], max = Math.max(1, ...days.map((d) => d.n)), inN = EXP_DAYS[expRange];
+  const chatDay = Object.fromEntries(((chat && chat.per_day) || []).map((d) => [d.d, d.n]));
+  const days = (stats.exports_per_day || []).map((d) => ({ d: d.d, c: chatDay[d.d] || 0, n: d.n + (chatDay[d.d] || 0) })), max = Math.max(1, ...days.map((d) => d.n)), inN = EXP_DAYS[expRange];
   const bars = $('#expBars');
   if (bars.children.length !== days.length) bars.innerHTML = days.map(() => '<i></i>').join('');
   days.forEach((d, i) => {
     const el = bars.children[i];
     el.style.setProperty('--h', Math.max(3, (d.n / max) * 100) + '%');
+    el.style.setProperty('--chat', (d.n ? (d.c / d.n) * 100 : 0) + '%');
     el.classList.toggle('in', i >= days.length - inN);
-    el.title = `${dayDate(d.d).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })}: ${d.n} ${d.n === 1 ? 'Export' : 'Exporte'}`;
+    el.title = `${dayDate(d.d).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })}: ${d.n} ${d.n === 1 ? 'Export' : 'Exporte'}${d.c ? `, davon ${d.c} in ChatGPT` : ''}`;
   });
   bars.setAttribute('aria-label', `Exporte pro Tag, letzte ${days.length} Tage, höchstens ${max} an einem Tag.`);
   if (days.length) $('#expL0').textContent = fmtDay(dayDate(days[0].d));
   const top = days.reduce((a, d) => (d.n > a.n ? d : a), { n: -1 });
   $('#expNote').innerHTML = top.n > 0 ? `Letzte 30 Tage · am meisten am <b>${esc(dayDate(top.d).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' }))}</b> (${top.n})` : 'Letzte 30 Tage · noch keine Exporte';
+  if (chat) $('#expNote').innerHTML += `<br>In ChatGPT und Claude geschrieben: <b>${(inChat.text || 0).toLocaleString('de-DE')}</b> ${inChat.text === 1 ? 'Seite' : 'Seiten'} ${EXP_TXT[expRange]}`;
 }
 
 // ---- Diagramm-Helfer (Seitenaufrufe)

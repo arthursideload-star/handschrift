@@ -1,16 +1,38 @@
 // "Meine Schrift": draw each character a few times with Apple Pencil / mouse.
-import { GROUPS as ALL_GROUPS, EXTRA_GROUPS, EXTRA_CHARS, EXTRA_HINT, HINTS } from './charset.js';
+import { GROUPS as ALL_GROUPS, EXTRA_GROUPS, EXTRA_HINT, HINTS, PAIRS, PAIR_HINT } from './charset.js';
 import { simplify, roundStroke, toQuads, cleanStroke } from './geom.js';
 import { toast } from './util.js';
 
 // Visible glyph area in glyph units (baseline 0, cap line -1).
-const VIEW = { x0: -0.35, x1: 1.85, y0: -1.45, y1: 0.75 };
+const VIEW_CHAR = { x0: -0.35, x1: 1.85, y0: -1.45, y1: 0.75 };
+const VIEW_PAIR = { x0: -0.35, x1: 2.65, y0: -1.45, y1: 0.75 }; // Buchstabenpaare brauchen mehr Breite
+// Drei Felder nebeneinander: schmaler, damit die Buchstaben groß genug bleiben
+const VIEW_ROW = { x0: -0.22, x1: 1.4, y0: -1.3, y1: 0.62 };
+const VIEW_ROW_PAIR = { x0: -0.25, x1: 2.45, y0: -1.3, y1: 0.62 };
 const TARGET_VARIANTS = 3;
+const MAX_VARIANTS = 10;
+
+// Gezeichnet wird in kleinen Schritten. Zuerst der Schnelltest: nur die Buchstaben aus diesem Satz, damit man nach
+// zwei, drei Minuten seine eigene Schrift sieht. Danach der Rest in Gruppen.
+export const TEST_TEXT = 'Das ist meine Handschrift';
+const TEST_CHARS = [...new Set([...TEST_TEXT.replace(/ /g, '')])];
+const stepsFor = (groups) => {
+  const all = groups.flatMap((g) => [...g.chars]);
+  const steps = [{ name: 'Schnelltest', chars: TEST_CHARS.filter((c) => all.includes(c)) }];
+  for (const g of groups) steps.push({ name: g.name, chars: [...g.chars].filter((c) => !TEST_CHARS.includes(c)) });
+  return steps;
+};
+const PAUSE = 1100; // ms nach dem letzten Strich, dann geht es von selbst weiter
+const PAUSE_UNSURE = 2600; // … wenn noch ein Strich fehlen könnte (i-Punkt, t-Balken)
+const PREFS = 'handschrift.malen';
+
 // Characters that reach up to the top line (capitals, digits, ascenders) vs. small letters.
 const TALL = new Set([...'ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜ0123456789bdfhklß']);
 const SMALL = new Set([...'acemnorsuvwxzäöü']);
+/** Zone, die das Zeichen füllen soll: -1 bis zur oberen Linie, -0.5 bis zur Mittellinie, null = keine Vorgabe. */
+const zoneOf = (ch) => ([...ch].some((c) => TALL.has(c)) ? -1 : [...ch].every((c) => SMALL.has(c)) || PAIRS.includes(ch) ? -0.5 : null);
 
-export function createEditor({ getFont, saveFont, onChange }) {
+export function createEditor({ getFont, saveFont, onChange, onTestDone }) {
   const pad = document.getElementById('pad');
   const ctx = pad.getContext('2d');
   const curEl = document.getElementById('cur-char');
@@ -18,34 +40,69 @@ export function createEditor({ getFont, saveFont, onChange }) {
   const variantsEl = document.getElementById('variants');
   const charsetEl = document.getElementById('charset');
   const progressEl = document.getElementById('font-progress');
+  const roundEl = document.getElementById('cur-round');
   const autoNext = document.getElementById('auto-next');
+  const saveBtn = document.getElementById('pad-save');
+  const fieldsEl = document.getElementById('pad-fields');
+  const cellsEl = document.getElementById('pad-cells');
+  const stepsEl = document.getElementById('draw-steps');
+  const testEl = document.getElementById('draw-test');
 
   // 'print' = Druckschrift (all characters), 'cursive' = Schreibschrift (letters only;
   // digits and punctuation come from the Druckschrift)
   let mode = 'print';
   let GROUPS = ALL_GROUPS;
   let ALL_CHARS = GROUPS.flatMap((g) => [...g.chars]);
-  let current = ALL_CHARS[0];
-  let strokes = []; // strokes being drawn (glyph units)
+  let STEPS = stepsFor(GROUPS);
+  let ORDER = STEPS.flatMap((x) => x.chars); // Reihenfolge beim Zeichnen
+  let current = ORDER[0];
+  let strokes = []; // gerade gezeichnet: { cell, s } (s in glyph units)
+  let history = []; // zuletzt gespeichert, für „Rückgängig“ über das Zeichen hinaus: { ch, mode, n, strokes }
+  let timer = 0; // läuft nach dem letzten Strich, dann wird gespeichert
+  let saved = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(PREFS)) || {};
+  } catch (_) {
+    /* privater Modus */
+  }
+  // „row“ = drei Felder nebeneinander, „one“ = ein großes Feld (auf dem Handy sind drei Felder für den Finger zu klein)
+  let fields = saved.fields || (window.innerWidth < 600 ? 'one' : 'row');
+  autoNext.checked = saved.auto !== false;
+  const remember = () => {
+    try {
+      localStorage.setItem(PREFS, JSON.stringify({ fields, auto: autoNext.checked }));
+    } catch (_) {
+      /* privater Modus */
+    }
+  };
+  const have = (c) => (getFont().glyphs[c] || []).length;
+  /** Felder für das aktuelle Zeichen: so viele, wie zu drei Varianten noch fehlen. */
+  let cells = 1;
+  const cellCount = (c) => (fields === 'one' ? 1 : have(c) >= TARGET_VARIANTS ? Math.min(TARGET_VARIANTS, Math.max(1, MAX_VARIANTS - have(c))) : TARGET_VARIANTS - have(c));
   let active = null;
   let penSeen = false;
   let dpr = 1;
+  let VIEW = VIEW_CHAR;
+  let wanted = null; // { chars, done } – nur diese Zeichen zeichnen (z. B. die im Text fehlenden), danach done()
 
   // ---------- coordinate mapping
   const view = () => {
     const r = pad.getBoundingClientRect();
-    const sx = r.width / (VIEW.x1 - VIEW.x0);
-    const sy = r.height / (VIEW.y1 - VIEW.y0);
-    const s = Math.min(sx, sy);
-    const ox = (r.width - (VIEW.x1 - VIEW.x0) * s) / 2;
+    const cw = r.width / cells;
+    const s = Math.min(cw / (VIEW.x1 - VIEW.x0), r.height / (VIEW.y1 - VIEW.y0));
+    const ox = (cw - (VIEW.x1 - VIEW.x0) * s) / 2;
     const oy = (r.height - (VIEW.y1 - VIEW.y0) * s) / 2;
-    return { r, s, ox, oy };
+    return { r, s, ox, oy, cw };
   };
-  const toGlyph = (e) => {
+  const cellAt = (e) => {
     const v = view();
-    return [(e.clientX - v.r.left - v.ox) / v.s + VIEW.x0, (e.clientY - v.r.top - v.oy) / v.s + VIEW.y0];
+    return Math.min(cells - 1, Math.max(0, Math.floor((e.clientX - v.r.left) / v.cw)));
   };
-  const toPx = (x, y, v) => [(x - VIEW.x0) * v.s + v.ox, (y - VIEW.y0) * v.s + v.oy];
+  const toGlyph = (e, cell) => {
+    const v = view();
+    return [(e.clientX - v.r.left - cell * v.cw - v.ox) / v.s + VIEW.x0, (e.clientY - v.r.top - v.oy) / v.s + VIEW.y0];
+  };
+  const toPx = (x, y, v) => [(x - VIEW.x0) * v.s + v.ox + v.cell * v.cw, (y - VIEW.y0) * v.s + v.oy];
 
   function resize() {
     dpr = window.devicePixelRatio || 1;
@@ -60,9 +117,23 @@ export function createEditor({ getFont, saveFont, onChange }) {
     const v = view();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, v.r.width, v.r.height);
+    for (let c = 0; c < cells; c++) drawCell({ ...v, cell: c });
+    // Trennlinien zwischen den Feldern
+    ctx.fillStyle = '#d9dfe8';
+    for (let c = 1; c < cells; c++) ctx.fillRect(Math.round(c * v.cw) - 1, 0, 2, v.r.height);
+    ctx.strokeStyle = '#1b2a4a';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const { cell, s } of strokes) drawStroke(s, { ...v, cell });
+    if (active) drawStroke(active, { ...v, cell: active.cell });
+  }
+
+  function drawCell(v) {
+    const pad0 = cells > 1 ? v.cw * 0.05 : 0;
     const line = (y, color, width, dash) => {
-      const [x1, py] = toPx(VIEW.x0, y, v);
-      const [x2] = toPx(VIEW.x1, y, v);
+      const py = toPx(0, y, v)[1];
+      const x1 = cells > 1 ? v.cell * v.cw + pad0 : toPx(VIEW.x0, y, v)[0];
+      const x2 = cells > 1 ? (v.cell + 1) * v.cw - pad0 : toPx(VIEW.x1, y, v)[0];
       ctx.save();
       ctx.strokeStyle = color;
       ctx.lineWidth = width;
@@ -74,10 +145,11 @@ export function createEditor({ getFont, saveFont, onChange }) {
       ctx.restore();
     };
     // shade the zone the character should fill: tall ones up to the top line
-    const zone = TALL.has(current) ? -1 : SMALL.has(current) ? -0.5 : null;
+    const zone = zoneOf(current);
     if (zone != null) {
-      const [zx0, zy0] = toPx(VIEW.x0, zone, v);
-      const [zx1, zy1] = toPx(VIEW.x1, 0, v);
+      let [zx0, zy0] = toPx(VIEW.x0, zone, v);
+      let [zx1, zy1] = toPx(VIEW.x1, 0, v);
+      if (cells > 1) (zx0 = v.cell * v.cw + pad0), (zx1 = (v.cell + 1) * v.cw - pad0);
       ctx.save();
       ctx.fillStyle = zone === -1 ? 'rgba(43, 74, 203, 0.07)' : 'rgba(29, 122, 70, 0.07)';
       ctx.fillRect(zx0, zy0, zx1 - zx0, zy1 - zy0);
@@ -116,12 +188,6 @@ export function createEditor({ getFont, saveFont, onChange }) {
     const [tx, ty] = toPx(0.05, 0, v);
     ctx.fillText(current === '¨' ? '¨' : current, tx, ty);
     ctx.restore();
-    // ink
-    ctx.strokeStyle = '#1b2a4a';
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    for (const s of strokes) drawStroke(s, v);
-    if (active) drawStroke(active, v);
   }
 
   function drawStroke(s, v) {
@@ -148,8 +214,11 @@ export function createEditor({ getFont, saveFont, onChange }) {
     } catch (_) {
       /* pointer already gone */
     }
-    const [x, y] = toGlyph(e);
+    clearTimeout(timer);
+    const cell = cellAt(e);
+    const [x, y] = toGlyph(e, cell);
     active = [x, y, pressureOf(e)];
+    active.cell = cell;
     active.pointerId = e.pointerId;
     active.t = e.timeStamp;
     draw();
@@ -162,7 +231,7 @@ export function createEditor({ getFont, saveFont, onChange }) {
       // iPad Safari repeats older coalesced points – only take newer ones.
       if (ev.timeStamp <= active.t) continue;
       active.t = ev.timeStamp;
-      const [x, y] = toGlyph(ev);
+      const [x, y] = toGlyph(ev, active.cell);
       const n = active.length;
       if (Math.hypot(x - active[n - 3], y - active[n - 2]) < 0.004) continue;
       active.push(x, y, pressureOf(ev));
@@ -172,10 +241,24 @@ export function createEditor({ getFont, saveFont, onChange }) {
   const end = (e) => {
     if (!active || e.pointerId !== active.pointerId) return;
     const s = roundStroke(simplify(cleanStroke(active), 0.0035), 4);
-    strokes.push(s);
+    strokes.push({ cell: active.cell, s });
     active = null;
     draw();
+    renderCells();
+    planSave();
   };
+
+  // ---------- von selbst weiter: sind alle Felder voll und der Stift ruht kurz, wird gespeichert
+  const filled = () => new Set(strokes.map((x) => x.cell)).size;
+  function planSave() {
+    clearTimeout(timer);
+    if (!autoNext.checked || filled() < cells) return;
+    const count = (c) => strokes.filter((x) => x.cell === c).length;
+    // Vergleich mit den anderen Feldern bzw. gespeicherten Varianten: hat eines davon mehr Striche, fehlt hier vielleicht noch einer
+    const most = Math.max(0, ...(getFont().glyphs[current] || []).map((g) => g.s.length), ...Array.from({ length: cells }, (_, c) => count(c)));
+    const last = strokes[strokes.length - 1].cell;
+    timer = setTimeout(() => !active && save(), count(last) < most || (most < 2 && /[ijtfäöüxAEFGHIKQTXÄÖÜ!?:;%"=+*]/.test(current)) ? PAUSE_UNSURE : PAUSE);
+  }
   pad.addEventListener('pointerup', end);
   pad.addEventListener('pointercancel', end);
   pad.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
@@ -186,53 +269,219 @@ export function createEditor({ getFont, saveFont, onChange }) {
   }
 
   // ---------- actions
-  async function saveVariant() {
-    if (!strokes.length) {
+  /** Gezeichnetes als Varianten ablegen (jedes Feld eine). Gibt zurück, ob etwas gespeichert wurde. */
+  function commit() {
+    clearTimeout(timer);
+    if (!strokes.length) return false;
+    const font = getFont();
+    const list = [];
+    for (let c = 0; c < cells; c++) {
+      const own = strokes.filter((x) => x.cell === c).map((x) => x.s);
+      if (own.length) list.push({ s: own });
+    }
+    const room = MAX_VARIANTS - have(current);
+    if (list.length > room) {
+      toast(`${MAX_VARIANTS} Varianten reichen. Lösch eine, wenn du sie ersetzen willst.`);
+      list.length = Math.max(0, room);
+    }
+    if (list.length) {
+      (font.glyphs[current] ||= []).push(...list);
+      history.push({ ch: current, mode, n: list.length, strokes, fields });
+      if (history.length > 30) history.shift();
+    }
+    strokes = [];
+    saveFont();
+    onChange();
+    return list.length > 0;
+  }
+
+  /** „Weiter“ bzw. „Speichern“ (oder von selbst nach einer kurzen Pause). */
+  function save() {
+    const testOpen = openIn(STEPS[0]);
+    const stepBefore = stepOf(current);
+    const openBefore = stepBefore ? openIn(stepBefore) : 0;
+    const ok = commit();
+    if (!ok && fields === 'one') {
       toast('Erst das Zeichen schreiben, dann speichern.');
       return;
     }
-    const font = getFont();
-    (font.glyphs[current] ||= []).push({ s: strokes });
-    strokes = [];
-    await saveFont();
-    renderVariants();
-    renderCharset();
-    draw();
-    onChange();
-    if (autoNext.checked && font.glyphs[current].length >= TARGET_VARIANTS) select(nextChar(1, true));
+    if (wanted) return nextWanted();
+    // Einzeln: beim selben Zeichen bleiben, bis es drei Varianten hat
+    if (fields === 'one' && have(current) < TARGET_VARIANTS) return refresh();
+    const before = current;
+    select(isExtra(current) ? nextChar(1) : nextOpen() || nextChar(1));
+    if (current !== before) {
+      pad.classList.remove('pad-next');
+      void pad.offsetWidth; // Animation neu starten
+      pad.classList.add('pad-next');
+    }
+    if (testOpen && !openIn(STEPS[0])) onTestDone?.();
+    else if (openBefore && stepBefore !== STEPS[0] && !openIn(stepBefore)) toast(`${stepBefore.name}: geschafft.`, 'ok', 5000);
+  }
+
+  // ---------- Schritte (Schnelltest, Kleinbuchstaben, …)
+  const openIn = (step) => step.chars.filter((c) => have(c) < TARGET_VARIANTS).length;
+  const stepOf = (c) => STEPS.find((x) => x.chars.includes(c));
+  /** nächstes Zeichen, dem noch Varianten fehlen: erst im selben Schritt, dann weiter hinten, dann von vorn */
+  function nextOpen() {
+    const step = stepOf(current);
+    const rest = (list) => {
+      const i = list.indexOf(current);
+      return [...list.slice(i + 1), ...list.slice(0, Math.max(0, i))].find((c) => have(c) < TARGET_VARIANTS);
+    };
+    return (step && rest(step.chars)) || rest(ORDER);
+  }
+
+  function renderSteps() {
+    const step = stepOf(current);
+    stepsEl.innerHTML = '';
+    for (const [i, x] of STEPS.entries()) {
+      const open = openIn(x);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `draw-step${open ? '' : ' done'}${x === step ? ' on' : ''}`;
+      b.innerHTML = `<b>${open ? i + 1 : '✓'}</b><span>${escapeHtml(x.name)}</span><i>${x.chars.length - open}/${x.chars.length}</i>`;
+      if (x === step) b.setAttribute('aria-current', 'step');
+      b.onclick = () => select(x.chars.find((c) => have(c) < TARGET_VARIANTS) || x.chars[0]);
+      stepsEl.append(b);
+    }
+    const on = stepsEl.querySelector('.on');
+    if (on) stepsEl.scrollLeft = on.offsetLeft - stepsEl.offsetLeft - 8;
+    const open = step ? openIn(step) : 0;
+    const left = open === 1 ? 'noch 1 Zeichen' : `noch ${open} Zeichen`;
+    roundEl.textContent = wanted
+      ? `Für deinen Text: noch ${wanted.chars.length} Zeichen`
+      : !step ? 'Freiwillig'
+        : have(current) >= TARGET_VARIANTS ? `Fertig. Mehr Varianten sind freiwillig (bis zu ${MAX_VARIANTS}).`
+          : step === STEPS[0] ? `Schnelltest: ${left}, dann siehst du deine Schrift` : `${step.name}: ${left}`;
+    renderTest(step === STEPS[0] && !wanted);
+  }
+
+  /** Der Satz des Schnelltests: gezeichnete Buchstaben in eigener Schrift, offene grau. */
+  function renderTest(on) {
+    testEl.hidden = !on;
+    if (!on) return;
+    const glyphs = getFont().glyphs;
+    const seen = {};
+    testEl.querySelector('.draw-test-line').innerHTML = TEST_TEXT.split(' ').map((word) => `<span class="dt-word">${[...word].map((ch) => {
+      const list = glyphs[ch];
+      if (!list?.length) return `<span class="dt-open${ch === current ? ' now' : ''}">${ch}</span>`;
+      const g = list[(seen[ch] = (seen[ch] ?? -1) + 1) % list.length].s;
+      let x0 = Infinity, x1 = -Infinity;
+      for (const s of g) for (let i = 0; i < s.length; i += 3) (x0 = Math.min(x0, s[i])), (x1 = Math.max(x1, s[i]));
+      const w = Math.max(0.12, x1 - x0) + 0.16;
+      const d = g.map((s) => {
+        const q = toQuads(s);
+        const f = (n) => n.toFixed(3);
+        return `M${f(q.start[0])} ${f(q.start[1])}${q.segs.map(([a, b, x, y]) => `Q${f(a)} ${f(b)} ${f(x)} ${f(y)}`).join('')}`;
+      }).join('');
+      return `<svg class="${ch === current ? 'now' : ''}" viewBox="${(x0 - 0.08).toFixed(3)} -1.2 ${w.toFixed(3)} 1.7" style="width:${(w / 1.7).toFixed(3)}em" aria-hidden="true"><path d="${d}"/></svg>`;
+    }).join('')}</span>`).join(' ');
+  }
+
+  /** Nur bestimmte Zeichen zeichnen; ist das letzte gespeichert, geht es mit done() zurück. */
+  function queue(chars, done) {
+    if (!chars.length) return done?.();
+    commit();
+    wanted = { chars: [...chars], done };
+    select(wanted.chars[0]);
+  }
+  function nextWanted() {
+    // Einzeln: auch hier drei Varianten, bevor es weitergeht
+    if (fields === 'one' && have(current) && have(current) < TARGET_VARIANTS) return refresh();
+    const skipped = !have(current); // „Weiter“ ohne zu zeichnen: ans Ende stellen
+    wanted.chars = wanted.chars.filter((c) => !have(c));
+    if (skipped && wanted.chars.length > 1) wanted.chars.push(wanted.chars.shift());
+    if (wanted.chars.length) return select(wanted.chars[0]);
+    const { done } = wanted;
+    wanted = null;
+    refresh();
+    done?.();
   }
 
   function undo() {
-    strokes.pop();
+    clearTimeout(timer);
+    if (strokes.length) strokes.pop();
+    else if (history.length && history[history.length - 1].mode === mode) {
+      // letztes gespeichertes Zeichen zurückholen und dort weitermachen
+      const h = history.pop();
+      const list = getFont().glyphs[h.ch] || [];
+      list.splice(Math.max(0, list.length - h.n), h.n);
+      if (!list.length) delete getFont().glyphs[h.ch];
+      saveFont();
+      onChange();
+      if (wanted && !wanted.chars.includes(h.ch)) wanted.chars.unshift(h.ch);
+      select(h.ch);
+      if (h.fields === fields) strokes = h.strokes.slice(0, -1);
+    }
     draw();
+    renderCells();
   }
 
   function clear() {
+    clearTimeout(timer);
     strokes = [];
     draw();
+    renderCells();
+  }
+
+  /** Über jedem beschriebenen Feld ein ×, um nur dieses Feld zu leeren. */
+  function renderCells() {
+    cellsEl.innerHTML = '';
+    if (cells < 2) return;
+    for (const c of new Set(strokes.map((x) => x.cell))) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.title = 'Dieses Feld leeren';
+      b.setAttribute('aria-label', `Feld ${c + 1} leeren`);
+      b.textContent = '×';
+      b.style.left = `${((c + 1) / cells) * 100}%`;
+      b.onclick = () => {
+        strokes = strokes.filter((x) => x.cell !== c);
+        clearTimeout(timer);
+        draw();
+        renderCells();
+      };
+      cellsEl.append(b);
+    }
+  }
+
+  function setFields(f) {
+    if (f !== 'one' && f !== 'row') return;
+    commit();
+    fields = f;
+    remember();
+    select(current);
   }
 
   // freiwillige Formelzeichen: nur in der Druckschrift, nicht im Fortschritt und nicht beim automatischen Weiterspringen
-  const extraGroups = () => (mode === 'print' ? EXTRA_GROUPS : []);
-  const isExtra = (ch) => mode === 'print' && EXTRA_CHARS.includes(ch) && !ALL_CHARS.includes(ch);
+  // (Buchstabenpaare wie „ch“ und „sch“ gibt es in beiden Schriften)
+  const extraGroups = () => (mode === 'print' ? EXTRA_GROUPS : EXTRA_GROUPS.filter((g) => g.pairs));
+  const extras = () => extraGroups().flatMap((g) => [...g.chars]);
+  const isExtra = (ch) => !ALL_CHARS.includes(ch) && extras().includes(ch);
 
-  function nextChar(dir, skipDone = false) {
-    const font = getFont();
-    const list = skipDone || !isExtra(current) ? ALL_CHARS : [...ALL_CHARS, ...EXTRA_CHARS];
-    let i = list.indexOf(current);
-    if (i < 0) i = dir > 0 ? -1 : list.length;
-    for (let k = 0; k < list.length; k++) {
-      i = (i + dir + list.length) % list.length;
-      if (!skipDone || (font.glyphs[list[i]] || []).length < TARGET_VARIANTS) return list[i];
-    }
-    return list[(Math.max(0, list.indexOf(current)) + dir + list.length) % list.length];
+  function nextChar(dir) {
+    const list = isExtra(current) ? [...ORDER, ...extras()] : ORDER;
+    const i = list.indexOf(current);
+    return list[(i + dir + list.length) % list.length];
   }
 
   function select(ch) {
+    if (wanted && !wanted.chars.includes(ch)) wanted = null; // selbst ein anderes Zeichen gewählt
+    commit(); // angefangene Felder nicht verlieren
     current = ch;
-    strokes = [];
+    const pair = PAIRS.includes(ch);
+    cells = cellCount(ch);
+    VIEW = fields === 'row' ? (pair ? VIEW_ROW_PAIR : VIEW_ROW) : pair ? VIEW_PAIR : VIEW_CHAR;
+    pad.classList.toggle('row', fields === 'row');
+    pad.dataset.cells = cells;
+    fieldsEl.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === fields));
+    saveBtn.textContent = fields === 'row' ? 'Weiter ›' : 'Speichern ✓';
+    renderCells();
+    curEl.classList.toggle('pair', pair);
     curEl.textContent = ch === ' ' ? '␣' : ch;
     hintEl.textContent =
+      (pair ? PAIR_HINT : null) ||
       (mode === 'cursive' && ch !== '¨'
         ? `Schreibschrift: ${/[A-ZÄÖÜ]/.test(ch) ? 'Großbuchstabe bis zur oberen Linie. ' : ''}Fang unten links mit dem Anstrich an und hör rechts mit dem Abstrich auf – wie im Heft. Die App verbindet die Buchstaben selbst.`
         : null) ||
@@ -254,7 +503,7 @@ export function createEditor({ getFont, saveFont, onChange }) {
     const list = getFont().glyphs[current] || [];
     variantsEl.innerHTML = '';
     if (!list.length) {
-      variantsEl.innerHTML = `<p class="muted small">Noch keine Variante. Ziel: ${TARGET_VARIANTS} Stück, damit nicht jeder Buchstabe gleich aussieht.</p>`;
+      variantsEl.innerHTML = `<p class="muted small">Schreib jedes Zeichen dreimal, so wie immer. Kleine Unterschiede sind gut, dann sieht deine Schrift echt aus.</p>`;
       return;
     }
     list.forEach((variant, idx) => {
@@ -272,8 +521,8 @@ export function createEditor({ getFont, saveFont, onChange }) {
         list.splice(idx, 1);
         if (!list.length) delete getFont().glyphs[current];
         await saveFont();
-        renderVariants();
-        renderCharset();
+        history = []; // die Reihenfolge stimmt nicht mehr
+        select(current);
         onChange();
       };
       wrap.append(c, del);
@@ -284,11 +533,12 @@ export function createEditor({ getFont, saveFont, onChange }) {
   function thumb(canvas, glyphStrokes) {
     const c = canvas.getContext('2d');
     const s = canvas.width / (VIEW.x1 - VIEW.x0);
+    const top = (canvas.height - (VIEW.y1 - VIEW.y0) * s) / 2;
     c.fillStyle = '#fff';
     c.fillRect(0, 0, canvas.width, canvas.height);
     c.strokeStyle = '#c5d0dc';
     c.lineWidth = 1;
-    const by = (0 - VIEW.y0) * s;
+    const by = (0 - VIEW.y0) * s + top;
     c.beginPath();
     c.moveTo(0, by);
     c.lineTo(canvas.width, by);
@@ -300,8 +550,8 @@ export function createEditor({ getFont, saveFont, onChange }) {
     for (const st of glyphStrokes) {
       const q = toQuads(st);
       c.beginPath();
-      c.moveTo((q.start[0] - VIEW.x0) * s, (q.start[1] - VIEW.y0) * s);
-      for (const [cx, cy, x, y] of q.segs) c.quadraticCurveTo((cx - VIEW.x0) * s, (cy - VIEW.y0) * s, (x - VIEW.x0) * s, (y - VIEW.y0) * s);
+      c.moveTo((q.start[0] - VIEW.x0) * s, (q.start[1] - VIEW.y0) * s + top);
+      for (const [cx, cy, x, y] of q.segs) c.quadraticCurveTo((cx - VIEW.x0) * s, (cy - VIEW.y0) * s + top, (x - VIEW.x0) * s, (y - VIEW.y0) * s + top);
       c.stroke();
     }
   }
@@ -320,9 +570,9 @@ export function createEditor({ getFont, saveFont, onChange }) {
         const n = (font.glyphs[ch] || []).length;
         if (n && !g.optional) done++;
         const b = document.createElement('button');
-        b.className = 'char' + (ch === current ? ' current' : '') + (n >= TARGET_VARIANTS ? ' done' : n ? ' partial' : '');
+        b.className = 'char' + (g.pairs ? ' wide' : '') + (ch === current ? ' current' : '') + (n >= TARGET_VARIANTS ? ' done' : n ? ' partial' : '');
         b.innerHTML = `<span>${ch === '¨' ? '¨' : escapeHtml(ch)}</span>${n ? `<i>${n}</i>` : ''}`;
-        b.title = n ? `${n} Variante(n)` : g.optional ? 'freiwillig – sonst Ersatzform' : 'noch nicht gezeichnet';
+        b.title = n ? `${n} Variante(n)` : g.pairs ? 'freiwillig: in einem Zug geschrieben' : g.optional ? 'freiwillig – sonst Ersatzform' : 'noch nicht gezeichnet';
         b.onclick = () => select(ch);
         grid.append(b);
       }
@@ -330,9 +580,25 @@ export function createEditor({ getFont, saveFont, onChange }) {
     }
     progressEl.innerHTML = `<b>${done}</b> von ${ALL_CHARS.length} Zeichen gezeichnet`;
     progressEl.style.setProperty('--p', `${(done / ALL_CHARS.length) * 100}%`);
+    renderSteps();
   }
 
-  document.getElementById('pad-save').onclick = saveVariant;
+  function refresh() {
+    cells = cellCount(current);
+    pad.dataset.cells = cells;
+    renderCells();
+    renderCharset();
+    renderVariants();
+    draw();
+  }
+
+  saveBtn.onclick = save;
+  fieldsEl.onclick = (e) => setFields(e.target.closest('button')?.dataset.v);
+  autoNext.onchange = () => {
+    remember();
+    clearTimeout(timer);
+  };
+  document.addEventListener('visibilitychange', () => document.hidden && !active && commit() && refresh());
   document.getElementById('pad-undo').onclick = undo;
   document.getElementById('pad-clear').onclick = clear;
   document.getElementById('prev-char').onclick = () => select(nextChar(-1));
@@ -341,7 +607,7 @@ export function createEditor({ getFont, saveFont, onChange }) {
   window.addEventListener('keydown', (e) => {
     if (!document.getElementById('tab-font').classList.contains('active')) return;
     if (e.target.closest('input, textarea, select')) return;
-    if (e.key === 'Enter') { e.preventDefault(); saveVariant(); }
+    if (e.key === 'Enter') { e.preventDefault(); save(); }
     else if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); undo(); }
     else if (e.key === 'Escape') clear();
     else if (e.key === 'ArrowRight') select(nextChar(1));
@@ -350,30 +616,36 @@ export function createEditor({ getFont, saveFont, onChange }) {
 
   new ResizeObserver(resize).observe(pad);
 
+  // Weiterzeichnen: das erste Zeichen, dem noch Varianten fehlen
+  const firstOpen = () => ORDER.find((c) => have(c) < TARGET_VARIANTS);
+
   let shown = false;
   return {
+    queue,
+    /** Beim Verlassen des Reiters: angefangene Felder speichern. */
+    leave() {
+      if (commit()) refresh();
+    },
     show() {
       if (!shown) {
         shown = true;
-        select(ALL_CHARS.find((c) => (getFont().glyphs[c] || []).length < TARGET_VARIANTS) || current);
+        select(firstOpen() || current);
       }
       resize();
-      renderCharset();
-      renderVariants();
+      refresh();
     },
-    refresh() {
-      renderCharset();
-      renderVariants();
-      draw();
-    },
+    refresh,
     select,
     /** Switch between Druckschrift and Schreibschrift (getFont must follow). */
     setMode(m) {
       mode = m === 'cursive' ? 'cursive' : 'print';
+      history = [];
+      wanted = null;
       GROUPS = mode === 'cursive' ? ALL_GROUPS.slice(0, 3) : ALL_GROUPS; // letters, umlauts, ß
       ALL_CHARS = GROUPS.flatMap((g) => [...g.chars]);
-      const font = getFont();
-      select(ALL_CHARS.find((c) => (font.glyphs[c] || []).length < TARGET_VARIANTS) || ALL_CHARS[0]);
+      STEPS = stepsFor(GROUPS);
+      ORDER = STEPS.flatMap((x) => x.chars);
+      select(firstOpen() || ORDER[0]);
     },
   };
 }

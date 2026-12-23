@@ -15,6 +15,8 @@ const types = {
   '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json',
+  '.xml': 'application/xml; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
   '.webmanifest': 'application/manifest+json',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
@@ -29,6 +31,10 @@ const sec = (h, csp = BASE_CSP) => {
   for (const [k, v] of Object.entries({ ...SECURITY_HEADERS, 'content-security-policy': csp })) if (!(k in o)) o[k] = v;
   return o;
 };
+
+// Ersatz für den Cloudflare-KV-Speicher (persönliche Adressen für den Chat), nur im Arbeitsspeicher
+const kv = new Map();
+const chatStore = { get: async (k, o) => (kv.has(k) ? ((o?.type || o) === 'json' ? JSON.parse(kv.get(k)) : kv.get(k)) : null), put: async (k, v) => void kv.set(k, v), delete: async (k) => void kv.delete(k) };
 
 http
   .createServer(async (req, res) => {
@@ -69,8 +75,37 @@ http
         res.end(Buffer.from(await r.arrayBuffer()));
         return;
       }
-      let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+      if (apiPath === '/api/chat' || apiPath === '/api/chat-datei' || apiPath.startsWith('/api/chat-bild') || apiPath.startsWith('/mcp/') || apiPath === '/mcp') {
+        const chunks = [];
+        for await (const c of req) chunks.push(c);
+        const origin = `http://localhost:${port}`;
+        const request = new Request(origin + req.url, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks), duplex: 'half' });
+        const env = { SITE_ORIGIN: origin, CHAT: chatStore };
+        const net = process.env.FAKE_BILDER ? (await import('../tests/fake-bilder.mjs')).fakeFetch : fetch;
+        let r;
+        if (apiPath === '/api/chat') {
+          // Anmeldung nur gespielt: tests/fake-supabase.js benutzt immer das Token „fake“
+          const auth = async (_, o) => (o.headers.authorization === 'Bearer fake' ? Response.json({ id: '00000000-0000-4000-8000-000000000001' }) : new Response('', { status: 401 }));
+          r = await (await import('./chat-handler.mjs')).handleChat(request, env, auth);
+        } else if (apiPath === '/api/chat-datei') {
+          r = await (await import('./chat-export.mjs')).handleChatDatei(request, env);
+        } else if (apiPath.startsWith('/api/chat-bild')) {
+          r = await (await import('./chat-bilder.mjs')).handleChatBild(request, env, net);
+        } else {
+          r = await (await import('./mcp-handler.mjs')).handleMcp(request, env, (await import('./chat/build.mjs')).widgetHtml(), net);
+        }
+        res.writeHead(r.status, sec(Object.fromEntries(r.headers)));
+        res.end(Buffer.from(await r.arrayBuffer()));
+        return;
+      }
+      let path = decodeURIComponent(apiPath);
+      if (path === '/en') {
+        res.writeHead(301, { location: '/en/' });
+        res.end();
+        return;
+      }
       if (path.endsWith('/')) path += 'index.html';
+      else if (!extname(path)) path += '.html'; // /lernzettel → lernzettel.html, wie im Worker
       const file = normalize(join(root, path));
       if (file !== root && !file.startsWith(root + sep)) throw new Error('outside');
       const s = await stat(file);
