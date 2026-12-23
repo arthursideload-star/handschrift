@@ -21,5 +21,7 @@
   { "name": "TAFEL_LIMIT", "namespace_id": "1002", "simple": { "limit": 30, "period": 60 } },
   // ChatGPT/Claude-Verbindung (/mcp): viele Nutzer kommen über dieselben Server-Adressen, deshalb großzügig
   { "name": "MCP_LIMIT", "namespace_id": "1003", "simple": { "limit": 300, "period": 60 } }],
+  // Eigene Schrift für „Mit ChatGPT verbinden“ (scripts/chat-handler.mjs). Ohne id: wrangler legt den Speicher beim ersten Hochladen selbst an
+  "kv_namespaces": [{ "binding": "CHAT" }],
   "workers_dev": false
 }
