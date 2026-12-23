@@ -189,12 +189,6 @@ body.auth-locked > main { visibility: hidden; }
 .lp-tile figcaption { display: grid; gap: 4px; padding: 14px 16px 16px; }
 .lp-tile figcaption b { font-size: 16px; }
 .lp-tile figcaption span { color: var(--muted); font-size: 14px; line-height: 1.45; }
-.lp-ws { display: grid; grid-template-columns: auto 1fr; gap: 14px 10px; align-items: end; padding: 22px 20px; font-weight: 700; color: #3d4352;
-  background: repeating-linear-gradient(to bottom, #fff 0 33px, #eef1f7 33px 34px); }
-.lp-ws i { height: 2px; background: #c9d1e3; border-radius: 2px; position: relative; }
-.lp-ws i::after { content: ""; position: absolute; left: 4px; bottom: 4px; height: 12px; width: 60%;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 12'%3E%3Cpath d='M2 9c6-6 10-6 12 0s6 2 9-3 6-3 8 1 5 3 9-2 7-2 9 2 5 2 8-2 6-3 9 1 4 3 8-1 7-3 10 1 4 2 7-2' fill='none' stroke='%231f2f6b' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") left bottom / contain no-repeat; }
-.lp-ws i:nth-of-type(2)::after { width: 45%; } .lp-ws i:nth-of-type(3)::after { width: 72%; }
 
 .lp-steps { counter-reset: s; list-style: none; margin: 24px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .lp-steps li { counter-increment: s; position: relative; padding: 52px 20px 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; display: grid; gap: 6px; }

@@ -603,7 +603,7 @@ export const DICT = {
   'Deine Texte bleiben auf deinem Gerät – gespeichert werden nur deine Buchstaben, Einstellungen und eine einfache Statistik (zuletzt online, Anzahl Exporte und Seiten).': 'Your texts stay on your device. We only store your letters, your settings and simple statistics (last online, number of exports and pages).',
   'Anmelden oder Konto erstellen': 'Sign in or create an account',
   'Dein Text – in deiner eigenen Handschrift.': 'Your text, in your own handwriting.',
-  'Einmal deine Buchstaben zeichnen': 'Draw your letters once',
+  'Deine Buchstaben zeichnen, 14 reichen zum Testen': 'Draw your letters, 14 are enough to try it',
   'Text eintippen oder aus ChatGPT einfügen': 'Type text or paste it from ChatGPT',
   'Als Bild, PDF oder radierbar in GoodNotes': 'As image, PDF or erasable in GoodNotes',
   'Mit deinem Konto ist deine Schrift auf jedem iPad da – du zeichnest sie nur einmal.': 'With your account your handwriting is on every iPad. You only draw it once.',

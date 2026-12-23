@@ -268,6 +268,7 @@ const EXAMPLES = [
   { src: 'img/beispiele/mindmap.svg', title: 'Mindmap', text: 'Stichpunkte untereinander, eingerückt = Unterpunkt. Äste auf Wunsch bunt.' },
   { src: 'img/beispiele/zeitstrahl.svg', title: 'Zeitstrahl', text: 'Eine Zeile pro Ereignis, z. B. „1789: Sturm auf die Bastille“.' },
   { src: 'img/beispiele/tabelle.svg', title: 'Tabelle', text: 'Markdown-Tabellen aus ChatGPT gehen direkt – Kopfzeile wird unterstrichen.' },
+  { src: 'img/beispiele/arbeitsblatt.svg', title: 'Arbeitsblatt ausfüllen', text: 'PDF oder Foto laden, Lösung einfügen. Jede Antwort landet in ihrem Feld.' },
 ];
 const PEN_ICON = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 23c4-1 6-7 9-11s6-6 8-4-2 6-5 8-6 4-3 5 6-3 9-3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
@@ -351,7 +352,6 @@ function landingHtml() {
         <p class="lp-sub">Alles mit deinen eigenen Buchstaben – Linien, Pfeile und Kästen sehen aus wie von Hand gezeichnet.</p>
         <div class="lp-gallery">
           ${EXAMPLES.map((x, i) => `<figure class="lp-tile" style="--i:${i}"><div class="lp-img"><img src="${x.src}" alt="Beispiel: ${esc(x.title)} in Handschrift" loading="lazy"></div><figcaption><b>${esc(x.title)}</b><span>${esc(x.text)}</span></figcaption></figure>`).join('')}
-          <figure class="lp-tile lp-tile-ws" style="--i:4"><div class="lp-img lp-ws" aria-hidden="true"><span>1.</span><i></i><span>2.</span><i></i><span>3.</span><i></i></div><figcaption><b>Arbeitsblatt ausfüllen</b><span>PDF oder Foto laden, Lösung einfügen. Jede Antwort landet in ihrem Feld.</span></figcaption></figure>
         </div>
       </section>
 
@@ -402,7 +402,7 @@ function mount() {
           <path class="gate-ink" style="--i:12" pathLength="1" d="M119.5 92 c1.3 -7.0 8.0 -10.0 4.6 0 s2.5 3.5 4.6 0 c1.3 -7.0 8.1 -10.0 4.7 0 s2.6 3.5 4.7 0 c1.3 -6.3 8.5 -9.0 4.9 0 s2.7 3.1 4.9 0 c1.6 -6.3 9.9 -9.0 5.7 0 s3.1 3.1 5.7 0 c1.5 -7.0 9.7 -10.0 5.6 0 s3.1 3.5 5.6 0 c1.5 -6.3 9.7 -9.0 5.6 0 s3.1 3.1 5.6 0"/>
         </svg>
         <ol class="gate-points">
-          <li>Einmal deine Buchstaben zeichnen</li>
+          <li>Deine Buchstaben zeichnen, 14 reichen zum Testen</li>
           <li>Text eintippen oder aus ChatGPT einfügen</li>
           <li>Als Bild, PDF oder radierbar in GoodNotes</li>
         </ol>
