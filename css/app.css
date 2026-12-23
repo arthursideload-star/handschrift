@@ -370,6 +370,7 @@ code { background: #efece4; padding: 2px 5px; border-radius: 5px; font-size: 12p
 .tour-calm .tour-spot { transition: none; }
 @media (prefers-reduced-motion: reduce) { .tour-spot { transition: none; } }
 .site-footer { text-align: center; padding: 0 20px 28px; font-size: 13px; color: var(--muted); }
+.site-footer a { white-space: nowrap; }
 .site-footer a { color: var(--accent); }
 .site-footer .legal-links { display: block; margin-top: 6px; font-size: 11px; opacity: 0.7; }
 .site-footer .legal-links a { color: var(--muted); }
