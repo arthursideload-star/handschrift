@@ -6,8 +6,10 @@
 // geteilter Link: Wer sie kennt, kann mit der Schrift schreiben, sieht aber weder Konto noch Texte.
 //
 // Gespeichert wird in Cloudflare KV (Bindung CHAT), nur wenn der Nutzer selbst auf „Verbinden“ tippt:
-//   user:<Konto-ID> → { code, updated }      font:<code> → { g, c?, s, p }  (Format: js/schriftformat.js)
+//   user:<Konto-ID> → { code, updated }      font:<code> → { g, c?, d?, dc?, s, p, e? }  (Format: js/schriftformat.js; e = Einstellungen)
 // Beides verfällt ein Jahr nach der letzten Aktualisierung. Die Supabase-Datenbank wird nicht verändert.
+import { cleanSettings, MAX_VARIANTS, thin } from '../js/schriftformat.js';
+
 const DEFAULTS = { supabaseUrl: 'https://bzoqgzvnoxiygxulncjp.supabase.co', supabaseKey: 'sb_publishable__nme3P2nKV-ap1K1LQ-Ciw_7oDqcDYp' }; // öffentlicher Schlüssel wie in js/cloud.js
 
 const TTL = 365 * 24 * 3600;
@@ -23,7 +25,7 @@ function glyphs(raw) {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const out = {};
   for (const [ch, list] of Object.entries(raw)) {
-    if ([...ch].length > 3 || ch === '__proto__' || !Array.isArray(list) || list.length > 3) return null;
+    if ([...ch].length > 3 || ch === '__proto__' || !Array.isArray(list) || list.length > MAX_VARIANTS) return null;
     for (const v of list) {
       if (!Array.isArray(v) || v.length > 60) return null;
       for (const s of v) if (!Array.isArray(s) || s.length % 2 || s.length > 4000 || !s.every((n) => Number.isInteger(n) && Math.abs(n) < 20000)) return null;
@@ -33,14 +35,29 @@ function glyphs(raw) {
   return Object.keys(out).length ? out : null;
 }
 
+/** Stiftdruck: gleiche Form wie die Striche, eine Zahl von 0 bis 100 je Punkt */
+function pressure(raw) {
+  const out = {};
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  for (const [ch, list] of Object.entries(raw)) {
+    if ([...ch].length > 3 || ch === '__proto__' || !Array.isArray(list) || list.length > MAX_VARIANTS) return null;
+    for (const v of list) if (!Array.isArray(v) || v.length > 60 || !v.every((s) => Array.isArray(s) && s.length <= 2000 && s.every((n) => Number.isInteger(n) && n >= 0 && n <= 100))) return null;
+    out[ch] = list;
+  }
+  return out;
+}
+
 /** Nur bekannte Felder in genau dem erwarteten Format durchlassen. → Schrift | null */
 export function checkFont(f) {
   const g = glyphs(f?.g);
   if (!g) return null;
   const c = f.c === undefined ? null : glyphs(f.c);
   const color = /^#[0-9a-f]{6}$/i.test(f.p?.color) ? f.p.color : '#1f2f6b';
-  const width = Math.min(0.9, Math.max(0.2, Number(f.p?.width) || 0.4));
-  return { g, ...(c ? { c } : {}), s: f.s === 'cursive' && c ? 'cursive' : 'print', p: { color, width } };
+  const width = Math.min(2, Math.max(0.1, Number(f.p?.width) || 0.4));
+  const type = f.p?.type === 'fountain' ? 'fountain' : 'ballpoint';
+  const d = type === 'fountain' && f.d ? pressure(f.d) : null;
+  const dc = type === 'fountain' && c && f.dc ? pressure(f.dc) : null;
+  return { g, ...(c ? { c } : {}), ...(d ? { d } : {}), ...(dc ? { dc } : {}), s: f.s === 'cursive' && c ? 'cursive' : 'print', p: { color, width, type }, ...(f.e && typeof f.e === 'object' ? { e: cleanSettings(f.e) } : {}) };
 }
 
 async function userId(req, env, doFetch) {
@@ -59,8 +76,8 @@ export async function handleChat(req, env = {}, doFetch = fetch) {
   const origin = req.headers.get('origin');
   if (origin && origin !== new URL(req.url).origin) return fail(403, 'origin', 'Nicht erlaubt.');
   const ip = req.headers.get('cf-connecting-ip') || 'unbekannt';
-  if (env.TAFEL_LIMIT?.limit) {
-    const ok = await env.TAFEL_LIMIT.limit({ key: `chat:${ip}` }).catch(() => ({ success: true }));
+  if (env.MCP_LIMIT?.limit) {
+    const ok = await env.MCP_LIMIT.limit({ key: `chat:${ip}` }).catch(() => ({ success: true }));
     if (!ok.success) return fail(429, 'limit', 'Zu viele Anfragen. Warte kurz und probier es nochmal.');
   }
   try {
@@ -84,7 +101,8 @@ export async function handleChat(req, env = {}, doFetch = fetch) {
     if (!font) return fail(400, 'bad_font', 'Zeichne zuerst deine Schrift.');
     const entry = { code: have?.code || newCode(), updated: new Date().toISOString() };
     await env.CHAT.put(`font:${entry.code}`, JSON.stringify(font), { expirationTtl: TTL });
-    await env.CHAT.put(`user:${id}`, JSON.stringify(entry), { expirationTtl: TTL });
+    // Schreiben ist bei Cloudflare begrenzt: den Eintrag zum Konto nur neu anlegen oder einmal im Monat verlängern
+    if (!have || !(Date.now() - Date.parse(have.updated) < 30 * 24 * 3600_000)) await env.CHAT.put(`user:${id}`, JSON.stringify(entry), { expirationTtl: TTL });
     return json(200, entry);
   } catch (err) {
     console.error('chat: Fehler', err?.message || 'unbekannt'); // nie Inhalte oder Codes loggen
@@ -96,5 +114,6 @@ export async function handleChat(req, env = {}, doFetch = fetch) {
 export function fontFor(text, font) {
   const need = new Set([...text, ...'0123456789+-=<>/|().,:;\'"*^~¨aouAOUsijx→']);
   const pick = (g) => Object.fromEntries(Object.entries(g).filter(([ch]) => ([...ch].length > 1 ? text.includes(ch) : need.has(ch))));
-  return { g: pick(font.g), ...(font.c ? { c: pick(font.c) } : {}), s: font.s, p: font.p };
+  const some = (k) => (font[k] ? { [k]: pick(font[k]) } : {});
+  return thin({ g: pick(font.g), ...some('c'), ...some('d'), ...some('dc'), s: font.s, p: font.p, ...(font.e ? { e: font.e } : {}) }, 400_000);
 }

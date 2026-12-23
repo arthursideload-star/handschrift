@@ -122,8 +122,8 @@ test('Bild auf der Seite: links am Rand, darunter geht es weiter; im Link steht 
   const o = { text: 'Oben\n![Schnitt](bild:1)\nUnten', form: 'text', paper: 'liniert', seed: 3, ...font, images };
   const { pages } = chatPages(o);
   const im = pages[0].page.images[0];
-  assert.equal(im.x, 7);
-  assert.ok(Math.abs(im.w - (148 - 14) * 0.6) < 0.01);
+  assert.equal(im.x, 8);
+  assert.ok(Math.abs(im.w - (148 - 16) * 0.6) < 0.01);
   const inside = pages[0].page.strokes.some((s) => s[0] > im.x && s[0] < im.x + im.w && s[1] > im.y + 1 && s[1] < im.y + im.h - 1);
   assert.equal(inside, false, 'keine Schrift auf dem Bild');
   const big = chatPages({ ...o, images: { 1: { ...images[1], ratio: 2.6, scale: 1 } } });

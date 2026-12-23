@@ -22,7 +22,7 @@ const rpc = async (path, method, params) => (await (await fetch(BASE + path, { m
 const envelope = (r) => ({ status: 'completed', call_tool_result: { content: r.content, structuredContent: r.structuredContent }, mcp_tool_result: r });
 
 /** Chat nachspielen: Werkzeug aufrufen, Ansicht laden, Ergebnis hineinreichen */
-async function chat({ path = 'mcp', args, width = 700, locale = 'de-DE', theme = 'light', openai = false, host = '', caps = {}, net = false }) {
+async function chat({ path = 'mcp', args, width = 700, locale = 'de-DE', theme = 'light', openai = false, host = '', caps = {}, net = false, ready = '#bild' }) {
   const tool = (await rpc(path, 'tools/list')).tools[0];
   const html = (await rpc(path, 'resources/read', { uri: tool._meta.ui.resourceUri })).contents[0].text;
   const result = await rpc(path, 'tools/call', { name: tool.name, arguments: args });
@@ -58,7 +58,7 @@ async function chat({ path = 'mcp', args, width = 700, locale = 'de-DE', theme =
     f.src = '/blatt';
   }, { result, locale, theme, openai, host, caps });
   const f = p.frameLocator('#f');
-  await f.locator('#bild').waitFor({ state: 'visible', timeout: 9000 });
+  await f.locator(ready).waitFor({ state: 'visible', timeout: 9000 });
   await p.waitForTimeout(150);
   return { p, f, result };
 }
@@ -122,6 +122,15 @@ await Promise.all([
     await f.locator('[data-art="pdf"]').click();
     await p.waitForFunction(() => got.some((m) => m.method === 'ui/open-link'));
     assert.match(await p.evaluate(() => got.find((m) => m.method === 'ui/open-link').params.url), /[#&]r=90_80_11_20(&|$)/);
+    // Farbe: Knopf und eigene Farbe
+    for (const pick of [() => f.locator('#farben button[data-c="#b3261e"]').click(), () => f.locator('#eigen').fill('#00aa88')]) {
+      const before = await src();
+      await pick();
+      await p.waitForTimeout(250);
+      assert.notEqual(await src(), before, 'Farbe');
+    }
+    assert.ok(await f.locator('#farben button[data-c="#f2f2f2"]').isHidden(), 'kein Weiß auf weißem Papier');
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/farbe.png` });
     await f.locator('#standard').click();
     assert.ok(await f.locator('#standard').isHidden());
     return p;
@@ -168,8 +177,11 @@ await Promise.all([
   }),
   check('ChatGPT nur mit window.openai', async () => (await chat({ args: { text: 'Hallo Welt' }, openai: true })).p),
   check('Unbekannte Adresse', async () => {
-    const { p, f } = await chat({ path: 'mcp/gibtsnicht', args: { text: 'Hallo' } });
-    assert.match(await f.locator('#hinweis').textContent(), /gibt es nicht mehr/);
+    const { p, f } = await chat({ path: 'mcp/gibtsnicht', args: { text: 'Hallo' }, ready: '#knopf' });
+    assert.match(await f.locator('#warten').textContent(), /gibt es nicht mehr/);
+    assert.ok(await f.locator('#bild').isHidden() && await f.locator('#blatt').isHidden(), 'keine fremde Schrift');
+    await f.locator('#knopf').click();
+    await p.waitForFunction(() => got.some((m) => m.method === 'ui/open-link' && m.params.url.endsWith('/?verbinden')));
     return p;
   }),
   check('App: Adresse anlegen, im Chat mit eigener Schrift, wieder löschen', async () => {
@@ -193,6 +205,20 @@ await Promise.all([
     const { p: c, f } = await chat({ path: url.slice(BASE.length), args: { text: 'Hallo, das ist meine eigene Schrift.' } });
     assert.doesNotMatch(await f.locator('#hinweis').textContent(), /Beispielschrift|Fehlt/);
     await c.context().close();
+    // Einstellungen der Website gelten im Chat, auch wenn man sie später ändert
+    await p.click('[data-close]');
+    await p.evaluate(() => document.querySelector('[data-tab="write"]').click());
+    const set = (id, v) => p.evaluate(([i, x]) => { const el = document.getElementById(i); el.value = x; el.dispatchEvent(new Event('input')); }, [id, v]);
+    await set('set-mess', 80);
+    await set('set-size', 85);
+    const synced = p.waitForResponse((r) => r.url().endsWith('/api/chat') && r.request().method() === 'PUT', { timeout: 11000 });
+    await p.evaluate(() => document.querySelector('#set-ink [data-v="#1c1c1e"]').click());
+    assert.equal((await synced).status(), 200);
+    const { p: m, f: mf } = await chat({ path: url.slice(BASE.length), args: { text: 'Hallo, das ist meine eigene Schrift.' } });
+    assert.deepEqual([await mf.locator('#r-chaos').inputValue(), await mf.locator('#r-gross').inputValue(), await mf.locator('#farben [aria-pressed=true]').getAttribute('data-c')], ['80', '85', '#1c1c1e']);
+    assert.ok(await mf.locator('#standard').isHidden());
+    if (SHOTS) await m.screenshot({ path: `${SHOTS}/eigene.png` });
+    await m.context().close();
     // Alle Wege, auf denen ein Chat das Ergebnis weitergibt, müssen bei der eigenen Schrift ankommen
     for (const way of [{ openai: true }, { openai: true, host: 'spaet' }, { host: 'ohne' }]) {
       const { p: q, f: g } = await chat({ path: url.slice(BASE.length), args: { text: 'Hallo, das ist meine eigene Schrift.' }, ...way });
@@ -246,6 +272,8 @@ await Promise.all([
       assert.deepEqual(all, [['ui/download-file', `file:///Vulkane.${art}`, head, undefined], ['tools/call', undefined, undefined, art]]);
     }
     await s.context().close();
+    await p.click('#account-btn');
+    await p.click('#account-dialog [data-chat]');
     await p.click('[data-delete]');
     await p.waitForSelector('[data-make]');
     assert.equal((await rpc(url.slice(BASE.length), 'tools/call', { name: 'write_in_handwriting', arguments: { text: 'a' } })).structuredContent.handwriting, 'expired');
