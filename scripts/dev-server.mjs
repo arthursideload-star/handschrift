@@ -75,12 +75,13 @@ http
         res.end(Buffer.from(await r.arrayBuffer()));
         return;
       }
-      if (apiPath === '/api/chat' || apiPath === '/api/chat-datei' || apiPath.startsWith('/mcp/') || apiPath === '/mcp') {
+      if (apiPath === '/api/chat' || apiPath === '/api/chat-datei' || apiPath.startsWith('/api/chat-bild') || apiPath.startsWith('/mcp/') || apiPath === '/mcp') {
         const chunks = [];
         for await (const c of req) chunks.push(c);
         const origin = `http://localhost:${port}`;
         const request = new Request(origin + req.url, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks), duplex: 'half' });
         const env = { SITE_ORIGIN: origin, CHAT: chatStore };
+        const net = process.env.FAKE_BILDER ? (await import('../tests/fake-bilder.mjs')).fakeFetch : fetch;
         let r;
         if (apiPath === '/api/chat') {
           // Anmeldung nur gespielt: tests/fake-supabase.js benutzt immer das Token „fake“
@@ -88,8 +89,10 @@ http
           r = await (await import('./chat-handler.mjs')).handleChat(request, env, auth);
         } else if (apiPath === '/api/chat-datei') {
           r = await (await import('./chat-export.mjs')).handleChatDatei(request, env);
+        } else if (apiPath.startsWith('/api/chat-bild')) {
+          r = await (await import('./chat-bilder.mjs')).handleChatBild(request, env, net);
         } else {
-          r = await (await import('./mcp-handler.mjs')).handleMcp(request, env, (await import('./chat/build.mjs')).widgetHtml());
+          r = await (await import('./mcp-handler.mjs')).handleMcp(request, env, (await import('./chat/build.mjs')).widgetHtml(), net);
         }
         res.writeHead(r.status, sec(Object.fromEntries(r.headers)));
         res.end(Buffer.from(await r.arrayBuffer()));

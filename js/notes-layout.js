@@ -44,8 +44,9 @@ function inline(text, opts) {
  * @param {string} markup  Tafel-Markup
  * @param {object} font    eigene Schrift { glyphs, cursive? }
  * @param {object} o       { page:{w,h}, geo:{spacing,left,right,bottom,firstBaseline}, capHeight, messiness(0..1),
- *                           slant, letterSpacing, wordSpacing, seed, cursive, markUnsure? (Standard true) }
- * @returns {{ pages:{strokes:number[][]}[], missing:Set<string>, substituted:Set<string>, lines:number,
+ *                           slant, letterSpacing, wordSpacing, seed, cursive, markUnsure? (Standard true),
+ *                           formulaAlign? ('center' | 'left'), images? { [n]: { ratio: Höhe/Breite, scale: 0…1 der Textbreite } } }
+ * @returns {{ pages:{strokes:number[][], images?:{n,x,y,w,h}[]}[], missing:Set<string>, substituted:Set<string>, lines:number,
  *             stats:{ chars:number, placed:number, unsure:number, blocks:number } }}
  *   stats.chars = Zeichen mit Tinte im Text, stats.placed = davon in Handschrift gesetzt
  *   (Rest = fehlende Glyphen, stehen in `missing`)
@@ -236,10 +237,27 @@ export function layoutNotes(markup, font, o) {
   }
 
   function formula(b) {
-    const sets = b.lines.map((l) => strip(l.text, geo.left + cap, geo.right - cap, { align: 'center', jitter: 0.15, display: true }));
+    const sets = b.lines.map((l) => strip(l.text, geo.left + cap, geo.right - cap, { align: o.formulaAlign || 'center', jitter: 0.15, display: true }));
     const need = (r) => r.reduce((a, row) => a + 1 + (row.up || 0) + (row.down || 0), 0);
     keep(Math.min(perPage, sets.reduce((a, r) => a + Math.max(1, need(r)), 0)));
     for (const rows of sets) for (const row of rows.length ? rows : [null]) place(row);
+  }
+
+  /** Bild am linken Rand, auf ganzen Schreiblinien; die Beschriftung steht von Hand darunter. */
+  function image(b) {
+    const im = o.images?.[b.n];
+    if (!im) return;
+    const maxH = Math.max(1, perPage - 1) * sp;
+    let w = (geo.right - geo.left) * Math.min(1, Math.max(0.15, im.scale || 0.6));
+    let h = w * im.ratio;
+    if (h > maxH) [w, h] = [(w * maxH) / h, maxH];
+    const rows = Math.ceil((h + 0.55 * sp) / sp);
+    const caption = b.caption ? strip(b.caption, geo.left, geo.right, { scale: 0.85, jitter: 0.2 }) : [];
+    keep(Math.min(perPage, rows + caption.length));
+    (pages[pageIdx].images ||= []).push({ n: b.n, x: geo.left, y: baseline() - sp + 0.4 * sp, w, h });
+    slot += rows;
+    lineCount += rows;
+    for (const row of caption) place(row);
   }
 
   function sketch(b) {
@@ -363,11 +381,14 @@ export function layoutNotes(markup, font, o) {
       case 'sketch':
         sketch(b);
         break;
+      case 'image':
+        image(b);
+        break;
     }
     if (FRAMED.has(b.type)) gapAfter = true;
     prev = b.type;
   }
   // leere Seiten am Ende (nach einem Umbruch ohne Inhalt) weglassen
-  while (pages.length > 1 && !pages[pages.length - 1].strokes.length) pages.pop();
+  while (pages.length > 1 && !pages[pages.length - 1].strokes.length && !pages[pages.length - 1].images) pages.pop();
   return { pages, missing, substituted, lines: lineCount, stats };
 }

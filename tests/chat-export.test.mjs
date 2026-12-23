@@ -106,7 +106,7 @@ test('/api/chat-zahlen: nur mit gültiger Sitzung der Zentrale', async () => {
 });
 
 test('Link zur Datei: alles hinter dem #, hin und zurück; Dateiname aus der ersten Zeile', () => {
-  const o = { text: '# Größe & Maß + 100 %\n- a=b', form: null, paper: 'kariert', seed: 42, ticket: 'ab-c_.xyz', lang: 'en' };
+  const o = { text: '# Größe & Maß + 100 %\n- a=b', form: null, paper: 'kariert', seed: 42, ticket: 'ab-c_.xyz', lang: 'en', regler: { chaos: 60, gross: 90, zeile: 7.5, rand: 5 }, images: {} };
   const url = fileLink('https://deinehandschrift.com', 'goodnotes', o);
   assert.ok(url.startsWith('https://deinehandschrift.com/datei#'));
   assert.deepEqual(readFileLink(new URL(url).hash), { ...o, art: 'goodnotes' });

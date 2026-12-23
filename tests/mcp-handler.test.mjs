@@ -32,7 +32,7 @@ test('Handshake (legacy): initialize, initialized, ping, tools/list', async () =
 
   assert.deepEqual((await (await post(rpc('ping'))).json()).result, {});
   const list = (await (await post(rpc('tools/list'), { headers: { 'mcp-protocol-version': '2025-11-25' } })).json()).result;
-  assert.deepEqual(list.tools.map((t) => t.name), ['write_in_handwriting', 'formatting_help', 'load_letters']);
+  assert.deepEqual(list.tools.map((t) => t.name), ['write_in_handwriting', 'formatting_help', 'load_letters', 'picture']);
   for (const t of list.tools) {
     assert.equal(t.annotations.readOnlyHint, true);
     assert.equal(t.annotations.destructiveHint, false);
@@ -62,7 +62,7 @@ test('2026-07-28: server/discover, tools/list, tools/call ohne initialize', asyn
   assert.ok(d.supportedVersions.includes('2026-07-28'));
   assert.equal(d.cacheScope, 'public');
   const l = (await (await modern('tools/list')).json()).result;
-  assert.equal(l.tools.length, 3);
+  assert.equal(l.tools.length, 4);
   assert.ok(l.ttlMs > 0);
   const c = (await (await modern('tools/call', { name: 'write_in_handwriting', arguments: { text: 'Hallo' } })).json()).result;
   assert.equal(c.resultType, 'complete');
@@ -191,7 +191,7 @@ test('Methoden und Header: GET, DELETE, Content-Type, Accept', async () => {
   assert.equal((await post(rpc('ping'), { headers: { accept: '*/*' } })).status, 200);
 });
 
-test('Körper über 64 KB: beim Lesen abgebrochen, auch ohne/mit falschem content-length', async () => {
+test('Zu großer Körper: beim Lesen abgebrochen, auch ohne/mit falschem content-length', async () => {
   let pulled = 0;
   let cancelled = false;
   const stream = new ReadableStream({
@@ -204,7 +204,7 @@ test('Körper über 64 KB: beim Lesen abgebrochen, auch ohne/mit falschem conten
   const r = await handleMcp(new Request(URL_, { method: 'POST', headers: { 'content-type': 'application/json', 'content-length': '10' }, body: stream, duplex: 'half' }));
   assert.equal(r.status, 413);
   assert.ok(cancelled);
-  assert.ok(pulled < 15, `zu viel gelesen: ${pulled}`);
+  assert.ok(pulled < 150, `zu viel gelesen: ${pulled}`);
 });
 
 test('Mengenbegrenzung: 429 je IP, Ausfall der Bindung stört nicht, nichts wird geloggt', async () => {

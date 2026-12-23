@@ -41,6 +41,7 @@ import { countPageView } from '../scripts/pageviews.mjs';
 import { handleZahlen } from '../scripts/zahlen-handler.mjs';
 import { handleMcp } from '../scripts/mcp-handler.mjs';
 import { handleChat } from '../scripts/chat-handler.mjs';
+import { handleChatBild } from '../scripts/chat-bilder.mjs';
 import { handleChatDatei, handleChatZahlen } from '../scripts/chat-export.mjs';
 import { secure } from '../scripts/security-headers.mjs';
 const CHAT_WIDGET = ${JSON.stringify(widgetHtml())}; // Ansicht im Chat (scripts/chat/)
@@ -62,6 +63,7 @@ async function handle(req, env, ctx) {
     if (url.pathname === '/zahlen.json') return handleZahlen(req, ctx); // Summen fürs iPhone-Widget (supabase/widget.sql)
     if (url.pathname === '/api/besucher') return handleBesucher(req);
     if (url.pathname === '/api/chat') return handleChat(req, env); // persönliche Adresse für den Chat
+    if (url.pathname.startsWith('/api/chat-bild')) return handleChatBild(req, env); // Bilder für den Chat (1 Stunde) und von Wikimedia Commons
     if (url.pathname === '/api/chat-datei') return handleChatDatei(req, env); // Dateien aus dem Chat (js/datei.js)
     if (url.pathname === '/api/chat-zahlen') return handleChatZahlen(req, env); // Exporte im Chat für die Zentrale
     if (url.pathname === '/mcp' || url.pathname.startsWith('/mcp/')) return handleMcp(req, env, CHAT_WIDGET); // ChatGPT und Claude verbinden (scripts/mcp-handler.mjs)

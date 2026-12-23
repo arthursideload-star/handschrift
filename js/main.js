@@ -373,6 +373,7 @@ function captureLink() {
     history.replaceState(null, '', location.pathname + (params.size ? `?${params}` : '') + location.hash);
   }
   const link = readLink(location.hash, location.search);
+  if (link) link.text = link.text.replace(/^!\[[^\]]*\]\(bild:\d+\)$\n?/gm, ''); // Bilder gibt es nur im Chat
   if (!link) return;
   try {
     localStorage.setItem(LINK_KEY, JSON.stringify({ text: link.text.slice(0, LINK_MAX), form: link.form }));

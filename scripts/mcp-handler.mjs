@@ -27,12 +27,13 @@
 
 import { CODE_RE, fontFor } from './chat-handler.mjs';
 import { KINDS, countChat, makeTicket } from './chat-export.mjs';
+import { MAX_IMAGES, pictureTool, resolveImages } from './chat-bilder.mjs';
 
 const BASE = 'https://deinehandschrift.com';
 const MODERN = ['2026-07-28'];
 const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const SUPPORTED = [...MODERN, ...LEGACY];
-export const LIMITS = { body: 64 * 1024, text: 6000, title: 200, batch: 10 };
+export const LIMITS = { body: 1100 * 1024, text: 6000, title: 200, batch: 10 };
 export const FORMS = ['auto', 'text', 'notizen', 'tabelle', 'mindmap', 'zeitstrahl'];
 const SERVER_INFO = { name: 'deinehandschrift', title: 'Deine Handschrift', version: '1.0.0' };
 const ORIGINS = ['https://deinehandschrift.com', 'https://www.deinehandschrift.com', 'https://chatgpt.com', 'https://chat.openai.com', 'https://claude.ai', 'https://claude.com'];
@@ -41,14 +42,14 @@ const META_VERSION = 'io.modelcontextprotocol/protocolVersion';
 const META_CAPS = 'io.modelcontextprotocol/clientCapabilities';
 
 // Ansicht im Chat. ChatGPT merkt sich die Ansicht je Adresse: bei jeder Änderung an scripts/chat/ hochzählen. Ältere Adressen bleiben gültig.
-export const WIDGET_URI = 'ui://deinehandschrift/blatt-v3.html';
+export const WIDGET_URI = 'ui://deinehandschrift/blatt-v4.html';
 const WIDGET_ANY = /^ui:\/\/deinehandschrift\/blatt-v\d+\.html$/;
 const WIDGET_MIME = 'text/html;profile=mcp-app';
 const widgetInfo = { uri: WIDGET_URI, name: 'handschrift-blatt', title: 'Handschrift', description: 'Shows the text as handwriting on paper.', mimeType: WIDGET_MIME };
 // redirect_domains: ChatGPT öffnet Links auf unsere Seite dann ohne Zwischenfrage
 const widgetMeta = (cx) => ({
-  ui: { prefersBorder: false, csp: { connectDomains: [], resourceDomains: [] } },
-  'openai/widgetCSP': { connect_domains: [], resource_domains: [], redirect_domains: [cx.base] },
+  ui: { prefersBorder: false, csp: { connectDomains: [cx.base], resourceDomains: [cx.base] } },
+  'openai/widgetCSP': { connect_domains: [cx.base], resource_domains: [cx.base], redirect_domains: [cx.base] },
   'openai/widgetDescription': 'The text, already written by hand on paper. It has buttons to save it as a picture, a PDF or an erasable GoodNotes file. Do not repeat the text or the link below it.',
 });
 
@@ -59,6 +60,9 @@ export const FORMATTING_HELP = `Formatting rules for the text passed to write_in
 # Heading        ## Subheading        ### Minor heading
 - Bullet point   (indent by two spaces per level for sub-points)
 1. Numbered point   (also a) or (1))
+![Caption](search: volcano cross section diagram)   a picture on its own line. The app looks for a free picture on Wikimedia Commons;
+                 use 2 to 4 plain ENGLISH search words. The caption is written by hand below it and may be empty.
+![Caption](file:1)   the 1st picture passed in the "images" field (uploaded by the user or generated in this chat)
 > Box for a definition or key sentence (consecutive > lines form one box)
 | Column A | Column B |     table; put |---|---| below the first row to make it a header row
 $$ \\frac{a+b}{2} = \\sqrt{c} $$     formula on its own line (LaTeX)
@@ -74,6 +78,7 @@ Forms (parameter "form", usually leave it out):
 - mindmap: indented outline; the first top-level line is the centre, indentation or "- " sets the levels
 - zeitstrahl: one event per line as "date: event"; a "# " line is the title
 
+Write every paragraph as ONE long line; never wrap lines yourself, the app fills the page width.
 Keep it under about 1500 characters per page (hard limit ${LIMITS.text} characters), no emoji, always pass the full text.`;
 
 const annotations = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
@@ -84,12 +89,22 @@ export const TOOLS = [
   {
     name: 'write_in_handwriting',
     title: 'Write in my handwriting',
-    description: 'Write text in the user\'s handwriting and show it as a handwritten page right in the chat. Use this whenever the user wants text, study notes, a letter, a table, a mind map, a timeline or maths in handwriting, handwritten, in their own handwriting, or for GoodNotes. First write the content yourself, using "# " headings, "- " bullets, "| a | b |" tables and $$ LaTeX $$ formulas; keep it under about 1500 characters per page; no emoji; pass the full final text (never a summary or placeholder). The page appears in the chat with buttons for picture, PDF and an erasable GoodNotes file, so do not repeat the text. Only if no page is shown, give the user the returned link exactly as it is; it opens the app, which exports PDF, images and erasable GoodNotes files.',
+    description: 'Write text in the user\'s handwriting and show it as a handwritten page right in the chat. Use this whenever the user wants text, study notes, a letter, a table, a mind map, a timeline or maths in handwriting, handwritten, in their own handwriting, or for GoodNotes. First write the content yourself, using "# " headings, "- " bullets, "| a | b |" tables and $$ LaTeX $$ formulas; keep it under about 1500 characters per page; write each paragraph as one long line (no manual line wraps); no emoji; pass the full final text (never a summary or placeholder). PICTURES: when the user asks for pictures, or one clearly helps, put "![short caption](search: 2-4 English words)" on its own line and the app inserts a free picture from Wikimedia Commons. If the user uploaded a picture or you generated one in this chat and it should be on the page, pass it in "images" and place it with "![caption](file:1)". The page appears in the chat with buttons for picture, PDF and an erasable GoodNotes file, so do not repeat the text. Only if no page is shown, give the user the returned link exactly as it is; it opens the app, which exports PDF, images and erasable GoodNotes files.',
     inputSchema: {
       type: 'object',
       properties: {
         text: { type: 'string', minLength: 1, maxLength: LIMITS.text, description: 'The full text to write, with the markup rules from formatting_help.' },
         form: { type: 'string', enum: FORMS, description: 'Layout of the page. Omit or "auto" to let the app decide.' },
+        images: {
+          type: 'array', maxItems: MAX_IMAGES,
+          description: 'Pictures from this chat to put on the page (uploaded or generated). Leave out if there are none.',
+          items: {
+            type: 'object',
+            properties: { download_url: { type: 'string' }, file_id: { type: 'string' }, mime_type: { type: 'string' }, file_name: { type: 'string' } },
+            required: ['download_url', 'file_id'],
+            additionalProperties: false,
+          },
+        },
         title: { type: 'string', maxLength: LIMITS.title, description: 'Optional page title; added as a "# " heading if the text does not start with one.' },
       },
       required: ['text'],
@@ -113,6 +128,7 @@ export const TOOLS = [
       ui: { resourceUri: WIDGET_URI },
       'ui/resourceUri': WIDGET_URI, // ältere Schreibweise
       'openai/outputTemplate': WIDGET_URI,
+      'openai/fileParams': ['images'],
       'openai/toolInvocation/invoking': 'Schreibt in Handschrift …',
       'openai/toolInvocation/invoked': 'Fertig geschrieben',
     },
@@ -133,6 +149,15 @@ export const TOOLS = [
     description: 'Internal: the page view loads the letters it needs to draw. Never call this yourself.',
     inputSchema: { type: 'object', properties: { text: { type: 'string', minLength: 1, maxLength: LIMITS.text + LIMITS.title + 10 }, saved: { type: 'string', enum: KINDS } }, required: ['text'], additionalProperties: false },
     annotations: { title: 'Load letters for the page', ...annotations },
+    securitySchemes: noauth.securitySchemes,
+    _meta: { ...noauth._meta, ui: { visibility: ['app'] }, 'openai/visibility': 'private', 'openai/widgetAccessible': true },
+  },
+  {
+    name: 'picture',
+    title: 'Load or keep a picture for the page',
+    description: 'Internal: the page view loads or keeps a picture for up to one hour. Never call this yourself.',
+    inputSchema: { type: 'object', properties: { src: { type: 'string' }, data: { type: 'string' }, ticket: { type: 'string' }, download_url: { type: 'string' }, file_id: { type: 'string' } }, additionalProperties: false },
+    annotations: { title: 'Load or keep a picture for the page', ...annotations },
     securitySchemes: noauth.securitySchemes,
     _meta: { ...noauth._meta, ui: { visibility: ['app'] }, 'openai/visibility': 'private', 'openai/widgetAccessible': true },
   },
@@ -186,14 +211,21 @@ const HINT = {
 
 /** Text schreiben; mit persönlicher Adresse kommt die eigene Schrift dazu (in _meta: für die Ansicht, nicht für die KI). */
 async function write(args, cx) {
-  const res = createLink(args, cx.base);
+  // Erst prüfen, dann Bilder suchen: bei einem Fehler geht nichts nach draußen
+  const check = createLink(args, cx.base);
+  if (check.isError) return check;
+  const files = Array.isArray(args.images) ? args.images.filter(isObject).slice(0, MAX_IMAGES) : [];
+  const diagram = ['tabelle', 'mindmap', 'zeitstrahl'].includes(args.form) && !files.length;
+  const [font, pics] = await Promise.all([loadFont(cx), diagram ? { text: args.text.replace(/^[ \t]*!\[[^\]\n]*\]\([^)\n]*\)[ \t]*\n?/gm, ''), images: {}, missing: 0 } : resolveImages(cx.env, args.text.replace(/\r\n?/g, '\n'), files, cx.fetch)]);
+  const res = createLink({ ...args, text: pics.text.trim() ? pics.text : args.text }, cx.base);
   if (res.isError) return res;
-  const font = await loadFont(cx);
   const kind = font ? 'own' : cx.code ? 'expired' : 'sample';
   res.structuredContent.handwriting = kind;
   if (kind !== 'own') res.content.push({ type: 'text', text: HINT[kind] });
   const ticket = font && (await makeTicket(cx.env, cx.code).catch(() => null));
   if (font) res._meta = { 'deinehandschrift/schrift': { ...fontFor(`${args.title || ''} ${args.text}`, font), ...(ticket ? { t: ticket } : {}) } };
+  if (Object.keys(pics.images).length) res._meta = { ...res._meta, 'deinehandschrift/bilder': pics.images };
+  if (pics.missing) res.content.push({ type: 'text', text: `${pics.missing === 1 ? 'Ein Bild wurde' : `${pics.missing} Bilder wurden`} nicht gefunden. Der Nutzer kann unter der Seite selbst eins einfügen („Bild einfügen“), oder du versuchst andere englische Suchwörter.` });
   await countChat(cx.env, 'text');
   return res;
 }
@@ -216,11 +248,15 @@ const readResource = (params, cx) => {
 };
 const listResources = (cx) => ({ resources: cx.widget ? [{ ...widgetInfo, _meta: widgetMeta(cx) }] : [] });
 
-function callTool(params, cx) {
+async function callTool(params, cx) {
   const { name, arguments: args = {} } = params;
   if (typeof name !== 'string' || !isObject(args)) throw new RpcError(-32602, 'Invalid params');
   if (name === 'write_in_handwriting') return write(args, cx);
   if (name === 'load_letters') return letters(args, cx);
+  if (name === 'picture') {
+    const got = await pictureTool(args, cx.env, cx.fetch);
+    return got ? { content: [], structuredContent: got, isError: false } : toolError('Das Bild gibt es nicht mehr.');
+  }
   if (name === 'formatting_help') return { content: [{ type: 'text', text: FORMATTING_HELP }], isError: false };
   throw new RpcError(-32602, 'Unknown tool');
 }
@@ -352,9 +388,9 @@ async function readLimited(req, max) {
 }
 
 /** @param widget fertige HTML-Datei der Ansicht (scripts/chat/build.mjs), kommt beim Bauen des Workers dazu */
-export async function handleMcp(req, env = {}, widget = '') {
+export async function handleMcp(req, env = {}, widget = '', doFetch = fetch) {
   const base = String(env.SITE_ORIGIN || BASE).replace(/\/+$/, '');
-  const cx = { base, env, widget, code: new URL(req.url).pathname.replace(/^\/mcp\/?/, '') };
+  const cx = { base, env, widget, fetch: doFetch, code: new URL(req.url).pathname.replace(/^\/mcp\/?/, '') };
   const origin = req.headers.get('origin');
   const allowed = originAllowed(origin, env, base);
   const headers = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', vary: 'Origin, Accept', ...(origin && allowed ? { 'access-control-allow-origin': origin } : {}) };

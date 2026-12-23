@@ -11,7 +11,7 @@ import { buildFont } from './bots/lib/glyphs.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const PORT = 4296, BASE = `http://localhost:${PORT}/`, SHOTS = process.argv[2];
-const srv = spawn('node', ['scripts/dev-server.mjs', String(PORT)], { stdio: 'ignore' });
+const srv = spawn('node', ['scripts/dev-server.mjs', String(PORT)], { stdio: 'ignore', env: { ...process.env, FAKE_BILDER: '1' } });
 await new Promise((r) => setTimeout(r, 800));
 const browser = await chromium.launch();
 let failed = 0;
@@ -22,7 +22,7 @@ const rpc = async (path, method, params) => (await (await fetch(BASE + path, { m
 const envelope = (r) => ({ status: 'completed', call_tool_result: { content: r.content, structuredContent: r.structuredContent }, mcp_tool_result: r });
 
 /** Chat nachspielen: Werkzeug aufrufen, Ansicht laden, Ergebnis hineinreichen */
-async function chat({ path = 'mcp', args, width = 700, locale = 'de-DE', theme = 'light', openai = false, host = '', caps = {} }) {
+async function chat({ path = 'mcp', args, width = 700, locale = 'de-DE', theme = 'light', openai = false, host = '', caps = {}, net = false }) {
   const tool = (await rpc(path, 'tools/list')).tools[0];
   const html = (await rpc(path, 'resources/read', { uri: tool._meta.ui.resourceUri })).contents[0].text;
   const result = await rpc(path, 'tools/call', { name: tool.name, arguments: args });
@@ -32,8 +32,10 @@ async function chat({ path = 'mcp', args, width = 700, locale = 'de-DE', theme =
   p.on('pageerror', (e) => p.errors.push(e.message));
   p.on('console', (m) => m.type() === 'error' && p.errors.push(m.text()));
   await p.route('http://chat.test/**', (r) => r.fulfill(r.request().url().endsWith('/blatt')
-    ? { contentType: 'text/html; charset=utf-8', headers: { 'content-security-policy': CSP }, body: openai ? html.replace('<script>', () => `<script>window.openai=${JSON.stringify({ toolOutput: result.structuredContent, toolResponseMetadata: host === 'spaet' ? null : envelope(result), locale })};${host === 'spaet' ? `setTimeout(()=>{window.openai.toolResponseMetadata=${JSON.stringify(envelope(result))};dispatchEvent(new CustomEvent('openai:set_globals',{detail:{}}))},250)` : ''}</script><script>`) : html }
+    ? { contentType: 'text/html; charset=utf-8', headers: { 'content-security-policy': net ? CSP.replace("connect-src 'none'", `connect-src ${BASE}`) : CSP }, body: openai ? html.replace('<script>', () => `<script>window.openai=${JSON.stringify({ toolOutput: result.structuredContent, toolResponseMetadata: host === 'spaet' ? null : envelope(result), locale })};${host === 'spaet' ? `setTimeout(()=>{window.openai.toolResponseMetadata=${JSON.stringify(envelope(result))};dispatchEvent(new CustomEvent('openai:set_globals',{detail:{}}))},250)` : ''}</script><script>`) : html }
     : { contentType: 'text/html', body: `<body style="margin:20px;background:${theme === 'dark' ? '#212121' : '#fff'}"><iframe id="f" sandbox="allow-scripts" style="border:0;width:${width}px;height:60px"></iframe>` }));
+  // Der Test-Chat ist kein https: Chromium ließe ihn sonst nicht an localhost
+  if (net) await p.route(`${BASE}api/chat-bild/**`, async (r) => r.fulfill({ response: await r.fetch() }));
   await p.goto('http://chat.test/');
   await p.exposeFunction('werkzeug', (params) => rpc(path, 'tools/call', params));
   await p.evaluate(({ result, locale, theme, openai, host, caps }) => {
@@ -107,6 +109,63 @@ await Promise.all([
     await f.locator('#bild').waitFor({ state: 'visible' });
     return p;
   }),
+  check('Regler: Unordentlichkeit, Abstand, Größe, Rand', async () => {
+    const { p, f } = await chat({ args: { text: NOTES } });
+    const src = () => f.locator('#bild').getAttribute('src');
+    for (const [k, v] of [['chaos', 90], ['zeile', 11], ['gross', 80], ['rand', 20]]) {
+      const before = await src();
+      await f.locator(`#r-${k}`).fill(String(v));
+      await p.waitForTimeout(250);
+      assert.notEqual(await src(), before, k);
+    }
+    assert.equal(await f.locator('#w-chaos').textContent(), '90 %');
+    await f.locator('[data-art="pdf"]').click();
+    await p.waitForFunction(() => got.some((m) => m.method === 'ui/open-link'));
+    assert.match(await p.evaluate(() => got.find((m) => m.method === 'ui/open-link').params.url), /[#&]r=90_80_11_20(&|$)/);
+    await f.locator('#standard').click();
+    assert.ok(await f.locator('#standard').isHidden());
+    return p;
+  }),
+  check('Bilder: gesucht, tauschen, größer, verschieben, eigenes, in der Datei', async () => {
+    const { p, f } = await chat({ args: { text: '# Vulkane\nMagma steigt auf und sammelt sich in der Kammer.\n![Schnitt durch einen Vulkan](suche: volcano cross section)\nLava fließt.' }, net: true });
+    await f.locator('.zeile').waitFor();
+    await p.waitForTimeout(300);
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/bild-im-chat.png` });
+    const src = () => f.locator('#bild').getAttribute('src');
+    for (const name of ['Anderes Bild', 'Größer', 'Nach oben']) {
+      const before = await src();
+      await f.getByRole('button', { name, exact: true }).click();
+      await p.waitForTimeout(400);
+      assert.notEqual(await src(), before, name);
+    }
+    for (const art of ['pdf', 'goodnotes']) {
+      await p.evaluate(() => (window.got = []));
+      await f.locator(`[data-art="${art}"]`).click();
+      await p.waitForFunction(() => got.some((m) => m.method === 'ui/open-link'));
+      const d = await p.context().newPage();
+      const wait = d.waitForEvent('download', { timeout: 9000 });
+      await d.goto(await p.evaluate(() => got.find((m) => m.method === 'ui/open-link').params.url));
+      const file = await wait;
+      if (SHOTS) await file.saveAs(`${SHOTS}/bild.${art}`);
+      const bytes = readFileSync(await file.path()).toString('latin1');
+      if (art === 'pdf') assert.match(bytes, /\/DCTDecode/);
+      assert.ok(bytes.length > 9000);
+      await d.close();
+    }
+    await f.locator('#datei').setInputFiles('icon-180.png');
+    await f.locator('.zeile').nth(1).waitFor();
+    await f.locator('[data-art="png"]').click();
+    await f.locator('#meldung', { hasText: 'eigenen Verbindung' }).waitFor(); // ohne Verbindung wird nichts hochgeladen
+    await f.locator('.zeile').nth(1).getByRole('button', { name: 'Entfernen' }).click();
+    assert.equal(await f.locator('.zeile').count(), 1);
+    return p;
+  }),
+  check('Bilder auch, wenn der Chat unsere Adresse sperrt', async () => {
+    const { p, f } = await chat({ args: { text: 'Oben\n![Zelle](search: plant cell)' } });
+    await f.locator('.zeile').waitFor();
+    p.errors = p.errors.filter((e) => !/Content Security Policy/.test(e));
+    return p;
+  }),
   check('ChatGPT nur mit window.openai', async () => (await chat({ args: { text: 'Hallo Welt' }, openai: true })).p),
   check('Unbekannte Adresse', async () => {
     const { p, f } = await chat({ path: 'mcp/gibtsnicht', args: { text: 'Hallo' } });
@@ -165,6 +224,17 @@ await Promise.all([
       assert.ok(!sent.some((s) => /Magma/.test(s.split('#')[0])), 'der Text geht nicht an den Server');
       await other.close();
     }
+    // Eigenes Bild einfügen: wird kurz abgelegt und kommt in der Datei an
+    await q.evaluate(() => (window.got = []));
+    await g.locator('#datei').setInputFiles('icon-180.png');
+    await g.locator('.zeile').waitFor();
+    await g.locator('[data-art="pdf"]').click();
+    await q.waitForFunction(() => got.some((m) => m.method === 'ui/open-link'));
+    const d2 = await browser.newPage();
+    const got2 = d2.waitForEvent('download', { timeout: 9000 });
+    await d2.goto(await q.evaluate(() => got.find((m) => m.method === 'ui/open-link').params.url));
+    assert.match(readFileSync(await (await got2).path()).toString('latin1'), /\/DCTDecode/);
+    await d2.context().close();
     await q.context().close();
     // … und direkt, wenn der Chat Dateien selbst sichern kann (Claude)
     const { p: s, f: h } = await chat({ path: url.slice(BASE.length), args: { text }, caps: { downloadFile: {} } });

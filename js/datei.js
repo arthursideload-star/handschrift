@@ -1,6 +1,6 @@
 // Seite /datei: macht aus dem Text eines Chats ein Bild, PDF oder eine GoodNotes-Datei. Der Text steht hinter dem „#“
 // (geht nie an den Server), die Schrift kommt mit einem Ticket, das 1 Stunde gilt (scripts/chat-export.mjs).
-import { chatFiles, chatPages, openFont, readFileLink, PX } from './chat-blatt.js';
+import { chatFiles, chatPages, loadBitmap, openFont, readFileLink, PX } from './chat-blatt.js';
 import { analyzeTemplate } from './goodnotes.js';
 import { renderPage } from './render.js';
 import { downloadFiles } from './util.js';
@@ -12,7 +12,7 @@ const T = {
     gnPc: 'Öffne die Datei in GoodNotes über „Importieren“. Die Schrift ist echte Tinte und lässt sich radieren.', more: (n) => `${n} Seiten, eine Datei pro Seite.`,
     kinds: { goodnotes: 'GoodNotes', pdf: 'PDF', png: 'Bild' }, as: 'Als', sample: 'Das ist die Beispielschrift.', done: 'Fertig. Du kannst zurück in den Chat.',
     none: 'In diesem Link steht kein Text. Tipp im Chat nochmal auf den Knopf.', fail: 'Das hat nicht geklappt. Tipp im Chat nochmal auf den Knopf.', net: 'Keine Verbindung. Prüf dein Internet und lade die Seite neu.', alt: 'Vorschau deiner Seite',
-    note: 'Dein Text bleibt auf diesem Gerät. Wir speichern ihn nicht.',
+    note: 'Dein Text bleibt auf diesem Gerät. Wir speichern ihn nicht.', nopic: 'Ein Bild gibt es nicht mehr. Es fehlt deshalb in der Datei; tipp im Chat nochmal auf den Knopf.',
   },
   en: {
     title: 'Your file', busy: 'Making your file …', start: 'The download starts by itself.', open: 'Open in GoodNotes', save: 'Save or share', load: 'Download', again: 'Download again',
@@ -20,7 +20,7 @@ const T = {
     gnPc: 'Open the file in GoodNotes with “Import”. The writing is real ink and can be erased.', more: (n) => `${n} pages, one file per page.`,
     kinds: { goodnotes: 'GoodNotes', pdf: 'PDF', png: 'Picture' }, as: 'As', sample: 'This is the sample handwriting.', done: 'Done. You can go back to the chat.',
     none: 'There is no text in this link. Tap the button in the chat again.', fail: 'That did not work. Tap the button in the chat again.', net: 'No connection. Check your internet and reload the page.', alt: 'Preview of your page',
-    note: 'Your text stays on this device. We do not store it.',
+    note: 'Your text stays on this device. We do not store it.', nopic: 'A picture is no longer available, so it is missing in the file. Tap the button in the chat again.',
   },
 };
 const $ = (id) => document.getElementById(id);
@@ -68,13 +68,29 @@ async function deliver() {
   }
 }
 
+/** Bilder zum Text laden (scripts/chat-bilder.mjs). → true, wenn alle da sind */
+let pics = null;
+const loadPictures = () => Promise.all(Object.entries(o.images).map(async ([n, im]) => {
+  try {
+    const r = await fetch(new URL(`../api/chat-bild/${im.src}`, import.meta.url));
+    if (!r.ok) throw new Error('weg');
+    Object.assign(im, await loadBitmap(await r.blob()));
+    return true;
+  } catch (_) {
+    delete o.images[n];
+    return false;
+  }
+})).then((all) => all.every(Boolean));
+
 async function make(auto) {
   const mine = ++run;
   document.querySelectorAll('[data-art]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.art === o.art)));
   $('los').disabled = true;
   say(t.busy);
   try {
+    pics ||= loadPictures();
     raw ||= await loadFont();
+    await pics;
     const opt = { ...o, ...raw };
     const { pages } = chatPages(opt);
     if (!pages.length) return say(t.none, true);
@@ -89,11 +105,12 @@ async function make(auto) {
     console.error('Datei aus dem Chat', err);
     return say(err.say || (navigator.onLine === false || err instanceof TypeError ? t.net : t.fail), true);
   }
+  const whole = await pics;
   const share = canShare();
   const gn = o.art === 'goodnotes';
   $('los').disabled = false;
   $('los').textContent = share ? (gn ? t.open : t.save) : t.load;
-  say([share ? (gn ? t.tapGn : t.tap) : gn ? t.gnPc : auto ? t.start : '', files.length > 1 ? t.more(files.length) : '', raw.own ? '' : t.sample].filter(Boolean).join(' '));
+  say([share ? (gn ? t.tapGn : t.tap) : gn ? t.gnPc : auto ? t.start : '', files.length > 1 ? t.more(files.length) : '', raw.own ? '' : t.sample, whole ? '' : t.nopic].filter(Boolean).join(' '));
   if (!share && auto) deliver();
 }
 

@@ -65,7 +65,7 @@ export const PAGES = [
         'Lies vorher drüber: KI macht Fehler, und auf deinem Lernzettel sollte nur stehen, was stimmt.',
       ] },
       { h: 'Handschrift direkt im Chat', id: 'verbinden', body: [
-        'Du verbindest die App einmal mit ChatGPT oder Claude. Danach steht die Antwort im Chat gleich in deiner Handschrift. Darunter sicherst du sie als GoodNotes-Datei, PDF oder Bild. In GoodNotes ist die Schrift echte Tinte, du kannst sie radieren und verschieben.',
+        'Du verbindest die App einmal mit ChatGPT oder Claude. Danach steht die Antwort im Chat gleich in deiner Handschrift. Darunter sicherst du sie als GoodNotes-Datei, PDF oder Bild. In GoodNotes ist die Schrift echte Tinte, du kannst sie radieren und verschieben. Unordentlichkeit, Zeilenabstand, Schriftgröße und Rand stellst du direkt daneben ein. Auch Bilder gehen: Schreib „mit einem Bild vom Vulkan“ oder tipp auf „Bild einfügen“.',
         { bilder: [
           ['adresse', 'Adresse holen', 'Tipp in der App auf „Konto“ und „Mit ChatGPT verbinden“. Kopier deine Adresse.'],
           ['hinzufuegen', 'Im Chat einfügen', 'ChatGPT: chatgpt.com/plugins, Plus, „Add custom MCP server“. Claude: Einstellungen, Connectors.'],
@@ -419,7 +419,7 @@ export const PAGES = [
         'Read it first: AI makes mistakes, and your study notes should only contain what is true.',
       ] },
       { h: 'Handwriting right in the chat', id: 'connect', body: [
-        'You connect the app to ChatGPT or Claude once. After that, answers appear in the chat in your handwriting. Below them you save a GoodNotes file, a PDF or a picture. In GoodNotes the writing is real ink that you can erase and move.',
+        'You connect the app to ChatGPT or Claude once. After that, answers appear in the chat in your handwriting. Below them you save a GoodNotes file, a PDF or a picture. In GoodNotes the writing is real ink that you can erase and move. Messiness, line spacing, text size and margin are right next to it. Pictures work too: write “with a picture of a volcano” or tap “Add a picture”.',
         { bilder: [
           ['adresse', 'Get your address', 'In the app, tap “Account”, then “Connect to ChatGPT”. Copy your address.'],
           ['hinzufuegen', 'Add it to the chat', 'ChatGPT: chatgpt.com/plugins, plus button, “Add custom MCP server”. Claude: Settings, Connectors.'],
