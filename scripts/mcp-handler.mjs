@@ -61,7 +61,7 @@ export const FORMATTING_HELP = `Formatting rules for the text passed to write_in
 - Bullet point   (indent by two spaces per level for sub-points)
 1. Numbered point   (also a) or (1))
 ![Caption](search: volcano cross section diagram)   a picture on its own line. The app looks for a free picture on Wikimedia Commons;
-                 use 2 to 4 plain ENGLISH search words. The caption is written by hand below it and may be empty.
+                 use 1 to 3 plain search words naming the topic: German words for a German page (Vulkan Aufbau), otherwise English. The caption is written by hand below it and may be empty.
 ![Caption](file:1)   the 1st picture passed in the "images" field (uploaded by the user or generated in this chat)
 > Box for a definition or key sentence (consecutive > lines form one box)
 | Column A | Column B |     table; put |---|---| below the first row to make it a header row
@@ -89,7 +89,7 @@ export const TOOLS = [
   {
     name: 'write_in_handwriting',
     title: 'Write in my handwriting',
-    description: 'Write text in the user\'s handwriting and show it as a handwritten page right in the chat. Use this whenever the user wants text, study notes, a letter, a table, a mind map, a timeline or maths in handwriting, handwritten, in their own handwriting, or for GoodNotes. First write the content yourself, using "# " headings, "- " bullets, "| a | b |" tables and $$ LaTeX $$ formulas; keep it under about 1500 characters per page; write each paragraph as one long line (no manual line wraps); no emoji; pass the full final text (never a summary or placeholder). PICTURES: when the user asks for pictures, or one clearly helps, put "![short caption](search: 2-4 English words)" on its own line and the app inserts a free picture from Wikimedia Commons. If the user uploaded a picture or you generated one in this chat and it should be on the page, pass it in "images" and place it with "![caption](file:1)". The page appears in the chat with buttons for picture, PDF and an erasable GoodNotes file, so do not repeat the text. Only if no page is shown, give the user the returned link exactly as it is; it opens the app, which exports PDF, images and erasable GoodNotes files.',
+    description: 'Write text in the user\'s handwriting and show it as a handwritten page right in the chat. Use this whenever the user wants text, study notes, a letter, a table, a mind map, a timeline or maths in handwriting, handwritten, in their own handwriting, or for GoodNotes. First write the content yourself, using "# " headings, "- " bullets, "| a | b |" tables and $$ LaTeX $$ formulas; keep it under about 1500 characters per page; write each paragraph as one long line (no manual line wraps); no emoji; pass the full final text (never a summary or placeholder). PICTURES: when the user asks for pictures, or one clearly helps, put "![short caption](search: 1-3 topic words)" on its own line and the app inserts a free picture from Wikimedia Commons (German words for a German page, otherwise English). If the user uploaded a picture or you generated one in this chat and it should be on the page, pass it in "images" and place it with "![caption](file:1)". The page appears in the chat with buttons for picture, PDF and an erasable GoodNotes file, so do not repeat the text. Only if no page is shown, give the user the returned link exactly as it is; it opens the app, which exports PDF, images and erasable GoodNotes files.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -225,7 +225,7 @@ async function write(args, cx) {
   const ticket = font && (await makeTicket(cx.env, cx.code).catch(() => null));
   if (font) res._meta = { 'deinehandschrift/schrift': { ...fontFor(`${args.title || ''} ${args.text}`, font), ...(ticket ? { t: ticket } : {}) } };
   if (Object.keys(pics.images).length) res._meta = { ...res._meta, 'deinehandschrift/bilder': pics.images };
-  if (pics.missing) res.content.push({ type: 'text', text: `${pics.missing === 1 ? 'Ein Bild wurde' : `${pics.missing} Bilder wurden`} nicht gefunden. Der Nutzer kann unter der Seite selbst eins einfügen („Bild einfügen“), oder du versuchst andere englische Suchwörter.` });
+  if (pics.missing) res.content.push({ type: 'text', text: `${pics.missing === 1 ? 'Ein Bild wurde' : `${pics.missing} Bilder wurden`} nicht gefunden. Der Nutzer kann unter der Seite selbst eins einfügen („Bild einfügen“), oder du versuchst ein anderes, einfacheres Suchwort.` });
   await countChat(cx.env, 'text');
   return res;
 }

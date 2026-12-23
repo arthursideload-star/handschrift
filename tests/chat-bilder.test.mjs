@@ -1,7 +1,7 @@
 // Bilder für Seiten aus dem Chat (scripts/chat-bilder.mjs) und ihr Platz auf der Seite (js/chat-blatt.js, js/notes-layout.js)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chatFileAllowed, handleChatBild, pickImages, pictureTool, resolveImages, sniff } from '../scripts/chat-bilder.mjs';
+import { articleNames, chatFileAllowed, handleChatBild, isGerman, pickImages, pictureTool, resolveImages, searchImages, sniff } from '../scripts/chat-bilder.mjs';
 import { makeTicket } from '../scripts/chat-export.mjs';
 import { handleMcp } from '../scripts/mcp-handler.mjs';
 import { chatPages, fileLink, openFont, readFileLink, unwrap } from '../js/chat-blatt.js';
@@ -22,6 +22,34 @@ test('Suche: nur Bilder mit Lizenz, beste zuerst, Urheber ohne HTML', () => {
   assert.match(atob(got[0].src.slice(2).replace(/-/g, '+').replace(/_/g, '/')), /Erstes\.png$/);
   assert.equal(got[0].credit, 'Bild: Mia & Co, CC BY-SA 4.0, Wikimedia Commons');
   assert.deepEqual(pickImages({}), []);
+});
+
+test('Suche: überlastet oder zu viele Anfragen → kurz warten, sonst Bilder aus dem Artikel', async () => {
+  let n = 0;
+  const busy = (until) => async (u) => (++n <= until ? new Response('', { status: 429 }) : fakeFetch(u));
+  assert.equal((await searchImages('cell', busy(1))).length, 2);
+  const hosts = [];
+  const article = async (u) => {
+    const { host, searchParams: q } = new URL(u);
+    hosts.push(host);
+    if (host.startsWith('commons')) return Response.json({ error: { code: 'cirrussearch-too-busy-error' } });
+    if (!q.get('generator')) return Response.json({ query: { redirects: [{ from: 'Human heart', to: 'Heart' }], normalized: [{ from: 'human heart', to: 'Human heart' }, { from: 'human', to: 'Human' }], pages: [{ title: 'Human' }, { title: 'Heart', pageimage: 'Erstes.png' }] } });
+    assert.equal(q.get('titles'), 'Heart');
+    return Response.json({ query: { pages: [{ ...COMMONS.query.pages[0], title: 'File:Heart-logo.png' }, ...COMMONS.query.pages] } });
+  };
+  const got = await searchImages('human heart diagram', article);
+  assert.deepEqual(hosts.sort(), ['commons.wikimedia.org', 'commons.wikimedia.org', 'en.wikipedia.org', 'en.wikipedia.org']);
+  assert.equal(got.length, 2);
+  assert.match(Buffer.from(got[0].src.slice(2), 'base64url').toString(), /Erstes/);
+  assert.deepEqual(articleNames('volcano cross section diagram'), ['volcano']);
+  assert.deepEqual(articleNames('Aufbau der Pflanzenzelle'), ['Pflanzenzelle']);
+  assert.ok(isGerman('Die Zelle ist klein und hat eine Wand.') && !isGerman('The cell has a wall and is small.'));
+  const names = async () => Response.json({ query: { pages: ['Water Cycle - id.png', 'Water Cycle - de.png', 'Water Cycle.png'].map((t, i) => ({ ...COMMONS.query.pages[0], title: `File:${t}`, index: i + 1, imageinfo: [{ ...COMMONS.query.pages[0].imageinfo[0], thumburl: `https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/x/${i}.png` }] })) } });
+  const first = async (lang) => Buffer.from((await searchImages('water cycle', names, lang))[0].src.slice(2), 'base64url').toString().at(-5);
+  assert.deepEqual([await first('de'), await first('en')], ['1', '2']);
+  n = 0;
+  assert.deepEqual(await searchImages('cell', async () => (n++, new Response('', { status: 429, headers: { 'retry-after': '60' } }))), []);
+  assert.equal(n, 2, 'lange Sperre: je Weg nur eine Anfrage');
 });
 
 test('Bildzeilen: Suche, Datei aus dem Chat, erfundene Adresse, nichts gefunden', async () => {
