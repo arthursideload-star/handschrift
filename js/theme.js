@@ -16,6 +16,7 @@
     ['lila', 'Lavendel', 'f3f1fb fefdff e1ddf2 201a3a 625c7c 6440c4', '131218 1d1b25 322f40 ebe8f8 a9a3c4 b7a1ff']
   ].map(function (t) { return { id: t[0], name: t[1], light: pal(t[2]), dark: pal(t[3]) }; });
   var DEFAULTS = { id: 'std', mode: 'auto', accent: '#2b4acb', tone: '#c9a44c', tint: 10 };
+  var MAX_SAVED = 8;
 
   function rgb(h) { return [1, 3, 5].map(function (i) { return parseInt(h.slice(i, i + 2), 16); }); }
   function mix(a, b, t) {
@@ -40,6 +41,10 @@
     o.accent = hex.test(s.accent) ? s.accent : DEFAULTS.accent;
     o.tone = hex.test(s.tone) ? s.tone : DEFAULTS.tone;
     o.tint = typeof s.tint === 'number' && s.tint >= 0 && s.tint <= 30 ? s.tint : DEFAULTS.tint;
+    // eigene gespeicherte Mischungen
+    o.saved = (Array.isArray(s.saved) ? s.saved : []).filter(function (m) {
+      return m && typeof m.name === 'string' && hex.test(m.accent) && hex.test(m.tone) && typeof m.tint === 'number' && m.tint >= 0 && m.tint <= 30;
+    }).slice(0, MAX_SAVED).map(function (m) { return { name: m.name.slice(0, 24), accent: m.accent, tone: m.tone, tint: m.tint }; });
     return o;
   }
   function load() {
@@ -111,6 +116,9 @@
     THEMES: THEMES,
     get: function () { return Object.assign({}, state); },
     set: set,
+    // alles auf Anfang, auch die Farbregler; gespeicherte Mischungen bleiben
+    reset: function () { set(DEFAULTS); },
+    MAX_SAVED: MAX_SAVED,
     isDark: isDark,
     colors: function () { return variables(isDark()); },
     mix: mix,

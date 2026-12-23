@@ -239,7 +239,7 @@ code { background: var(--hover, #efece4); padding: 2px 5px; border-radius: 5px; 
 .cloud-choices .btn small { font-weight: 500; font-size: 12px; opacity: .8; }
 @media (max-width: 980px) {
   .brand { order: 0; }
-  .account { order: 1; margin-left: auto; }
+  .top-right { order: 1; margin-left: auto; }
   .tabs { order: 2; }
 }
 @media (max-width: 560px) {
@@ -470,10 +470,33 @@ mark.unsure { background: var(--mark, #ffe08a); border-radius: 3px; padding: 0 1
 .theme-row { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
 .theme-row input { width: 64px; height: 40px; border: 0; padding: 0; background: none; cursor: pointer; }
 .theme-range { display: flex; flex-direction: column; font-size: 14px; }
+.theme-save { display: flex; gap: 6px; }
+.theme-save .input { flex: 1; min-width: 0; min-height: 36px; font-size: 16px; }
+.theme-panel [hidden] { display: none; }
+.theme-saved { display: flex; flex-wrap: wrap; gap: 6px; }
+.theme-saved:empty { display: none; }
+.theme-chip { display: inline-flex; align-items: center; border: 2px solid var(--line); border-radius: 999px; }
+.theme-chip.on { border-color: var(--accent); }
+.theme-chip button { border: 0; background: none; cursor: pointer; min-height: 36px; display: inline-flex; align-items: center; gap: 6px; padding: 0 4px 0 8px; font-size: 13px; font-weight: 600; }
+.theme-chip i { width: 20px; height: 20px; border-radius: 50%; }
+.theme-chip .theme-del { min-width: 34px; justify-content: center; padding: 0 6px 0 0; font-size: 18px; color: var(--muted); }
 .theme-foot { display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
 .theme-wave { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 200; pointer-events: none; }
 /* Umschalt-Kreis: keine Überblendung, nur das neue Bild wächst */
 .theme-switching::view-transition-old(root), .theme-switching::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
-@media (max-width: 980px) { .theme-btn { order: 1; } }
+/* Konto und Farbknopf bleiben immer zusammen rechts */
+.top-right { display: flex; align-items: center; gap: 10px; }
+/* Schmaler Bildschirm: „gespeichert“ weglassen (Fehler und Offline bleiben sichtbar), Reiter etwas enger */
+@media (min-width: 981px) and (max-width: 1420px) {
+  .sync-status[data-state="ok"] { display: none; }
+  .topbar { column-gap: 10px; }
+  .tabs button { padding: 7px 9px; }
+  .brand { display: grid; grid-template-columns: auto auto; row-gap: 0; }
+  .app-version { grid-column: 2; line-height: 1; margin: -4px 0 0; }
+}
+@media (max-width: 560px) {
+  .brand { display: grid; grid-template-columns: auto auto; row-gap: 0; }
+  .app-version { grid-column: 2; line-height: 1; margin: -4px 0 0; }
+}
 @media (prefers-reduced-motion: reduce) { .theme-btn { transition: none; } }
 @media print { .theme-btn, .theme-panel, .theme-wave { display: none; } }
