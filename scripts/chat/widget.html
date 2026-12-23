@@ -19,15 +19,22 @@ button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
 button:disabled{opacity:.4;cursor:default}
 .wahl{display:flex}.wahl button{border-radius:0;margin-left:-1px}.wahl button:first-child{border-radius:10px 0 0 10px;margin:0}.wahl button:last-child{border-radius:0 10px 10px 0}
 [aria-pressed=true]{background:var(--on)}
-#oeffnen{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:600;margin-left:auto}
+#dateien{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+#dateien span{font-size:14px;font-weight:600;margin-right:2px}
+#dateien button{min-height:44px;padding:0 18px;font-weight:600}
+#dateien [data-art=goodnotes]{background:var(--ac);border-color:var(--ac);color:#fff}
+#meldung{margin:8px 2px 0;font-size:14px}
+#oeffnen{border-color:transparent;background:transparent;color:var(--mu);text-decoration:underline;padding:0 6px;margin-left:auto}
 #seiten{display:flex;align-items:center;gap:8px}
 #hinweis{margin:10px 2px 2px;font-size:13px;color:var(--mu)}
-@media(max-width:480px){#oeffnen{margin:0;width:100%}}
+@media(max-width:480px){#dateien span{width:100%}#dateien button{flex:1;padding:0 8px}#oeffnen{margin:0}}
 </style>
 </head>
 <body>
 <p id="warten" role="status" data-t="wait">Ich schreibe …</p>
 <canvas id="blatt" hidden></canvas><img id="bild" alt="" hidden>
+<div id="dateien" role="group" data-l="save" hidden><span data-t="save"></span><button type="button" data-art="goodnotes" data-t="gn"></button><button type="button" data-art="pdf" data-t="pdf"></button><button type="button" data-art="png" data-t="png"></button></div>
+<p id="meldung" role="status" hidden></p>
 <div id="leiste" hidden>
 <div class="wahl" role="group" data-l="paper"><button type="button" data-paper="liniert" data-t="liniert"></button><button type="button" data-paper="kariert" data-t="kariert"></button><button type="button" data-paper="leer" data-t="leer"></button></div>
 <button type="button" id="neu" data-t="again"></button>
@@ -36,6 +43,7 @@ button:disabled{opacity:.4;cursor:default}
 </div>
 <p id="hinweis"></p>
 <script type="application/json" id="beispielschrift">%SCHRIFT%</script>
+<script type="text/plain" id="vorlage">%VORLAGE%</script>
 <script>%SKRIPT%</script>
 </body>
 </html>

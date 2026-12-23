@@ -4,6 +4,8 @@
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { readStrokes } from '../js/goodnotes.js';
 import { signedIn } from './login-helper.mjs';
 import { buildFont } from './bots/lib/glyphs.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -20,7 +22,7 @@ const rpc = async (path, method, params) => (await (await fetch(BASE + path, { m
 const envelope = (r) => ({ status: 'completed', call_tool_result: { content: r.content, structuredContent: r.structuredContent }, mcp_tool_result: r });
 
 /** Chat nachspielen: Werkzeug aufrufen, Ansicht laden, Ergebnis hineinreichen */
-async function chat({ path = 'mcp', args, width = 700, locale = 'de-DE', theme = 'light', openai = false, host = '' }) {
+async function chat({ path = 'mcp', args, width = 700, locale = 'de-DE', theme = 'light', openai = false, host = '', caps = {} }) {
   const tool = (await rpc(path, 'tools/list')).tools[0];
   const html = (await rpc(path, 'resources/read', { uri: tool._meta.ui.resourceUri })).contents[0].text;
   const result = await rpc(path, 'tools/call', { name: tool.name, arguments: args });
@@ -34,7 +36,7 @@ async function chat({ path = 'mcp', args, width = 700, locale = 'de-DE', theme =
     : { contentType: 'text/html', body: `<body style="margin:20px;background:${theme === 'dark' ? '#212121' : '#fff'}"><iframe id="f" sandbox="allow-scripts" style="border:0;width:${width}px;height:60px"></iframe>` }));
   await p.goto('http://chat.test/');
   await p.exposeFunction('werkzeug', (params) => rpc(path, 'tools/call', params));
-  await p.evaluate(({ result, locale, theme, openai, host }) => {
+  await p.evaluate(({ result, locale, theme, openai, host, caps }) => {
     window.got = [];
     if (host === 'ohne') result = { content: result.content, structuredContent: result.structuredContent }; // Chat lässt _meta weg
     const f = document.getElementById('f');
@@ -44,14 +46,15 @@ async function chat({ path = 'mcp', args, width = 700, locale = 'de-DE', theme =
       got.push(m);
       if (openai) return; // Gastgeber ohne MCP-Apps-Nachrichten
       const send = (x) => f.contentWindow.postMessage({ jsonrpc: '2.0', ...x }, '*');
-      if (m.method === 'ui/initialize') send({ id: m.id, result: { protocolVersion: '2026-01-26', hostInfo: { name: 'test', version: '1' }, hostCapabilities: { openLinks: {} }, hostContext: { theme, locale } } });
+      if (m.method === 'ui/initialize') send({ id: m.id, result: { protocolVersion: '2026-01-26', hostInfo: { name: 'test', version: '1' }, hostCapabilities: { openLinks: {}, ...caps }, hostContext: { theme, locale } } });
       if (m.method === 'ui/notifications/initialized') send({ method: 'ui/notifications/tool-result', params: result });
       if (m.method === 'tools/call') window.werkzeug(m.params).then((r) => send({ id: m.id, result: r }));
+      if (m.method === 'ui/download-file') send({ id: m.id, result: {} });
       if (m.method === 'ui/open-link') send({ id: m.id, result: {} });
       if (m.method === 'ui/notifications/size-changed') f.style.height = `${m.params.height}px`;
     });
     f.src = '/blatt';
-  }, { result, locale, theme, openai, host });
+  }, { result, locale, theme, openai, host, caps });
   const f = p.frameLocator('#f');
   await f.locator('#bild').waitFor({ state: 'visible', timeout: 9000 });
   await p.waitForTimeout(150);
@@ -138,6 +141,41 @@ await Promise.all([
       assert.doesNotMatch(await g.locator('#hinweis').textContent(), /Beispielschrift/, JSON.stringify(way));
       await q.context().close();
     }
+    // Knöpfe: über den Browser (ChatGPT) – die Seite /datei baut die Datei mit der eigenen Schrift, ohne Anmeldung
+    const text = '# Vulkane\n- Magma steigt auf\n- Lava fließt';
+    const { p: q, f: g } = await chat({ path: url.slice(BASE.length), args: { text } });
+    for (const art of ['goodnotes', 'pdf', 'png']) {
+      await q.evaluate(() => (window.got = []));
+      await g.locator(`[data-art="${art}"]`).click();
+      await q.waitForFunction(() => got.some((m) => m.method === 'ui/open-link'));
+      const link = await q.evaluate(() => got.find((m) => m.method === 'ui/open-link').params.url);
+      assert.ok(!link.includes(url.split('/').pop()), 'die persönliche Adresse steht nicht im Link');
+      const other = await browser.newContext({ locale: 'de-DE', acceptDownloads: true }); // anderer Browser, nicht angemeldet
+      const d = await other.newPage();
+      const sent = [];
+      d.on('request', (r) => sent.push(r.url() + (r.url().includes('/api/') ? r.postData() || '' : '')));
+      const wait = d.waitForEvent('download', { timeout: 9000 });
+      await d.goto(link);
+      const file = await wait;
+      assert.equal(file.suggestedFilename(), `Vulkane.${art}`);
+      const bytes = readFileSync(await file.path());
+      assert.equal(bytes.subarray(0, 4).toString('latin1'), { goodnotes: 'PK\x03\x04', pdf: '%PDF', png: '\x89PNG' }[art]);
+      if (art === 'goodnotes') assert.ok((await readStrokes(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length)))[0].strokes.length > 20, 'echte, radierbare Tinte');
+      assert.doesNotMatch(await d.locator('#stand').textContent(), /Beispielschrift/);
+      assert.ok(!sent.some((s) => /Magma/.test(s.split('#')[0])), 'der Text geht nicht an den Server');
+      await other.close();
+    }
+    await q.context().close();
+    // … und direkt, wenn der Chat Dateien selbst sichern kann (Claude)
+    const { p: s, f: h } = await chat({ path: url.slice(BASE.length), args: { text }, caps: { downloadFile: {} } });
+    for (const [art, head] of [['goodnotes', 'UEsD'], ['pdf', 'JVBE'], ['png', 'iVBO']]) {
+      await s.evaluate(() => (window.got = []));
+      await h.locator(`[data-art="${art}"]`).click();
+      await s.waitForFunction(() => got.some((m) => m.method === 'tools/call'));
+      const all = await s.evaluate(() => got.filter((m) => /download|open-link|tools/.test(m.method)).map((m) => [m.method, m.params.contents?.[0].resource.uri, m.params.contents?.[0].resource.blob.slice(0, 4), m.params.arguments?.saved]));
+      assert.deepEqual(all, [['ui/download-file', `file:///Vulkane.${art}`, head, undefined], ['tools/call', undefined, undefined, art]]);
+    }
+    await s.context().close();
     await p.click('[data-delete]');
     await p.waitForSelector('[data-make]');
     assert.equal((await rpc(url.slice(BASE.length), 'tools/call', { name: 'write_in_handwriting', arguments: { text: 'a' } })).structuredContent.handwriting, 'expired');

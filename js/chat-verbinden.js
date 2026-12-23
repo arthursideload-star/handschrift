@@ -83,7 +83,7 @@ export async function openChatDialog(font, settings) {
   dlg.className = 'cloud-dialog';
   dlg.innerHTML = `<div class="cloud-form">
       <h2>Mit ChatGPT verbinden</h2>
-      <p>Du fragst im Chat, und die Antwort steht dort gleich in deiner Handschrift. Geht mit ChatGPT und Claude.</p>
+      <p>Du fragst im Chat, und die Antwort steht dort gleich in deiner Handschrift, mit Knöpfen für GoodNotes, PDF und Bild. Geht mit ChatGPT und Claude.</p>
       <div data-body><p class="muted" role="status">Einen Moment …</p></div>
       <div class="cloud-actions between"><button type="button" class="link" data-delete hidden>Verbindung löschen</button><button type="button" class="link" data-close>Schließen</button></div>
     </div>`;

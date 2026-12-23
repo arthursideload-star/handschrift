@@ -23,5 +23,7 @@
   { "name": "MCP_LIMIT", "namespace_id": "1003", "simple": { "limit": 300, "period": 60 } }],
   // Eigene Schrift für „Mit ChatGPT verbinden“ (scripts/chat-handler.mjs). Ohne id: wrangler legt den Speicher beim ersten Hochladen selbst an
   "kv_namespaces": [{ "binding": "CHAT" }],
+  // Zählt Exporte im Chat für das Dashboard (scripts/chat-export.mjs): nur Stunde, Art und Anzahl. Entsteht ebenfalls von selbst
+  "d1_databases": [{ "binding": "DB", "database_name": "handschrift-chat" }],
   "workers_dev": false
 }

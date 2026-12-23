@@ -884,7 +884,7 @@ export const DICT = {
   'Schon mal schreiben': 'Start writing',
   // Mit ChatGPT verbinden (js/chat-verbinden.js)
   'Mit ChatGPT verbinden': 'Connect to ChatGPT',
-  'Du fragst im Chat, und die Antwort steht dort gleich in deiner Handschrift. Geht mit ChatGPT und Claude.': 'You ask in the chat, and the answer appears there in your handwriting. Works with ChatGPT and Claude.',
+  'Du fragst im Chat, und die Antwort steht dort gleich in deiner Handschrift, mit Knöpfen für GoodNotes, PDF und Bild. Geht mit ChatGPT und Claude.': 'You ask in the chat, and the answer appears there in your handwriting, with buttons for GoodNotes, PDF and picture. Works with ChatGPT and Claude.',
   'Verbindung löschen': 'Delete connection',
   'Zeichne zuerst deine Schrift, der Schnelltest mit 14 Buchstaben reicht zum Ausprobieren.': 'Draw your handwriting first. The quick test with 14 letters is enough to try it.',
   'Zeichne zuerst deine Schrift.': 'Draw your handwriting first.',

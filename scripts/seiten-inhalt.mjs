@@ -65,14 +65,14 @@ export const PAGES = [
         'Lies vorher drüber: KI macht Fehler, und auf deinem Lernzettel sollte nur stehen, was stimmt.',
       ] },
       { h: 'Handschrift direkt im Chat', id: 'verbinden', body: [
-        'Du verbindest die App einmal mit ChatGPT oder Claude. Danach steht die Antwort im Chat gleich in deiner Handschrift. Das Bild kannst du sichern oder auf dem iPad in GoodNotes ziehen.',
+        'Du verbindest die App einmal mit ChatGPT oder Claude. Danach steht die Antwort im Chat gleich in deiner Handschrift. Darunter sicherst du sie als GoodNotes-Datei, PDF oder Bild. In GoodNotes ist die Schrift echte Tinte, du kannst sie radieren und verschieben.',
         { bilder: [
           ['adresse', 'Adresse holen', 'Tipp in der App auf „Konto“ und „Mit ChatGPT verbinden“. Kopier deine Adresse.'],
           ['hinzufuegen', 'Im Chat einfügen', 'ChatGPT: chatgpt.com/plugins, Plus, „Add custom MCP server“. Claude: Einstellungen, Connectors.'],
           ['imchat', 'Losfragen', '„Schreib mir einen Lernzettel über Vulkane in meiner Handschrift.“'],
         ] },
         '[Adresse in der App holen](/?verbinden)',
-        'OpenAI nennt für eigene Adressen nur die Tarife Business, Enterprise und Edu. Fehlt das Plus bei dir, nimm Claude: Dort geht es laut Anthropic auch kostenlos, mit einer eigenen Verbindung.',
+        'In unserem Test ging das auch mit dem kostenlosen ChatGPT. OpenAI sagt das aber nicht für jeden Tarif zu. Fehlt das Plus bei dir, nimm Claude: Dort geht es laut Anthropic auch kostenlos, mit einer eigenen Verbindung.',
         'Dein Text geht dafür kurz durch unseren Server und wird dort nicht gespeichert. Eine Kopie deiner Schrift liegt dort, bis du die Verbindung löschst.',
       ] },
       { h: 'Fertiger Prompt', id: 'prompt', body: [
@@ -91,7 +91,7 @@ export const PAGES = [
       ] },
     ],
     faq: [
-      ['Muss ich ChatGPT bezahlen?', 'Zum Kopieren nicht. Nur die Verbindung im Chat hängt bei ChatGPT vom Tarif ab.'],
+      ['Muss ich ChatGPT bezahlen?', 'Nein. Kopieren geht immer, und die Verbindung im Chat ging in unserem Test auch mit dem kostenlosen ChatGPT.'],
       ['Mein Schul-iPad hat keine Kurzbefehle. Was nun?', 'Nimm kopieren und einfügen, dafür brauchst du nur den Browser. Auch die Verbindung mit Claude oder ChatGPT geht ohne Kurzbefehle.'],
       ['Werden Formeln richtig geschrieben?', 'Brüche und Wurzeln setzt die App als echte Brüche und Wurzeln. Kontrolliere lange Formeln trotzdem.'],
       ['Brauche ich ein Konto?', 'Für deine eigene Schrift und den Export ja, es ist kostenlos.'],    ],
@@ -419,14 +419,14 @@ export const PAGES = [
         'Read it first: AI makes mistakes, and your study notes should only contain what is true.',
       ] },
       { h: 'Handwriting right in the chat', id: 'connect', body: [
-        'You connect the app to ChatGPT or Claude once. After that, answers appear in the chat in your handwriting. You can save the picture, or drag it into GoodNotes on an iPad.',
+        'You connect the app to ChatGPT or Claude once. After that, answers appear in the chat in your handwriting. Below them you save a GoodNotes file, a PDF or a picture. In GoodNotes the writing is real ink that you can erase and move.',
         { bilder: [
           ['adresse', 'Get your address', 'In the app, tap “Account”, then “Connect to ChatGPT”. Copy your address.'],
           ['hinzufuegen', 'Add it to the chat', 'ChatGPT: chatgpt.com/plugins, plus button, “Add custom MCP server”. Claude: Settings, Connectors.'],
           ['imchat', 'Ask', '“Write me study notes on volcanoes in my handwriting.”'],
         ] },
         '[Get your address in the app](/?lang=en&verbinden)',
-        'OpenAI lists custom addresses for Business, Enterprise and Edu plans only. If you do not see the plus button, use Claude: Anthropic says it works on the free plan too, with one custom connection.',
+        'In our test this also worked with free ChatGPT, but OpenAI does not promise it for every plan. If you do not see the plus button, use Claude: Anthropic says it works on the free plan too, with one custom connection.',
         'Your text passes through our server for this and is not stored there. A copy of your handwriting stays there until you delete the connection.',
       ] },
       { h: 'Ready prompt', id: 'prompt', body: [
@@ -445,7 +445,7 @@ export const PAGES = [
       ] },
     ],
     faq: [
-      ['Do I need a paid ChatGPT plan?', 'Not for copying. Only the connection in the chat depends on your ChatGPT plan.'],
+      ['Do I need a paid ChatGPT plan?', 'No. Copying always works, and in our test the connection in the chat worked with free ChatGPT too.'],
       ['My school iPad has no Shortcuts app. What now?', 'Use copy and paste, all you need is the browser. Connecting Claude or ChatGPT also works without Shortcuts.'],
       ['Do formulas come out right?', 'Fractions and roots are written as real fractions and roots. Still check long formulas.'],
       ['Do I need an account?', 'For your own handwriting and export, yes. It is free.'],    ],

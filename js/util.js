@@ -183,7 +183,7 @@ async function serverDownload(f) {
   setTimeout(() => form.remove(), 8000);
 }
 
-async function downloadFiles(files) {
+export async function downloadFiles(files) {
   const viaServer = await hasServerDownload();
   for (const f of files) {
     if (viaServer) {

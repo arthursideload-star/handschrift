@@ -26,6 +26,7 @@
 //                Server-Adressen aus auf – viele Nutzer teilen sich also eine IP; die Grenze großzügig wählen.
 
 import { CODE_RE, fontFor } from './chat-handler.mjs';
+import { KINDS, countChat, makeTicket } from './chat-export.mjs';
 
 const BASE = 'https://deinehandschrift.com';
 const MODERN = ['2026-07-28'];
@@ -39,13 +40,17 @@ const CACHE = { ttlMs: 3_600_000, cacheScope: 'public' };
 const META_VERSION = 'io.modelcontextprotocol/protocolVersion';
 const META_CAPS = 'io.modelcontextprotocol/clientCapabilities';
 
-// Ansicht im Chat. Bei Änderungen am Widget die Nummer erhöhen: ChatGPT merkt sich die Datei unter ihrer Adresse.
-// ChatGPT merkt sich die Ansicht je Adresse: bei jeder Änderung an scripts/chat/ hochzählen. Ältere Adressen bleiben gültig.
-export const WIDGET_URI = 'ui://deinehandschrift/blatt-v2.html';
+// Ansicht im Chat. ChatGPT merkt sich die Ansicht je Adresse: bei jeder Änderung an scripts/chat/ hochzählen. Ältere Adressen bleiben gültig.
+export const WIDGET_URI = 'ui://deinehandschrift/blatt-v3.html';
 const WIDGET_ANY = /^ui:\/\/deinehandschrift\/blatt-v\d+\.html$/;
 const WIDGET_MIME = 'text/html;profile=mcp-app';
 const widgetInfo = { uri: WIDGET_URI, name: 'handschrift-blatt', title: 'Handschrift', description: 'Shows the text as handwriting on paper.', mimeType: WIDGET_MIME };
-const widgetMeta = { ui: { prefersBorder: false, csp: { connectDomains: [], resourceDomains: [] } }, 'openai/widgetDescription': 'The text, already written by hand on paper. Do not repeat the text or the link below it.' };
+// redirect_domains: ChatGPT öffnet Links auf unsere Seite dann ohne Zwischenfrage
+const widgetMeta = (cx) => ({
+  ui: { prefersBorder: false, csp: { connectDomains: [], resourceDomains: [] } },
+  'openai/widgetCSP': { connect_domains: [], resource_domains: [], redirect_domains: [cx.base] },
+  'openai/widgetDescription': 'The text, already written by hand on paper. It has buttons to save it as a picture, a PDF or an erasable GoodNotes file. Do not repeat the text or the link below it.',
+});
 
 const INSTRUCTIONS = 'Writes text in the user\'s own handwriting (deinehandschrift.com). Write the content yourself first, then call write_in_handwriting with the full text. The handwriting appears in the chat; do not repeat the text afterwards.';
 
@@ -79,7 +84,7 @@ export const TOOLS = [
   {
     name: 'write_in_handwriting',
     title: 'Write in my handwriting',
-    description: 'Write text in the user\'s handwriting and show it as a handwritten page right in the chat. Use this whenever the user wants text, study notes, a letter, a table, a mind map, a timeline or maths in handwriting, handwritten, in their own handwriting, or for GoodNotes. First write the content yourself, using "# " headings, "- " bullets, "| a | b |" tables and $$ LaTeX $$ formulas; keep it under about 1500 characters per page; no emoji; pass the full final text (never a summary or placeholder). The page appears in the chat, so do not repeat the text. Only if no page is shown, give the user the returned link exactly as it is; it opens the app, which exports PDF, images and erasable GoodNotes files.',
+    description: 'Write text in the user\'s handwriting and show it as a handwritten page right in the chat. Use this whenever the user wants text, study notes, a letter, a table, a mind map, a timeline or maths in handwriting, handwritten, in their own handwriting, or for GoodNotes. First write the content yourself, using "# " headings, "- " bullets, "| a | b |" tables and $$ LaTeX $$ formulas; keep it under about 1500 characters per page; no emoji; pass the full final text (never a summary or placeholder). The page appears in the chat with buttons for picture, PDF and an erasable GoodNotes file, so do not repeat the text. Only if no page is shown, give the user the returned link exactly as it is; it opens the app, which exports PDF, images and erasable GoodNotes files.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -121,11 +126,12 @@ export const TOOLS = [
     ...noauth,
   },
   {
-    // Nur für die Ansicht: holt die Buchstaben nach, falls der Chat das versteckte _meta nicht durchreicht.
+    // Nur für die Ansicht: holt die Buchstaben nach, falls der Chat das versteckte _meta nicht durchreicht, erneuert
+    // das Ticket für die Datei-Knöpfe (scripts/chat-export.mjs) und zählt Dateien, die der Chat selbst sichert.
     name: 'load_letters',
     title: 'Load letters for the page',
     description: 'Internal: the page view loads the letters it needs to draw. Never call this yourself.',
-    inputSchema: { type: 'object', properties: { text: { type: 'string', minLength: 1, maxLength: LIMITS.text + LIMITS.title + 10 } }, required: ['text'], additionalProperties: false },
+    inputSchema: { type: 'object', properties: { text: { type: 'string', minLength: 1, maxLength: LIMITS.text + LIMITS.title + 10 }, saved: { type: 'string', enum: KINDS } }, required: ['text'], additionalProperties: false },
     annotations: { title: 'Load letters for the page', ...annotations },
     securitySchemes: noauth.securitySchemes,
     _meta: { ...noauth._meta, ui: { visibility: ['app'] }, 'openai/visibility': 'private', 'openai/widgetAccessible': true },
@@ -186,7 +192,9 @@ async function write(args, cx) {
   const kind = font ? 'own' : cx.code ? 'expired' : 'sample';
   res.structuredContent.handwriting = kind;
   if (kind !== 'own') res.content.push({ type: 'text', text: HINT[kind] });
-  if (font) res._meta = { 'deinehandschrift/schrift': fontFor(`${args.title || ''} ${args.text}`, font) };
+  const ticket = font && (await makeTicket(cx.env, cx.code).catch(() => null));
+  if (font) res._meta = { 'deinehandschrift/schrift': { ...fontFor(`${args.title || ''} ${args.text}`, font), ...(ticket ? { t: ticket } : {}) } };
+  await countChat(cx.env, 'text');
   return res;
 }
 
@@ -194,14 +202,19 @@ async function letters(args, cx) {
   if (typeof args.text !== 'string' || !args.text) return toolError('Es fehlt der Text.');
   const font = await loadFont(cx);
   if (!font) return toolError('Unter dieser Adresse liegt keine Schrift.');
-  return { content: [], structuredContent: { font: fontFor(args.text.slice(0, LIMITS.text + LIMITS.title + 10), font) }, isError: false };
+  if (KINDS.includes(args.saved)) {
+    await countChat(cx.env, args.saved);
+    return { content: [], structuredContent: { ok: true }, isError: false };
+  }
+  const ticket = await makeTicket(cx.env, cx.code).catch(() => null);
+  return { content: [], structuredContent: { font: { ...fontFor(args.text.slice(0, LIMITS.text + LIMITS.title + 10), font), ...(ticket ? { t: ticket } : {}) } }, isError: false };
 }
 
 const readResource = (params, cx) => {
   if (!WIDGET_ANY.test(params.uri) || !cx.widget) throw new RpcError(-32002, 'Resource not found', 200, { uri: String(params.uri).slice(0, 200) });
-  return { contents: [{ uri: params.uri, mimeType: WIDGET_MIME, text: cx.widget, _meta: widgetMeta }] };
+  return { contents: [{ uri: params.uri, mimeType: WIDGET_MIME, text: cx.widget, _meta: widgetMeta(cx) }] };
 };
-const listResources = (cx) => ({ resources: cx.widget ? [{ ...widgetInfo, _meta: widgetMeta }] : [] });
+const listResources = (cx) => ({ resources: cx.widget ? [{ ...widgetInfo, _meta: widgetMeta(cx) }] : [] });
 
 function callTool(params, cx) {
   const { name, arguments: args = {} } = params;

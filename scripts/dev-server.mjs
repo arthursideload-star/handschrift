@@ -75,7 +75,7 @@ http
         res.end(Buffer.from(await r.arrayBuffer()));
         return;
       }
-      if (apiPath === '/api/chat' || apiPath.startsWith('/mcp/') || apiPath === '/mcp') {
+      if (apiPath === '/api/chat' || apiPath === '/api/chat-datei' || apiPath.startsWith('/mcp/') || apiPath === '/mcp') {
         const chunks = [];
         for await (const c of req) chunks.push(c);
         const origin = `http://localhost:${port}`;
@@ -86,6 +86,8 @@ http
           // Anmeldung nur gespielt: tests/fake-supabase.js benutzt immer das Token „fake“
           const auth = async (_, o) => (o.headers.authorization === 'Bearer fake' ? Response.json({ id: '00000000-0000-4000-8000-000000000001' }) : new Response('', { status: 401 }));
           r = await (await import('./chat-handler.mjs')).handleChat(request, env, auth);
+        } else if (apiPath === '/api/chat-datei') {
+          r = await (await import('./chat-export.mjs')).handleChatDatei(request, env);
         } else {
           r = await (await import('./mcp-handler.mjs')).handleMcp(request, env, (await import('./chat/build.mjs')).widgetHtml());
         }

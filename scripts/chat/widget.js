@@ -1,68 +1,36 @@
 // Ansicht im Chat (ChatGPT, Claude …): zeichnet den Text als Handschrift direkt in die Unterhaltung.
 // Läuft in einem abgeschotteten iframe ohne Netz (MCP Apps, Spezifikation 2026-01-26); alles Nötige ist eingebaut
 // (scripts/chat/build.mjs). Der Text steckt im Link des Ergebnisses, die eigene Schrift in _meta – das sieht die KI nicht.
-import { layoutNotes } from '../../js/notes-layout.js';
-import { parseTimeline, layoutTimeline, parseMindmap, layoutMindmap, parseTable, layoutTable } from '../../js/diagrams.js';
-import { paperGeometry, paperOps } from '../../js/paper.js';
+import { chatFiles, chatPages, fileLink, openFont, paperOf, PX } from '../../js/chat-blatt.js';
+import { analyzeTemplate } from '../../js/goodnotes.js';
 import { renderPage } from '../../js/render.js';
-import { bbox } from '../../js/geom.js';
-import { detectForm, readLink } from '../../js/formen.js';
-import { unpackGlyphs } from '../../js/schriftformat.js';
+import { readLink } from '../../js/formen.js';
 
 const SAMPLE = JSON.parse(document.getElementById('beispielschrift').textContent);
 const T = {
   de: {
-    wait: 'Ich schreibe …', liniert: 'Liniert', kariert: 'Kariert', leer: 'Blanko', again: 'Neu würfeln', open: 'Als PDF oder für GoodNotes', prev: 'Seite zurück', next: 'Seite weiter',
-    page: (a, b) => `${a} von ${b}`, hold: 'Bild gedrückt halten zum Sichern. Auf dem iPad kannst du es auch direkt in GoodNotes ziehen.',
+    wait: 'Ich schreibe …', liniert: 'Liniert', kariert: 'Kariert', leer: 'Blanko', again: 'Neu würfeln', save: 'Sichern als', png: 'Bild', pdf: 'PDF', gn: 'GoodNotes', open: 'In der App bearbeiten', making: 'Einen Moment …', saved: 'Gesichert.', opened: 'Die Datei öffnet sich im Browser.', nosave: 'Das hat nicht geklappt. Probier es nochmal.', prev: 'Seite zurück', next: 'Seite weiter',
+    page: (a, b) => `${a} von ${b}`,
     sample: 'Das ist eine Beispielschrift. Deine eigene kommt hierher, wenn du in der App unter „Konto“ auf „Mit ChatGPT verbinden“ tippst.',
     unknown: 'Diese Verbindung gibt es nicht mehr, deshalb siehst du eine Beispielschrift. Hol dir in der App unter „Konto“ die neue Adresse.',
     missing: (l) => `Fehlt noch in deiner Schrift: ${l}`, fail: 'Das ließ sich hier nicht zeichnen. Öffne es in der App.', alt: 'Text in Handschrift', paper: 'Papier',
   },
   en: {
-    wait: 'Writing …', liniert: 'Lined', kariert: 'Grid', leer: 'Blank', again: 'Shuffle', open: 'As PDF or for GoodNotes', prev: 'Previous page', next: 'Next page',
-    page: (a, b) => `${a} of ${b}`, hold: 'Press and hold the picture to save it. On an iPad you can also drag it straight into GoodNotes.',
+    wait: 'Writing …', liniert: 'Lined', kariert: 'Grid', leer: 'Blank', again: 'Shuffle', save: 'Save as', png: 'Picture', pdf: 'PDF', gn: 'GoodNotes', open: 'Edit in the app', making: 'One moment …', saved: 'Saved.', opened: 'The file opens in your browser.', nosave: 'That did not work. Try again.', prev: 'Previous page', next: 'Next page',
+    page: (a, b) => `${a} of ${b}`,
     sample: 'This is a sample handwriting. To see your own here, open the app, go to “Account” and tap “Connect to ChatGPT”.',
     unknown: 'This connection no longer exists, so you see a sample handwriting. Get the new address in the app under “Account”.',
     missing: (l) => `Still missing in your handwriting: ${l}`, fail: 'This could not be drawn here. Open it in the app.', alt: 'Text in handwriting', paper: 'Paper',
   },
 };
-const PX = 10; // Pixel je mm ≈ 254 dpi, scharf genug zum Drucken
 const $ = (id) => document.getElementById(id);
-const st = { url: '', text: '', form: null, font: null, own: false, unknown: false, pen: null, cursive: false, paper: null, seed: 7, page: 0, pages: [], missing: [] };
+const st = { url: '', text: '', form: null, font: null, own: false, unknown: false, pen: null, cursive: false, ticket: '', ticketAt: 0, paper: null, seed: 7, page: 0, pages: [], missing: [] };
 let t = T.de;
 let anim = 0;
 
-// ------------------------------------------------------------ Seiten berechnen
-
-function layout() {
-  const form = st.form || detectForm(st.text) || 'notes';
-  st.paper ||= ['table', 'mindmap', 'timeline'].includes(form) ? 'leer' : 'liniert';
-  const base = { messiness: 0.35, slant: 0, letterSpacing: 1, wordSpacing: 1, seed: st.seed, cursive: st.cursive };
-  if (['table', 'mindmap', 'timeline'].includes(form)) {
-    const page = form === 'table' ? { w: 180, h: 250 } : { w: 250, h: 180 };
-    const o = { ...base, page, margin: 8, cap: 5, colorful: true };
-    let raw = st.text.trim();
-    let title = '';
-    if (form !== 'mindmap') raw = raw.replace(/^\s*#+\s*(.+)\n+/, (_, h) => ((title = h.trim()), ''));
-    const res = form === 'table' ? layoutTable(parseTable(raw), st.font, { ...o, title, header: true })
-      : form === 'timeline' ? layoutTimeline(parseTimeline(raw), st.font, { ...o, title, direction: 'auto' })
-        : layoutMindmap(parseMindmap(raw), st.font, o);
-    return { ...res, page, crop: 8 };
-  }
-  const page = { w: 148, h: 210 };
-  const geo = paperGeometry(st.paper, page, 0, 9);
-  return { ...layoutNotes(st.text, st.font, { ...base, page, geo, capHeight: geo.spacing * 0.62, symbols: true, markUnsure: false }), page, crop: geo.spacing };
-}
-
 function compute() {
-  const res = layout();
-  st.missing = [...(res.missing || [])].filter((c) => c.trim());
-  st.pages = res.pages.filter((p) => p.strokes.length).map((p) => {
-    // Nur so viel Papier zeigen, wie beschrieben ist – das spart Platz im Chat
-    const bb = bbox(p.strokes) || { y1: 30 };
-    const size = { w: res.page.w, h: Math.min(res.page.h, Math.max(38, Math.ceil(bb.y1 + res.crop))) };
-    return { page: p, size, ops: paperOps(st.paper, 'weiss', size, 0, 9) };
-  });
+  st.paper = paperOf(st);
+  Object.assign(st, chatPages(st));
   st.page = Math.min(st.page, Math.max(0, st.pages.length - 1));
 }
 
@@ -89,14 +57,14 @@ function show({ write = false } = {}) {
   canvas.hidden = false;
   $('bild').hidden = true;
   $('warten').hidden = true;
-  $('leiste').hidden = false;
+  $('leiste').hidden = $('dateien').hidden = false;
   $('seiten').hidden = st.pages.length < 2;
   $('nr').textContent = t.page(st.page + 1, st.pages.length);
   $('zurueck').disabled = st.page === 0;
   $('vor').disabled = st.page === st.pages.length - 1;
   document.querySelectorAll('[data-paper]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.paper === st.paper)));
   const own = st.own && st.missing.length ? t.missing(st.missing.slice(0, 12).join(' ')) : '';
-  $('hinweis').textContent = [st.unknown ? t.unknown : st.own ? own : t.sample, t.hold].filter(Boolean).join(' ');
+  $('hinweis').textContent = st.unknown ? t.unknown : st.own ? own : t.sample;
   if (!write || matchMedia('(prefers-reduced-motion: reduce)').matches) return done();
   const ms = Math.min(3500, 500 + all.length * 14);
   const t0 = performance.now();
@@ -117,6 +85,7 @@ function fail() {
   $('warten').hidden = false;
   $('warten').textContent = t.fail;
   $('leiste').hidden = !st.url;
+  $('dateien').hidden = true;
   $('blatt').hidden = $('bild').hidden = true;
   size();
 }
@@ -176,10 +145,7 @@ async function loadLetters(text) {
 }
 
 function useFont(own) {
-  st.own = !!own;
-  st.font = { version: 1, glyphs: unpackGlyphs(own?.g || SAMPLE), ...(own?.c ? { cursive: { glyphs: unpackGlyphs(own.c) } } : {}) };
-  st.cursive = !!own?.c && own.s === 'cursive';
-  st.pen = { type: 'ballpoint', color: /^#[0-9a-f]{6}$/i.test(own?.p?.color) ? own.p.color : '#1f2f6b', width: Math.min(0.9, Math.max(0.2, Number(own?.p?.width) || 0.4)) };
+  Object.assign(st, openFont(own || { g: SAMPLE }), { own: !!own, ticket: own?.t || '', ticketAt: Date.now() });
   redraw({ write: true });
 }
 
@@ -229,16 +195,74 @@ window.addEventListener('message', (e) => {
   else if (m.id !== undefined) send({ id: m.id, result: {} }); // ping, ui/resource-teardown
 });
 
-function openApp() {
-  if (!st.url) return;
-  request('ui/open-link', { url: st.url }).catch(() => window.openai?.openExternal?.({ href: st.url }) ?? window.open(st.url, '_blank', 'noopener'));
+function open(url) {
+  // ChatGPT: eigener Weg, damit nichts an den Link gehängt wird; sonst der Weg aus der MCP-Apps-Spezifikation
+  if (window.openai?.openExternal) return window.openai.openExternal({ href: url, redirectUrl: false });
+  return request('ui/open-link', { url }).then((r) => {
+    if (r?.isError) throw new Error('Link abgelehnt');
+  }).catch(() => window.open(url, '_blank', 'noopener'));
 }
 
+// ------------------------------------------------------------ Dateien
+
+let caps = {}; // was der Chat kann (hostCapabilities)
+const say = (text) => {
+  $('meldung').textContent = text;
+  $('meldung').hidden = !text;
+  size();
+};
+const base64 = async (file) => {
+  const u8 = new Uint8Array(await file.arrayBuffer());
+  let bin = '';
+  for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(bin);
+};
+const template = async () => analyzeTemplate(Uint8Array.from(atob($('vorlage').textContent.trim()), (c) => c.charCodeAt(0)).buffer);
+
+/** Kann der Chat selbst Dateien sichern (Claude), geht es ohne Umweg. → false: dann über den Browser */
+async function saveInChat(kind) {
+  if (!caps.downloadFile) return false;
+  try {
+    const files = await chatFiles(kind, st, kind === 'goodnotes' ? await template() : null);
+    const contents = await Promise.all(files.map(async (f) => ({ type: 'resource', resource: { uri: `file:///${encodeURIComponent(f.name)}`, mimeType: f.type, blob: await base64(f) } })));
+    const r = await request('ui/download-file', { contents });
+    if (r?.isError) return true; // vom Nutzer abgebrochen
+    if (st.own) request('tools/call', { name: 'load_letters', arguments: { text: 'a', saved: kind } }).catch(() => {}); // zählen
+    say(t.saved);
+    return true;
+  } catch (err) {
+    console.warn('Sichern im Chat ging nicht', err?.message);
+    return false;
+  }
+}
+
+async function save(kind) {
+  if (!st.url || !st.pages.length) return;
+  const buttons = [...document.querySelectorAll('[data-art]')];
+  buttons.forEach((b) => (b.disabled = true));
+  say(t.making);
+  try {
+    if (await saveInChat(kind)) return $('meldung').textContent === t.making && say('');
+    // Das Ticket für die Schrift gilt 1 Stunde; in älteren Chats vorher ein neues holen
+    if (st.own && (!st.ticket || Date.now() - st.ticketAt > 50 * 60_000)) {
+      const fresh = await loadLetters(st.text);
+      if (fresh?.t) Object.assign(st, { ticket: fresh.t, ticketAt: Date.now() });
+    }
+    await open(fileLink(st.url.slice(0, st.url.indexOf('/#')), kind, { ...st, lang: t === T.de ? 'de' : 'en' }));
+    say(t.opened);
+  } catch (_) {
+    say(t.nosave);
+  } finally {
+    buttons.forEach((b) => (b.disabled = false));
+  }
+}
+
+document.querySelectorAll('[data-art]').forEach((b) => (b.onclick = () => save(b.dataset.art)));
 document.querySelectorAll('[data-paper]').forEach((b) => (b.onclick = () => ((st.paper = b.dataset.paper), redraw())));
 $('neu').onclick = () => ((st.seed = (st.seed * 31 + 17) % 99991), redraw({ write: true }));
 $('zurueck').onclick = () => (st.page--, show());
 $('vor').onclick = () => (st.page++, show());
-$('oeffnen').onclick = openApp;
+$('oeffnen').onclick = () => st.url && open(st.url);
 context();
 new ResizeObserver(size).observe(document.body);
 
@@ -249,6 +273,7 @@ fromOpenai();
 
 request('ui/initialize', { protocolVersion: '2026-01-26', appInfo: { name: 'deinehandschrift', version: '1.0.0' }, appCapabilities: { availableDisplayModes: ['inline'] } })
   .then((r) => {
+    caps = r?.hostCapabilities || {};
     context(r?.hostContext);
     send({ method: 'ui/notifications/initialized', params: {} });
     size();

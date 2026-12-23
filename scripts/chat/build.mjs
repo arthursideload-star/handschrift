@@ -26,6 +26,10 @@ export function bundle(entry) {
       if (kind === 'const') for (const m of rest.matchAll(/,\s*([A-Za-z_$][\w$]*)\s*=\s*(?=[\w'"])/g)) if (/^\s*=\s*[\w'"]+\s*,/.test(rest)) names.push(m[1]);
       return `${kind} ${name}${rest}`;
     });
+    src = src.replace(/^export\s*\{([^}]*)\};?[ \t]*$/gm, (_, list) => {
+      for (const x of list.split(',').map((v) => v.trim()).filter(Boolean)) names.push(x.replace(/^([\w$]+)\s+as\s+([\w$]+)$/, '$2: $1'));
+      return '';
+    });
     const left = /^\s*(?:import\b[^(.]|export\b).*$/m.exec(src);
     if (left) throw new Error(`${relative(process.cwd(), file)}: kann „${left[0].trim().slice(0, 80)}“ nicht bündeln`);
     const id = `m${order.length + 1}`;
@@ -40,5 +44,5 @@ export function bundle(entry) {
 export function widgetHtml() {
   const js = bundle(resolve(HERE, 'widget.js')).replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
   const font = readFileSync(resolve(HERE, '../../js/beispielschrift.json'), 'utf8').trim().replace(/</g, '\\u003c');
-  return readFileSync(resolve(HERE, 'widget.html'), 'utf8').replace('%SCHRIFT%', () => font).replace('%SKRIPT%', () => js);
+  return readFileSync(resolve(HERE, 'widget.html'), 'utf8').replace('%SCHRIFT%', () => font).replace('%VORLAGE%', () => readFileSync(resolve(HERE, '../../templates/standard.goodnotes')).toString('base64')).replace('%SKRIPT%', () => js);
 }

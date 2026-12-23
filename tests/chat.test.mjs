@@ -83,9 +83,9 @@ test('Ansicht: Werkzeug verweist darauf, resources/list und resources/read liefe
 test('Ansicht ist eine einzige Datei ohne Nachladen', () => {
   const html = widgetHtml();
   assert.ok(html.length < 400_000, `${html.length} Zeichen`);
-  assert.equal(html.match(/<\/script>/g).length, 2);
+  assert.equal(html.match(/<\/script>/g).length, 3);
   assert.doesNotMatch(html, /<(?:script|link|img)[^>]+(?:src|href)="http/);
-  assert.doesNotMatch(html, /%SKRIPT%|%SCHRIFT%/);
+  assert.doesNotMatch(html, /%SKRIPT%|%SCHRIFT%|%VORLAGE%/);
   const js = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
   assert.doesNotThrow(() => new Function(js));
 });
