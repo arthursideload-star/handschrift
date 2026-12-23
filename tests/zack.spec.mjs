@@ -318,7 +318,7 @@ async function clickZack(p) {
   watch(p);
   await p.goto(URL);
   await p.waitForSelector('[data-zack-gate] .zk');
-  await p.click('.lp-navlink');
+  await p.click('[data-act="lp-login"]');
   await p.waitForSelector('#gate-email');
   await p.fill('#gate-email', 'jemand@beispiel.de');
   await p.fill('#gate-pw', 'falsch1234');

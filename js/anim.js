@@ -72,7 +72,7 @@ document.addEventListener('handschrift:preview', (e) => {
 
 // ---------------------------------------------------------------- 4 · Umblättern beim Reiterwechsel
 document.addEventListener('click', (e) => {
-  const tab = e.target.closest?.('.tabs [data-tab]');
+  const tab = e.target.closest?.('.tabs [data-tab], .forms [data-tab]');
   if (!tab || tab.classList.contains('active') || off()) return;
   const main = document.querySelector('main');
   if (!main) return;
@@ -156,14 +156,9 @@ export function sunMoon(dark) {
 
 // ---------------------------------------------------------------- 8 · Gezeichneter Buchstabe fliegt ins Kästchen
 document.addEventListener('handschrift:glyph-saved', (e) => {
-  const { char, strokes, map } = e.detail;
+  const { char, lines } = e.detail;
   const cell = [...document.querySelectorAll('#charset .char')].find((b) => b.dataset.char === char);
-  if (!cell || off()) return;
-  const lines = strokes.map((s) => {
-    const pts = [];
-    for (let i = 0; i < s.length; i += 3) pts.push(map(s[i], s[i + 1]));
-    return pts;
-  });
+  if (!cell || off() || !cell.getBoundingClientRect().width) return;
   const all = lines.flat();
   if (!all.length) return;
   const pad = 8;

@@ -122,7 +122,7 @@ export default async function (run) {
     const name = '<img src=x onerror=window.__xss=7>.goodnotes';
     await run.loadTemplates({ name, mimeType: 'application/octet-stream', buffer: goodnotesTemplate() });
     await sleep(300);
-    const x2 = await page().evaluate(() => ({ xss: window.__xss, imgs: document.querySelectorAll('#gn-list img, #tab-gn img').length }));
+    const x2 = await page().evaluate(() => ({ xss: window.__xss, imgs: document.querySelectorAll('#gn-list img, #tab-gn img[onerror]').length }));
     expect(x2.xss === undefined && x2.imgs === 0, `XSS über Dateinamen der Vorlage: ${JSON.stringify(x2)}`);
     await run.removeTemplates();
   });
@@ -260,7 +260,7 @@ export default async function (run) {
     await sleep(600);
     await page().evaluate(() => { document.querySelector('[data-tab="write"]').click(); });
     for (let i = 0; i < 40; i++) {
-      await page().locator(`.tabs [data-tab="${tabs[i % tabs.length]}"]`).click({ noWaitAfter: true, timeout: 3000 });
+      await page().locator(`[data-tab="${tabs[i % tabs.length]}"]`).click({ noWaitAfter: true, timeout: 3000 });
       if (i % 5 === 0 && (await page().locator('#tab-write').isVisible())) await text().type('x', { delay: 0 }).catch(() => {});
     }
     await sleep(500);
@@ -545,7 +545,7 @@ export default async function (run) {
     const m = run.mark();
     await drawAndSave(pB, 'a', 0, 'print');
     await sleep(500);
-    const variants = await pB.locator('#variants .variant').count();
+    const variants = await pB.locator('#charset .char.partial, #charset .char.done').count(); // nach dem Speichern geht es gleich zum nächsten Zeichen
     const errs = run.since(m, /Speicher nicht verfügbar/);
     await ctxB.close();
     run.page = old;

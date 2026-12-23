@@ -13,6 +13,8 @@ export async function signedIn(context, email = 'test@example.com', opts = {}) {
     try {
       // about:blank / data: frames have no localStorage – nothing to seed there
       window.__FAKE = window.__FAKE || {};
+      // Die Einstellungen sind in der App eingeklappt; Tests bedienen sie direkt
+      document.addEventListener('handschrift:authed', () => document.querySelectorAll('.controls details').forEach((d) => (d.open = true)));
       if (!tour) localStorage.setItem('handschrift.tourDone', '1');
       const user = { id: `u-${email}`, email, identities: [{ provider: 'email' }] };
       if (!localStorage.getItem('handschrift.auth')) localStorage.setItem('handschrift.auth', JSON.stringify({ access_token: 'fake', user }));

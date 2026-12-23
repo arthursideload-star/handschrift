@@ -1,13 +1,14 @@
 // Offline support: the app opens even without internet (e.g. bad school Wi-Fi).
 // Strategy: network first (always the newest version when online), cache only as
 // fallback when offline. Keep VERSION in sync with APP_VERSION in js/main.js.
-const VERSION = 'v84';
+const VERSION = 'v85';
 const CACHE = `handschrift-${VERSION}`;
 const SHELL = [
   './',
   './index.html',
   './css/app.css',
   './css/auth.css',
+  './css/demo.css',
   './css/legal.css',
   './css/zack.css',
   './css/fonts/caveat-700.woff2',
@@ -30,11 +31,25 @@ const SHELL = [
   './js/board-ocr.js',
   './js/board-ui.js',
   './js/diagrams.js',
+  './js/demo.js',
+  './js/beispielschrift.json',
+  './js/doc-import.js',
+  './js/formen.js',
+  './js/mathtext.js',
+  './js/nachher.js',
+  './js/sprache.js',
+  './js/sprache-en.js',
   './js/cloud.js',
   './js/kontakt.js',
   './js/sheet.js',
   './js/sheet-ui.js',
   './js/editor.js',
+  './js/schnelltest.js',
+  './js/schriftformat.js',
+  './js/chat-verbinden.js',
+  './js/chat-blatt.js',
+  './js/datei.js',
+  './datei.html',
   './js/geom.js',
   './js/fontcheck.js',
   './js/goodnotes.js',

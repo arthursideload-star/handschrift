@@ -38,6 +38,7 @@ jobs:
           [ -d img ] && cp -r img _site/ || true
           [ -f 404.html ] && cp 404.html _site/ || true
           cp impressum.html datenschutz.html agb.html kontakt.html _site/
+          cp -r lernzettel.html chatgpt.html datei.html goodnotes.html mathe.html arbeitsblatt.html mindmap.html eigene-handschrift.html en sitemap.xml robots.txt _site/
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
         with:

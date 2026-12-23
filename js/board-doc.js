@@ -179,6 +179,8 @@ const RE_TABLE = /^\|.*\|?\s*$/;
 const RE_TABLE_SEP = /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
 const RE_FORMULA = /^\$\$(.*?)\$\$\s*$/;
 const RE_RULE = /^(-{3,}|\*{3,}|_{3,})$/;
+/** Bild aus dem Chat: ![Beschriftung](bild:1) – die Bilddaten kommen getrennt (js/chat-blatt.js) */
+export const RE_IMAGE = /^!\[([^\]]*)\]\(bild:(\d+)\)$/;
 const RE_SKETCH = /^\[Skizze(?::\s*([^|\]]*))?((?:\|[^|\]]*)*)\]\s*$/i;
 
 function splitCells(line) {
@@ -237,6 +239,8 @@ export function parseMarkup(markup) {
       const t = m[1].trim();
       if (last() && last().type === 'formula') last().lines.push({ text: t, line: li });
       else blocks.push({ type: 'formula', lines: [{ text: t, line: li }] });
+    } else if ((m = line.match(RE_IMAGE))) {
+      blocks.push({ type: 'image', n: Number(m[2]), caption: m[1].trim(), line: li });
     } else if ((m = line.match(RE_SKETCH))) {
       const labels = (m[2] || '').split('|').map((s) => s.trim()).filter(Boolean);
       blocks.push({ type: 'sketch', title: (m[1] || '').trim(), labels, line: li });

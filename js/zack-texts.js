@@ -16,7 +16,7 @@ export const T = {
       { t: '„Neu würfeln“ schreibt alles noch mal. Jedes Mal ein bisschen anders.', at: '#reroll' },
       { t: 'Text aus ChatGPT? Einfügen. Die Sternchen nehme ich raus.', at: '#paste' },
       { t: 'GoodNotes-Knopf: jeder Strich einzeln radierbar. Gummi wird neidisch.', at: '#export-gn' },
-      { t: 'Foto von Tafel oder Heft? Knopf mit der Kamera. Du prüfst, dann schreib ich’s ab.', at: '#photo-btn' },
+      { t: 'Foto von Tafel oder Heft? Nimm den Knopf „Foto“. Du prüfst, dann schreib ich’s ab.', at: '#photo-btn' },
     ],
     worksheet: [
       { t: 'Blatt laden, Lösung einfügen. Jede Antwort landet im richtigen Feld.', at: '#ws-drop' },
@@ -39,7 +39,7 @@ export const T = {
       'Die erste Zeile ist die Kopfzeile. Die unterstreiche ich doppelt.',
     ],
     font: [
-      { t: 'Jeden Buchstaben dreimal. Danach geht’s von allein weiter.', at: '#pad' },
+      { t: 'Dreimal nebeneinander, kurz absetzen, weiter. Speichern mach ich.', at: '#pad' },
       'Schreibschrift: nur die Buchstaben, mit An- und Abstrich. Ziffern nehme ich aus der Druckschrift.',
       'Dauert ein paar Minuten. Danach ist die Schrift auf jedem iPad da.',
       { t: 'Rechts siehst du, was noch fehlt.', at: '#font-progress' },
@@ -52,7 +52,7 @@ export const T = {
   },
 
   // Reaktionen
-  noFont: 'Erst deine Schrift. Jeden Buchstaben dreimal, dann kann ich schreiben.',
+  noFont: 'Erst deine Schrift. 14 Buchstaben, dann siehst du sie schon.',
   noCursive: 'Schreibschrift fehlt noch. Bis dahin nehme ich die Druckschrift.',
   missing: (list, n) =>
     n <= 8

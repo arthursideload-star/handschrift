@@ -141,8 +141,12 @@ body.auth-locked .zc { display: none; }
 .zg .zc-btn { position: relative; inset: auto; width: var(--zc-size); }
 .zg .zc-bubble { position: relative; width: auto; margin: 0 4px 10px 0; border-radius: 18px 18px 4px 18px; transform-origin: 85% 100%; }
 .zg .zc-bubble::after { left: auto; right: calc(var(--zc-size) / 2 - 18px); bottom: -10.5px; top: auto; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); border-radius: 0 0 4px 0; }
-.zg-hero { --zc-size: 150px; right: 14px; bottom: calc(100% - 14px); }
+.zg-hero { --zc-size: 118px; right: 14px; bottom: calc(100% - 14px); }
 .zg-hero .zc-btn { margin-right: -4px; }
+/* Über der Probierfläche ist nur wenig Platz: Sprechblase links neben Zack statt über ihm, sonst verdeckt sie die Knöpfe oben */
+.zg-hero { flex-direction: row; align-items: center; }
+.zg-hero .zc-bubble { margin: 0 12px 0 0; max-width: 250px; border-radius: 18px; }
+.zg-hero .zc-bubble::after { right: -9px; bottom: calc(50% - 7px); border-width: 2.5px 2.5px 0 0; border-radius: 0 4px 0 0; }
 /* Anmeldekarte: rechts unten in der linken Spalte, im freien Platz über dem Satz „Mit deinem Konto …“ */
 .gate-intro { position: relative; }
 .zg-card { right: 20px; bottom: 92px; }
@@ -229,3 +233,5 @@ body.auth-locked .fr-cameo { display: none; }
   .fr-cameo { transition: opacity .2s ease; transform: none; }
 }
 @media print { .fr, .fr-cameo, .lp-friend-row { display: none; } }
+/* Beim Zeichnen auf dem Handy würde Zack auf Schreibfläche und Knöpfen stehen */
+@media (max-width: 600px) { body:has(#tab-font.active) #zack { display: none; } }

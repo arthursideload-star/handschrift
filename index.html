@@ -3,12 +3,27 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>Handschrift – Text in deine eigene Schrift</title>
+  <title>Handschrift: Text in deine eigene Handschrift umwandeln</title>
   <meta name="description" content="Getippten Text in deine eigene Handschrift umwandeln – als Bild, PDF oder radierbar für GoodNotes. Läuft komplett im Browser.">
   <meta name="theme-color" content="#f4f2ec">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Handschrift">
+  <link rel="canonical" href="https://deinehandschrift.com/">
+  <link rel="alternate" hreflang="de" href="https://deinehandschrift.com/">
+  <link rel="alternate" hreflang="en" href="https://deinehandschrift.com/en/">
+  <link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/en/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Handschrift">
+  <meta property="og:locale" content="de_DE">
+  <meta property="og:url" content="https://deinehandschrift.com/">
+  <meta property="og:title" content="Dein Text. In deiner Handschrift.">
+  <meta property="og:description" content="Tippen oder aus ChatGPT einfügen, und es steht in deiner eigenen Handschrift da. Kostenlos, als Bild, PDF oder radierbar in GoodNotes.">
+  <meta property="og:image" content="https://deinehandschrift.com/img/vorschau.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Getippter Text wird zu Handschrift auf liniertem Papier">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-180.png">
@@ -16,18 +31,15 @@
   <link rel="stylesheet" href="css/auth.css">
   <link rel="stylesheet" href="css/zack.css">
   <script src="js/theme.js"></script>
+  <link rel="stylesheet" href="css/demo.css">
 </head>
 <body class="auth-locked">
   <header class="topbar">
     <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 23c4-1 6-7 9-11s6-6 8-4-2 6-5 8-6 4-3 5 6-3 9-3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Handschrift<span id="app-version" class="app-version"></span></div>
     <nav class="tabs" aria-label="Bereiche">
-      <button type="button" data-tab="write">Schreiben</button>
-      <button type="button" data-tab="worksheet">Arbeitsblatt</button>
-      <button type="button" data-tab="timeline">Zeitstrahl</button>
-      <button type="button" data-tab="mindmap">Mindmap</button>
-      <button type="button" data-tab="table">Tabelle</button>
-      <button type="button" data-tab="font">Meine Schrift</button>
-      <button type="button" data-tab="gn">GoodNotes</button>
+      <button type="button" data-tab="write"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a1.8 1.8 0 0 1 2.6 0l.9.9a1.8 1.8 0 0 1 0 2.6L8.5 19 4 20ZM14 6.5l3.5 3.5"/></svg>Schreiben</button>
+      <button type="button" data-tab="worksheet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM14 3v5h5M9 13h7M9 17h4"/></svg>Arbeitsblatt</button>
+      <button type="button" data-tab="font"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 9.5c-1-1.6-3.2-2-5-.7-2.3 1.7-3 5.2-1.3 6.9 1.8 1.7 5-.4 6.3-4.7l.9-2.5c-.9 3-1.7 6-.5 7.2 1 .9 2.6-.1 3.6-1.7M4 20.5h16"/></svg>Meine Schrift</button>
     </nav>
     <div class="top-right">
       <div id="account" class="account"></div>
@@ -36,36 +48,53 @@
   </header>
 
   <main>
+    <div id="forms" class="forms" role="group" aria-label="Was möchtest du schreiben?">
+      <span id="set-writemode" class="forms-part">
+        <button type="button" data-v="text">Text</button>
+        <button type="button" data-v="notes" title="Überschriften, Stichpunkte, Merksätze, Formeln und Tabellen, gegliedert wie im Heft">Notizen</button>
+      </span>
+      <button type="button" data-tab="table">Tabelle</button>
+      <button type="button" data-tab="mindmap">Mindmap</button>
+      <button type="button" data-tab="timeline">Zeitstrahl</button>
+    </div>
+
     <!-- ============================== SCHREIBEN -->
     <section id="tab-write" class="tab">
       <div class="write-layout">
         <aside class="panel controls">
           <div class="field">
             <label for="text">Dein Text</label>
-            <textarea id="text" rows="7" placeholder="Text hier eintippen oder aus ChatGPT einfügen …">Hallo! Das hier ist meine eigene Handschrift.</textarea>
-            <div class="row wrap">
+            <textarea id="text" rows="8" placeholder="Text hier eintippen oder aus ChatGPT einfügen …">Hallo! Das hier ist meine eigene Handschrift.</textarea>
+            <div id="suggest" class="suggest" role="status" hidden></div>
+            <div class="row wrap text-actions">
               <button type="button" id="paste" class="btn small">Einfügen</button>
-              <button type="button" id="photo-btn" class="btn small nowrap" title="Foto von Tafel, Whiteboard, Heft oder Buch: Text wird erkannt, du prüfst ihn, dann steht er gegliedert in deiner Handschrift da">📷 Foto → Handschrift</button>
+              <button type="button" id="photo-btn" class="btn small nowrap" title="Foto von Tafel, Whiteboard, Heft oder Buch: Text wird erkannt, du prüfst ihn, dann steht er gegliedert in deiner Handschrift da">Foto</button>
+              <label class="btn small nowrap" title="Word-Datei oder PDF laden: der Text steht dann hier und in deiner Handschrift daneben">Word / PDF<input type="file" id="doc-file" accept=".docx,.pdf,.txt,.md" hidden></label>
               <button type="button" id="clear-text" class="btn small ghost">Leeren</button>
-              <label class="check small"><input type="checkbox" id="set-strip"> ChatGPT-Formatierung entfernen</label>
+            </div>
+            <label class="check small"><input type="checkbox" id="set-strip"> ChatGPT-Formatierung entfernen</label>
+            <p id="notes-help" class="muted small hint" hidden><code># Überschrift</code> · <code>- Stichpunkt</code> · <code>&gt; Merksatz</code> · <code>$$ Formel $$</code> · <code>\frac{1}{2}</code>, <code>\sqrt{x}</code> · <code>| Tabelle |</code> · <code>x_1</code>, <code>x^2</code> · <code>__unterstrichen__</code> · <code>[?Wort?]</code> unsicher</p>
+          </div>
+
+          <div class="field">
+            <label for="set-paper">Papier</label>
+            <select id="set-paper"></select>
+            <p id="paper-from-tpl" class="muted small hint" hidden></p>
+          </div>
+          <div class="field">
+            <span class="label">Schriftart</span>
+            <div class="segmented" data-script>
+              <button type="button" data-v="print">Druckschrift</button>
+              <button type="button" data-v="cursive">Schreibschrift</button>
             </div>
           </div>
           <div class="field">
-            <span class="label">Anordnung</span>
-            <div class="segmented" id="set-writemode">
-              <button type="button" data-v="text">Fließtext</button>
-              <button type="button" data-v="notes" title="Überschriften, Stichpunkte, Kästen, Formeln und Tabellen – wie ein Tafelbild im Heft">Notizen (Tafelbild)</button>
-            </div>
-            <p id="notes-help" class="muted small hint" hidden><code># Überschrift</code> · <code>- Stichpunkt</code> · <code>&gt; Merksatz</code> · <code>$$ Formel $$</code> · <code>| Tabelle |</code> · <code>x_1</code>, <code>x^2</code> · <code>__unterstrichen__</code> · <code>[?Wort?]</code> unsicher</p>
+            <span class="label">Tinte</span>
+            <div class="swatches" id="set-ink"></div>
           </div>
 
-          <details open>
-            <summary>Papier</summary>
-            <div class="field">
-              <label for="set-paper">Papiervorlage</label>
-              <select id="set-paper"></select>
-              <p id="paper-from-tpl" class="muted small hint" hidden></p>
-            </div>
+          <details>
+            <summary>Papier genauer</summary>
             <div class="field">
               <span class="label">Papierfarbe</span>
               <div class="swatches" id="set-paper-color"></div>
@@ -82,9 +111,10 @@
             </div>
             <div class="field range"><label for="set-line">Zeilenabstand <output></output></label><input type="range" id="set-line" min="0" max="16" step="0.5"></div>
             <div class="field range"><label for="set-margin">Abstand zum Rand <output></output></label><input type="range" id="set-margin" min="3" max="30" step="1"></div>
+            <button type="button" class="link small gn-link" data-gn-open>Eigene GoodNotes-Vorlagen …</button>
           </details>
 
-          <details open>
+          <details>
             <summary>Stift</summary>
             <div class="field">
               <div class="segmented" id="set-pen">
@@ -93,47 +123,38 @@
               </div>
             </div>
             <div class="field">
-              <span class="label">Farbe</span>
-              <div class="swatches" id="set-ink"></div>
-            </div>
-            <div class="field">
               <span class="label">Strichstärke (wie in GoodNotes, mm)</span>
               <div class="presets" id="set-width-presets" role="group" aria-label="Strichstärke in mm"></div>
             </div>
             <div class="field range"><label for="set-width">Feinwert <output></output></label><input type="range" id="set-width" min="0.1" max="2" step="0.05"></div>
           </details>
 
-          <details open>
-            <summary>Schrift</summary>
-            <div class="field">
-              <span class="label">Schriftart</span>
-              <div class="segmented" data-script>
-                <button type="button" data-v="print">Druckschrift</button>
-                <button type="button" data-v="cursive">Schreibschrift</button>
-              </div>
-            </div>
+          <details>
+            <summary>Größe und Unordentlichkeit</summary>
             <div class="field range"><label for="set-size">Größe <output></output></label><input type="range" id="set-size" min="50" max="160" step="1"></div>
             <div class="field range"><label for="set-mess">Unordentlichkeit <output></output></label><input type="range" id="set-mess" min="0" max="100" step="1"></div>
             <div class="field range"><label for="set-slant">Neigung <output></output></label><input type="range" id="set-slant" min="-20" max="25" step="1"></div>
             <div class="field range"><label for="set-letter">Buchstabenabstand <output></output></label><input type="range" id="set-letter" min="20" max="250" step="5"></div>
             <div class="field range"><label for="set-word">Wortabstand <output></output></label><input type="range" id="set-word" min="40" max="250" step="5"></div>
-            <button type="button" id="reroll" class="btn small ghost wide">🎲 Neu würfeln</button>
           </details>
         </aside>
 
         <div class="preview-col">
           <div class="preview-bar">
-            <span id="page-info" class="muted"></span>
+            <span class="pv-info"><span id="page-info" class="muted"></span><button type="button" id="reroll" class="link small" title="Schreibt alles nochmal, jeder Buchstabe fällt etwas anders aus">Neu würfeln</button></span>
             <div class="export">
-              <button type="button" id="export-png" class="btn">Bild</button>
-              <button type="button" id="export-cut" class="btn" title="Durchsichtiges Bild nur mit der Schrift – zum Einfügen in eine GoodNotes-Seite">Nur Schrift</button>
-              <button type="button" id="export-pdf" class="btn">PDF</button>
               <span class="gn-export">
                 <select class="gn-pick" data-gn-pick="write" aria-label="GoodNotes-Vorlage für den Export" title="Welche GoodNotes-Vorlage?" hidden></select>
-                <button type="button" id="export-gn" class="btn primary" title="Als GoodNotes-Datei – jeder Strich radierbar">GoodNotes <small>radierbar</small></button>
+                <button type="button" id="export-gn" class="btn primary big" title="Als GoodNotes-Datei, jeder Strich radierbar">In GoodNotes öffnen <small>radierbar</small></button>
+              </span>
+              <span class="export-more">
+                <button type="button" id="export-pdf" class="btn">PDF</button>
+                <button type="button" id="export-png" class="btn">Bild</button>
+                <button type="button" id="export-cut" class="btn" title="Durchsichtiges Bild nur mit der Schrift, zum Einfügen in eine GoodNotes-Seite">Nur Schrift</button>
               </span>
             </div>
           </div>
+          <div id="resume" class="resume" hidden></div>
           <div id="missing" class="notice" hidden></div>
           <div id="pages" class="pages"></div>
         </div>
@@ -152,7 +173,7 @@
             </div>
             <div id="ws-ai-row" class="field" hidden>
               <label class="check small"><input type="checkbox" id="ws-ai"> KI prüft den Text bei einem Foto (genauer)</label>
-              <p class="muted small hint">Nur bei einem Foto und nur, wenn du das hier ankreuzt: Das Foto geht über unseren Server an die KI Claude von Anthropic in den <b>USA</b>; unser Server speichert es nicht. Bitte nur Blätter ohne erkennbare Personen. <a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutz</a></p>
+              <p class="muted small hint">Nur bei einem Foto und nur, wenn du das hier ankreuzt: Das Foto geht über unseren Server an die KI Claude von Anthropic in den <b>USA</b>; unser Server speichert es nicht. Bitte nur Blätter ohne erkennbare Personen. <a href="./datenschutz.html" target="_blank" rel="noopener">Datenschutz</a></p>
             </div>
             <p id="ws-info" class="muted small hint">PDF oder Foto vom Arbeitsblatt. Bei einem Foto: gerade von oben, gutes Licht.</p>
           </div>
@@ -178,7 +199,7 @@
             <label class="check small"><input type="checkbox" id="ws-debug"> Erkannte Aufgaben und Felder anzeigen</label>
             <button type="button" id="ws-reroll" class="btn small ghost wide">🎲 Neu würfeln</button>
           </details>
-          <p class="muted small">Stift, Farbe, Strichstärke und Unordentlichkeit stellst du unter „Schreiben“ ein. Der GoodNotes-Export funktioniert sofort mit der eingebauten Vorlage (Reiter „GoodNotes“: eigene Vorlagen sind optional).</p>
+          <p class="muted small">Stift, Tinte und Unordentlichkeit gelten wie unter „Schreiben“ eingestellt.</p>
         </aside>
 
         <div class="preview-col">
@@ -187,9 +208,11 @@
             <div class="export">
               <button type="button" id="ws-move" class="btn" aria-pressed="false" title="Antworten sofort ziehen, ohne sie vorher anzutippen (sonst: erst antippen, dann ziehen)">✋ Verschieben</button>
               <button type="button" id="ws-reset-pos" class="btn ghost" title="Alle Korrekturen an den Antworten zurücksetzen">Zurücksetzen</button>
-              <button type="button" id="ws-export-png" class="btn">Bild</button>
-              <button type="button" id="ws-export-pdf" class="btn">PDF</button>
-              <button type="button" id="ws-export-gn" class="btn primary" title="Als GoodNotes-Datei – das Blatt ist der Hintergrund, jeder Strich radierbar">GoodNotes <small>radierbar</small></button>
+              <span class="export-more">
+                <button type="button" id="ws-export-pdf" class="btn">PDF</button>
+                <button type="button" id="ws-export-png" class="btn">Bild</button>
+              </span>
+              <button type="button" id="ws-export-gn" class="btn primary big" title="Als GoodNotes-Datei, das Blatt ist der Hintergrund, jeder Strich radierbar">In GoodNotes öffnen <small>radierbar</small></button>
             </div>
           </div>
           <div id="ws-sel-bar" class="sel-bar" hidden role="toolbar" aria-label="Ausgewählte Antwort korrigieren">
@@ -260,21 +283,22 @@
             </div>
             <div class="field range"><label for="timeline-size">Schriftgröße <output></output></label><input type="range" id="timeline-size" min="40" max="160" step="5"></div>
             <label class="check small"><input type="checkbox" id="timeline-color"> Bunt (farbige Daten und Punkte)</label>
-            <button type="button" class="btn small ghost wide reroll" data-reroll>🎲 Neu würfeln</button>
           </details>
-          <p class="muted small">Stift, Farbe, Strichstärke, Papierformat und Unordentlichkeit stellst du unter „Schreiben“ ein.</p>
+          <p class="muted small">Tinte, Stift, Papierformat und Unordentlichkeit gelten wie unter „Text“ eingestellt.</p>
         </aside>
 
         <div class="preview-col">
           <div class="preview-bar">
-            <span class="muted page-info"></span>
+            <span class="pv-info"><span class="muted page-info"></span><button type="button" class="link small reroll" data-reroll title="Schreibt alles nochmal, jeder Buchstabe fällt etwas anders aus">Neu würfeln</button></span>
             <div class="export">
-              <button type="button" class="btn" data-export="png">Bild</button>
-              <button type="button" class="btn" data-export="cut" title="Durchsichtiges Bild nur mit der Schrift – zum Einfügen in eine GoodNotes-Seite">Nur Schrift</button>
-              <button type="button" class="btn" data-export="pdf">PDF</button>
               <span class="gn-export">
                 <select class="gn-pick" data-gn-pick="timeline" aria-label="GoodNotes-Vorlage für den Export" title="Welche GoodNotes-Vorlage?" hidden></select>
-                <button type="button" class="btn primary" data-export="gn" title="Als GoodNotes-Datei – jeder Strich radierbar">GoodNotes <small>radierbar</small></button>
+                <button type="button" data-export="gn" class="btn primary big" title="Als GoodNotes-Datei, jeder Strich radierbar">In GoodNotes öffnen <small>radierbar</small></button>
+              </span>
+              <span class="export-more">
+                <button type="button" data-export="pdf" class="btn">PDF</button>
+                <button type="button" data-export="png" class="btn">Bild</button>
+                <button type="button" data-export="cut" class="btn" title="Durchsichtiges Bild nur mit der Schrift, zum Einfügen in eine GoodNotes-Seite">Nur Schrift</button>
               </span>
             </div>
           </div>
@@ -321,21 +345,22 @@
             </div>
             <div class="field range"><label for="mindmap-size">Schriftgröße <output></output></label><input type="range" id="mindmap-size" min="40" max="160" step="5"></div>
             <label class="check small"><input type="checkbox" id="mindmap-color"> Bunt (farbige Äste)</label>
-            <button type="button" class="btn small ghost wide reroll" data-reroll>🎲 Neu würfeln</button>
           </details>
-          <p class="muted small">Stift, Farbe, Strichstärke, Papierformat und Unordentlichkeit stellst du unter „Schreiben“ ein.</p>
+          <p class="muted small">Tinte, Stift, Papierformat und Unordentlichkeit gelten wie unter „Text“ eingestellt.</p>
         </aside>
 
         <div class="preview-col">
           <div class="preview-bar">
-            <span class="muted page-info"></span>
+            <span class="pv-info"><span class="muted page-info"></span><button type="button" class="link small reroll" data-reroll title="Schreibt alles nochmal, jeder Buchstabe fällt etwas anders aus">Neu würfeln</button></span>
             <div class="export">
-              <button type="button" class="btn" data-export="png">Bild</button>
-              <button type="button" class="btn" data-export="cut" title="Durchsichtiges Bild nur mit der Schrift – zum Einfügen in eine GoodNotes-Seite">Nur Schrift</button>
-              <button type="button" class="btn" data-export="pdf">PDF</button>
               <span class="gn-export">
                 <select class="gn-pick" data-gn-pick="mindmap" aria-label="GoodNotes-Vorlage für den Export" title="Welche GoodNotes-Vorlage?" hidden></select>
-                <button type="button" class="btn primary" data-export="gn" title="Als GoodNotes-Datei – jeder Strich radierbar">GoodNotes <small>radierbar</small></button>
+                <button type="button" data-export="gn" class="btn primary big" title="Als GoodNotes-Datei, jeder Strich radierbar">In GoodNotes öffnen <small>radierbar</small></button>
+              </span>
+              <span class="export-more">
+                <button type="button" data-export="pdf" class="btn">PDF</button>
+                <button type="button" data-export="png" class="btn">Bild</button>
+                <button type="button" data-export="cut" class="btn" title="Durchsichtiges Bild nur mit der Schrift, zum Einfügen in eine GoodNotes-Seite">Nur Schrift</button>
               </span>
             </div>
           </div>
@@ -387,21 +412,22 @@
             </div>
             <div class="field range"><label for="table-size">Schriftgröße <output></output></label><input type="range" id="table-size" min="40" max="160" step="5"></div>
             <label class="check small"><input type="checkbox" id="table-color"> Bunt (farbige Kopfzeile und Überschrift)</label>
-            <button type="button" class="btn small ghost wide reroll" data-reroll>🎲 Neu würfeln</button>
           </details>
-          <p class="muted small">Stift, Farbe, Strichstärke, Papierformat und Unordentlichkeit stellst du unter „Schreiben“ ein.</p>
+          <p class="muted small">Tinte, Stift, Papierformat und Unordentlichkeit gelten wie unter „Text“ eingestellt.</p>
         </aside>
 
         <div class="preview-col">
           <div class="preview-bar">
-            <span class="muted page-info"></span>
+            <span class="pv-info"><span class="muted page-info"></span><button type="button" class="link small reroll" data-reroll title="Schreibt alles nochmal, jeder Buchstabe fällt etwas anders aus">Neu würfeln</button></span>
             <div class="export">
-              <button type="button" class="btn" data-export="png">Bild</button>
-              <button type="button" class="btn" data-export="cut" title="Durchsichtiges Bild nur mit der Schrift – zum Einfügen in eine GoodNotes-Seite">Nur Schrift</button>
-              <button type="button" class="btn" data-export="pdf">PDF</button>
               <span class="gn-export">
                 <select class="gn-pick" data-gn-pick="table" aria-label="GoodNotes-Vorlage für den Export" title="Welche GoodNotes-Vorlage?" hidden></select>
-                <button type="button" class="btn primary" data-export="gn" title="Als GoodNotes-Datei – jeder Strich radierbar">GoodNotes <small>radierbar</small></button>
+                <button type="button" data-export="gn" class="btn primary big" title="Als GoodNotes-Datei, jeder Strich radierbar">In GoodNotes öffnen <small>radierbar</small></button>
+              </span>
+              <span class="export-more">
+                <button type="button" data-export="pdf" class="btn">PDF</button>
+                <button type="button" data-export="png" class="btn">Bild</button>
+                <button type="button" data-export="cut" class="btn" title="Durchsichtiges Bild nur mit der Schrift, zum Einfügen in eine GoodNotes-Seite">Nur Schrift</button>
               </span>
             </div>
           </div>
@@ -420,11 +446,19 @@
             <button type="button" data-v="cursive">Schreibschrift</button>
           </div>
           <p class="muted small font-mode-hint" id="font-mode-hint" hidden>Schreibschrift: Hier zeichnest du nur die Buchstaben – mit An- und Abstrich, so wie im Heft. Ziffern und Satzzeichen nimmt die App aus deiner Druckschrift. Beim Schreiben verbindet sie die Buchstaben eines Wortes automatisch.</p>
+          <div id="draw-steps" class="draw-steps" role="group" aria-label="Schritte"></div>
+          <div id="draw-test" class="draw-test" hidden>
+            <p class="draw-test-line" role="img" aria-label="Das ist meine Handschrift"></p>
+            <p class="muted small">Nur diese 14 Buchstaben, je dreimal. Dauert etwa drei Minuten, dann siehst du deine Schrift.</p>
+          </div>
           <div class="editor-head">
             <div class="cur-char" id="cur-char">a</div>
-            <p id="cur-hint" class="muted"></p>
+            <div class="cur-text">
+              <p id="cur-round" class="cur-round"></p>
+              <p id="cur-hint" class="muted"></p>
+            </div>
           </div>
-          <div class="pad-wrap"><canvas id="pad" aria-label="Schreibfläche"></canvas></div>
+          <div class="pad-wrap"><canvas id="pad" aria-label="Schreibfläche"></canvas><div id="pad-cells" class="pad-cells"></div></div>
           <div class="row editor-actions">
             <button type="button" id="prev-char" class="btn ghost">‹</button>
             <button type="button" id="pad-undo" class="btn ghost">Rückgängig</button>
@@ -432,7 +466,13 @@
             <button type="button" id="pad-save" class="btn primary grow">Speichern ✓</button>
             <button type="button" id="next-char" class="btn ghost">›</button>
           </div>
-          <label class="check small"><input type="checkbox" id="auto-next" checked> Nach 3 Varianten automatisch zum nächsten Zeichen</label>
+          <div class="draw-prefs">
+            <div class="segmented small" id="pad-fields" role="group" aria-label="Wie viele Felder?">
+              <button type="button" data-v="row">Drei Felder</button>
+              <button type="button" data-v="one">Einzeln</button>
+            </div>
+            <label class="check small"><input type="checkbox" id="auto-next" checked> Von selbst weiter, wenn ich kurz absetze</label>
+          </div>
           <div id="variants" class="variants"></div>
         </div>
         <aside class="panel charset-panel">
@@ -452,6 +492,7 @@
     <section id="tab-gn" class="tab">
       <div class="gn-layout">
         <div class="panel">
+          <button type="button" class="link small back" data-gn-back>‹ Zurück zum Schreiben</button>
           <h2>Radierbar in GoodNotes</h2>
           <p>Damit die Schrift in GoodNotes aus echten Stiftstrichen besteht (radierbar, verschiebbar, Farbe änderbar), nutzt die App eine leere GoodNotes-Notiz als <b>Vorlage</b>. Eine <b>eingebaute Standard-Vorlage</b> ist schon dabei – das Papier (Liniert, Kariert, Gepunktet, Leer, Cornell) stellst du ganz normal bei „Papier“ ein. Eigene Vorlagen brauchst du nur, wenn die Seite ein anderes Format haben soll oder das Papier aus deinem GoodNotes stammen soll.</p>
           <p class="muted small" id="gn-builtin" hidden>Du nutzt gerade die eingebaute Standard-Vorlage. Sobald du eine eigene hinzufügst, hat sie Vorrang.</p>
@@ -465,7 +506,7 @@
             <label class="btn primary">Vorlage hinzufügen<input type="file" id="gn-template" accept=".goodnotes,application/octet-stream" multiple hidden></label>
           </div>
           <ul id="gn-list" class="gn-list" aria-label="Deine GoodNotes-Vorlagen"></ul>
-          <p class="muted small">Beim Export nimmt die App automatisch die Vorlage, die zur Papiervorlage passt (Liniert → liniert, Kariert → kariert …), sonst deine <b>Standard</b>-Vorlage. Neben „GoodNotes radierbar“ kannst du auch selbst eine wählen.</p>
+          <p class="muted small">Beim Export nimmt die App automatisch die Vorlage, die zur Papiervorlage passt (Liniert → liniert, Kariert → kariert …), sonst deine <b>Standard</b>-Vorlage. Neben „In GoodNotes öffnen“ kannst du auch selbst eine wählen.</p>
           <details class="gn-diag">
             <summary>GoodNotes öffnet die Datei nicht?</summary>
             <p>Erstellt 4 Test-Dateien (A–D). Öffne jede in GoodNotes und merk dir, welche gehen und welche nicht – damit lässt sich der Fehler genau finden.</p>
@@ -477,7 +518,7 @@
         <div class="gn-side">
         <div class="panel">
           <h3>So importierst du</h3>
-          <p>Auf dem iPad öffnet „GoodNotes radierbar“ das Teilen-Menü → <b>GoodNotes</b> wählen. Oder Datei speichern und in GoodNotes über <b>Neu → Importieren</b> öffnen (nicht über „Seite hinzufügen“).</p>
+          <p>Auf dem iPad öffnet „In GoodNotes öffnen“ das Teilen-Menü → <b>GoodNotes</b> wählen. Oder Datei speichern und in GoodNotes über <b>Neu → Importieren</b> öffnen (nicht über „Seite hinzufügen“).</p>
           <p class="small"><b>Tipp:</b> Willst du die Schrift in eine Seite einfügen, die du schon hast, nimm „Nur Schrift“. Das ist ein durchsichtiges Bild ohne Papier, genau auf die Schrift zugeschnitten. In GoodNotes einfügen und an die Stelle schieben, wo du es brauchst.</p>
           <p class="muted small">Pro Seite entsteht eine Datei. Der GoodNotes-Export ist neu und experimentell – wenn GoodNotes eine Datei ablehnt, nimm vorerst PDF oder Bild.</p>
           <h3>Direkt aus ChatGPT</h3>
@@ -489,7 +530,7 @@
     </section>
   </main>
 
-  <footer class="site-footer"><a href="#" data-tour-start>Rundgang starten</a> · <a href="#" data-zack-toggle>Zack ausblenden</a><span class="legal-links"><a href="/impressum.html">Impressum</a> · <a href="/datenschutz.html">Datenschutz</a> · <a href="/agb.html">AGB</a> · <a href="/kontakt.html">Kontakt</a></span></footer>
+  <footer class="site-footer"><a href="#" data-invite>Freunde einladen</a> · <a href="#" data-tour-start>Rundgang starten</a> · <a href="#" data-tab="gn">GoodNotes-Vorlagen</a> · <a href="#" data-zack-toggle>Zack ausblenden</a><span class="legal-links"><a href="./impressum.html">Impressum</a> · <a href="./datenschutz.html">Datenschutz</a> · <a href="./agb.html">AGB</a> · <a href="./kontakt.html">Kontakt</a> · <a href="./chatgpt.html">ChatGPT verbinden</a> · <a href="#" data-lang-switch translate="no">English</a></span></footer>
 
   <div id="toast" role="status" aria-live="polite"></div>
   <script>

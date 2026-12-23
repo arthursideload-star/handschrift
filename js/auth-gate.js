@@ -268,6 +268,7 @@ const EXAMPLES = [
   { src: 'img/beispiele/mindmap.svg', title: 'Mindmap', text: 'Stichpunkte untereinander, eingerückt = Unterpunkt. Äste auf Wunsch bunt.' },
   { src: 'img/beispiele/zeitstrahl.svg', title: 'Zeitstrahl', text: 'Eine Zeile pro Ereignis, z. B. „1789: Sturm auf die Bastille“.' },
   { src: 'img/beispiele/tabelle.svg', title: 'Tabelle', text: 'Markdown-Tabellen aus ChatGPT gehen direkt – Kopfzeile wird unterstrichen.' },
+  { src: 'img/beispiele/arbeitsblatt.svg', title: 'Arbeitsblatt ausfüllen', text: 'PDF oder Foto laden, Lösung einfügen. Jede Antwort landet in ihrem Feld.' },
 ];
 const PEN_ICON = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 23c4-1 6-7 9-11s6-6 8-4-2 6-5 8-6 4-3 5 6-3 9-3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
@@ -282,32 +283,65 @@ function wantsLanding() {
   }
 }
 
+// Über einen Einladungslink gekommen (?von=…, siehe js/nachher.js)
+const invited = () => {
+  try {
+    return !!localStorage.getItem('handschrift.von');
+  } catch (_) {
+    return false;
+  }
+};
+
+// Demo auf der Startseite (js/demo.js). Kam jemand mit einem fertigen Text aus einem Link, steht der schon drin.
+function startDemo() {
+  const el = root.querySelector('#lp-demo');
+  if (!el) return;
+  import('./demo.js')
+    .then((m) => {
+      let link = null;
+      try {
+        link = JSON.parse(localStorage.getItem('handschrift.link'));
+      } catch (_) {
+        /* kein Link */
+      }
+      m.mountDemo(el, {
+        lang: document.documentElement.lang,
+        text: link?.text || undefined,
+        onStart: (text, changed) => {
+          // unverändert: Beispielsatz nicht übernehmen, ein langer Text aus einem Link bleibt ganz gespeichert (die Demo zeigt nur den Anfang)
+          if (changed && text.trim()) localStorage.setItem('handschrift.link', JSON.stringify({ text, form: link?.form || null }));
+          goToCard('signup');
+        },
+      });
+    })
+    .catch((err) => console.warn('Demo konnte nicht starten', err));
+}
+
 function landingHtml() {
   return `
     <div class="lp" data-lp>
       <nav class="lp-nav" aria-label="Startseite">
         <span class="gate-brand">${PEN_ICON}Handschrift</span>
         <span class="lp-sp"></span>
+        <a href="#" class="lp-navlink lp-lang" data-lang-switch translate="no">English</a>
         <button type="button" class="link lp-navlink" data-act="lp-login">Anmelden</button>
         <button type="button" class="btn primary lp-navcta" data-act="lp-signup">Kostenlos starten</button>
       </nav>
 
       <header class="lp-hero">
         <div class="lp-hero-text">
-          <p class="lp-badge"><span class="lp-dot" aria-hidden="true"></span>Kostenlos · im Browser · für iPad &amp; GoodNotes</p>
+          <p class="lp-badge">${invited() ? 'Du wurdest eingeladen. Schön, dass du da bist!' : '<span class="lp-dot" aria-hidden="true"></span>Kostenlos · im Browser · für iPad &amp; GoodNotes'}</p>
           <h1>Dein Text.<br><em>In deiner Handschrift.</em></h1>
-          <p class="lp-lead">Tipp deinen Text ein oder füg ihn aus ChatGPT ein – die App schreibt ihn mit deinen eigenen Buchstaben. Als Bild, PDF oder radierbar in GoodNotes.</p>
+          <p class="lp-lead">Tipp deinen Text ein oder füg ihn aus ChatGPT ein. Die App schreibt ihn mit deinen eigenen Buchstaben: als Bild, PDF oder radierbar in GoodNotes.</p>
           <div class="lp-cta">
-            <button type="button" class="btn primary lp-big" data-act="lp-signup">Kostenlos loslegen</button>
-            <button type="button" class="btn lp-big lp-ghost" data-act="lp-login">Ich habe schon ein Konto</button>
+            <button type="button" class="btn primary lp-big" data-act="lp-try">Ohne Konto ausprobieren</button>
+            <button type="button" class="btn lp-big lp-ghost" data-act="lp-signup">Kostenlos loslegen</button>
           </div>
           <ul class="lp-trust"><li>Kein Abo</li><li>Schrift auf jedem iPad</li><li>Geht auch offline</li></ul>
         </div>
-        <div class="lp-hero-visual" aria-hidden="true">
-          <div class="lp-typed"><span class="lp-typed-label">Getippt</span><p>Der Herbst ist meine liebste Jahreszeit.<span class="lp-caret"></span></p></div>
-          <svg class="lp-arrow" viewBox="0 0 60 60"><path d="M8 10c18 4 30 16 34 34m0 0-9-4m9 4 3-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="lp-hero-visual">
           <div class="lp-sheet-wrap">
-            <figure class="lp-sheet"><img src="${EXAMPLES[0].src}" alt="" width="888" height="396"><figcaption>Handgeschrieben</figcaption></figure>
+            <div id="lp-demo" class="demo lp-demo"></div>
             <div class="zg zg-hero" data-zack-hero></div>
           </div>
         </div>
@@ -318,18 +352,22 @@ function landingHtml() {
         <p class="lp-sub">Alles mit deinen eigenen Buchstaben – Linien, Pfeile und Kästen sehen aus wie von Hand gezeichnet.</p>
         <div class="lp-gallery">
           ${EXAMPLES.map((x, i) => `<figure class="lp-tile" style="--i:${i}"><div class="lp-img"><img src="${x.src}" alt="Beispiel: ${esc(x.title)} in Handschrift" loading="lazy"></div><figcaption><b>${esc(x.title)}</b><span>${esc(x.text)}</span></figcaption></figure>`).join('')}
-          <figure class="lp-tile lp-tile-ws" style="--i:4"><div class="lp-img lp-ws" aria-hidden="true"><span>1.</span><i></i><span>2.</span><i></i><span>3.</span><i></i></div><figcaption><b>Arbeitsblatt ausfüllen</b><span>PDF oder Foto laden, Lösung einfügen – jede Antwort landet in ihrem Feld.</span></figcaption></figure>
         </div>
       </section>
 
       <section class="lp-section lp-steps-wrap" aria-labelledby="lp-steps-title">
         <h2 id="lp-steps-title">So geht's</h2>
         <ol class="lp-steps">
-          <li><b>Buchstaben zeichnen</b><span>Einmal jedes Zeichen mit Apple Pencil oder Maus schreiben – dauert ein paar Minuten.</span></li>
+          <li><b>Buchstaben zeichnen</b><span>Zum Testen reichen 14 Buchstaben, etwa drei Minuten. Gefällt dir deine Schrift, zeichnest du den Rest.</span></li>
           <li><b>Text einfügen</b><span>Eintippen oder aus ChatGPT kopieren. Papier, Stift und Unordentlichkeit einstellen.</span></li>
           <li><b>Exportieren</b><span>Als Bild, PDF oder radierbare GoodNotes-Datei – auf dem iPad direkt „In GoodNotes öffnen“.</span></li>
         </ol>
       </section>
+
+      <nav class="lp-section lp-links" aria-label="Mehr über Handschrift">
+        <h2>Mehr dazu</h2>
+        <p><a href="./lernzettel.html">Lernzettel</a><a href="./chatgpt.html">ChatGPT in Handschrift</a><a href="./goodnotes.html">Radierbar in GoodNotes</a><a href="./mathe.html">Brüche und Formeln</a><a href="./arbeitsblatt.html">Arbeitsblatt ausfüllen</a><a href="./mindmap.html">Mindmap und Zeitstrahl</a><a href="./eigene-handschrift.html">Eigene Handschrift anlegen</a></p>
+      </nav>
     </div>`;
 }
 
@@ -364,7 +402,7 @@ function mount() {
           <path class="gate-ink" style="--i:12" pathLength="1" d="M119.5 92 c1.3 -7.0 8.0 -10.0 4.6 0 s2.5 3.5 4.6 0 c1.3 -7.0 8.1 -10.0 4.7 0 s2.6 3.5 4.7 0 c1.3 -6.3 8.5 -9.0 4.9 0 s2.7 3.1 4.9 0 c1.6 -6.3 9.9 -9.0 5.7 0 s3.1 3.1 5.7 0 c1.5 -7.0 9.7 -10.0 5.6 0 s3.1 3.5 5.6 0 c1.5 -6.3 9.7 -9.0 5.6 0 s3.1 3.1 5.6 0"/>
         </svg>
         <ol class="gate-points">
-          <li>Einmal deine Buchstaben zeichnen</li>
+          <li>Deine Buchstaben zeichnen, 14 reichen zum Testen</li>
           <li>Text eintippen oder aus ChatGPT einfügen</li>
           <li>Als Bild, PDF oder radierbar in GoodNotes</li>
         </ol>
@@ -374,10 +412,11 @@ function mount() {
       </section>
       <section class="gate-main" aria-live="polite"></section>
     </div>
-    ${landing ? `<footer class="lp-foot" data-lp><span>© Handschrift</span><span>Deine Texte bleiben auf deinem Gerät – gespeichert werden nur deine Buchstaben, Einstellungen und eine einfache Statistik (zuletzt online, Anzahl Exporte).</span><span class="lp-legal"><a href="/impressum.html" target="_blank" rel="noopener">Impressum</a> · <a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutz</a> · <a href="/agb.html" target="_blank" rel="noopener">AGB</a> · <a href="/kontakt.html" target="_blank" rel="noopener">Kontakt</a></span></footer>` : ''}`;
+    ${landing ? `<footer class="lp-foot" data-lp><span>© Handschrift</span><span>Deine Texte bleiben auf deinem Gerät – gespeichert werden nur deine Buchstaben, Einstellungen und eine einfache Statistik (zuletzt online, Anzahl Exporte und Seiten).</span><span class="lp-legal"><a href="./impressum.html" target="_blank" rel="noopener">Impressum</a> · <a href="./datenschutz.html" target="_blank" rel="noopener">Datenschutz</a> · <a href="./agb.html" target="_blank" rel="noopener">AGB</a> · <a href="./kontakt.html" target="_blank" rel="noopener">Kontakt</a></span></footer>` : ''}`;
   document.body.append(root);
   startShow();
   if (landing) import('./anim.js').then((m) => m.flyInTiles(root)).catch(() => {});
+  if (landing) startDemo();
   // Zack ist Dekoration: lädt er nicht, bleibt die Anmeldung wie sie ist.
   import('./zack-gate.js').then((m) => m.mountGateZack(root)).catch((err) => console.warn('Zack (Anmeldung) konnte nicht starten', err));
 }
@@ -422,7 +461,7 @@ function googleBlock() {
     <div class="gate-google-wrap" data-google${st.googleOn ? '' : ' hidden'}>
       <button type="button" class="gate-google" data-act="google">${GOOGLE_G}<span>Weiter mit Google</span></button>
       <p class="gate-msg" data-msg-google role="alert"></p>
-      <p class="gate-google-note">Mit Google weiterzumachen heißt: Ich habe die <a href="/agb.html" target="_blank" rel="noopener">AGB</a> und die <a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a> gelesen und stimme den AGB zu. Bin ich unter 18, sind meine Eltern oder Sorgeberechtigten einverstanden.</p>
+      <p class="gate-google-note">Mit Google weiterzumachen heißt: Ich habe die <a href="./agb.html" target="_blank" rel="noopener">AGB</a> und die <a href="./datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a> gelesen und stimme den AGB zu. Bin ich unter 18, sind meine Eltern oder Sorgeberechtigten einverstanden.</p>
       <div class="gate-or" role="separator"><span>oder mit E-Mail</span></div>
     </div>`;
 }
@@ -495,12 +534,12 @@ const views = {
             : pwField({ id: 'gate-pw', label: 'Passwort', autocomplete: 'new-password', hint: `Mindestens ${PW_MIN} Zeichen.` }) +
               pwField({ id: 'gate-pw2', label: 'Passwort wiederholen', autocomplete: 'new-password', toggle: false })
         }
-        ${login ? '' : `<label class="gate-terms"><input type="checkbox" id="gate-terms" name="gate-terms" required> <span>Ich habe die <a href="/agb.html" target="_blank" rel="noopener">AGB</a> und die <a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a> gelesen und stimme den AGB zu. Bin ich unter 18, sind meine Eltern oder Sorgeberechtigten einverstanden.</span></label>`}
+        ${login ? '' : `<label class="gate-terms"><input type="checkbox" id="gate-terms" name="gate-terms" required> <span>Ich habe die <a href="./agb.html" target="_blank" rel="noopener">AGB</a> und die <a href="./datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a> gelesen und stimme den AGB zu. Bin ich unter 18, sind meine Eltern oder Sorgeberechtigten einverstanden.</span></label>`}
         <p class="gate-msg" data-msg role="alert"></p>
         <button type="submit" class="btn primary gate-submit">${login ? 'Anmelden' : 'Konto erstellen'}</button>
         ${login ? `<button type="button" class="link gate-forgot" data-act="forgot">Passwort vergessen?</button>` : ''}
       </form>
-      <p class="muted small gate-legal"><a href="/impressum.html" target="_blank" rel="noopener">Impressum</a> · <a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutz</a> · <a href="/agb.html" target="_blank" rel="noopener">AGB</a> · <a href="/kontakt.html" target="_blank" rel="noopener">Kontakt</a></p>
+      <p class="muted small gate-legal"><a href="./impressum.html" target="_blank" rel="noopener">Impressum</a> · <a href="./datenschutz.html" target="_blank" rel="noopener">Datenschutz</a> · <a href="./agb.html" target="_blank" rel="noopener">AGB</a> · <a href="./kontakt.html" target="_blank" rel="noopener">Kontakt</a></p>
       <p class="gate-net" data-net hidden>Du bist offline. Du brauchst einmal Internet zum Anmelden.</p>
       <p class="gate-local" data-local hidden></p>`;
   },
@@ -689,6 +728,14 @@ const actions = {
   tab: (b) => switchTab(b.dataset.tab),
   'lp-signup': () => goToCard('signup'),
   'lp-login': () => goToCard('login'),
+  'lp-try': () => {
+    const ta = root.querySelector('#lp-demo textarea');
+    if (!ta) return goToCard('signup'); // Demo nicht geladen
+    const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    root.querySelector('#lp-demo').scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'nearest' });
+    ta.focus({ preventScroll: true });
+    ta.select();
+  },
 
   'toggle-pw': (b) => {
     const show = b.getAttribute('aria-pressed') !== 'true';

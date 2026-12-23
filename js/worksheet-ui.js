@@ -632,7 +632,7 @@ async function exportPdf() {
     pages.push({ wPt: pg.wPt, hPt: pg.hPt, content: `${bgOp}\n${ink}`, images: [{ jpeg, w: pg.canvas.width, h: pg.canvas.height }] });
   }
   const bytes = await buildPdf(pages);
-  await deliverFiles([new File([bytes], `${baseName()}-geloest-${stamp()}.pdf`, { type: 'application/pdf' })]);
+  await deliverFiles([new File([bytes], `${baseName()}-geloest-${stamp()}.pdf`, { type: 'application/pdf' })], { pages: pages.length });
 }
 
 async function exportGoodnotes() {

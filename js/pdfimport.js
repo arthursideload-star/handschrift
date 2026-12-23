@@ -21,7 +21,7 @@ export const PDF_SRI = {
 export const MAX_PAGES = 8; // jede Seite ist ein großes Bild im Speicher (iPad!)
 
 let libPromise = null;
-async function getPdfjs() {
+export async function getPdfjs() {
   if (!libPromise) {
     libPromise = (async () => {
       if (!window.pdfjsLib) {

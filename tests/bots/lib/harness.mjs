@@ -270,9 +270,16 @@ export class BotRun {
   }
 
   async tab(name) {
+    await this.page.locator('.zc-x').first().click({ timeout: 300 }).catch(() => {}); // Zacks Sprechblase kann den Link verdecken
     const p = this.page;
-    const sel = `.tabs [data-tab="${name}"]`;
+    const sel = `[data-tab="${name}"]`;
+    const card = p.locator('#fb-card .fb-x'); // Rückfrage nach dem Export wegtippen
+    if (await card.isVisible()) await this.tapLocator(card);
+    const active = () => p.evaluate((n) => !!document.getElementById('tab-' + n)?.classList.contains('active'), name);
+    // Tabelle, Mindmap und Zeitstrahl sind Formen unter „Schreiben“; „Schreiben“ öffnet zuerst die letzte Form
+    if (!(await p.locator(sel).isVisible())) await this.tapLocator(p.locator('[data-tab="write"]'));
     await this.tapLocator(p.locator(sel));
+    if (name === 'write' && !(await active())) await this.tapLocator(p.locator(sel));
     await p.waitForFunction((n) => document.getElementById('tab-' + n)?.classList.contains('active'), name);
     await sleep(120);
   }

@@ -18,6 +18,12 @@
   // höchstens 5 Absendungen pro Minute und Besucher (Schlüssel = IP-Adresse, wird nicht gespeichert)
   "ratelimits": [{ "name": "CONTACT_LIMIT", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } },
   // KI-Foto-Erkennung (/api/tafel): höchstens 30 Anfragen pro Minute und Adresse (Schul-WLAN: viele Schüler hinter einer Adresse)
-  { "name": "TAFEL_LIMIT", "namespace_id": "1002", "simple": { "limit": 30, "period": 60 } }],
+  { "name": "TAFEL_LIMIT", "namespace_id": "1002", "simple": { "limit": 30, "period": 60 } },
+  // ChatGPT/Claude-Verbindung (/mcp): viele Nutzer kommen über dieselben Server-Adressen, deshalb großzügig
+  { "name": "MCP_LIMIT", "namespace_id": "1003", "simple": { "limit": 300, "period": 60 } }],
+  // Eigene Schrift für „Mit ChatGPT verbinden“ (scripts/chat-handler.mjs). Die id (kein Geheimnis) nie ändern: Mit einem neuen Speicher wären alle persönlichen Adressen ungültig
+  "kv_namespaces": [{ "binding": "CHAT", "id": "1ab61332107346babf4548da26d6c193" }],
+  // Zählt Exporte im Chat für das Dashboard (scripts/chat-export.mjs): nur Stunde, Art und Anzahl
+  "d1_databases": [{ "binding": "DB", "database_name": "handschrift-chat", "database_id": "cb03d2b6-027c-4e16-919d-c7ec503a3b4b" }],
   "workers_dev": false
 }
