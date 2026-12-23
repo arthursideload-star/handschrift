@@ -26,7 +26,7 @@ export const STEPS = [
     tab: 'font',
     title: 'Meine Schrift',
     zack: { face: 'konzentriert', say: 'Erst die Buchstaben. Ich guck zu.' },
-    text: 'Zeichne jedes Zeichen erst einmal, mit Apple Pencil, Finger oder Maus. Danach kannst du schon schreiben. Du kannst jederzeit aufhören: Die App merkt sich, wo du warst.',
+    text: 'Fang mit dem Schnelltest an: 14 Buchstaben, jeder dreimal. Danach siehst du deine Schrift schon auf Papier. Den Rest zeichnest du, wann du willst. Die App merkt sich, wo du warst.',
   },
   {
     selector: '#text',

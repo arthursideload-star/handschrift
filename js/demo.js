@@ -4,18 +4,19 @@
 import { layoutNotes } from './notes-layout.js';
 import { paperGeometry, paperOps } from './paper.js';
 import { renderPage } from './render.js';
+import { unpackGlyphs } from './schriftformat.js';
 
 const T = {
   de: {
     label: 'Schreib hier etwas', sheet: 'Beispielschrift', mess: 'Unordentlichkeit', paper: 'Papier',
     papers: { liniert: 'Liniert', kariert: 'Kariert', leer: 'Blanko' }, dots: 'Gepunktet',
-    cta: 'Mit meiner Schrift schreiben', note: 'Kostenlos. Du zeichnest deine Buchstaben einmal, danach schreibt die App mit deiner Schrift.',
+    cta: 'Mit meiner Schrift schreiben', note: 'Kostenlos. Zum Testen reichen 14 Buchstaben, das dauert etwa drei Minuten.',
     more: 'Der Rest passt auf die nächste Seite.', fail: 'Die Vorschau lädt gerade nicht. Probier es gleich nochmal.', start: 'Der Herbst ist meine liebste Jahreszeit.',
   },
   en: {
     label: 'Write something here', sheet: 'Sample handwriting', mess: 'Messiness', paper: 'Paper',
     papers: { liniert: 'Lined', kariert: 'Grid', leer: 'Blank' }, dots: 'Dotted',
-    cta: 'Write it in my handwriting', note: 'Free. You draw your letters once, then the app writes with your handwriting.',
+    cta: 'Write it in my handwriting', note: 'Free. 14 letters are enough to try it, that takes about three minutes.',
     more: 'The rest goes on the next page.', fail: 'The preview is not loading right now. Please try again.', start: 'Autumn is my favourite season.',
   },
 };
@@ -30,19 +31,7 @@ export function loadSampleFont() {
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       return r.json();
     })
-    .then((raw) => {
-      const glyphs = {};
-      for (const [ch, list] of Object.entries(raw)) {
-        glyphs[ch] = list.map((v) => ({
-          s: v.map((s) => {
-            const o = [];
-            for (let i = 0; i < s.length; i += 2) o.push(s[i] / 1000, s[i + 1] / 1000, 0.5);
-            return o;
-          }),
-        }));
-      }
-      return { version: 1, glyphs };
-    })
+    .then((raw) => ({ version: 1, glyphs: unpackGlyphs(raw) }))
     .catch((err) => {
       fontPromise = null; // nächster Versuch darf neu laden
       throw err;
@@ -191,3 +180,19 @@ export function mountDemo(el, o = {}) {
 }
 
 if (typeof document !== 'undefined') document.querySelectorAll('[data-demo]').forEach((el) => mountDemo(el));
+
+// Anleitungsseiten: Kopier-Knopf unter jedem Kasten zum Kopieren
+for (const pre of document.querySelectorAll('article pre')) {
+  const en = document.documentElement.lang === 'en';
+  const b = Object.assign(document.createElement('button'), { type: 'button', className: 'kopieren', textContent: en ? 'Copy' : 'Kopieren' });
+  b.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(pre.textContent);
+      b.textContent = en ? 'Copied' : 'Kopiert';
+      setTimeout(() => (b.textContent = en ? 'Copy' : 'Kopieren'), 2000);
+    } catch (_) {
+      getSelection().selectAllChildren(pre);
+    }
+  };
+  pre.after(b);
+}

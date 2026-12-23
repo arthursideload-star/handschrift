@@ -188,6 +188,7 @@ async function init() {
         toast('Konnte nicht auf dem Gerät speichern (privater Modus?). Die Variante gilt bis zum Neuladen.', 'error', 6000);
       }),
     onChange: () => scheduleRender(),
+    onTestDone: () => import('./schnelltest.js').then((m) => m.showTestResult({ font: editorFont(), cursive: fontMode === 'cursive', onWrite: () => showTab('write') })).catch(fail),
   });
   state.editor = editor;
   $('font-mode').onclick = (e) => {
@@ -218,6 +219,17 @@ async function init() {
   if (DIAGRAM_KINDS.includes(linked?.form)) lastForm = linked.form; // ohne Schrift geht es erst zu „Meine Schrift“, „Schreiben“ führt dann hierher
   showTab(!hasFont ? 'font' : lastForm);
   if (linked) showIncoming(linked);
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest?.('[data-chat]')) return;
+    e.preventDefault();
+    document.getElementById('account-dialog')?.close();
+    openChat();
+  });
+  if (sessionStorage.getItem(CHAT_KEY)) {
+    sessionStorage.removeItem(CHAT_KEY);
+    openChat();
+  }
+  setTimeout(updateChat, 8000);
 
   $('text').addEventListener('input', (e) => {
     localStorage.setItem('handschrift.text', $('text').value);
@@ -299,6 +311,7 @@ async function init() {
 }
 
 function setFontMode(m) {
+  state.editor.leave(); // Angefangenes gehört noch zur bisherigen Schrift
   fontMode = m === 'cursive' ? 'cursive' : 'print';
   document.body.dataset.fontMode = fontMode; // read by the Schreibblatt import (sheet-ui.js)
   document.querySelectorAll('#font-mode button').forEach((b) => b.classList.toggle('on', b.dataset.v === fontMode));
@@ -315,7 +328,15 @@ function fail(err) {
 let currentTab = '';
 let lastForm = 'write';
 
+// Schrift für „Mit ChatGPT verbinden“ aktuell halten (tut nur etwas, wenn es eine Verbindung gibt)
+const updateChat = () => localStorage.getItem('handschrift.chat') && import('./chat-verbinden.js').then((m) => m.syncChat(state.font, state.settings)).catch(() => {});
+const openChat = () => import('./chat-verbinden.js').then((m) => m.openChatDialog(state.font, state.settings)).catch(fail);
+
 function showTab(name) {
+  if (currentTab === 'font' && name !== 'font') {
+    state.editor.leave();
+    updateChat();
+  }
   currentTab = name;
   const writing = TABS.includes(name);
   if (writing) lastForm = name;
@@ -343,7 +364,14 @@ function syncForms() {
 // Der gespeicherte Text des Nutzers wird erst in takeIncoming() ersetzt und lässt sich dort zurückholen.
 const LINK_KEY = 'handschrift.link'; // { text, form }
 const LINK_MAX = 20000;
+const CHAT_KEY = 'handschrift.verbinden'; // von der Anleitung (?verbinden): nach dem Anmelden den Dialog öffnen
 function captureLink() {
+  const params = new URLSearchParams(location.search);
+  if (params.has('verbinden')) {
+    sessionStorage.setItem(CHAT_KEY, '1');
+    params.delete('verbinden');
+    history.replaceState(null, '', location.pathname + (params.size ? `?${params}` : '') + location.hash);
+  }
   const link = readLink(location.hash, location.search);
   if (!link) return;
   try {

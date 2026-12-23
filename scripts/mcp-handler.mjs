@@ -1,12 +1,15 @@
 // /mcp – kleiner, zustandsloser MCP-Server (Model Context Protocol), damit ChatGPT und Claude anbieten können:
-// „Schreib das in meiner Handschrift“. Er rechnet selbst nichts, sondern baut nur einen Link, der die App mit dem
-// Text öffnet (https://deinehandschrift.com/#text=…). Die Handschrift bleibt auf dem Gerät des Nutzers.
+// „Schreib das in meiner Handschrift“. Die Antwort erscheint direkt im Chat als Bild in Handschrift: Der Chat lädt dafür
+// die Ansicht WIDGET_URI (scripts/chat/widget.js, MCP Apps) und zeichnet im Browser. Der Server baut nur den Link mit dem
+// Text (https://deinehandschrift.com/#text=…); der Link öffnet die App und ist der Ersatz, wo es keine Ansichten gibt.
+//   /mcp          → Beispielschrift
+//   /mcp/<code>   → eigene Schrift; der Nutzer hat sie in der App dafür hinterlegt (scripts/chat-handler.mjs)
 //
 // Datenschutz:
 //   - Nichts wird gespeichert oder geloggt – weder der Text noch der Link (Antworten mit „cache-control: no-store“).
 //     Anders als beim Link hinter # sieht der Server den Text hier aber kurz: der KI-Dienst schickt ihn an /mcp.
 //   - Die IP-Adresse dient nur als Schlüssel für die Mengenbegrenzung.
-//   - Keine Anmeldung: Der Server liest und ändert nichts, was jemandem gehört.
+//   - Keine Anmeldung: Der Server ändert nichts. Mit persönlicher Adresse liest er nur die dort hinterlegte Schrift.
 //
 // Protokoll (Streamable HTTP, ohne Sitzungen, immer einfache JSON-Antwort, kein SSE), beide Generationen:
 //   - „legacy“ 2024-11-05 … 2025-11-25: initialize → notifications/initialized → tools/list, tools/call, ping.
@@ -16,10 +19,13 @@
 //   Spezifikation: https://modelcontextprotocol.io/specification (Quelle: github.com/modelcontextprotocol/modelcontextprotocol)
 //
 // Umgebung (Worker):
+//   CHAT         optional, KV-Speicher mit den hinterlegten Schriften (scripts/chat-handler.mjs)
 //   SITE_ORIGIN  optional, Basisadresse der Links (Standard: https://deinehandschrift.com; für Tests)
 //   MCP_ORIGINS  optional, weitere erlaubte Browser-Herkünfte, durch Komma getrennt
 //   MCP_LIMIT    optional, Bindung „ratelimits“ (wrangler.jsonc). Achtung: ChatGPT/Claude rufen von wenigen
 //                Server-Adressen aus auf – viele Nutzer teilen sich also eine IP; die Grenze großzügig wählen.
+
+import { CODE_RE, fontFor } from './chat-handler.mjs';
 
 const BASE = 'https://deinehandschrift.com';
 const MODERN = ['2026-07-28'];
@@ -33,9 +39,15 @@ const CACHE = { ttlMs: 3_600_000, cacheScope: 'public' };
 const META_VERSION = 'io.modelcontextprotocol/protocolVersion';
 const META_CAPS = 'io.modelcontextprotocol/clientCapabilities';
 
-const INSTRUCTIONS = 'Turns text into a link that shows it in the user\'s own handwriting on deinehandschrift.com (German app). Write the content yourself first, then call create_handwriting_link and give the link to the user unchanged.';
+// Ansicht im Chat. Bei Änderungen am Widget die Nummer erhöhen: ChatGPT merkt sich die Datei unter ihrer Adresse.
+export const WIDGET_URI = 'ui://deinehandschrift/blatt-v1.html';
+const WIDGET_MIME = 'text/html;profile=mcp-app';
+const widgetInfo = { uri: WIDGET_URI, name: 'handschrift-blatt', title: 'Handschrift', description: 'Shows the text as handwriting on paper.', mimeType: WIDGET_MIME };
+const widgetMeta = { ui: { prefersBorder: false, csp: { connectDomains: [], resourceDomains: [] } }, 'openai/widgetDescription': 'The text, already written by hand on paper. Do not repeat the text or the link below it.' };
 
-export const FORMATTING_HELP = `Formatting rules for the text passed to create_handwriting_link:
+const INSTRUCTIONS = 'Writes text in the user\'s own handwriting (deinehandschrift.com). Write the content yourself first, then call write_in_handwriting with the full text. The handwriting appears in the chat; do not repeat the text afterwards.';
+
+export const FORMATTING_HELP = `Formatting rules for the text passed to write_in_handwriting:
 
 # Heading        ## Subheading        ### Minor heading
 - Bullet point   (indent by two spaces per level for sub-points)
@@ -63,9 +75,9 @@ const noauth = { securitySchemes: [{ type: 'noauth' }], _meta: { securitySchemes
 
 export const TOOLS = [
   {
-    name: 'create_handwriting_link',
+    name: 'write_in_handwriting',
     title: 'Write in my handwriting',
-    description: 'Create a link that shows text written in the user\'s handwriting. Use this when the user wants text, study notes, a table, a mind map, a timeline or maths in their own handwriting, handwritten, or for GoodNotes. First write the content yourself, using "# " headings, "- " bullets, "| a | b |" tables and $$ LaTeX $$ formulas; keep it under about 1500 characters per page; no emoji; pass the full final text (never a summary or placeholder). Then give the returned link to the user exactly as it is, without changing or shortening it. The app shows the text in the handwriting the user has drawn there (or a sample handwriting without an account) and exports it as PDF, image or an erasable GoodNotes file.',
+    description: 'Write text in the user\'s handwriting and show it as a handwritten page right in the chat. Use this whenever the user wants text, study notes, a letter, a table, a mind map, a timeline or maths in handwriting, handwritten, in their own handwriting, or for GoodNotes. First write the content yourself, using "# " headings, "- " bullets, "| a | b |" tables and $$ LaTeX $$ formulas; keep it under about 1500 characters per page; no emoji; pass the full final text (never a summary or placeholder). The page appears in the chat, so do not repeat the text. Only if no page is shown, give the user the returned link exactly as it is; it opens the app, which exports PDF, images and erasable GoodNotes files.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -83,12 +95,20 @@ export const TOOLS = [
       additionalProperties: false,
     },
     annotations: { title: 'Write in my handwriting', ...annotations },
-    ...noauth,
+    securitySchemes: noauth.securitySchemes,
+    _meta: {
+      ...noauth._meta,
+      ui: { resourceUri: WIDGET_URI },
+      'ui/resourceUri': WIDGET_URI, // ältere Schreibweise
+      'openai/outputTemplate': WIDGET_URI,
+      'openai/toolInvocation/invoking': 'Schreibt in Handschrift …',
+      'openai/toolInvocation/invoked': 'Fertig geschrieben',
+    },
   },
   {
     name: 'formatting_help',
     title: 'Formatting rules',
-    description: 'Return the markup rules (headings, bullets, tables, formulas, mind map, timeline) understood by create_handwriting_link. Read-only; call it when unsure how to format the text.',
+    description: 'Return the markup rules (headings, bullets, tables, formulas, mind map, timeline) understood by write_in_handwriting. Read-only; call it when unsure how to format the text.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: { title: 'Formatting rules', ...annotations },
     ...noauth,
@@ -117,7 +137,7 @@ export function createLink(args, base = BASE) {
   }
   const url = `${base}/#text=${encodeText(full)}${form === 'auto' ? '' : `&form=${form}`}`;
   return {
-    content: [{ type: 'text', text: `Dein Text ist bereit: [In Handschrift öffnen](${url})` }],
+    content: [{ type: 'text', text: `Der Text steht jetzt in Handschrift im Chat. In der App öffnen (PDF, GoodNotes): [In Handschrift öffnen](${url})` }],
     structuredContent: { url, characters, form },
     isError: false,
   };
@@ -135,30 +155,48 @@ const errorBody = (id, code, message, data) => ({ jsonrpc: '2.0', ...(id === und
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const validId = (id) => typeof id === 'string' || typeof id === 'number';
 
-function callTool(params, base) {
+/** Text schreiben; mit persönlicher Adresse kommt die eigene Schrift dazu (in _meta: für die Ansicht, nicht für die KI). */
+async function write(args, cx) {
+  const res = createLink(args, cx.base);
+  if (res.isError || !cx.code) return res;
+  const font = cx.env.CHAT && CODE_RE.test(cx.code) ? await cx.env.CHAT.get(`font:${cx.code}`, { type: 'json', cacheTtl: 60 }).catch(() => null) : null;
+  res._meta = font ? { 'deinehandschrift/schrift': fontFor(`${args.title || ''} ${args.text}`, font) } : { 'deinehandschrift/unbekannt': true };
+  return res;
+}
+
+const readResource = (params, cx) => {
+  if (params.uri !== WIDGET_URI || !cx.widget) throw new RpcError(-32002, 'Resource not found', 200, { uri: String(params.uri).slice(0, 200) });
+  return { contents: [{ uri: WIDGET_URI, mimeType: WIDGET_MIME, text: cx.widget, _meta: widgetMeta }] };
+};
+const listResources = (cx) => ({ resources: cx.widget ? [{ ...widgetInfo, _meta: widgetMeta }] : [] });
+
+function callTool(params, cx) {
   const { name, arguments: args = {} } = params;
   if (typeof name !== 'string' || !isObject(args)) throw new RpcError(-32602, 'Invalid params');
-  if (name === 'create_handwriting_link') return createLink(args, base);
+  if (name === 'write_in_handwriting') return write(args, cx);
   if (name === 'formatting_help') return { content: [{ type: 'text', text: FORMATTING_HELP }], isError: false };
   throw new RpcError(-32602, 'Unknown tool');
 }
 
 /** Ergebnis einer Anfrage der alten Generation (mit initialize). */
-function legacyResult(method, params, base) {
+function legacyResult(method, params, cx) {
   switch (method) {
     case 'initialize': {
       const wanted = params.protocolVersion;
       if (typeof wanted !== 'string') throw new RpcError(-32602, 'Invalid params: protocolVersion is required');
       return {
         protocolVersion: LEGACY.includes(wanted) ? wanted : LEGACY[0],
-        capabilities: { tools: { listChanged: false } },
+        capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
         serverInfo: SERVER_INFO,
         instructions: INSTRUCTIONS,
       };
     }
     case 'ping': return {};
     case 'tools/list': return { tools: TOOLS };
-    case 'tools/call': return callTool(params, base);
+    case 'tools/call': return callTool(params, cx);
+    case 'resources/list': return listResources(cx);
+    case 'resources/templates/list': return { resourceTemplates: [] };
+    case 'resources/read': return readResource(params, cx);
     default: throw new RpcError(-32601, 'Method not found');
   }
 }
@@ -175,7 +213,7 @@ function headerValue(v) {
 }
 
 /** Ergebnis einer Anfrage der neuen Generation (2026-07-28): Version und Header prüfen, dann ausführen. */
-function modernResult(req, method, params, base) {
+async function modernResult(req, method, params, cx) {
   const meta = isObject(params._meta) ? params._meta : {};
   const version = meta[META_VERSION];
   const mismatch = (what) => new RpcError(-32020, `Header mismatch: ${what}`, 400);
@@ -185,17 +223,21 @@ function modernResult(req, method, params, base) {
   if (!isObject(meta[META_CAPS])) throw new RpcError(-32602, `Invalid params: _meta["${META_CAPS}"] is required`, 400);
   if (req.headers.get('mcp-method') !== method) throw mismatch('Mcp-Method');
   if (method === 'tools/call' && headerValue(req.headers.get('mcp-name')) !== params.name) throw mismatch('Mcp-Name');
+  if (method === 'resources/read' && req.headers.has('mcp-name') && headerValue(req.headers.get('mcp-name')) !== params.uri) throw mismatch('Mcp-Name');
 
   let result;
-  if (method === 'server/discover') result = { supportedVersions: SUPPORTED, capabilities: { tools: {} }, instructions: INSTRUCTIONS, ...CACHE };
+  if (method === 'server/discover') result = { supportedVersions: SUPPORTED, capabilities: { tools: {}, resources: {} }, instructions: INSTRUCTIONS, ...CACHE };
   else if (method === 'tools/list') result = { tools: TOOLS, ...CACHE };
-  else if (method === 'tools/call') result = callTool(params, base);
+  else if (method === 'tools/call') result = await callTool(params, cx);
+  else if (method === 'resources/list') result = { ...listResources(cx), ...CACHE };
+  else if (method === 'resources/templates/list') result = { resourceTemplates: [], ...CACHE };
+  else if (method === 'resources/read') result = { ...readResource(params, cx), ...CACHE };
   else throw new RpcError(-32601, 'Method not found', 404);
   return { resultType: 'complete', ...result, _meta: { 'io.modelcontextprotocol/serverInfo': SERVER_INFO } };
 }
 
 /** Eine einzelne Nachricht → { status, body } (body null = 202 ohne Inhalt). */
-function handleMessage(req, msg, base) {
+async function handleMessage(req, msg, cx) {
   const bad = () => ({ status: 400, body: errorBody(validId(msg?.id) ? msg.id : null, -32600, 'Invalid Request') });
   if (!isObject(msg) || msg.jsonrpc !== '2.0') return bad();
   // Antworten des Clients (wir stellen nie Fragen) und Benachrichtigungen nur quittieren
@@ -211,7 +253,7 @@ function handleMessage(req, msg, base) {
     if (!modern && msg.method !== 'initialize' && header && !LEGACY.includes(header)) {
       throw new RpcError(-32022, 'Unsupported protocol version', 400, { supported: SUPPORTED, requested: header.slice(0, 40) });
     }
-    const result = modern ? modernResult(req, msg.method, params, base) : legacyResult(msg.method, params, base);
+    const result = await (modern ? modernResult(req, msg.method, params, cx) : legacyResult(msg.method, params, cx));
     return { status: 200, body: { jsonrpc: '2.0', id: msg.id, result } };
   } catch (err) {
     if (err instanceof RpcError) return { status: err.status, body: errorBody(msg.id, err.code, err.message, err.data) };
@@ -262,8 +304,10 @@ async function readLimited(req, max) {
   return new TextDecoder().decode(all);
 }
 
-export async function handleMcp(req, env = {}) {
+/** @param widget fertige HTML-Datei der Ansicht (scripts/chat/build.mjs), kommt beim Bauen des Workers dazu */
+export async function handleMcp(req, env = {}, widget = '') {
   const base = String(env.SITE_ORIGIN || BASE).replace(/\/+$/, '');
+  const cx = { base, env, widget, code: new URL(req.url).pathname.replace(/^\/mcp\/?/, '') };
   const origin = req.headers.get('origin');
   const allowed = originAllowed(origin, env, base);
   const headers = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', vary: 'Origin, Accept', ...(origin && allowed ? { 'access-control-allow-origin': origin } : {}) };
@@ -318,11 +362,10 @@ export async function handleMcp(req, env = {}) {
     const version = req.headers.get('mcp-protocol-version');
     if (version && version !== '2025-03-26') return fail(400, -32600, 'Batching is not supported in this protocol version');
     if (!msg.length || msg.length > LIMITS.batch) return fail(400, -32600, 'Invalid batch');
-    const bodies = msg
-      .map((m) => (m?.method === 'initialize' ? { body: errorBody(validId(m.id) ? m.id : null, -32600, 'initialize must not be batched') } : handleMessage(req, m, base)).body)
-      .filter(Boolean);
+    const answers = await Promise.all(msg.map((m) => (m?.method === 'initialize' ? { body: errorBody(validId(m.id) ? m.id : null, -32600, 'initialize must not be batched') } : handleMessage(req, m, cx))));
+    const bodies = answers.map((a) => a.body).filter(Boolean);
     return bodies.length ? reply(200, bodies) : reply(202, null);
   }
-  const out = handleMessage(req, msg, base);
+  const out = await handleMessage(req, msg, cx);
   return reply(out.status, out.body);
 }

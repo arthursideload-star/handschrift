@@ -17,9 +17,13 @@ const inline = (s) => esc(s)
   .replace(/\[([^\]]+)\]\((\/[^)\s]*)\)/g, '<a href="$2">$1</a>');
 const plain = (s) => s.replace(/`/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
 
-function block(b) {
+function block(b, lang) {
   if (typeof b === 'string') return `<p>${inline(b)}</p>`;
   if (b.pre != null) return `<pre tabindex="0"><code>${esc(b.pre)}</code></pre>`;
+  if (b.bilder) {
+    // Anleitung mit Bildern (scripts/anleitung.mjs). Das Bild wiederholt nur den Text daneben, deshalb alt=""
+    return `<ol class="bilder">\n${b.bilder.map(([bild, h, txt]) => `          <li><img src="/img/anleitung/${bild}-${lang}.svg" alt="" width="320" height="220" loading="lazy"><div><b>${inline(h)}</b><p>${inline(txt)}</p></div></li>`).join('\n')}\n        </ol>`;
+  }
   const tag = b.ol ? 'ol' : 'ul';
   return `<${tag}>\n${(b.ol || b.ul).map((x) => `          <li>${inline(x)}</li>`).join('\n')}\n        </${tag}>`;
 }
@@ -102,7 +106,7 @@ ${og.map(([k, v]) => `  <meta property="${k}" content="${esc(v)}">`).join('\n')}
     <article>
 ${p.sections.map((s) => `      <section${s.id ? ` id="${s.id}"` : ''}>
         <h2>${esc(s.h)}</h2>
-        ${s.body.map(block).join('\n        ')}
+        ${s.body.map((b) => block(b, p.lang)).join('\n        ')}
       </section>`).join('\n')}
       <section class="faq">
         <h2>${ui.faq}</h2>

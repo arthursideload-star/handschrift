@@ -15,7 +15,7 @@ export const PAGES = [
     sections: [
       { h: 'So wird aus Text ein Lernzettel', body: [
         { ol: [
-          'Zeichne jedes Zeichen einmal, mit Apple Pencil, Finger oder Maus. Zum Start reichen die Buchstaben.',
+          'Zeichne deine Buchstaben, mit Apple Pencil, Finger oder Maus. Zum Testen reichen 14 davon.',
           'Tipp deinen Stoff ein oder füg ihn ein und wähle „Notizen“.',
           'Such dir Papier aus: liniert, kariert, gepunktet, leer oder Cornell.',
           'Speichere den Zettel als PDF, als Bild oder als GoodNotes-Datei.',
@@ -50,44 +50,51 @@ export const PAGES = [
   {
     path: '/chatgpt', lang: 'de', pair: '/en/chatgpt', nav: 'ChatGPT',
     title: 'ChatGPT-Text in deine Handschrift umwandeln | Handschrift',
-    description: 'So kommt eine Antwort aus ChatGPT in deine eigene Handschrift: fertiger Prompt, Kurzbefehl für iPad und iPhone und Anbindung als Connector.',
+    description: 'ChatGPT-Antwort in deiner eigenen Handschrift: kopieren und einfügen oder direkt im Chat schreiben lassen. Anleitung mit Bildern für iPad und Computer.',
     h1: 'Aus ChatGPT in deine *Handschrift*',
-    lead: 'Antwort kopieren, einfügen, fertig. Oder ohne Kopieren, mit Kurzbefehl oder Connector.',
+    lead: 'Kopieren, einfügen, fertig. Oder die Handschrift erscheint gleich im Chat.',
     demo: { paper: 'liniert', text: '# Zellatmung\n- läuft in den Mitochondrien\n- aus Zucker und Sauerstoff wird Energie' },
     sections: [
-      { h: 'Der einfache Weg', body: [
-        'Kopier die Antwort, öffne die App, füg den Text ein und wähle „Notizen“. Lies vorher drüber: KI macht Fehler, und auf deinem Lernzettel sollte nur stehen, was stimmt.',
+      { h: 'Am einfachsten: kopieren und einfügen', id: 'kopieren', body: [
+        'Das geht auf jedem Gerät, auch auf Schul-iPads, auf denen du nichts installieren darfst.',
+        { bilder: [
+          ['kopieren', 'Antwort kopieren', 'Tipp unter der Antwort auf das Kopieren-Zeichen.'],
+          ['einfuegen', 'In der App einfügen', 'Öffne die App und tipp auf „Einfügen“.'],
+          ['fertig', 'Fertig', 'Überschriften, Stichpunkte und Formeln erkennt die App selbst.'],
+        ] },
+        'Lies vorher drüber: KI macht Fehler, und auf deinem Lernzettel sollte nur stehen, was stimmt.',
+      ] },
+      { h: 'Handschrift direkt im Chat', id: 'verbinden', body: [
+        'Du verbindest die App einmal mit ChatGPT oder Claude. Danach steht die Antwort im Chat gleich in deiner Handschrift. Das Bild kannst du sichern oder auf dem iPad in GoodNotes ziehen.',
+        { bilder: [
+          ['adresse', 'Adresse holen', 'Tipp in der App auf „Konto“ und „Mit ChatGPT verbinden“. Kopier deine Adresse.'],
+          ['hinzufuegen', 'Im Chat einfügen', 'ChatGPT: chatgpt.com/plugins, Plus, „Add custom MCP server“. Claude: Einstellungen, Connectors.'],
+          ['imchat', 'Losfragen', '„Schreib mir einen Lernzettel über Vulkane in meiner Handschrift.“'],
+        ] },
+        '[Adresse in der App holen](/?verbinden)',
+        'OpenAI nennt für eigene Adressen nur die Tarife Business, Enterprise und Edu. Fehlt das Plus bei dir, nimm Claude: Dort geht es laut Anthropic auch kostenlos, mit einer eigenen Verbindung.',
+        'Dein Text geht dafür kurz durch unseren Server und wird dort nicht gespeichert. Eine Kopie deiner Schrift liegt dort, bis du die Verbindung löschst.',
       ] },
       { h: 'Fertiger Prompt', id: 'prompt', body: [
-        'Diesen Prompt kannst du kopieren und unten dein Thema ergänzen. Dann passt die Antwort direkt zur App.',
+        'Damit passt die Antwort direkt zur App. Kopieren und unten dein Thema ergänzen.',
         { pre: 'Erstelle kurze Lernnotizen zum Thema unten.\nBenutze ausschließlich diese Formate:\n"# " für Überschriften\n"- " für Stichpunkte\nTabellen in der Form | Spalte | Spalte |\n$$ Formel $$ für Formeln\nKein Fettdruck, keine Emojis, keine Einleitung, kein Schlusssatz.\n\nThema: ' },
       ] },
-      { h: 'Kurzbefehl für iPad und iPhone', id: 'kurzbefehl', body: [
-        { ol: [
-          'Öffne die App „Kurzbefehle“ und lege einen neuen Kurzbefehl an.',
-          'Stell in den Details ein, dass er im Teilen-Menü erscheint und Text empfängt.',
-          'Füge die Aktion „URL codieren“ hinzu. Eingabe ist der empfangene Text.',
-          'Füge die Aktion „URL öffnen“ hinzu. Trag `https://deinehandschrift.com/#text=` ein und direkt dahinter die Variable mit dem codierten Text.',
-          'Nenn den Kurzbefehl „Handschrift“.',
+      { h: 'Mit Kurzbefehl: kopieren, einmal tippen', id: 'kurzbefehl', body: [
+        'Nur wenn du das oft machst und dein iPad die App „Kurzbefehle“ hat. Sie braucht zwei Bausteine:',
+        { bilder: [
+          ['aktion1', 'Baustein 1', 'Neuer Kurzbefehl, „URL codieren“ suchen. Als Eingabe „Zwischenablage“ wählen.'],
+          ['aktion2', 'Baustein 2', '„URLs öffnen“ suchen. Adresse von unten einfügen, dahinter das Ergebnis von Baustein 1.'],
         ] },
-        'Danach: Text markieren, auf „Teilen“ tippen, „Handschrift“ wählen. Alles nach dem `#` wird vom Browser nicht an den Server geschickt. Der Text bleibt also auf deinem Gerät.',
-      ] },
-      { h: 'Als Connector verbinden', id: 'verbinden', body: [
-        'Du kannst ChatGPT oder Claude auch direkt anschließen (MCP). Die Adresse lautet:',
-        { pre: 'https://deinehandschrift.com/mcp' },
-        'Die KI antwortet dann mit einem Link, der die App mit dem Text öffnet. Dafür geht der Text einmal durch unseren Server, der daraus den Link baut. Gespeichert wird er nicht.',
-        { ul: [
-          'ChatGPT (im Web): unter chatgpt.com/plugins auf das Plus und „Add custom MCP server“ wählen, dann die Adresse eintragen. OpenAI nennt für eigene MCP-Server die Tarife Business, Enterprise und Edu, und dort können Admins die Funktion beschränken. Fehlt der Punkt bei dir, nimm Prompt oder Kurzbefehl.',
-          'Claude: unter Anpassen, Connectors einen eigenen Web-Connector mit der Adresse hinzufügen. Laut Anthropic geht das auch im kostenlosen Tarif, dort mit einem eigenen Connector.',
-        ] },
-        'Menünamen und Tarife ändern sich. Im Zweifel gilt die Hilfeseite des Anbieters. Mehr zum Gestalten: [Lernzettel](/lernzettel) und [Mathe](/mathe).',
+        { pre: 'https://deinehandschrift.com/#text=' },
+        'Ab jetzt: Antwort kopieren, Kurzbefehl antippen, und der Text steht in der App.',
+        'Mehr zum Gestalten: [Lernzettel](/lernzettel) und [Mathe](/mathe).',
       ] },
     ],
     faq: [
-      ['Muss ich ChatGPT bezahlen?', 'Für Kopieren, Prompt und Kurzbefehl nicht. Nur für den Connector hängt es bei ChatGPT vom Tarif ab.'],
-      ['Werden Formeln richtig geschrieben?', 'Brüche und Wurzeln aus ChatGPT setzt die App als echte Brüche und Wurzeln. Kontrolliere das Ergebnis trotzdem, vor allem bei langen Formeln.'],
-      ['Brauche ich ein Konto?', 'Für deine eigene Schrift und den Export ja, es ist kostenlos.'],
-    ],
+      ['Muss ich ChatGPT bezahlen?', 'Zum Kopieren nicht. Nur die Verbindung im Chat hängt bei ChatGPT vom Tarif ab.'],
+      ['Mein Schul-iPad hat keine Kurzbefehle. Was nun?', 'Nimm kopieren und einfügen, dafür brauchst du nur den Browser. Auch die Verbindung mit Claude oder ChatGPT geht ohne Kurzbefehle.'],
+      ['Werden Formeln richtig geschrieben?', 'Brüche und Wurzeln setzt die App als echte Brüche und Wurzeln. Kontrolliere lange Formeln trotzdem.'],
+      ['Brauche ich ein Konto?', 'Für deine eigene Schrift und den Export ja, es ist kostenlos.'],    ],
   },
   {
     path: '/goodnotes', lang: 'de', pair: '/en/goodnotes', nav: 'GoodNotes',
@@ -99,7 +106,7 @@ export const PAGES = [
     sections: [
       { h: 'In vier Schritten zur GoodNotes-Seite', body: [
         { ol: [
-          'Zeichne jeden Buchstaben einmal in der App, in Druckschrift oder Schreibschrift.',
+          'Zeichne deine Buchstaben in der App, in Druckschrift oder Schreibschrift.',
           'Füg deinen Text ein und wähle Papier, Stift und wie unordentlich es aussehen darf.',
           'Exportiere als radierbare GoodNotes-Datei.',
           'Wähle auf dem iPad im Teilen-Menü GoodNotes. Am Computer lädst du die Datei herunter und öffnest sie später.',
@@ -233,7 +240,7 @@ export const PAGES = [
       ] },
       { h: 'In vier Schritten', body: [
         { ol: [
-          'Zeichne jeden Buchstaben einmal.',
+          'Zeichne deine Buchstaben.',
           'Wähle Mindmap und füg deine Liste ein.',
           'Entscheide, ob die Äste bunt sein sollen.',
           'Speichere als Bild, PDF oder radierbare GoodNotes-Datei.',
@@ -276,12 +283,12 @@ export const PAGES = [
         { ol: [
           'Leg ein kostenloses Konto an.',
           'Entscheide dich für Druckschrift oder Schreibschrift.',
-          'Schreib jedes Zeichen einmal auf die Hilfslinien, mit Apple Pencil, Finger oder Maus. Insgesamt sind es 102 Zeichen, die Buchstaben reichen zum Start.',
-          'Tipp einen Testsatz und zeichne Zeichen neu, die dir nicht gefallen.',
+          'Mach den Schnelltest: 14 Buchstaben, jeder dreimal nebeneinander, mit Apple Pencil, Finger oder Maus. Danach steht „Das ist meine Handschrift“ in deiner Schrift da.',
+          'Gefällt sie dir, zeichne den Rest: insgesamt 102 Zeichen, in kleinen Gruppen. Zeichen, die dir nicht gefallen, schreibst du neu.',
         ] },
       ] },
-      { h: 'Warum später noch eine Runde?', body: [
-        'Niemand schreibt ein e zweimal gleich. Nach der ersten Runde kannst du schon schreiben. In der zweiten zeichnest du jedes Zeichen noch zweimal, wenn du magst. Mit mehreren Varianten pro Zeichen wechselt die App ab, und die Zeile wirkt weniger gestempelt. Ein Beispiel: Im Wort „Seerose“ sehen die drei e nicht wie Kopien aus.',
+      { h: 'Warum jedes Zeichen dreimal?', body: [
+        'Niemand schreibt ein e zweimal gleich. Deshalb stehen beim Zeichnen drei Felder nebeneinander: Du schreibst a, a, a, setzt kurz ab, und es geht von selbst weiter. Mit drei Varianten pro Zeichen wechselt die App ab, und die Zeile wirkt weniger gestempelt. Ein Beispiel: Im Wort „Seerose“ sehen die drei e nicht wie Kopien aus.',
         'Bei Schreibschrift zeichnest du die Buchstaben mit An- und Abstrich. Die App verbindet sie beim Schreiben eines Wortes selbst.',
       ] },
       { h: 'Tipps fürs Zeichnen', body: [
@@ -310,15 +317,15 @@ export const PAGES = [
   {
     path: '/en/', lang: 'en', pair: '/eigene-handschrift', nav: 'Overview',
     title: 'Text to Handwriting in Your Own Writing | Handschrift',
-    description: 'Turn typed text into your own handwriting. Draw your letters once, then export PNG, PDF or erasable GoodNotes files. Free, in the browser.',
+    description: 'Turn typed text into your own handwriting. Draw your letters, then export PNG, PDF or erasable GoodNotes files. Free, in the browser.',
     h1: 'Text to *handwriting*, in yours',
-    lead: 'Not a handwriting font picked from a list. You draw your letters once, and your typed text is written with them.',
+    lead: 'Not a handwriting font picked from a list. You draw your own letters, and your typed text is written with them.',
     demo: { paper: 'liniert', text: 'I typed this.\nIt looks handwritten.' },
     sections: [
       { h: 'How it works', body: [
         { ol: [
           'Create a free account.',
-          'Choose print or cursive and draw each character once, with Apple Pencil, a finger or a mouse. You can add more versions later so it repeats less. There are 102 characters; the letters alone are enough to start.',
+          'Choose print or cursive and start with the quick test: 14 letters, three times each, with Apple Pencil, a finger or a mouse. Then you see a sentence in your handwriting. If you like it, draw the rest in small groups, 102 characters in all.',
           'Type or paste your text and pick the paper: lined, grid, dotted, blank or Cornell.',
           'Export as PNG, PDF, transparent PNG or a GoodNotes file with erasable strokes.',
         ] },
@@ -362,7 +369,7 @@ export const PAGES = [
     sections: [
       { h: 'From text to a study sheet', body: [
         { ol: [
-          'Draw each letter once. Letters alone are enough to start.',
+          'Draw your letters. 14 of them are enough for a first test.',
           'Type or paste your material and choose the notes layout.',
           'Pick lined, grid, dotted, blank or Cornell paper.',
           'Save it as PDF, image or GoodNotes file.',
@@ -397,44 +404,51 @@ export const PAGES = [
   {
     path: '/en/chatgpt', lang: 'en', pair: '/chatgpt', nav: 'ChatGPT',
     title: 'ChatGPT Text to Your Own Handwriting | Handschrift',
-    description: 'Get ChatGPT answers into your own handwriting with a ready prompt, an iPad and iPhone shortcut, or a custom connector. Free app.',
+    description: 'ChatGPT answers in your own handwriting: copy and paste, or let it write right in the chat. Picture guide for iPad and computer.',
     h1: 'From ChatGPT to your *handwriting*',
-    lead: 'Copy and paste, or skip the copying with a shortcut or a connector.',
+    lead: 'Copy, paste, done. Or the handwriting appears right in the chat.',
     demo: { paper: 'liniert', text: '# Cell respiration\n- happens in the mitochondria\n- sugar and oxygen become energy' },
     sections: [
-      { h: 'The simple way', body: [
-        'Copy the answer, open the app, paste it and choose the notes layout. Read it first: AI makes mistakes, and your study notes should only contain what is true.',
+      { h: 'The easiest way: copy and paste', id: 'copy', body: [
+        'This works on every device, including school iPads where you cannot install anything.',
+        { bilder: [
+          ['kopieren', 'Copy the answer', 'Tap the copy icon below the answer.'],
+          ['einfuegen', 'Paste it in the app', 'Open the app and tap “Paste”.'],
+          ['fertig', 'Done', 'The app recognises headings, bullet points and formulas by itself.'],
+        ] },
+        'Read it first: AI makes mistakes, and your study notes should only contain what is true.',
+      ] },
+      { h: 'Handwriting right in the chat', id: 'connect', body: [
+        'You connect the app to ChatGPT or Claude once. After that, answers appear in the chat in your handwriting. You can save the picture, or drag it into GoodNotes on an iPad.',
+        { bilder: [
+          ['adresse', 'Get your address', 'In the app, tap “Account”, then “Connect to ChatGPT”. Copy your address.'],
+          ['hinzufuegen', 'Add it to the chat', 'ChatGPT: chatgpt.com/plugins, plus button, “Add custom MCP server”. Claude: Settings, Connectors.'],
+          ['imchat', 'Ask', '“Write me study notes on volcanoes in my handwriting.”'],
+        ] },
+        '[Get your address in the app](/?lang=en&verbinden)',
+        'OpenAI lists custom addresses for Business, Enterprise and Edu plans only. If you do not see the plus button, use Claude: Anthropic says it works on the free plan too, with one custom connection.',
+        'Your text passes through our server for this and is not stored there. A copy of your handwriting stays there until you delete the connection.',
       ] },
       { h: 'Ready prompt', id: 'prompt', body: [
-        'Copy this and add your topic at the end. The answer will then fit the app.',
+        'With this, the answer fits the app straight away. Copy it and add your topic at the end.',
         { pre: 'Write short study notes on the topic below.\nUse only these formats:\n"# " for headings\n"- " for bullet points\ntables like | column | column |\n$$ formula $$ for formulas\nNo bold text, no emojis, no introduction, no closing line.\n\nTopic: ' },
       ] },
-      { h: 'Shortcut for iPad and iPhone', id: 'shortcut', body: [
-        { ol: [
-          'Open the Shortcuts app and create a new shortcut.',
-          'In its details, let it appear in the Share Sheet and receive text.',
-          'Add the action “URL Encode”. Its input is the text you received.',
-          'Add the action “Open URLs”. Enter `https://deinehandschrift.com/#text=` followed directly by the variable with the encoded text.',
-          'Name the shortcut “Handschrift”.',
+      { h: 'With a shortcut: copy, tap once', id: 'shortcut', body: [
+        'Only worth it if you do this often and your iPad has the Shortcuts app. It takes two actions:',
+        { bilder: [
+          ['aktion1', 'Action 1', 'Create a shortcut and search for “URL Encode”. Choose “Clipboard” as its input.'],
+          ['aktion2', 'Action 2', 'Search for “Open URLs”. Paste the address below, followed by the result of action 1.'],
         ] },
-        'Then: select text, tap Share, choose Handschrift. Browsers do not send anything after the `#` to the server, so the text stays on your device.',
-      ] },
-      { h: 'Connect as a custom connector', id: 'connect', body: [
-        'You can also connect ChatGPT or Claude directly (MCP). The address is:',
-        { pre: 'https://deinehandschrift.com/mcp' },
-        'The AI then answers with a link that opens the app with your text. To build that link, the text passes through our server. It is not stored.',
-        { ul: [
-          'ChatGPT (web): go to chatgpt.com/plugins, select the plus button, then “Add custom MCP server” and enter the address. OpenAI lists custom MCP servers for Business, Enterprise and Edu plans, where admins can restrict it. If you do not see the option, use the prompt or the shortcut.',
-          'Claude: under Customize, Connectors, add a custom web connector with this address. Anthropic says this also works on the free plan, limited to one custom connector.',
-        ] },
-        'Menu names and plans change, so check the provider’s help pages if in doubt. See also [study notes](/en/study-notes) and [maths](/en/math).',
+        { pre: 'https://deinehandschrift.com/#text=' },
+        'From now on: copy the answer, tap the shortcut, and the text is in the app.',
+        'See also [study notes](/en/study-notes) and [maths](/en/math).',
       ] },
     ],
     faq: [
-      ['Do I need a paid ChatGPT plan?', 'Not for copying, the prompt or the shortcut. Only the ChatGPT connector depends on your plan.'],
-      ['Do formulas come out right?', 'Fractions and roots from ChatGPT are written as real fractions and roots. Still check long formulas.'],
-      ['Do I need an account?', 'For your own handwriting and export, yes. It is free.'],
-    ],
+      ['Do I need a paid ChatGPT plan?', 'Not for copying. Only the connection in the chat depends on your ChatGPT plan.'],
+      ['My school iPad has no Shortcuts app. What now?', 'Use copy and paste, all you need is the browser. Connecting Claude or ChatGPT also works without Shortcuts.'],
+      ['Do formulas come out right?', 'Fractions and roots are written as real fractions and roots. Still check long formulas.'],
+      ['Do I need an account?', 'For your own handwriting and export, yes. It is free.'],    ],
   },
   {
     path: '/en/goodnotes', lang: 'en', pair: '/goodnotes', nav: 'GoodNotes',
@@ -446,7 +460,7 @@ export const PAGES = [
     sections: [
       { h: 'Four steps to a GoodNotes page', body: [
         { ol: [
-          'Draw each letter once in the app, in print or cursive.',
+          'Draw your letters in the app, in print or cursive.',
           'Paste your text and choose paper, pen and how uneven it may look.',
           'Export as an erasable GoodNotes file.',
           'On iPad, pick GoodNotes in the share menu. On a computer, download the file and open it later.',

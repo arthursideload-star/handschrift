@@ -590,6 +590,7 @@ const views = {
       <p class="muted small">Deine Buchstaben, Einstellungen und die GoodNotes-Vorlage werden automatisch gespeichert. Auf einem anderen iPad einfach mit derselben E-Mail anmelden.</p>
       <div class="cloud-actions">
         <button type="button" class="btn" data-act="sync"${sb && user ? '' : ' disabled'}>Jetzt abgleichen</button>
+        <button type="button" class="btn" data-chat>Mit ChatGPT verbinden</button>
         <button type="button" class="btn" data-invite>Freunde einladen</button>
         <button type="button" class="btn danger" data-act="signout">Abmelden</button>
       </div>

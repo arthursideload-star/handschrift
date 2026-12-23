@@ -1,0 +1,141 @@
+// Browser-Test: Handschrift im Chat. Spielt einen Chat nach (abgeschottetes iframe mit der strengen Regel aus der
+// MCP-Apps-Spezifikation) und prüft den Dialog „Mit ChatGPT verbinden“ in der App.
+//   node tests/chat.spec.mjs [Ordner für Bilder]   (startet den Dev-Server selbst auf Port 4296)
+import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+import assert from 'node:assert/strict';
+import { signedIn } from './login-helper.mjs';
+import { buildFont } from './bots/lib/glyphs.mjs';
+const { chromium } = createRequire(import.meta.url)('playwright');
+
+const PORT = 4296, BASE = `http://localhost:${PORT}/`, SHOTS = process.argv[2];
+const srv = spawn('node', ['scripts/dev-server.mjs', String(PORT)], { stdio: 'ignore' });
+await new Promise((r) => setTimeout(r, 800));
+const browser = await chromium.launch();
+let failed = 0;
+const CSP = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data:; connect-src 'none'";
+const rpc = async (path, method, params) => (await (await fetch(BASE + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) })).json()).result;
+
+/** Chat nachspielen: Werkzeug aufrufen, Ansicht laden, Ergebnis hineinreichen */
+async function chat({ path = 'mcp', args, width = 700, locale = 'de-DE', theme = 'light', openai = false }) {
+  const tool = (await rpc(path, 'tools/list')).tools[0];
+  const html = (await rpc(path, 'resources/read', { uri: tool._meta.ui.resourceUri })).contents[0].text;
+  const result = await rpc(path, 'tools/call', { name: tool.name, arguments: args });
+  const ctx = await browser.newContext({ viewport: { width: width + 40, height: 900 }, deviceScaleFactor: 2, locale });
+  const p = await ctx.newPage();
+  p.errors = [];
+  p.on('pageerror', (e) => p.errors.push(e.message));
+  p.on('console', (m) => m.type() === 'error' && p.errors.push(m.text()));
+  await p.route('http://chat.test/**', (r) => r.fulfill(r.request().url().endsWith('/blatt')
+    ? { contentType: 'text/html; charset=utf-8', headers: { 'content-security-policy': CSP }, body: openai ? html.replace('<script>', () => `<script>window.openai=${JSON.stringify({ toolOutput: result.structuredContent, toolResponseMetadata: result._meta, locale })};</script><script>`) : html }
+    : { contentType: 'text/html', body: `<body style="margin:20px;background:${theme === 'dark' ? '#212121' : '#fff'}"><iframe id="f" sandbox="allow-scripts" style="border:0;width:${width}px;height:60px"></iframe>` }));
+  await p.goto('http://chat.test/');
+  await p.evaluate(({ result, locale, theme, openai }) => {
+    window.got = [];
+    const f = document.getElementById('f');
+    addEventListener('message', (e) => {
+      if (e.source !== f.contentWindow) return;
+      const m = e.data;
+      got.push(m);
+      if (openai) return; // Gastgeber ohne MCP-Apps-Nachrichten
+      const send = (x) => f.contentWindow.postMessage({ jsonrpc: '2.0', ...x }, '*');
+      if (m.method === 'ui/initialize') send({ id: m.id, result: { protocolVersion: '2026-01-26', hostInfo: { name: 'test', version: '1' }, hostCapabilities: { openLinks: {} }, hostContext: { theme, locale } } });
+      if (m.method === 'ui/notifications/initialized') send({ method: 'ui/notifications/tool-result', params: result });
+      if (m.method === 'ui/open-link') send({ id: m.id, result: {} });
+      if (m.method === 'ui/notifications/size-changed') f.style.height = `${m.params.height}px`;
+    });
+    f.src = '/blatt';
+  }, { result, locale, theme, openai });
+  const f = p.frameLocator('#f');
+  await f.locator('#bild').waitFor({ state: 'visible', timeout: 9000 });
+  await p.waitForTimeout(150);
+  return { p, f, result };
+}
+async function check(name, fn) {
+  try {
+    const p = await fn();
+    assert.deepEqual(p?.errors || [], []);
+    if (SHOTS && p) await p.screenshot({ path: `${SHOTS}/${name.replace(/\W+/g, '-')}.png` });
+    await p?.context().close();
+    console.log('✓', name);
+  } catch (e) {
+    failed++;
+    console.log('✗', name, '\n ', String(e.message).split('\n').slice(0, 6).join('\n  '));
+  }
+}
+
+const NOTES = '# Vulkane\n- Magma steigt auf, wenn der Druck groß genug ist\n- Lava heißt es erst an der Oberfläche\n\nBeispiel: $$ \\frac{1}{2} + \\sqrt{9} $$';
+await Promise.all([
+  check('Beispielschrift, Papier, Würfeln, Link', async () => {
+    const { p, f, result } = await chat({ args: { text: NOTES } });
+    assert.match(await f.locator('#hinweis').textContent(), /Beispielschrift/);
+    const src = () => f.locator('#bild').getAttribute('src');
+    const a = await src();
+    await f.locator('[data-paper="kariert"]').click();
+    await p.waitForTimeout(300);
+    assert.notEqual(await src(), a);
+    await f.locator('#oeffnen').click();
+    await p.waitForFunction(() => got.some((m) => m.method === 'ui/open-link'));
+    assert.equal(await p.evaluate(() => got.find((m) => m.method === 'ui/open-link').params.url), result.structuredContent.url);
+    const h = await p.locator('#f').evaluate((n) => [n.clientHeight, 0]);
+    assert.ok(h[0] > 200 && h[0] < 1200, `Höhe ${h[0]}`);
+    return p;
+  }),
+  check('Handy, dunkel, Englisch', async () => {
+    const { p, f } = await chat({ args: { text: 'Dear Grandma,\nthank you for the book!' }, width: 340, locale: 'en-US', theme: 'dark' });
+    assert.equal(await f.locator('#neu').textContent(), 'Shuffle');
+    assert.ok(await f.locator('body').evaluate((b) => b.scrollWidth <= innerWidth), 'nichts ragt hinaus');
+    return p;
+  }),
+  check('Tabelle', async () => (await chat({ args: { title: 'Planeten', form: 'tabelle', text: 'Planet | Monde\nErde | 1\nMars | 2' } })).p),
+  check('Mindmap', async () => (await chat({ args: { form: 'mindmap', text: 'Bäume\n- Nadelbäume\n  - Fichte\n  - Kiefer\n- Laubbäume\n  - Eiche\n  - Buche' } })).p),
+  check('Zeitstrahl', async () => (await chat({ args: { form: 'zeitstrahl', text: '1789: Sturm auf die Bastille\n1791: Erste Verfassung\n1799: Napoleon' } })).p),
+  check('Mehrere Seiten blättern', async () => {
+    const { p, f } = await chat({ args: { text: 'Ein langer Satz, der sich oft wiederholt und Platz braucht. '.repeat(40) } });
+    assert.match(await f.locator('#nr').textContent(), /^1 von \d/);
+    await f.locator('#vor').click();
+    assert.match(await f.locator('#nr').textContent(), /^2 von/);
+    await f.locator('#bild').waitFor({ state: 'visible' });
+    return p;
+  }),
+  check('ChatGPT nur mit window.openai', async () => (await chat({ args: { text: 'Hallo Welt' }, openai: true })).p),
+  check('Unbekannte Adresse', async () => {
+    const { p, f } = await chat({ path: 'mcp/gibtsnicht', args: { text: 'Hallo' } });
+    assert.match(await f.locator('#hinweis').textContent(), /gibt es nicht mehr/);
+    return p;
+  }),
+  check('App: Adresse anlegen, im Chat mit eigener Schrift, wieder löschen', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 }, deviceScaleFactor: 2, locale: 'de-DE', permissions: ['clipboard-read', 'clipboard-write'] });
+    await signedIn(ctx);
+    const p = await ctx.newPage();
+    p.errors = [];
+    p.on('pageerror', (e) => p.errors.push(e.message));
+    p.setDefaultTimeout(8000);
+    await p.goto(`${BASE}impressum.html`);
+    await p.evaluate(async (font) => (await import('/js/store.js')).set('font', font), buildFont({ variants: 2 }));
+    await p.goto(`${BASE}?verbinden`);
+    await p.waitForFunction(() => document.body.dataset.auth === 'unlocked');
+    assert.ok(!p.url().includes('verbinden'));
+    await p.click('[data-make]');
+    await p.waitForSelector('[data-url]');
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/dialog.png` });
+    await p.click('[data-copy]');
+    const url = await p.evaluate(() => navigator.clipboard.readText());
+    assert.match(url, /\/mcp\/[\w-]{22}$/);
+    const { p: c, f } = await chat({ path: url.slice(BASE.length), args: { text: 'Hallo, das ist meine eigene Schrift.' } });
+    assert.doesNotMatch(await f.locator('#hinweis').textContent(), /Beispielschrift|Fehlt/);
+    await c.context().close();
+    await p.click('[data-delete]');
+    await p.waitForSelector('[data-make]');
+    assert.ok((await rpc(url.slice(BASE.length), 'tools/call', { name: 'write_in_handwriting', arguments: { text: 'a' } }))._meta['deinehandschrift/unbekannt']);
+    await p.click('[data-close]');
+    await p.click('#account-btn');
+    await p.click('#account-dialog [data-chat]');
+    await p.waitForSelector('#chat-dialog [data-make]');
+    return p;
+  }),
+]);
+await browser.close();
+srv.kill();
+console.log(failed ? `${failed} fehlgeschlagen` : 'alles gut');
+process.exit(failed ? 1 : 0);

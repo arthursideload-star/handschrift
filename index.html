@@ -442,6 +442,11 @@
             <button type="button" data-v="cursive">Schreibschrift</button>
           </div>
           <p class="muted small font-mode-hint" id="font-mode-hint" hidden>Schreibschrift: Hier zeichnest du nur die Buchstaben – mit An- und Abstrich, so wie im Heft. Ziffern und Satzzeichen nimmt die App aus deiner Druckschrift. Beim Schreiben verbindet sie die Buchstaben eines Wortes automatisch.</p>
+          <div id="draw-steps" class="draw-steps" role="group" aria-label="Schritte"></div>
+          <div id="draw-test" class="draw-test" hidden>
+            <p class="draw-test-line" role="img" aria-label="Das ist meine Handschrift"></p>
+            <p class="muted small">Nur diese 14 Buchstaben, je dreimal. Dauert etwa drei Minuten, dann siehst du deine Schrift.</p>
+          </div>
           <div class="editor-head">
             <div class="cur-char" id="cur-char">a</div>
             <div class="cur-text">
@@ -449,7 +454,7 @@
               <p id="cur-hint" class="muted"></p>
             </div>
           </div>
-          <div class="pad-wrap"><canvas id="pad" aria-label="Schreibfläche"></canvas></div>
+          <div class="pad-wrap"><canvas id="pad" aria-label="Schreibfläche"></canvas><div id="pad-cells" class="pad-cells"></div></div>
           <div class="row editor-actions">
             <button type="button" id="prev-char" class="btn ghost">‹</button>
             <button type="button" id="pad-undo" class="btn ghost">Rückgängig</button>
@@ -457,7 +462,13 @@
             <button type="button" id="pad-save" class="btn primary grow">Speichern ✓</button>
             <button type="button" id="next-char" class="btn ghost">›</button>
           </div>
-          <label class="check small"><input type="checkbox" id="auto-next" checked> Nach dem Speichern automatisch zum nächsten Zeichen</label>
+          <div class="draw-prefs">
+            <div class="segmented small" id="pad-fields" role="group" aria-label="Wie viele Felder?">
+              <button type="button" data-v="row">Drei Felder</button>
+              <button type="button" data-v="one">Einzeln</button>
+            </div>
+            <label class="check small"><input type="checkbox" id="auto-next" checked> Von selbst weiter, wenn ich kurz absetze</label>
+          </div>
           <div id="variants" class="variants"></div>
         </div>
         <aside class="panel charset-panel">

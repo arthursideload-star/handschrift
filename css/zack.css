@@ -233,3 +233,5 @@ body.auth-locked .fr-cameo { display: none; }
   .fr-cameo { transition: opacity .2s ease; transform: none; }
 }
 @media print { .fr, .fr-cameo, .lp-friend-row { display: none; } }
+/* Beim Zeichnen auf dem Handy würde Zack auf Schreibfläche und Knöpfen stehen */
+@media (max-width: 600px) { body:has(#tab-font.active) #zack { display: none; } }

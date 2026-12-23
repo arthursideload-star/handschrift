@@ -39,7 +39,7 @@ export const T = {
       'Die erste Zeile ist die Kopfzeile. Die unterstreiche ich doppelt.',
     ],
     font: [
-      { t: 'Jedes Zeichen einmal. Danach kannst du schon schreiben.', at: '#pad' },
+      { t: 'Dreimal nebeneinander, kurz absetzen, weiter. Speichern mach ich.', at: '#pad' },
       'Schreibschrift: nur die Buchstaben, mit An- und Abstrich. Ziffern nehme ich aus der Druckschrift.',
       'Dauert ein paar Minuten. Danach ist die Schrift auf jedem iPad da.',
       { t: 'Rechts siehst du, was noch fehlt.', at: '#font-progress' },
@@ -52,7 +52,7 @@ export const T = {
   },
 
   // Reaktionen
-  noFont: 'Erst deine Schrift. Jeden Buchstaben einmal, dann kann ich schreiben.',
+  noFont: 'Erst deine Schrift. 14 Buchstaben, dann siehst du sie schon.',
   noCursive: 'Schreibschrift fehlt noch. Bis dahin nehme ich die Druckschrift.',
   missing: (list, n) =>
     n <= 8

@@ -13,7 +13,7 @@ const post = (data, { headers = {}, env = {}, raw } = {}) =>
     body: raw ?? JSON.stringify(data),
   }), env);
 const rpc = (method, params, id = 1) => ({ jsonrpc: '2.0', id, method, ...(params === undefined ? {} : { params }) });
-const call = async (args, opt) => (await (await post(rpc('tools/call', { name: 'create_handwriting_link', arguments: args }), opt)).json()).result;
+const call = async (args, opt) => (await (await post(rpc('tools/call', { name: 'write_in_handwriting', arguments: args }), opt)).json()).result;
 const textOf = (url) => decodeURIComponent(url.slice(url.indexOf('#text=') + 6).split('&')[0]);
 
 test('Handshake (legacy): initialize, initialized, ping, tools/list', async () => {
@@ -32,7 +32,7 @@ test('Handshake (legacy): initialize, initialized, ping, tools/list', async () =
 
   assert.deepEqual((await (await post(rpc('ping'))).json()).result, {});
   const list = (await (await post(rpc('tools/list'), { headers: { 'mcp-protocol-version': '2025-11-25' } })).json()).result;
-  assert.deepEqual(list.tools.map((t) => t.name), ['create_handwriting_link', 'formatting_help']);
+  assert.deepEqual(list.tools.map((t) => t.name), ['write_in_handwriting', 'formatting_help']);
   for (const t of list.tools) {
     assert.equal(t.annotations.readOnlyHint, true);
     assert.equal(t.annotations.destructiveHint, false);
@@ -64,7 +64,7 @@ test('2026-07-28: server/discover, tools/list, tools/call ohne initialize', asyn
   const l = (await (await modern('tools/list')).json()).result;
   assert.equal(l.tools.length, 2);
   assert.ok(l.ttlMs > 0);
-  const c = (await (await modern('tools/call', { name: 'create_handwriting_link', arguments: { text: 'Hallo' } })).json()).result;
+  const c = (await (await modern('tools/call', { name: 'write_in_handwriting', arguments: { text: 'Hallo' } })).json()).result;
   assert.equal(c.resultType, 'complete');
   assert.equal(textOf(c.structuredContent.url), 'Hallo');
   const b64 = `=?base64?${btoa('formatting_help')}?=`;
@@ -86,11 +86,11 @@ test('2026-07-28: Fehlerfälle', async () => {
   await check(post(rpc('tools/list'), { headers: { 'mcp-protocol-version': '2026-07-28' } }), 400, -32602);
 });
 
-test('create_handwriting_link: Link, structuredContent, Markdown', async () => {
+test('write_in_handwriting: Link, structuredContent, Markdown', async () => {
   const r = await call({ text: 'Die Zelle' });
   assert.equal(r.isError, false);
   assert.deepEqual(r.structuredContent, { url: 'https://deinehandschrift.com/#text=Die%20Zelle', characters: 9, form: 'auto' });
-  assert.equal(r.content[0].text, `Dein Text ist bereit: [In Handschrift öffnen](${r.structuredContent.url})`);
+  assert.equal(r.content[0].text, `Der Text steht jetzt in Handschrift im Chat. In der App öffnen (PDF, GoodNotes): [In Handschrift öffnen](${r.structuredContent.url})`);
   for (const form of FORMS) {
     const u = (await call({ text: 'a', form })).structuredContent.url;
     assert.equal(u, `https://deinehandschrift.com/#text=a${form === 'auto' ? '' : `&form=${form}`}`);
@@ -133,7 +133,7 @@ test('formatting_help liefert die Regeln', async () => {
 
 test('JSON-RPC-Fehler', async () => {
   const code = async (r) => (await r.json()).error.code;
-  assert.equal(await code(await post(rpc('resources/list'))), -32601);
+  assert.equal(await code(await post(rpc('prompts/list'))), -32601);
   assert.equal(await code(await post(rpc('tools/call', { name: 'gibtsnicht' }))), -32602);
   assert.equal(await code(await post(rpc('tools/call', { name: 'formatting_help', arguments: [] }))), -32602);
   assert.equal(await code(await post(rpc('tools/list', [1]))), -32602);

@@ -53,7 +53,7 @@ async function draw(p) {
   await p.mouse.down();
   await p.mouse.move(r.x + r.width * 0.45, r.y + r.height * 0.6, { steps: 6 });
   await p.mouse.up();
-  await p.locator('#tab-font .btn.primary', { hasText: 'Speichern' }).click();
+  await p.locator('#tab-font .btn.primary', { hasText: /Speichern|Weiter/ }).click();
   await p.waitForTimeout(350);
 }
 const TABLE = '| A | B |\n|---|---|\n| 1 | 2 |';

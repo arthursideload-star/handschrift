@@ -32,6 +32,10 @@ const sec = (h, csp = BASE_CSP) => {
   return o;
 };
 
+// Ersatz für den Cloudflare-KV-Speicher (persönliche Adressen für den Chat), nur im Arbeitsspeicher
+const kv = new Map();
+const chatStore = { get: async (k, o) => (kv.has(k) ? ((o?.type || o) === 'json' ? JSON.parse(kv.get(k)) : kv.get(k)) : null), put: async (k, v) => void kv.set(k, v), delete: async (k) => void kv.delete(k) };
+
 http
   .createServer(async (req, res) => {
     try {
@@ -71,12 +75,20 @@ http
         res.end(Buffer.from(await r.arrayBuffer()));
         return;
       }
-      if (apiPath === '/mcp') {
+      if (apiPath === '/api/chat' || apiPath.startsWith('/mcp/') || apiPath === '/mcp') {
         const chunks = [];
         for await (const c of req) chunks.push(c);
-        const { handleMcp } = await import('./mcp-handler.mjs');
         const origin = `http://localhost:${port}`;
-        const r = await handleMcp(new Request(origin + req.url, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks), duplex: 'half' }), { SITE_ORIGIN: origin });
+        const request = new Request(origin + req.url, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks), duplex: 'half' });
+        const env = { SITE_ORIGIN: origin, CHAT: chatStore };
+        let r;
+        if (apiPath === '/api/chat') {
+          // Anmeldung nur gespielt: tests/fake-supabase.js benutzt immer das Token „fake“
+          const auth = async (_, o) => (o.headers.authorization === 'Bearer fake' ? Response.json({ id: '00000000-0000-4000-8000-000000000001' }) : new Response('', { status: 401 }));
+          r = await (await import('./chat-handler.mjs')).handleChat(request, env, auth);
+        } else {
+          r = await (await import('./mcp-handler.mjs')).handleMcp(request, env, (await import('./chat/build.mjs')).widgetHtml());
+        }
         res.writeHead(r.status, sec(Object.fromEntries(r.headers)));
         res.end(Buffer.from(await r.arrayBuffer()));
         return;

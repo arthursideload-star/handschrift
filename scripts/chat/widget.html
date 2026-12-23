@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deine Handschrift</title>
+<style>
+:root{color-scheme:light;--fg:#1c2030;--mu:#6a6f7d;--li:#dcdfe8;--bg:#fff;--on:#e8ecfd;--ac:#2948cc}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--fg:#f0f1f5;--mu:#a5aab8;--li:#454a58;--bg:#2a2d36;--on:#3a4470;--ac:#5b78f0}}
+:root[data-theme=dark]{color-scheme:dark;--fg:#f0f1f5;--mu:#a5aab8;--li:#454a58;--bg:#2a2d36;--on:#3a4470;--ac:#5b78f0}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;background:transparent}
+body{font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--fg);padding:2px}
+#warten{margin:0;padding:28px 12px;text-align:center;color:var(--mu)}
+#blatt,#bild{display:block;width:100%;height:auto;border:1px solid var(--li);border-radius:10px;background:#fff;-webkit-touch-callout:default;-webkit-user-select:auto}
+#leiste{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+button{font:inherit;font-size:14px;color:var(--fg);background:var(--bg);border:1px solid var(--li);border-radius:10px;min-height:40px;padding:0 13px;cursor:pointer}
+button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+.wahl{display:flex}.wahl button{border-radius:0;margin-left:-1px}.wahl button:first-child{border-radius:10px 0 0 10px;margin:0}.wahl button:last-child{border-radius:0 10px 10px 0}
+[aria-pressed=true]{background:var(--on)}
+#oeffnen{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:600;margin-left:auto}
+#seiten{display:flex;align-items:center;gap:8px}
+#hinweis{margin:10px 2px 2px;font-size:13px;color:var(--mu)}
+@media(max-width:480px){#oeffnen{margin:0;width:100%}}
+</style>
+</head>
+<body>
+<p id="warten" role="status" data-t="wait">Ich schreibe …</p>
+<canvas id="blatt" hidden></canvas><img id="bild" alt="" hidden>
+<div id="leiste" hidden>
+<div class="wahl" role="group" data-l="paper"><button type="button" data-paper="liniert" data-t="liniert"></button><button type="button" data-paper="kariert" data-t="kariert"></button><button type="button" data-paper="leer" data-t="leer"></button></div>
+<button type="button" id="neu" data-t="again"></button>
+<div id="seiten" hidden><button type="button" id="zurueck" data-l="prev">‹</button><span id="nr"></span><button type="button" id="vor" data-l="next">›</button></div>
+<button type="button" id="oeffnen" data-t="open"></button>
+</div>
+<p id="hinweis"></p>
+<script type="application/json" id="beispielschrift">%SCHRIFT%</script>
+<script>%SKRIPT%</script>
+</body>
+</html>

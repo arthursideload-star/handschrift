@@ -7,6 +7,7 @@ import { join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildCsp, SECURITY_HEADERS } from './security-headers.mjs';
 import { inlineScriptHashes } from './csp-hash.mjs';
+import { widgetHtml } from './chat/build.mjs';
 const DOWNLOAD = readFileSync(new URL('./download-handler.mjs', import.meta.url), 'utf8').replace('export async function', 'async function');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.xml': 'application/xml; charset=utf-8' };
 const files = {};
@@ -39,7 +40,9 @@ import { handleBesucher } from '../scripts/besucher-api.mjs';
 import { countPageView } from '../scripts/pageviews.mjs';
 import { handleZahlen } from '../scripts/zahlen-handler.mjs';
 import { handleMcp } from '../scripts/mcp-handler.mjs';
+import { handleChat } from '../scripts/chat-handler.mjs';
 import { secure } from '../scripts/security-headers.mjs';
+const CHAT_WIDGET = ${JSON.stringify(widgetHtml())}; // Ansicht im Chat (scripts/chat/)
 const BASE_CSP = ${JSON.stringify(BASE_CSP)};
 const FILES = ${JSON.stringify(files)};
 ${DOWNLOAD}
@@ -57,7 +60,8 @@ async function handle(req, env, ctx) {
     if (url.pathname === '/api/kontakt') return handleKontakt(req, env);
     if (url.pathname === '/zahlen.json') return handleZahlen(req, ctx); // Summen fürs iPhone-Widget (supabase/widget.sql)
     if (url.pathname === '/api/besucher') return handleBesucher(req);
-    if (url.pathname === '/mcp') return handleMcp(req, env); // ChatGPT und Claude verbinden (scripts/mcp-handler.mjs)
+    if (url.pathname === '/api/chat') return handleChat(req, env); // persönliche Adresse für den Chat
+    if (url.pathname === '/mcp' || url.pathname.startsWith('/mcp/')) return handleMcp(req, env, CHAT_WIDGET); // ChatGPT und Claude verbinden (scripts/mcp-handler.mjs)
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
     let path;
     try { path = decodeURIComponent(url.pathname); } catch { return new Response('Ungültige Adresse', { status: 400 }); } // kaputtes %-Zeichen darf keinen Serverfehler auslösen

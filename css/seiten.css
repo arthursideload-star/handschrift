@@ -41,6 +41,20 @@ code { font: .9em/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; 
 p code, li code { background: #e9e6dd; border-radius: 4px; padding: 1px 5px; overflow-wrap: anywhere; }
 pre { margin: 14px 0; padding: 16px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 
+/* Anleitung mit Bildern: am Handy untereinander, sonst nebeneinander */
+.bilder { list-style: none; counter-reset: schritt; padding: 0; margin: 18px 0; display: grid; gap: 18px; }
+.bilder li { counter-increment: schritt; margin: 0; }
+.bilder img { display: block; width: 100%; height: auto; max-width: 340px; }
+.bilder div { padding-top: 10px; }
+.bilder b::before { content: counter(schritt) ". "; color: var(--accent); }
+.bilder p { margin: 2px 0 0; font-size: 15.5px; line-height: 1.5; color: var(--muted); }
+.kopieren { font: inherit; font-size: 15px; font-weight: 650; min-height: 44px; padding: 0 16px; margin: -4px 0 6px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--accent); cursor: pointer; }
+@media (min-width: 640px) {
+  article:has(.bilder) { max-width: 860px; }
+  article:has(.bilder) p, article:has(.bilder) pre { max-width: 680px; }
+  .bilder { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
 details { border-bottom: 1px solid var(--line); }
 summary { cursor: pointer; font-weight: 650; padding: 13px 0; }
 

@@ -358,7 +358,7 @@ function landingHtml() {
       <section class="lp-section lp-steps-wrap" aria-labelledby="lp-steps-title">
         <h2 id="lp-steps-title">So geht's</h2>
         <ol class="lp-steps">
-          <li><b>Buchstaben zeichnen</b><span>Einmal jedes Zeichen mit Apple Pencil, Finger oder Maus. Du kannst jederzeit aufhören und später weiterzeichnen.</span></li>
+          <li><b>Buchstaben zeichnen</b><span>Zum Testen reichen 14 Buchstaben, etwa drei Minuten. Gefällt dir deine Schrift, zeichnest du den Rest.</span></li>
           <li><b>Text einfügen</b><span>Eintippen oder aus ChatGPT kopieren. Papier, Stift und Unordentlichkeit einstellen.</span></li>
           <li><b>Exportieren</b><span>Als Bild, PDF oder radierbare GoodNotes-Datei – auf dem iPad direkt „In GoodNotes öffnen“.</span></li>
         </ol>
