@@ -270,6 +270,7 @@ export class BotRun {
   }
 
   async tab(name) {
+    await this.page.locator('.zc-x').first().click({ timeout: 300 }).catch(() => {}); // Zacks Sprechblase kann den Link verdecken
     const p = this.page;
     const sel = `[data-tab="${name}"]`;
     const card = p.locator('#fb-card .fb-x'); // Rückfrage nach dem Export wegtippen

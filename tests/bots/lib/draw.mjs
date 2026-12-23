@@ -92,5 +92,9 @@ export async function drawAlphabet(run, { mode = 'print', perChar = 3, limit = I
       }
     }
   }
+  // Nach dem Schnelltest zeigt die App das Ergebnis
+  await sleep(300);
+  const more = page.locator('#test-dialog [data-more]');
+  if (await more.count()) await more.click();
   return stats;
 }
