@@ -40,7 +40,9 @@ const META_VERSION = 'io.modelcontextprotocol/protocolVersion';
 const META_CAPS = 'io.modelcontextprotocol/clientCapabilities';
 
 // Ansicht im Chat. Bei Änderungen am Widget die Nummer erhöhen: ChatGPT merkt sich die Datei unter ihrer Adresse.
-export const WIDGET_URI = 'ui://deinehandschrift/blatt-v1.html';
+// ChatGPT merkt sich die Ansicht je Adresse: bei jeder Änderung an scripts/chat/ hochzählen. Ältere Adressen bleiben gültig.
+export const WIDGET_URI = 'ui://deinehandschrift/blatt-v2.html';
+const WIDGET_ANY = /^ui:\/\/deinehandschrift\/blatt-v\d+\.html$/;
 const WIDGET_MIME = 'text/html;profile=mcp-app';
 const widgetInfo = { uri: WIDGET_URI, name: 'handschrift-blatt', title: 'Handschrift', description: 'Shows the text as handwriting on paper.', mimeType: WIDGET_MIME };
 const widgetMeta = { ui: { prefersBorder: false, csp: { connectDomains: [], resourceDomains: [] } }, 'openai/widgetDescription': 'The text, already written by hand on paper. Do not repeat the text or the link below it.' };
@@ -90,8 +92,13 @@ export const TOOLS = [
     },
     outputSchema: {
       type: 'object',
-      properties: { url: { type: 'string' }, characters: { type: 'integer' }, form: { type: 'string', enum: FORMS } },
-      required: ['url', 'characters', 'form'],
+      properties: {
+        url: { type: 'string' },
+        characters: { type: 'integer' },
+        form: { type: 'string', enum: FORMS },
+        handwriting: { type: 'string', enum: ['own', 'sample', 'expired'], description: 'own: the user\'s own handwriting. sample/expired: only a sample font, because the connection has no (valid) personal address.' },
+      },
+      required: ['url', 'characters', 'form', 'handwriting'],
       additionalProperties: false,
     },
     annotations: { title: 'Write in my handwriting', ...annotations },
@@ -112,6 +119,16 @@ export const TOOLS = [
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: { title: 'Formatting rules', ...annotations },
     ...noauth,
+  },
+  {
+    // Nur für die Ansicht: holt die Buchstaben nach, falls der Chat das versteckte _meta nicht durchreicht.
+    name: 'load_letters',
+    title: 'Load letters for the page',
+    description: 'Internal: the page view loads the letters it needs to draw. Never call this yourself.',
+    inputSchema: { type: 'object', properties: { text: { type: 'string', minLength: 1, maxLength: LIMITS.text + LIMITS.title + 10 } }, required: ['text'], additionalProperties: false },
+    annotations: { title: 'Load letters for the page', ...annotations },
+    securitySchemes: noauth.securitySchemes,
+    _meta: { ...noauth._meta, ui: { visibility: ['app'] }, 'openai/visibility': 'private', 'openai/widgetAccessible': true },
   },
 ];
 
@@ -138,7 +155,7 @@ export function createLink(args, base = BASE) {
   const url = `${base}/#text=${encodeText(full)}${form === 'auto' ? '' : `&form=${form}`}`;
   return {
     content: [{ type: 'text', text: `Der Text steht jetzt in Handschrift im Chat. In der App öffnen (PDF, GoodNotes): [In Handschrift öffnen](${url})` }],
-    structuredContent: { url, characters, form },
+    structuredContent: { url, characters, form, handwriting: 'sample' },
     isError: false,
   };
 }
@@ -155,18 +172,34 @@ const errorBody = (id, code, message, data) => ({ jsonrpc: '2.0', ...(id === und
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const validId = (id) => typeof id === 'string' || typeof id === 'number';
 
+const loadFont = (cx) => (cx.env.CHAT && CODE_RE.test(cx.code || '') ? cx.env.CHAT.get(`font:${cx.code}`, { type: 'json', cacheTtl: 60 }).catch(() => null) : null);
+const HINT = {
+  sample: 'Hinweis: Das ist eine Beispielschrift. Für die eigene Schrift braucht der Nutzer seine persönliche Adresse (in der App unter „Konto“ → „Mit ChatGPT verbinden“).',
+  expired: 'Hinweis: Diese persönliche Adresse gibt es nicht mehr, deshalb ist es eine Beispielschrift. In der App unter „Konto“ → „Mit ChatGPT verbinden“ gibt es eine neue.',
+};
+
 /** Text schreiben; mit persönlicher Adresse kommt die eigene Schrift dazu (in _meta: für die Ansicht, nicht für die KI). */
 async function write(args, cx) {
   const res = createLink(args, cx.base);
-  if (res.isError || !cx.code) return res;
-  const font = cx.env.CHAT && CODE_RE.test(cx.code) ? await cx.env.CHAT.get(`font:${cx.code}`, { type: 'json', cacheTtl: 60 }).catch(() => null) : null;
-  res._meta = font ? { 'deinehandschrift/schrift': fontFor(`${args.title || ''} ${args.text}`, font) } : { 'deinehandschrift/unbekannt': true };
+  if (res.isError) return res;
+  const font = await loadFont(cx);
+  const kind = font ? 'own' : cx.code ? 'expired' : 'sample';
+  res.structuredContent.handwriting = kind;
+  if (kind !== 'own') res.content.push({ type: 'text', text: HINT[kind] });
+  if (font) res._meta = { 'deinehandschrift/schrift': fontFor(`${args.title || ''} ${args.text}`, font) };
   return res;
 }
 
+async function letters(args, cx) {
+  if (typeof args.text !== 'string' || !args.text) return toolError('Es fehlt der Text.');
+  const font = await loadFont(cx);
+  if (!font) return toolError('Unter dieser Adresse liegt keine Schrift.');
+  return { content: [], structuredContent: { font: fontFor(args.text.slice(0, LIMITS.text + LIMITS.title + 10), font) }, isError: false };
+}
+
 const readResource = (params, cx) => {
-  if (params.uri !== WIDGET_URI || !cx.widget) throw new RpcError(-32002, 'Resource not found', 200, { uri: String(params.uri).slice(0, 200) });
-  return { contents: [{ uri: WIDGET_URI, mimeType: WIDGET_MIME, text: cx.widget, _meta: widgetMeta }] };
+  if (!WIDGET_ANY.test(params.uri) || !cx.widget) throw new RpcError(-32002, 'Resource not found', 200, { uri: String(params.uri).slice(0, 200) });
+  return { contents: [{ uri: params.uri, mimeType: WIDGET_MIME, text: cx.widget, _meta: widgetMeta }] };
 };
 const listResources = (cx) => ({ resources: cx.widget ? [{ ...widgetInfo, _meta: widgetMeta }] : [] });
 
@@ -174,6 +207,7 @@ function callTool(params, cx) {
   const { name, arguments: args = {} } = params;
   if (typeof name !== 'string' || !isObject(args)) throw new RpcError(-32602, 'Invalid params');
   if (name === 'write_in_handwriting') return write(args, cx);
+  if (name === 'load_letters') return letters(args, cx);
   if (name === 'formatting_help') return { content: [{ type: 'text', text: FORMATTING_HELP }], isError: false };
   throw new RpcError(-32602, 'Unknown tool');
 }

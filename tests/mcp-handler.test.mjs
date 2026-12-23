@@ -32,7 +32,7 @@ test('Handshake (legacy): initialize, initialized, ping, tools/list', async () =
 
   assert.deepEqual((await (await post(rpc('ping'))).json()).result, {});
   const list = (await (await post(rpc('tools/list'), { headers: { 'mcp-protocol-version': '2025-11-25' } })).json()).result;
-  assert.deepEqual(list.tools.map((t) => t.name), ['write_in_handwriting', 'formatting_help']);
+  assert.deepEqual(list.tools.map((t) => t.name), ['write_in_handwriting', 'formatting_help', 'load_letters']);
   for (const t of list.tools) {
     assert.equal(t.annotations.readOnlyHint, true);
     assert.equal(t.annotations.destructiveHint, false);
@@ -62,7 +62,7 @@ test('2026-07-28: server/discover, tools/list, tools/call ohne initialize', asyn
   assert.ok(d.supportedVersions.includes('2026-07-28'));
   assert.equal(d.cacheScope, 'public');
   const l = (await (await modern('tools/list')).json()).result;
-  assert.equal(l.tools.length, 2);
+  assert.equal(l.tools.length, 3);
   assert.ok(l.ttlMs > 0);
   const c = (await (await modern('tools/call', { name: 'write_in_handwriting', arguments: { text: 'Hallo' } })).json()).result;
   assert.equal(c.resultType, 'complete');
@@ -89,7 +89,7 @@ test('2026-07-28: Fehlerfälle', async () => {
 test('write_in_handwriting: Link, structuredContent, Markdown', async () => {
   const r = await call({ text: 'Die Zelle' });
   assert.equal(r.isError, false);
-  assert.deepEqual(r.structuredContent, { url: 'https://deinehandschrift.com/#text=Die%20Zelle', characters: 9, form: 'auto' });
+  assert.deepEqual(r.structuredContent, { url: 'https://deinehandschrift.com/#text=Die%20Zelle', characters: 9, form: 'auto', handwriting: 'sample' });
   assert.equal(r.content[0].text, `Der Text steht jetzt in Handschrift im Chat. In der App öffnen (PDF, GoodNotes): [In Handschrift öffnen](${r.structuredContent.url})`);
   for (const form of FORMS) {
     const u = (await call({ text: 'a', form })).structuredContent.url;

@@ -56,8 +56,17 @@ test('/mcp/<code>: nur nötige Buchstaben, versteckt in _meta; falscher Code →
   const own = (await mcp(env, `/mcp/${code}`, 'tools/call', args)).result;
   assert.deepEqual(Object.keys(own._meta['deinehandschrift/schrift'].g), ['a', 'b', 'ch']);
   assert.ok(!JSON.stringify([own.content, own.structuredContent]).includes('schrift/schrift'));
-  for (const path of ['/mcp/falsch', `/mcp/${'A'.repeat(22)}`]) assert.deepEqual((await mcp(env, path, 'tools/call', args)).result._meta, { 'deinehandschrift/unbekannt': true });
-  assert.equal((await mcp(env, '/mcp', 'tools/call', args)).result._meta, undefined);
+  for (const path of ['/mcp/falsch', `/mcp/${'A'.repeat(22)}`]) {
+    const r = (await mcp(env, path, 'tools/call', args)).result;
+    assert.deepEqual([r._meta, r.structuredContent.handwriting, r.content.length], [undefined, 'expired', 2]);
+    assert.equal((await mcp(env, path, 'tools/call', { name: 'load_letters', arguments: { text: 'bach' } })).result.isError, true);
+  }
+  const sample = (await mcp(env, '/mcp', 'tools/call', args)).result;
+  assert.deepEqual([sample._meta, sample.structuredContent.handwriting], [undefined, 'sample']);
+  assert.match(sample.content[1].text, /Beispielschrift/);
+  assert.equal(own.structuredContent.handwriting, 'own');
+  const back = (await mcp(env, `/mcp/${code}`, 'tools/call', { name: 'load_letters', arguments: { text: 'bach' } })).result;
+  assert.deepEqual(back.structuredContent.font, own._meta['deinehandschrift/schrift']);
   assert.deepEqual(Object.keys(fontFor('b', font).g), ['a', 'b'], 'a als Baustein für ä');
 });
 

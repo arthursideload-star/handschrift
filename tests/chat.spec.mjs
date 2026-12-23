@@ -16,8 +16,11 @@ let failed = 0;
 const CSP = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data:; connect-src 'none'";
 const rpc = async (path, method, params) => (await (await fetch(BASE + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) })).json()).result;
 
+// So verpackt ChatGPT das Ergebnis in window.openai.toolResponseMetadata (developers.openai.com/plugins/reference)
+const envelope = (r) => ({ status: 'completed', call_tool_result: { content: r.content, structuredContent: r.structuredContent }, mcp_tool_result: r });
+
 /** Chat nachspielen: Werkzeug aufrufen, Ansicht laden, Ergebnis hineinreichen */
-async function chat({ path = 'mcp', args, width = 700, locale = 'de-DE', theme = 'light', openai = false }) {
+async function chat({ path = 'mcp', args, width = 700, locale = 'de-DE', theme = 'light', openai = false, host = '' }) {
   const tool = (await rpc(path, 'tools/list')).tools[0];
   const html = (await rpc(path, 'resources/read', { uri: tool._meta.ui.resourceUri })).contents[0].text;
   const result = await rpc(path, 'tools/call', { name: tool.name, arguments: args });
@@ -27,11 +30,13 @@ async function chat({ path = 'mcp', args, width = 700, locale = 'de-DE', theme =
   p.on('pageerror', (e) => p.errors.push(e.message));
   p.on('console', (m) => m.type() === 'error' && p.errors.push(m.text()));
   await p.route('http://chat.test/**', (r) => r.fulfill(r.request().url().endsWith('/blatt')
-    ? { contentType: 'text/html; charset=utf-8', headers: { 'content-security-policy': CSP }, body: openai ? html.replace('<script>', () => `<script>window.openai=${JSON.stringify({ toolOutput: result.structuredContent, toolResponseMetadata: result._meta, locale })};</script><script>`) : html }
+    ? { contentType: 'text/html; charset=utf-8', headers: { 'content-security-policy': CSP }, body: openai ? html.replace('<script>', () => `<script>window.openai=${JSON.stringify({ toolOutput: result.structuredContent, toolResponseMetadata: host === 'spaet' ? null : envelope(result), locale })};${host === 'spaet' ? `setTimeout(()=>{window.openai.toolResponseMetadata=${JSON.stringify(envelope(result))};dispatchEvent(new CustomEvent('openai:set_globals',{detail:{}}))},250)` : ''}</script><script>`) : html }
     : { contentType: 'text/html', body: `<body style="margin:20px;background:${theme === 'dark' ? '#212121' : '#fff'}"><iframe id="f" sandbox="allow-scripts" style="border:0;width:${width}px;height:60px"></iframe>` }));
   await p.goto('http://chat.test/');
-  await p.evaluate(({ result, locale, theme, openai }) => {
+  await p.exposeFunction('werkzeug', (params) => rpc(path, 'tools/call', params));
+  await p.evaluate(({ result, locale, theme, openai, host }) => {
     window.got = [];
+    if (host === 'ohne') result = { content: result.content, structuredContent: result.structuredContent }; // Chat lässt _meta weg
     const f = document.getElementById('f');
     addEventListener('message', (e) => {
       if (e.source !== f.contentWindow) return;
@@ -41,11 +46,12 @@ async function chat({ path = 'mcp', args, width = 700, locale = 'de-DE', theme =
       const send = (x) => f.contentWindow.postMessage({ jsonrpc: '2.0', ...x }, '*');
       if (m.method === 'ui/initialize') send({ id: m.id, result: { protocolVersion: '2026-01-26', hostInfo: { name: 'test', version: '1' }, hostCapabilities: { openLinks: {} }, hostContext: { theme, locale } } });
       if (m.method === 'ui/notifications/initialized') send({ method: 'ui/notifications/tool-result', params: result });
+      if (m.method === 'tools/call') window.werkzeug(m.params).then((r) => send({ id: m.id, result: r }));
       if (m.method === 'ui/open-link') send({ id: m.id, result: {} });
       if (m.method === 'ui/notifications/size-changed') f.style.height = `${m.params.height}px`;
     });
     f.src = '/blatt';
-  }, { result, locale, theme, openai });
+  }, { result, locale, theme, openai, host });
   const f = p.frameLocator('#f');
   await f.locator('#bild').waitFor({ state: 'visible', timeout: 9000 });
   await p.waitForTimeout(150);
@@ -125,9 +131,16 @@ await Promise.all([
     const { p: c, f } = await chat({ path: url.slice(BASE.length), args: { text: 'Hallo, das ist meine eigene Schrift.' } });
     assert.doesNotMatch(await f.locator('#hinweis').textContent(), /Beispielschrift|Fehlt/);
     await c.context().close();
+    // Alle Wege, auf denen ein Chat das Ergebnis weitergibt, müssen bei der eigenen Schrift ankommen
+    for (const way of [{ openai: true }, { openai: true, host: 'spaet' }, { host: 'ohne' }]) {
+      const { p: q, f: g } = await chat({ path: url.slice(BASE.length), args: { text: 'Hallo, das ist meine eigene Schrift.' }, ...way });
+      await q.waitForTimeout(700);
+      assert.doesNotMatch(await g.locator('#hinweis').textContent(), /Beispielschrift/, JSON.stringify(way));
+      await q.context().close();
+    }
     await p.click('[data-delete]');
     await p.waitForSelector('[data-make]');
-    assert.ok((await rpc(url.slice(BASE.length), 'tools/call', { name: 'write_in_handwriting', arguments: { text: 'a' } }))._meta['deinehandschrift/unbekannt']);
+    assert.equal((await rpc(url.slice(BASE.length), 'tools/call', { name: 'write_in_handwriting', arguments: { text: 'a' } })).structuredContent.handwriting, 'expired');
     await p.click('[data-close]');
     await p.click('#account-btn');
     await p.click('#account-dialog [data-chat]');

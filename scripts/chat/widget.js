@@ -131,14 +131,52 @@ function redraw(o) {
   }
 }
 
-/** Ergebnis des Werkzeugs: Link (mit dem Text), dazu versteckt die eigene Schrift. */
+/** Die Schrift steckt je nach Chat direkt in _meta oder eingepackt (ChatGPT: toolResponseMetadata.mcp_tool_result._meta). */
+function findOwn(x, depth = 0) {
+  if (!x || typeof x !== 'object' || depth > 4) return null;
+  if (x['deinehandschrift/schrift']?.g) return x['deinehandschrift/schrift'];
+  for (const k of ['_meta', 'meta', 'mcp_tool_result', 'call_tool_result', 'result']) {
+    const hit = findOwn(x[k], depth + 1);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+/** Ergebnis des Werkzeugs: Link (mit dem Text), dazu versteckt die eigene Schrift. Darf mehrfach kommen, auch erst ohne Schrift. */
 function result(data, meta) {
-  if (!data?.url || data.url === st.url) return;
+  if (!data?.url) return;
+  const fresh = data.url !== st.url;
+  const own = findOwn(meta);
+  if (!fresh && (st.own || !own)) return;
   const hash = data.url.slice(data.url.indexOf('#'));
   const link = readLink(hash, '');
   if (!link) return;
-  const own = meta?.['deinehandschrift/schrift'];
-  Object.assign(st, { url: data.url, text: link.text, form: link.form, own: !!own?.g, unknown: !!meta?.['deinehandschrift/unbekannt'], page: 0 });
+  Object.assign(st, { url: data.url, text: link.text, form: link.form, unknown: data.handwriting === 'expired', page: 0 });
+  if (own || data.handwriting !== 'own') return useFont(own);
+  // Die eigene Schrift gibt es, sie kam aber nicht mit: kurz warten, dann selbst holen
+  setTimeout(async () => {
+    if (st.own || st.url !== data.url) return;
+    const got = await loadLetters(link.text);
+    if (!st.own && st.url === data.url) useFont(got);
+  }, 400);
+}
+
+async function loadLetters(text) {
+  const args = { text };
+  const late = (p) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('Zeit')), 5000))]);
+  for (const call of [() => request('tools/call', { name: 'load_letters', arguments: args }), () => window.openai?.callTool?.('load_letters', args)]) {
+    try {
+      const r = await late(call());
+      if (r?.structuredContent?.font?.g) return r.structuredContent.font;
+    } catch (_) {
+      /* nächster Weg */
+    }
+  }
+  return null;
+}
+
+function useFont(own) {
+  st.own = !!own;
   st.font = { version: 1, glyphs: unpackGlyphs(own?.g || SAMPLE), ...(own?.c ? { cursive: { glyphs: unpackGlyphs(own.c) } } : {}) };
   st.cursive = !!own?.c && own.s === 'cursive';
   st.pen = { type: 'ballpoint', color: /^#[0-9a-f]{6}$/i.test(own?.p?.color) ? own.p.color : '#1f2f6b', width: Math.min(0.9, Math.max(0.2, Number(own?.p?.width) || 0.4)) };
