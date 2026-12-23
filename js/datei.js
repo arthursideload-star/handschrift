@@ -91,10 +91,10 @@ async function make(auto) {
     pics ||= loadPictures();
     raw ||= await loadFont();
     await pics;
-    const opt = { ...o, ...raw };
+    const opt = { ...o, ...raw, pen: { ...raw.pen, color: o.color || raw.pen.color } };
     const { pages } = chatPages(opt);
     if (!pages.length) return say(t.none, true);
-    renderPage($('vorschau'), pages[0].page, pages[0].ops, raw.pen, pages[0].size, PX);
+    renderPage($('vorschau'), pages[0].page, pages[0].ops, opt.pen, pages[0].size, PX);
     $('vorschau').hidden = false;
     if (o.art === 'goodnotes') tpl ||= await analyzeTemplate(await (await fetch(new URL('../templates/standard.goodnotes', import.meta.url))).arrayBuffer());
     const made = await chatFiles(o.art, opt, tpl);

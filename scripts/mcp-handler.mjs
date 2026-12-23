@@ -42,7 +42,7 @@ const META_VERSION = 'io.modelcontextprotocol/protocolVersion';
 const META_CAPS = 'io.modelcontextprotocol/clientCapabilities';
 
 // Ansicht im Chat. ChatGPT merkt sich die Ansicht je Adresse: bei jeder Änderung an scripts/chat/ hochzählen. Ältere Adressen bleiben gültig.
-export const WIDGET_URI = 'ui://deinehandschrift/blatt-v4.html';
+export const WIDGET_URI = 'ui://deinehandschrift/blatt-v5.html';
 const WIDGET_ANY = /^ui:\/\/deinehandschrift\/blatt-v\d+\.html$/;
 const WIDGET_MIME = 'text/html;profile=mcp-app';
 const widgetInfo = { uri: WIDGET_URI, name: 'handschrift-blatt', title: 'Handschrift', description: 'Shows the text as handwriting on paper.', mimeType: WIDGET_MIME };
@@ -116,7 +116,7 @@ export const TOOLS = [
         url: { type: 'string' },
         characters: { type: 'integer' },
         form: { type: 'string', enum: FORMS },
-        handwriting: { type: 'string', enum: ['own', 'sample', 'expired'], description: 'own: the user\'s own handwriting. sample/expired: only a sample font, because the connection has no (valid) personal address.' },
+        handwriting: { type: 'string', enum: ['own', 'sample', 'expired', 'error'], description: 'own: the user\'s own handwriting. sample: only a sample font, because the connection has no personal address. expired/error: nothing was written, tell the user why.' },
       },
       required: ['url', 'characters', 'form', 'handwriting'],
       additionalProperties: false,
@@ -203,10 +203,24 @@ const errorBody = (id, code, message, data) => ({ jsonrpc: '2.0', ...(id === und
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const validId = (id) => typeof id === 'string' || typeof id === 'number';
 
-const loadFont = (cx) => (cx.env.CHAT && CODE_RE.test(cx.code || '') ? cx.env.CHAT.get(`font:${cx.code}`, { type: 'json', cacheTtl: 60 }).catch(() => null) : null);
+/** → { font, kind }: 'own' | 'sample' (Adresse ohne Code) | 'expired' (Code gibt es nicht) | 'error' (Speicher antwortet nicht) */
+async function loadFont(cx) {
+  if (!cx.code) return { font: null, kind: 'sample' };
+  if (!CODE_RE.test(cx.code)) return { font: null, kind: 'expired' };
+  for (let i = 0; cx.env.CHAT && i < 2; i++) {
+    try {
+      const font = await cx.env.CHAT.get(`font:${cx.code}`, { type: 'json', cacheTtl: 60 });
+      return { font, kind: font ? 'own' : 'expired' };
+    } catch (err) {
+      console.error('mcp: Schrift nicht geladen', err?.name || 'unbekannt');
+    }
+  }
+  return { font: null, kind: 'error' };
+}
 const HINT = {
   sample: 'Hinweis: Das ist eine Beispielschrift. Für die eigene Schrift braucht der Nutzer seine persönliche Adresse (in der App unter „Konto“ → „Mit ChatGPT verbinden“).',
-  expired: 'Hinweis: Diese persönliche Adresse gibt es nicht mehr, deshalb ist es eine Beispielschrift. In der App unter „Konto“ → „Mit ChatGPT verbinden“ gibt es eine neue.',
+  expired: 'Die Seite wurde NICHT geschrieben: Diese persönliche Adresse gibt es nicht mehr. Sag dem Nutzer: In der App unter „Konto“ → „Mit ChatGPT verbinden“ steht die neue Adresse, damit die Verbindung im Chat neu anlegen.',
+  error: 'Die Seite wurde NICHT geschrieben: Die Schrift des Nutzers ist gerade nicht erreichbar. Sag ihm, dass er es in einer Minute nochmal versuchen soll.',
 };
 
 /** Text schreiben; mit persönlicher Adresse kommt die eigene Schrift dazu (in _meta: für die Ansicht, nicht für die KI). */
@@ -216,11 +230,15 @@ async function write(args, cx) {
   if (check.isError) return check;
   const files = Array.isArray(args.images) ? args.images.filter(isObject).slice(0, MAX_IMAGES) : [];
   const diagram = ['tabelle', 'mindmap', 'zeitstrahl'].includes(args.form) && !files.length;
-  const [font, pics] = await Promise.all([loadFont(cx), diagram ? { text: args.text.replace(/^[ \t]*!\[[^\]\n]*\]\([^)\n]*\)[ \t]*\n?/gm, ''), images: {}, missing: 0 } : resolveImages(cx.env, args.text.replace(/\r\n?/g, '\n'), files, cx.fetch)]);
+  const [{ font, kind }, pics] = await Promise.all([loadFont(cx), diagram ? { text: args.text.replace(/^[ \t]*!\[[^\]\n]*\]\([^)\n]*\)[ \t]*\n?/gm, ''), images: {}, missing: 0 } : resolveImages(cx.env, args.text.replace(/\r\n?/g, '\n'), files, cx.fetch)]);
   const res = createLink({ ...args, text: pics.text.trim() ? pics.text : args.text }, cx.base);
   if (res.isError) return res;
-  const kind = font ? 'own' : cx.code ? 'expired' : 'sample';
   res.structuredContent.handwriting = kind;
+  // Nie still eine fremde Schrift zeigen: ohne die eigene sagt die Ansicht, was los ist
+  if (kind === 'expired' || kind === 'error') {
+    res.content = [{ type: 'text', text: HINT[kind] }];
+    return res;
+  }
   if (kind !== 'own') res.content.push({ type: 'text', text: HINT[kind] });
   const ticket = font && (await makeTicket(cx.env, cx.code).catch(() => null));
   if (font) res._meta = { 'deinehandschrift/schrift': { ...fontFor(`${args.title || ''} ${args.text}`, font), ...(ticket ? { t: ticket } : {}) } };
@@ -232,7 +250,7 @@ async function write(args, cx) {
 
 async function letters(args, cx) {
   if (typeof args.text !== 'string' || !args.text) return toolError('Es fehlt der Text.');
-  const font = await loadFont(cx);
+  const { font } = await loadFont(cx);
   if (!font) return toolError('Unter dieser Adresse liegt keine Schrift.');
   if (KINDS.includes(args.saved)) {
     await countChat(cx.env, args.saved);

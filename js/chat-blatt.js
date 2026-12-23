@@ -2,29 +2,31 @@
 // Seite /datei (js/datei.js), die daraus Bild, PDF oder GoodNotes-Datei macht. Alles passiert auf dem Gerät.
 import { layoutNotes } from './notes-layout.js';
 import { parseTimeline, layoutTimeline, parseMindmap, layoutMindmap, parseTable, layoutTable } from './diagrams.js';
-import { paperGeometry, paperOps } from './paper.js';
+import { PAPERS, paperGeometry, paperOps } from './paper.js';
 import { renderPage, CREDIT_MM } from './render.js';
 import { bbox } from './geom.js';
 import { detectForm } from './formen.js';
 import { buildPdf, pageContent, pdfText, PT_PER_MM } from './pdf.js';
 import { buildGoodnotes } from './goodnotes.js';
-import { unpackGlyphs } from './schriftformat.js';
+import { cleanSettings, unpackGlyphs } from './schriftformat.js';
 
 export const PX = 10; // Pixel je mm ≈ 254 dpi, scharf genug zum Drucken
 const DIAGRAMS = ['table', 'mindmap', 'timeline'];
 const A4 = { w: 210, h: 297 };
 
-/** Regler neben den Knöpfen. rand: Abstand links und rechts in mm, zeile: 0 = wie das Papier */
+/** Regler neben den Knöpfen, Bereiche wie auf der Website. zeile: mm, 0 = wie das Papier · rand: mm */
 export const REGLER = {
-  chaos: { min: 0, max: 100, step: 5, std: 35 },
-  gross: { min: 60, max: 150, step: 5, std: 100 },
-  zeile: { min: 6, max: 14, step: 0.5, std: 0 },
-  rand: { min: 4, max: 25, step: 1, std: 7 },
+  chaos: { min: 0, max: 100, step: 1, std: 35 },
+  gross: { min: 50, max: 160, step: 1, std: 100 },
+  zeile: { min: 4, max: 16, step: 0.5, std: 0 },
+  rand: { min: 3, max: 30, step: 1, std: 8 },
 };
 export const reglerOf = (r = {}) => Object.fromEntries(Object.entries(REGLER).map(([k, d]) => {
   const v = Number(r?.[k]);
   return [k, !Number.isFinite(v) || r[k] === null || (k === 'zeile' && v === 0) ? d.std : Math.min(d.max, Math.max(d.min, v))];
 }));
+/** Womit eine Seite startet: die Einstellungen, die der Nutzer auf der Website gewählt hat */
+export const startRegler = (o) => reglerOf({ ...o.mein, ...(DIAGRAMS.includes(formOf(o)) ? { gross: o.mein?.formen[formOf(o)].gross } : {}) });
 
 /** Bild im Text: eine Zeile ![Beschriftung](bild:1), die Bilddaten stehen in o.images[1] */
 export const IMAGE_LINE = /^!\[([^\]\n]*)\]\(bild:(\d+)\)$/gm;
@@ -45,25 +47,29 @@ export function unwrap(text) {
 }
 
 /** Verpackte Schrift (KV-Format: g, c, s, p) → was Layout und Stift brauchen */
+export const HEX = /^#[0-9a-f]{6}$/i;
+/** Verpackte Schrift öffnen → { font, cursive, pen, mein: Einstellungen der Website } */
 export function openFont(raw) {
   return {
-    font: { version: 1, glyphs: unpackGlyphs(raw.g), ...(raw.c ? { cursive: { glyphs: unpackGlyphs(raw.c) } } : {}) },
+    font: { version: 1, glyphs: unpackGlyphs(raw.g, raw.d), ...(raw.c ? { cursive: { glyphs: unpackGlyphs(raw.c, raw.dc) } } : {}) },
     cursive: !!raw.c && raw.s === 'cursive',
-    pen: { type: 'ballpoint', color: /^#[0-9a-f]{6}$/i.test(raw.p?.color) ? raw.p.color : '#1f2f6b', width: Math.min(0.9, Math.max(0.2, Number(raw.p?.width) || 0.4)) },
+    pen: { type: raw.p?.type === 'fountain' ? 'fountain' : 'ballpoint', color: HEX.test(raw.p?.color) ? raw.p.color : '#1f2f6b', width: Math.min(2, Math.max(0.1, Number(raw.p?.width) || 0.4)) },
+    mein: cleanSettings(raw.e),
   };
 }
 
 export const formOf = (o) => (/^!\[[^\]\n]*\]\(bild:/m.test(o.text) ? 'notes' : o.form || detectForm(o.text) || 'notes');
-export const paperOf = (o) => o.paper || (DIAGRAMS.includes(formOf(o)) ? 'leer' : 'liniert');
+export const paperOf = (o) => o.paper || (DIAGRAMS.includes(formOf(o)) ? o.mein?.formen[formOf(o)].papier || 'leer' : o.mein?.papier || 'liniert');
+const sheetOf = (o) => o.mein?.blatt || 'weiss';
 
-/** @param o { text, form, paper, seed, font, cursive, regler?, images? }  @param size Seite in mm; ohne: kleine Seite für den Chat */
+/** @param o { text, form, paper, seed, font, cursive, mein?, regler?, images? }  @param size Seite in mm; ohne: kleine Seite für den Chat */
 function layout(o, size) {
   const form = formOf(o);
   const r = reglerOf(o.regler);
-  const base = { messiness: r.chaos / 100, slant: 0, letterSpacing: 1, wordSpacing: 1, seed: o.seed, cursive: o.cursive };
+  const base = { messiness: r.chaos / 100, slant: o.mein?.neigung ?? 0, letterSpacing: (o.mein?.buchstabe ?? 100) / 100, wordSpacing: (o.mein?.wort ?? 100) / 100, seed: o.seed, cursive: o.cursive };
   if (DIAGRAMS.includes(form)) {
     const page = size || (form === 'table' ? { w: 180, h: 250 } : { w: 250, h: 180 });
-    const d = { ...base, page, margin: r.rand, cap: (5 * r.gross) / 100, colorful: true };
+    const d = { ...base, page, margin: r.rand, cap: (5 * r.gross) / 100, colorful: o.mein?.formen[form].bunt ?? true };
     let raw = o.text.trim();
     let title = '';
     if (form !== 'mindmap') raw = raw.replace(/^\s*#+\s*(.+)\n+/, (_, h) => ((title = h.trim()), ''));
@@ -81,7 +87,7 @@ function layout(o, size) {
 
 const used = (p) => p.strokes.length || p.images?.length;
 /** Papier passend zu Zeilenabstand und Rand (die Linien liegen dort, wo geschrieben wird) */
-const paperFor = (o, size) => paperOps(paperOf(o), 'weiss', size, reglerOf(o.regler).zeile, reglerOf(o.regler).rand);
+const paperFor = (o, size) => paperOps(paperOf(o), sheetOf(o), size, reglerOf(o.regler).zeile, reglerOf(o.regler).rand);
 
 /** Seiten für die Ansicht: nur so viel Papier, wie beschrieben ist – das spart Platz im Chat. */
 export function chatPages(o) {
@@ -173,6 +179,7 @@ export async function chatFiles(kind, o, tpl) {
 export function fileLink(base, kind, o) {
   const p = new URLSearchParams({ art: kind, papier: paperOf(o), wurf: String(o.seed), ...(o.form ? { form: o.form } : {}), ...(o.ticket ? { t: o.ticket } : {}), ...(o.lang ? { l: o.lang } : {}) });
   const r = reglerOf(o.regler);
+  if (HEX.test(o.pen?.color)) p.set('f', o.pen.color.slice(1));
   p.set('r', Object.keys(REGLER).map((k) => r[k]).join('_'));
   const pics = Object.entries(o.images || {}).filter(([n, im]) => im.src && o.text.includes(`](bild:${n})`)).map(([n, im]) => [Number(n), im.src, Math.round(im.scale * 100) / 100, im.credit || '']);
   if (pics.length) p.set('b', JSON.stringify(pics));
@@ -191,5 +198,6 @@ export function readFileLink(hash) {
   } catch {
     /* ohne Bilder */
   }
-  return { text, art: one('art', ['png', 'pdf', 'goodnotes']) || 'pdf', paper: one('papier', ['liniert', 'kariert', 'leer']), form: one('form', DIAGRAMS), seed: Math.min(99999, Math.max(1, parseInt(p.get('wurf'), 10) || 7)), ticket: p.get('t') || '', lang: p.get('l') === 'en' ? 'en' : 'de', regler: reglerOf(rv.length === 4 ? Object.fromEntries(Object.keys(REGLER).map((k, i) => [k, rv[i]])) : {}), images };
+  const color = `#${p.get('f') || ''}`;
+  return { text, ...(HEX.test(color) ? { color } : {}), art: one('art', ['png', 'pdf', 'goodnotes']) || 'pdf', paper: one('papier', Object.keys(PAPERS)), form: one('form', DIAGRAMS), seed: Math.min(99999, Math.max(1, parseInt(p.get('wurf'), 10) || 7)), ticket: p.get('t') || '', lang: p.get('l') === 'en' ? 'en' : 'de', regler: reglerOf(rv.length === 4 ? Object.fromEntries(Object.keys(REGLER).map((k, i) => [k, rv[i]])) : {}), images };
 }

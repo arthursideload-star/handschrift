@@ -1,7 +1,7 @@
 // Ansicht im Chat (ChatGPT, Claude …): zeichnet den Text als Handschrift direkt in die Unterhaltung.
 // Läuft in einem abgeschotteten iframe (MCP Apps, Spezifikation 2026-01-26); alles Nötige ist eingebaut, nur Bilder kommen von uns
 // (scripts/chat/build.mjs). Der Text steckt im Link des Ergebnisses, die eigene Schrift in _meta – das sieht die KI nicht.
-import { bitmapJpeg, chatFiles, chatPages, fileLink, loadBitmap, openFont, paperOf, PX, REGLER, reglerOf } from '../../js/chat-blatt.js';
+import { bitmapJpeg, chatFiles, chatPages, fileLink, loadBitmap, openFont, paperOf, PX, REGLER, startRegler } from '../../js/chat-blatt.js';
 import { analyzeTemplate } from '../../js/goodnotes.js';
 import { renderPage } from '../../js/render.js';
 import { readLink } from '../../js/formen.js';
@@ -12,7 +12,9 @@ const T = {
     wait: 'Ich schreibe …', liniert: 'Liniert', kariert: 'Kariert', leer: 'Blanko', again: 'Neu würfeln', save: 'Sichern als', png: 'Bild', pdf: 'PDF', gn: 'GoodNotes', open: 'In der App bearbeiten', making: 'Einen Moment …', saved: 'Gesichert.', opened: 'Die Datei öffnet sich im Browser.', nosave: 'Das hat nicht geklappt. Probier es nochmal.', prev: 'Seite zurück', next: 'Seite weiter',
     page: (a, b) => `${a} von ${b}`,
     sample: 'Das ist eine Beispielschrift. Deine eigene kommt hierher, wenn du in der App unter „Konto“ auf „Mit ChatGPT verbinden“ tippst.',
-    unknown: 'Diese Verbindung gibt es nicht mehr, deshalb siehst du eine Beispielschrift. Hol dir in der App unter „Konto“ die neue Adresse.',
+    unknown: 'Diese Verbindung gibt es nicht mehr. Hol dir in der App deine neue Adresse und füg sie im Chat neu hinzu.', renew: 'Neue Adresse holen',
+    lost: 'Deine Schrift ist gerade nicht angekommen.', retry: 'Nochmal versuchen',
+    color: 'Farbe', custom: 'Eigene Farbe', colors: ['Blau', 'Schwarz', 'Hellblau', 'Rot', 'Grün', 'Lila', 'Weiß'], punkte: 'Gepunktet', mine: 'Meine Einstellungen',
     missing: (l) => `Fehlt noch in deiner Schrift: ${l}`, fail: 'Das ließ sich hier nicht zeichnen. Öffne es in der App.', alt: 'Text in Handschrift', paper: 'Papier',
     chaos: 'Unordentlichkeit', zeile: 'Zeilenabstand', gross: 'Schriftgröße', rand: 'Rand', std: 'Zurücksetzen', set: 'Einstellungen',
     add: 'Bild einfügen', pics: 'Bilder', pic: (n) => `Bild ${n}`, other: 'Anderes Bild', smaller: 'Kleiner', bigger: 'Größer', up: 'Nach oben', down: 'Nach unten', del: 'Entfernen', nopic: 'Dieses Bild ging nicht. Nimm ein JPG oder PNG.', gone: 'Ein Bild ließ sich nicht laden.', ownpic: 'Eigene Bilder lassen sich hier nur mit deiner eigenen Verbindung sichern. Hol sie dir in der App unter „Konto“.',
@@ -21,16 +23,18 @@ const T = {
     wait: 'Writing …', liniert: 'Lined', kariert: 'Grid', leer: 'Blank', again: 'Shuffle', save: 'Save as', png: 'Picture', pdf: 'PDF', gn: 'GoodNotes', open: 'Edit in the app', making: 'One moment …', saved: 'Saved.', opened: 'The file opens in your browser.', nosave: 'That did not work. Try again.', prev: 'Previous page', next: 'Next page',
     page: (a, b) => `${a} of ${b}`,
     sample: 'This is a sample handwriting. To see your own here, open the app, go to “Account” and tap “Connect to ChatGPT”.',
-    unknown: 'This connection no longer exists, so you see a sample handwriting. Get the new address in the app under “Account”.',
+    unknown: 'This connection no longer exists. Get your new address in the app and add it to the chat again.', renew: 'Get a new address',
+    lost: 'Your handwriting did not arrive.', retry: 'Try again',
+    color: 'Colour', custom: 'Custom colour', colors: ['Blue', 'Black', 'Light blue', 'Red', 'Green', 'Purple', 'White'], punkte: 'Dotted', mine: 'My settings',
     missing: (l) => `Still missing in your handwriting: ${l}`, fail: 'This could not be drawn here. Open it in the app.', alt: 'Text in handwriting', paper: 'Paper',
     chaos: 'Messiness', zeile: 'Line spacing', gross: 'Text size', rand: 'Margin', std: 'Reset', set: 'Settings',
     add: 'Add a picture', pics: 'Pictures', pic: (n) => `Picture ${n}`, other: 'Another picture', smaller: 'Smaller', bigger: 'Larger', up: 'Move up', down: 'Move down', del: 'Remove', nopic: 'This picture did not work. Use a JPG or PNG.', gone: 'A picture could not be loaded.', ownpic: 'Your own pictures can only be saved here with your own connection. Get it in the app under “Account”.',
   },
 };
 const $ = (id) => document.getElementById(id);
-const KEEP = 'handschrift-regler';
+const INKS = ['#1f2f6b', '#1c1c1e', '#0b5bd3', '#b3261e', '#1d7a46', '#6b2fa3', '#f2f2f2']; // wie auf der Website
 const base = () => st.url.slice(0, st.url.indexOf('/#'));
-const st = { url: '', text: '', form: null, font: null, own: false, unknown: false, pen: null, cursive: false, ticket: '', ticketAt: 0, paper: null, seed: 7, page: 0, pages: [], missing: [], lines: 0, regler: remembered(), pics: {} };
+const st = { url: '', text: '', form: null, font: null, own: false, pen: null, cursive: false, ticket: '', ticketAt: 0, paper: null, seed: 7, page: 0, pages: [], missing: [], lines: 0, regler: null, std: null, pics: {} };
 let t = T.de;
 let anim = 0;
 
@@ -43,14 +47,13 @@ function compute() {
 
 // ------------------------------------------------------------ Regler
 
-/** Einstellungen vom letzten Mal; manche Chats erlauben keinen Speicher */
-function remembered() {
-  try {
-    return reglerOf(JSON.parse(localStorage.getItem(KEEP)) || {});
-  } catch (_) {
-    return reglerOf();
-  }
+/** Jede Seite startet mit den Einstellungen von der Website; Änderungen hier gelten nur für diese Seite. */
+function start() {
+  st.std = { ...startRegler(st), color: st.pen.color, paper: paperOf({ ...st, paper: null }) };
+  const { color, paper, ...regler } = st.std;
+  Object.assign(st, { regler, paper: null });
 }
+const family = (paper) => paper.split('-')[0];
 
 function sliders() {
   for (const k of Object.keys(REGLER)) {
@@ -61,7 +64,16 @@ function sliders() {
     el.setAttribute('aria-valuetext', shown);
   }
   $('f-zeile').hidden = !st.lines;
-  $('standard').hidden = Object.entries(REGLER).every(([k, d]) => st.regler[k] === d.std);
+  $('standard').hidden = Object.keys(REGLER).every((k) => st.regler[k] === st.std[k]) && st.pen.color === st.std.color && st.paper === st.std.paper;
+  $('standard').textContent = st.own ? t.mine : t.std;
+  document.querySelectorAll('#farben button').forEach((b, i) => {
+    b.setAttribute('aria-pressed', String(b.dataset.c === st.pen.color));
+    b.title = t.colors[i];
+    b.setAttribute('aria-label', t.colors[i]);
+    b.hidden = b.dataset.c === '#f2f2f2' && st.mein.blatt !== 'dunkel' && st.std.color !== '#f2f2f2'; // Weiß auf Weiß sieht man nicht
+  });
+  $('eigen').value = st.pen.color;
+  $('eigen').parentElement.classList.toggle('an', !INKS.includes(st.pen.color));
 }
 
 let soon = 0;
@@ -69,17 +81,27 @@ function changed() {
   sliders();
   cancelAnimationFrame(soon);
   soon = requestAnimationFrame(() => redraw());
-  try {
-    localStorage.setItem(KEEP, JSON.stringify(st.regler));
-  } catch (_) {
-    /* dann eben nur für diese Seite */
-  }
 }
 for (const [k, d] of Object.entries(REGLER)) {
   Object.assign($(`r-${k}`), { min: d.min, max: d.max, step: d.step });
   $(`r-${k}`).oninput = (e) => ((st.regler[k] = Number(e.target.value)), changed());
 }
-$('standard').onclick = () => ((st.regler = reglerOf()), changed(), $('r-chaos').focus());
+const ink = (color) => ((st.pen = { ...st.pen, color }), changed());
+for (const c of INKS) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.dataset.c = c;
+  b.style.setProperty('--c', c);
+  b.onclick = () => ink(c);
+  $('farben').insertBefore(b, $('farben').lastElementChild);
+}
+$('eigen').oninput = (e) => ink(e.target.value);
+$('standard').onclick = () => {
+  st.pen = { ...st.pen, color: st.std.color };
+  start();
+  redraw();
+  $('r-chaos').focus();
+};
 
 // ------------------------------------------------------------ Bilder
 
@@ -277,9 +299,12 @@ function show({ write = false } = {}) {
   $('nr').textContent = t.page(st.page + 1, st.pages.length);
   $('zurueck').disabled = st.page === 0;
   $('vor').disabled = st.page === st.pages.length - 1;
-  document.querySelectorAll('[data-paper]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.paper === st.paper)));
+  document.querySelectorAll('[data-paper]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.paper === family(st.paper))));
+  $('punkte').hidden = family(st.std.paper) !== 'punkte';
   const own = st.own && st.missing.length ? t.missing(st.missing.slice(0, 12).join(' ')) : '';
-  $('hinweis').textContent = st.unknown ? t.unknown : st.own ? own : t.sample;
+  $('hinweis').textContent = st.own ? own : t.sample;
+  $('hinweis').classList.toggle('wichtig', !st.own);
+  $('knopf').hidden = true;
   if (!write || matchMedia('(prefers-reduced-motion: reduce)').matches) return done();
   const ms = Math.min(3500, 500 + all.length * 14);
   const t0 = performance.now();
@@ -303,6 +328,31 @@ function fail() {
   $('oben').hidden = $('bilder').hidden = true;
   $('blatt').hidden = $('bild').hidden = true;
   size();
+}
+
+/** Keine fremde Schrift zeigen, wenn die eigene fehlt: sagen, was los ist, und einen Knopf anbieten */
+function notice(text, label, run) {
+  cancelAnimationFrame(anim);
+  $('warten').hidden = false;
+  $('warten').textContent = text;
+  $('oben').hidden = $('bilder').hidden = $('leiste').hidden = $('blatt').hidden = $('bild').hidden = true;
+  $('hinweis').textContent = '';
+  $('knopf').hidden = false;
+  $('knopf').textContent = label;
+  $('knopf').onclick = run;
+  size();
+}
+
+async function fetchOwn(first) {
+  const { url, text } = st;
+  if (!first) {
+    $('knopf').hidden = true;
+    $('warten').textContent = t.wait;
+  }
+  const got = await loadLetters(text);
+  if (st.own || st.url !== url) return;
+  if (got) useFont(got);
+  else notice(t.lost, t.retry, () => fetchOwn());
 }
 
 function redraw(o) {
@@ -341,15 +391,13 @@ function result(data, meta) {
   const hash = data.url.slice(data.url.indexOf('#'));
   const link = readLink(hash, '');
   if (!link) return;
-  Object.assign(st, { url: data.url, text: link.text, form: link.form, unknown: data.handwriting === 'expired', page: 0, pics: {}, since: Date.now() });
+  Object.assign(st, { url: data.url, text: link.text, form: link.form, own: false, pen: null, page: 0, pics: {}, since: Date.now() });
   if (found) pictures(found);
-  if (own || data.handwriting !== 'own') return useFont(own);
+  if (own || data.handwriting === 'sample') return useFont(own);
+  if (data.handwriting === 'expired') return notice(t.unknown, t.renew, () => open(`${base()}/?verbinden`));
+  if (data.handwriting === 'error') return notice(t.lost, t.retry, () => fetchOwn());
   // Die eigene Schrift gibt es, sie kam aber nicht mit: kurz warten, dann selbst holen
-  setTimeout(async () => {
-    if (st.own || st.url !== data.url) return;
-    const got = await loadLetters(link.text);
-    if (!st.own && st.url === data.url) useFont(got);
-  }, 400);
+  setTimeout(() => !st.own && st.url === data.url && fetchOwn(true), 400);
 }
 
 const loadLetters = async (text) => {
@@ -359,6 +407,7 @@ const loadLetters = async (text) => {
 
 function useFont(own) {
   Object.assign(st, openFont(own || { g: SAMPLE }), { own: !!own, ticket: own?.t || '', ticketAt: Date.now() });
+  start();
   redraw({ write: true });
 }
 
@@ -391,7 +440,7 @@ function context(c = {}) {
   document.documentElement.lang = t === T.de ? 'de' : 'en';
   document.querySelectorAll('[data-t]').forEach((n) => (n.textContent = t[n.dataset.t]));
   document.querySelectorAll('[data-l]').forEach((n) => n.setAttribute('aria-label', t[n.dataset.l]));
-  if (st.pages.length) show();
+  if (st.pages.length && st.std) show();
 }
 
 window.addEventListener('message', (e) => {
@@ -473,7 +522,11 @@ async function save(kind) {
 }
 
 document.querySelectorAll('[data-art]').forEach((b) => (b.onclick = () => save(b.dataset.art)));
-document.querySelectorAll('[data-paper]').forEach((b) => (b.onclick = () => ((st.paper = b.dataset.paper), redraw())));
+document.querySelectorAll('[data-paper]').forEach((b) => (b.onclick = () => {
+  st.paper = family(st.std.paper) === b.dataset.paper ? st.std.paper : b.dataset.paper; // eigene Lineatur (eng, weit) behalten
+  st.regler.zeile = st.paper === st.std.paper ? st.std.zeile : 0;
+  redraw();
+}));
 $('neu').onclick = () => ((st.seed = (st.seed * 31 + 17) % 99991), redraw({ write: true }));
 $('zurueck').onclick = () => (st.page--, show());
 $('vor').onclick = () => (st.page++, show());

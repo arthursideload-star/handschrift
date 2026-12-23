@@ -69,7 +69,7 @@ const DEFAULTS = {
 };
 
 // Shown next to the logo so you can see which version is running (keep in sync with sw.js).
-const APP_VERSION = 86;
+const APP_VERSION = 87;
 const SAMPLE_TEXT = 'Hallo! Das hier ist meine eigene Handschrift.';
 
 const DIAGRAM_KINDS = ['timeline', 'mindmap', 'table'];
@@ -330,8 +330,8 @@ function fail(err) {
 let currentTab = '';
 let lastForm = 'write';
 
-// Schrift für „Mit ChatGPT verbinden“ aktuell halten (tut nur etwas, wenn es eine Verbindung gibt)
-const updateChat = () => localStorage.getItem('handschrift.chat') && import('./chat-verbinden.js').then((m) => m.syncChat(state.font, state.settings)).catch(() => {});
+// Schrift und Einstellungen für „Mit ChatGPT verbinden“ aktuell halten (tut nur etwas, wenn es eine Verbindung gibt)
+const updateChat = () => ((chatDirty = false), import('./chat-verbinden.js').then((m) => m.syncChat(state.font, state.settings)).catch(() => {}));
 const openChat = () => import('./chat-verbinden.js').then((m) => m.openChatDialog(state.font, state.settings)).catch(fail);
 
 function showTab(name) {
@@ -713,11 +713,17 @@ function syncSettingsUi() {
 }
 
 const saveSettings = debounce(() => store.set('settings', state.settings).catch(() => {}), 300);
+let chatDirty = false;
+const chatLater = debounce(() => chatDirty && updateChat(), 8000);
+const chatSoon = () => ((chatDirty = true), chatLater());
+// Wer gleich zu ChatGPT wechselt, soll dort schon die neuen Einstellungen und Buchstaben haben
+document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && state.editor && (chatDirty || currentTab === 'font') && updateChat());
 
 function update(patch, fast = false) {
   Object.assign(state.settings, patch);
   syncSettingsUi();
   saveSettings();
+  chatSoon();
   if (fast) scheduleRender();
   else render();
 }

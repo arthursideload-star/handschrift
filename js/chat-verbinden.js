@@ -1,10 +1,11 @@
 // „Mit ChatGPT verbinden“: persönliche Adresse für ChatGPT/Claude anlegen, damit die eigene Schrift direkt im Chat steht.
 // Die Schrift geht nur auf ausdrücklichen Tipp an /api/chat (scripts/chat-handler.mjs) und wird danach still aktuell gehalten.
 import { getAccessToken, getUser } from './cloud.js';
-import { packGlyphs } from './schriftformat.js';
+import { packGlyphs, packPressure, packSettings, thin } from './schriftformat.js';
 import { toast } from './util.js';
 
-const KEY = 'handschrift.chat'; // { user, hash } – nur wenn dieses Gerät weiß, dass es eine Verbindung gibt
+const KEY = 'handschrift.chat'; // { user, hash } = es gibt eine Verbindung · { user, none: Zeitpunkt } = noch keine gefunden
+const DAY = 24 * 3600_000;
 const API = new URL('../api/chat', import.meta.url);
 
 const remember = (v) => {
@@ -25,7 +26,14 @@ const recall = () => {
 function pack(font, settings) {
   const g = packGlyphs(font.glyphs);
   const c = packGlyphs(font.cursive?.glyphs);
-  return { g, ...(Object.keys(c).length ? { c } : {}), s: settings.script === 'cursive' ? 'cursive' : 'print', p: { color: settings.inkColor, width: settings.penWidth } };
+  const fountain = settings.penType === 'fountain'; // nur beim Füller ändert der Druck den Strich
+  return thin({
+    g, ...(Object.keys(c).length ? { c } : {}),
+    ...(fountain ? { d: packPressure(font.glyphs), ...(Object.keys(c).length ? { dc: packPressure(font.cursive.glyphs) } : {}) } : {}),
+    s: settings.script === 'cursive' ? 'cursive' : 'print',
+    p: { color: settings.inkColor, width: settings.penWidth, type: fountain ? 'fountain' : 'ballpoint' },
+    e: packSettings(settings),
+  }, 1_000_000); // der Server nimmt höchstens 1 MB
 }
 
 const hashOf = async (s) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -47,14 +55,23 @@ async function push(font, settings) {
   return data;
 }
 
-/** Nach Änderungen an der Schrift: hinterlegte Kopie erneuern, falls es eine Verbindung gibt. */
+let again = 0;
+/** Schrift und Einstellungen für den Chat aktuell halten, falls es eine Verbindung gibt (auch von einem anderen Gerät). */
 export async function syncChat(font, settings) {
-  const had = recall();
-  if (!had || had.user !== getUser()?.id || !Object.keys(font.glyphs || {}).length) return;
+  const me = getUser()?.id;
+  if (!me || !Object.keys(font.glyphs || {}).length) return;
+  clearTimeout(again);
   try {
+    let had = recall();
+    if (had?.user !== me || (had.none && Date.now() - had.none > DAY)) {
+      had = (await api('GET')).code ? { user: me, hash: '' } : { user: me, none: Date.now() };
+      remember(had);
+    }
+    if (had.none) return;
     if ((await hashOf(JSON.stringify({ font: pack(font, settings) }))) !== had.hash) await push(font, settings);
   } catch (err) {
     console.warn('Schrift für den Chat nicht aktualisiert', err?.message);
+    again = setTimeout(() => syncChat(font, settings), 60_000);
   }
 }
 
@@ -105,7 +122,7 @@ export async function openChatDialog(font, settings) {
       body.innerHTML = '<p>Zeichne zuerst deine Schrift, der Schnelltest mit 14 Buchstaben reicht zum Ausprobieren.</p>';
       return;
     }
-    body.innerHTML = `<p class="muted small">Dafür speichern wir eine Kopie deiner Schrift auf unserem Server. ChatGPT oder Claude bekommt daraus die Buchstaben, die dein Text braucht. Du kannst die Verbindung jederzeit löschen.</p>
+    body.innerHTML = `<p class="muted small">Dafür speichern wir eine Kopie deiner Schrift und deiner Einstellungen (Farbe, Unordentlichkeit, Abstände) auf unserem Server. ChatGPT oder Claude bekommt daraus die Buchstaben, die dein Text braucht. Du kannst die Verbindung jederzeit löschen.</p>
       <div class="cloud-actions"><button type="button" class="btn primary" data-make>Meine Adresse anlegen</button></div>`;
     q('[data-make]').onclick = async (e) => {
       e.target.disabled = true;
@@ -123,6 +140,7 @@ export async function openChatDialog(font, settings) {
       <div class="cloud-actions"><button type="button" class="btn primary" data-copy>Adresse kopieren</button></div>
       <div class="segmented" role="group" aria-label="Womit verbinden?"><button type="button" data-v="chatgpt">ChatGPT</button><button type="button" data-v="claude">Claude</button></div>
       <div data-steps class="chat-steps"></div>
+      <p class="muted small">Farbe, Unordentlichkeit und Abstände kommen aus deinen Einstellungen unter „Schreiben“. Änderst du dort etwas, gilt es kurz danach auch im Chat.</p>
       <p class="muted small">Gib die Adresse nicht weiter: Wer sie hat, kann mit deiner Schrift schreiben.</p>`;
     q('[data-url]').value = url;
     q('[data-url]').onfocus = (e) => e.target.select();
@@ -147,7 +165,7 @@ export async function openChatDialog(font, settings) {
       del.disabled = true;
       try {
         await api('DELETE');
-        remember(null);
+        remember({ user: getUser()?.id, none: Date.now() });
         toast('Verbindung gelöscht. Die Adresse geht nicht mehr.', 'ok');
         offer();
       } catch (err) {

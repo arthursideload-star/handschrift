@@ -3,8 +3,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { handleChat, checkFont, fontFor, MAX_BODY, CODE_RE } from '../scripts/chat-handler.mjs';
 import { handleMcp, WIDGET_URI } from '../scripts/mcp-handler.mjs';
+import { fileLink, openFont, paperOf, readFileLink, startRegler } from '../js/chat-blatt.js';
+import { chatPages } from '../js/chat-blatt.js';
+import { layoutNotes } from '../js/notes-layout.js';
+import { paperGeometry } from '../js/paper.js';
 import { widgetHtml } from '../scripts/chat/build.mjs';
-import { packGlyphs, unpackGlyphs } from '../js/schriftformat.js';
+import { cleanSettings, packGlyphs, packPressure, packSettings, thin, unpackGlyphs } from '../js/schriftformat.js';
 
 const store = () => {
   const m = new Map();
@@ -45,11 +49,11 @@ test('Ohne Anmeldung, fremde Seite, falsche Daten, ohne Speicher', async () => {
 });
 
 test('checkFont lässt nur bekannte Felder durch', () => {
-  assert.deepEqual(checkFont({ ...font, extra: 1, p: { color: 'red;x', width: 99, y: 1 } }), { g: font.g, s: 'print', p: { color: '#1f2f6b', width: 0.9 } });
+  assert.deepEqual(checkFont({ ...font, extra: 1, p: { color: 'red;x', width: 99, y: 1 } }), { g: font.g, s: 'print', p: { color: '#1f2f6b', width: 2, type: 'ballpoint' } });
   assert.equal(checkFont({ ...font, s: 'cursive' }).s, 'print', 'Schreibschrift nur, wenn es sie gibt');
 });
 
-test('/mcp/<code>: nur nötige Buchstaben, versteckt in _meta; falscher Code → Beispielschrift mit Hinweis', async () => {
+test('/mcp/<code>: nur nötige Buchstaben, versteckt in _meta; falscher Code → Meldung, nie eine fremde Schrift', async () => {
   const env = { CHAT: store() };
   const { code } = await (await put(env, 'a')).json();
   const args = { name: 'write_in_handwriting', arguments: { text: 'bach' } };
@@ -58,7 +62,8 @@ test('/mcp/<code>: nur nötige Buchstaben, versteckt in _meta; falscher Code →
   assert.ok(!JSON.stringify([own.content, own.structuredContent]).includes('schrift/schrift'));
   for (const path of ['/mcp/falsch', `/mcp/${'A'.repeat(22)}`]) {
     const r = (await mcp(env, path, 'tools/call', args)).result;
-    assert.deepEqual([r._meta, r.structuredContent.handwriting, r.content.length], [undefined, 'expired', 2]);
+    assert.deepEqual([r._meta, r.structuredContent.handwriting, r.content.length], [undefined, 'expired', 1]);
+    assert.match(r.content[0].text, /NICHT geschrieben/);
     assert.equal((await mcp(env, path, 'tools/call', { name: 'load_letters', arguments: { text: 'bach' } })).result.isError, true);
   }
   const sample = (await mcp(env, '/mcp', 'tools/call', args)).result;
@@ -94,4 +99,75 @@ test('Schriftformat: verpacken und auspacken', () => {
   const raw = { a: [[[0, -500, 120, 30]]] };
   assert.deepEqual(packGlyphs(unpackGlyphs(raw)), raw);
   assert.deepEqual(packGlyphs({ a: [], b: [{ s: [] }] }), {});
+});
+
+test('Einstellungen der Website kommen im Chat an, jeder bekommt seine', async () => {
+  const env = { CHAT: store() };
+  const app = { messiness: 80, size: 90, lineSpacing: 9.5, margin: 5, slant: 7, letterSpacing: 120, wordSpacing: 90, paper: 'kariert-eng', paperColor: 'gelb', tableSize: 70, tableColor: false, tablePaper: 'punkte' };
+  const mine = { ...font, p: { color: '#1c1c1e', width: 0.35, type: 'ballpoint' }, e: packSettings(app) };
+  const a = await (await put(env, 'a', mine)).json();
+  const b = await (await put(env, 'b')).json();
+  const get = async (code) => (await mcp(env, `/mcp/${code}`, 'tools/call', { name: 'write_in_handwriting', arguments: { text: 'a' } })).result._meta['deinehandschrift/schrift'];
+  const got = await get(a.code);
+  assert.deepEqual([got.p, got.e], [mine.p, mine.e]);
+  assert.equal((await get(b.code)).p.color, '#112233');
+  const o = { text: 'a', form: 'notes', ...openFont(got) };
+  assert.deepEqual(startRegler(o), { chaos: 80, gross: 90, zeile: 9.5, rand: 5 });
+  assert.equal(startRegler({ ...o, form: 'table' }).gross, 70);
+  assert.deepEqual([paperOf(o), paperOf({ ...o, form: 'table' }), o.pen.color], ['kariert-eng', 'punkte', '#1c1c1e']);
+  const link = readFileLink(new URL(fileLink('https://x.de', 'pdf', { ...o, seed: 3, regler: startRegler(o), pen: { ...o.pen, color: '#b3261e' } })).hash);
+  assert.deepEqual([link.color, link.paper, link.regler], ['#b3261e', 'kariert-eng', startRegler(o)]);
+  // Unsinn wird zum Standard, auch bei Schriften von vor dieser Änderung
+  assert.deepEqual(cleanSettings({ chaos: 'x', rand: 999, papier: '__proto__', blatt: '<b>', formen: { table: 3 } }), { ...cleanSettings(), rand: 30 });
+  assert.equal(checkFont({ ...font, e: { boese: 1 } }).e.boese, undefined);
+});
+
+test('Füller: Stiftdruck reist mit und bleibt auf den Hundertstel genau', () => {
+  const glyphs = { a: [{ s: [[0.1, 0.2, 0.33, 0.3, 0.4, 0.9]] }] };
+  const f = checkFont({ g: packGlyphs(glyphs), d: packPressure(glyphs), s: 'print', p: { color: '#112233', width: 0.4, type: 'fountain' } });
+  assert.deepEqual(unpackGlyphs(f.g, f.d), glyphs);
+  assert.equal(checkFont({ ...font, d: { a: 1 } }).d, undefined);
+});
+
+test('Speicher fällt aus: keine fremde Schrift, sondern eine Meldung; einmal wird wiederholt', async () => {
+  const env = { CHAT: store() };
+  const { code } = await (await put(env, 'a')).json();
+  const get = env.CHAT.get;
+  let n = 0;
+  const call = async (e) => (await mcp(e, `/mcp/${code}`, 'tools/call', { name: 'write_in_handwriting', arguments: { text: 'a' } })).result;
+  env.CHAT.get = async (...x) => { if (++n === 1) throw new Error('kurz weg'); return get(...x); };
+  assert.equal((await call(env)).structuredContent.handwriting, 'own');
+  env.CHAT.get = async () => { throw new Error('weg'); };
+  for (const e of [env, {}]) {
+    const r = await call(e);
+    assert.deepEqual([r.structuredContent.handwriting, r._meta], ['error', undefined]);
+    assert.match(r.content[0].text, /NICHT geschrieben/);
+  }
+});
+
+test('Gleiche Schrift und gleiche Einstellungen ergeben im Chat dieselben Striche wie auf der Website', () => {
+  // zehn deutlich verschiedene Varianten je Buchstabe: Fehlt eine, wird eine andere gewählt
+  const glyphs = Object.fromEntries([...'halomeinschrft'].map((ch, i) => [ch, Array.from({ length: 10 }, (_, v) => ({ s: [[0.0123456, -0.5 - v / 40, 0.5, 0.2 + i / 50, -0.1, 0.5, 0.4 + v / 50, -0.0004, 0.5]] }))]));
+  const app = { messiness: 80, size: 90, lineSpacing: 9.5, margin: 5, slant: 7, letterSpacing: 120, wordSpacing: 90, paper: 'kariert', paperColor: 'weiss' };
+  const text = 'hallo meine schrift\n\n- noch eine zeile mit allem';
+  const page = { w: 148, h: 210 };
+  const geo = paperGeometry(app.paper, page, app.lineSpacing, app.margin);
+  const site = layoutNotes(text, { version: 1, glyphs }, { page, geo, capHeight: geo.spacing * 0.62 * 0.9, messiness: 0.8, slant: 7, letterSpacing: 1.2, wordSpacing: 0.9, seed: 42, cursive: false });
+  const raw = checkFont(JSON.parse(JSON.stringify({ g: packGlyphs(glyphs), s: 'print', p: { color: '#1c1c1e', width: 0.35 }, e: packSettings(app) })));
+  const o = { text, seed: 42, form: 'notes', ...openFont(fontFor(text, raw)) };
+  const chat = chatPages({ ...o, regler: startRegler(o) });
+  const [a, b] = [site.pages[0].strokes, chat.pages[0].page.strokes].map((l) => l.map((s) => [...(s.pts || s.p || s)]));
+  assert.ok(a.length > 30);
+  assert.equal(b.length, a.length);
+  let worst = 0;
+  a.forEach((s, i) => { assert.equal(b[i].length, s.length); s.forEach((v, k) => { worst = Math.max(worst, Math.abs(v - b[i][k])); }); });
+  assert.ok(Number.isFinite(worst) && worst < 0.06, `größte Abweichung ${worst} mm`);
+});
+
+test('Sehr große Schrift: es fallen Varianten weg, nie Buchstaben', () => {
+  const raw = { g: Object.fromEntries([...'abc'].map((ch) => [ch, Array.from({ length: 10 }, () => [Array(200).fill(123)])])), s: 'print' };
+  assert.equal(thin(raw, 1e6), raw);
+  const small = thin(raw, 10_000);
+  assert.ok(JSON.stringify(small).length <= 10_000 && small.g.a.length > 1);
+  assert.deepEqual(Object.keys(small.g), ['a', 'b', 'c']);
 });
