@@ -49,7 +49,7 @@ test('Suche: überlastet oder zu viele Anfragen → kurz warten, sonst Bilder au
   assert.deepEqual([await first('de'), await first('en')], ['1', '2']);
   n = 0;
   assert.deepEqual(await searchImages('cell', async () => (n++, new Response('', { status: 429, headers: { 'retry-after': '60' } }))), []);
-  assert.equal(n, 2, 'lange Sperre: je Weg nur eine Anfrage');
+  assert.equal(n, 3, 'lange Sperre: je Adresse nur eine Anfrage');
 });
 
 test('Bildzeilen: Suche, Datei aus dem Chat, erfundene Adresse, nichts gefunden', async () => {

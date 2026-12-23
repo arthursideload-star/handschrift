@@ -164,7 +164,7 @@ export function articleNames(q) {
 async function articleImages(q, lang, doFetch) {
   const names = articleNames(q);
   if (!names.length) return [];
-  for (const host of lang === 'de' ? ['de.wikipedia.org', 'en.wikipedia.org'] : ['en.wikipedia.org']) {
+  for (const host of lang === 'de' ? ['de.wikipedia.org', 'en.wikipedia.org'] : ['en.wikipedia.org', 'de.wikipedia.org']) {
     const d = await ask(host, { titles: names.join('|'), redirects: '1', prop: 'pageimages|pageprops', piprop: 'name', pilimit: '20', ppprop: 'disambiguation' }, doFetch);
     const target = (name) => {
       let t = name.toLowerCase();
