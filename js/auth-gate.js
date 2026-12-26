@@ -55,6 +55,7 @@ const st = {
   linkError: '',
   link: null, // Link mit fertiger Anmeldung, die hier niemand gestartet hat: erst fragen (js/anmelde-link.js)
   held: null, // Anmelde-Ereignis, das während dieser Frage kam
+  leftAs: null, // Adresse des Kontos, das sich hier gerade abgemeldet hat
   resendAt: 0,
   codeAt: 0, // seit wann auf den Code aus der Mail gewartet wird
   localGlyphs: 0,
@@ -131,6 +132,7 @@ function useCard() {
 // Angefangene Anmeldung übersteht ein Neuladen: iPhone und iPad schließen Tab oder App gern, während man in der Mail den Code holt.
 // Das Passwort wird nie gespeichert.
 function saveForm() {
+  if (st.view !== 'check' && st.email === st.leftAs) return; // nur vom Abmelden übrig: Wer als Nächstes am Gerät sitzt, soll die Adresse nicht finden
   try {
     localStorage.setItem(FORM_KEY, JSON.stringify({ email: st.email, tab: st.tab, at: Date.now(), code: st.view === 'check' ? { at: st.codeAt, resendAt: st.resendAt } : null }));
   } catch (_) {
@@ -332,6 +334,7 @@ async function handleAuth(event, user) {
   if (wasUnlocked || ['loading', 'offline', 'syncing', 'newpw'].includes(st.view)) {
     if (had || wasUnlocked) st.tab = 'login';
     st.email = had?.email || st.email;
+    st.leftAs = st.email;
     render('auth');
   }
 }
