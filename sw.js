@@ -10,6 +10,7 @@ const SHELL = [
   './css/auth.css',
   './css/demo.css',
   './css/legal.css',
+  './css/seiten.css',
   './css/zack.css',
   './css/fonts/caveat-700.woff2',
   './impressum.html',
