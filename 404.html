@@ -17,7 +17,7 @@
     })();
   </script>
   <style>
-    :root { --bg: #f4f2ec; --panel: #fffefb; --ink: #1d2433; --muted: #6b7280; --line: #e4e0d6; --accent: #2b4acb; color-scheme: light; }
+    :root { --bg: #f4f2ec; --panel: #fffefb; --ink: #1d2433; --muted: #5f6673; --line: #e4e0d6; --accent: #2b4acb; color-scheme: light; }
     * { box-sizing: border-box; }
     html, body { margin: 0; min-height: 100%; }
     body {
@@ -64,22 +64,21 @@
       box-shadow: 0 1px 2px rgba(30, 30, 20, 0.08); }
     /* Zack schaut sich um (Maskottchen, MASKOTTCHEN.md); Caveat wird lokal geladen */
     @font-face { font-family: "Caveat"; font-style: normal; font-weight: 700; font-display: swap; src: url("/css/fonts/caveat-700.woff2") format("woff2"); }
-    .zack { position: absolute; z-index: 2; right: -10px; bottom: -46px; width: clamp(120px, 15vw, 160px); margin: 0; pointer-events: none; }
-    .zack img { display: block; width: 100%; height: auto; transform-origin: 50% 90%; animation: wobble 3.4s ease-in-out 0.9s infinite; }
-    .zack p {
-      position: absolute; right: 74%; top: 80%; width: max-content; max-width: 180px; margin: 0; padding: 7px 13px 9px;
-      background: #dfe6fb; color: #1d2433; border: 2.5px solid #1d2433; border-radius: 16px 16px 4px 16px; box-shadow: 3px 3px 0 rgba(29, 36, 51, 0.16);
-      font: 700 22px/1.1 "Caveat", "Segoe Print", "Bradley Hand", cursive; transform: rotate(-2deg); animation: pop 0.4s cubic-bezier(.2, 1.25, .4, 1) 0.7s both;
+    /* Beide stehen unter dem Blatt, jeder mit seiner Blase über sich: So verdeckt keiner die Schrift. Gummi ist Nebenfigur und kleiner. */
+    .figs { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; width: min(400px, 92%); margin-top: 26px; }
+    .zack, .gummi { display: flex; flex-direction: column; pointer-events: none; }
+    .zack { align-items: flex-end; } .gummi { align-items: flex-start; }
+    .figs img { display: block; height: auto; transform-origin: 50% 90%; animation: wobble 3.4s ease-in-out 0.9s infinite; }
+    .zack img { width: clamp(120px, 15vw, 160px); }
+    .gummi img { width: clamp(80px, 9vw, 100px); animation: wobble 4.6s ease-in-out 1.4s infinite reverse; }
+    .figs p {
+      position: relative; margin: 0 0 12px; padding: 6px 12px 8px;
+      background: #fffefb; color: #1d2433; border: 2.5px solid #1d2433; border-radius: 16px; box-shadow: 3px 3px 0 rgba(29, 36, 51, 0.16);
+      font: 700 21px/1.1 "Caveat", "Segoe Print", "Bradley Hand", cursive; transform: rotate(-2deg); animation: pop 0.4s cubic-bezier(.2, 1.25, .4, 1) 1.5s both;
     }
-    .zack p::after { content: ""; position: absolute; right: -9px; top: 12px; width: 13px; height: 13px; background: #dfe6fb; border-right: 2.5px solid #1d2433; border-top: 2.5px solid #1d2433; transform: rotate(45deg); border-radius: 0 4px 0 0; }
-    /* Gummi steht links unter dem Blatt und streitet alles ab (Nebenfigur, MASKOTTCHEN.md) */
-    .gummi { position: absolute; z-index: 2; left: 3%; bottom: -128px; width: clamp(80px, 9vw, 100px); margin: 0; pointer-events: none; }
-    .gummi img { display: block; width: 100%; height: auto; transform-origin: 50% 90%; animation: wobble 4.6s ease-in-out 1.4s infinite reverse; }
-    .gummi p {
-      position: absolute; left: -4px; bottom: calc(100% - 8px); width: max-content; max-width: 112px; margin: 0; padding: 5px 11px 7px;
-      background: #fffefb; color: #1d2433; border: 2.5px solid #1d2433; border-radius: 16px 16px 16px 4px; box-shadow: 3px 3px 0 rgba(29, 36, 51, 0.16);
-      font: 700 19px/1.1 "Caveat", "Segoe Print", "Bradley Hand", cursive; transform: rotate(-2deg); animation: pop 0.4s cubic-bezier(.2, 1.25, .4, 1) 1.5s both;
-    }
+    .zack p { background: #dfe6fb; animation-delay: 0.7s; }
+    .figs p::after { content: ""; position: absolute; bottom: -8.5px; left: 34px; width: 12px; height: 12px; background: inherit; border: solid #1d2433; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); border-radius: 0 0 4px 0; }
+    .zack p::after { left: auto; right: 52px; }
     @keyframes wobble { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(3deg) translateY(-2%); } }
     @keyframes pop { from { opacity: 0; transform: translateY(8px) scale(.9) rotate(-2deg); } }
     @keyframes drop { from { opacity: 0; transform: translateY(-14px) rotate(-6deg); } }
@@ -87,11 +86,11 @@
 
     @media (max-width: 760px) {
       .nf { grid-template-columns: 1fr; gap: 28px; text-align: left; }
-      .art { order: -1; margin-bottom: 108px; }
+      .art { order: -1; }
       .sheet { width: min(340px, 92%); }
       .btn { flex: 1 1 auto; }
     }
-    @media (prefers-reduced-motion: reduce) { .sheet, .zack img, .zack p, .gummi img, .gummi p { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { .sheet, .figs img, .figs p { animation: none; } }
   </style>
   <script src="/js/theme.js"></script>
 </head>
@@ -113,8 +112,10 @@
       <div class="art" aria-hidden="true">
         <div class="big">404</div>
         <figure class="sheet"><span class="tape"></span><img src="/img/404.svg" alt="" width="720" height="246"></figure>
-        <div class="zack"><p>Hm. Hier ist nichts.</p><img src="/img/maskottchen/zack-staunen.svg" alt="" width="240" height="240"></div>
-        <div class="gummi"><p>War ich nicht.</p><img src="/img/maskottchen/gummi.svg" alt="" width="240" height="240"></div>
+        <div class="figs">
+          <div class="gummi"><p>War ich nicht.</p><img src="/img/maskottchen/gummi.svg" alt="" width="240" height="240"></div>
+          <div class="zack"><p>Hm. Hier ist nichts.</p><img src="/img/maskottchen/zack-staunen.svg" alt="" width="240" height="240"></div>
+        </div>
       </div>
     </div>
   </main>
