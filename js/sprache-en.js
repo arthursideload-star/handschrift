@@ -908,13 +908,15 @@ export const DICT = {
   'Füg die Adresse ein. Bei der Anmeldung wählst du „Keine“.': 'Paste the address. For authentication, choose “None”.',
   'Bestätige den Hinweis und installiere die Verbindung.': 'Confirm the notice and install the connection.',
   'Neuer Chat: „Schreib mir einen Lernzettel über Vulkane in meiner Handschrift.“': 'New chat: “Write me study notes on volcanoes in my handwriting.”',
-  'Das Plus fehlt? OpenAI erlaubt eigene Adressen nicht in jedem Tarif. Nimm dann Claude oder kopier die Antwort in die App.': 'No plus button? OpenAI does not allow custom addresses on every plan. Use Claude instead, or copy the answer into the app.',
+  'Das Plus fehlt? OpenAI erlaubt eigene Adressen nicht in jedem Tarif. Dann kopier die Antwort einfach in die App.': 'No plus button? OpenAI does not allow custom addresses on every plan. In that case, just copy the answer into the app.',
   'Tipp auf „Eigenen Connector hinzufügen“.': 'Tap “Add custom connector”.',
   'Füg die Adresse ein und speichere.': 'Paste the address and save.',
   'Das geht auch im kostenlosen Tarif, dort mit einer eigenen Verbindung.': 'This also works on the free plan, with one custom connection.',
 
   // texte (v88)
   'Farben und Dunkelmodus': 'Colours and dark mode',
+  'ChatGPT gibt es ab 13, unter 18 nur mit Erlaubnis deiner Eltern.': 'ChatGPT is for ages 13 and up, and under 18 you need a parent’s permission.',
+  'Claude ist erst ab 18.': 'Claude is for ages 18 and up.',
   'Das ist meine Handschrift': 'This is my handwriting',
 };
 

@@ -83,14 +83,16 @@ const STEPS = {
       <li>Bestätige den Hinweis und installiere die Verbindung.</li>
       <li>Neuer Chat: „Schreib mir einen Lernzettel über Vulkane in meiner Handschrift.“</li>
     </ol>
-    <p class="muted small">Das Plus fehlt? OpenAI erlaubt eigene Adressen nicht in jedem Tarif. Nimm dann Claude oder kopier die Antwort in die App.</p>`,
+    <p class="muted small">Das Plus fehlt? OpenAI erlaubt eigene Adressen nicht in jedem Tarif. Dann kopier die Antwort einfach in die App.</p>
+    <p class="muted small">ChatGPT gibt es ab 13, unter 18 nur mit Erlaubnis deiner Eltern.</p>`,
   claude: `<ol>
       <li>Öffne <a href="https://claude.ai/settings/connectors" target="_blank" rel="noopener">claude.ai/settings/connectors</a> im Browser.</li>
       <li>Tipp auf „Eigenen Connector hinzufügen“.</li>
       <li>Füg die Adresse ein und speichere.</li>
       <li>Neuer Chat: „Schreib mir einen Lernzettel über Vulkane in meiner Handschrift.“</li>
     </ol>
-    <p class="muted small">Das geht auch im kostenlosen Tarif, dort mit einer eigenen Verbindung.</p>`,
+    <p class="muted small">Das geht auch im kostenlosen Tarif, dort mit einer eigenen Verbindung.</p>
+    <p class="muted small">Claude ist erst ab 18.</p>`,
 };
 
 export async function openChatDialog(font, settings) {

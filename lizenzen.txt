@@ -28,13 +28,13 @@ PP-OCRv6 small (Modelle zur Texterkennung aus PaddleOCR)
 
 pdf.js 3.11.174 (pdfjs-dist)
   Mozilla Foundation und Mitwirkende – Apache-Lizenz 2.0
-  Wird bei Bedarf von jsDelivr geladen, unverändert.
+  Von uns unter /lib/ ausgeliefert oder von jsDelivr geladen, unverändert.
   https://github.com/mozilla/pdf.js
 
 Tesseract.js 5.1.1 und tesseract.js-core 5.1.0, deutsche Sprachdaten (@tesseract.js-data/deu 1.0.0)
   Mitwirkende von Tesseract.js und Tesseract OCR – Apache-Lizenz 2.0
   (Das Paket mit den Sprachdaten nennt für sich selbst die MIT-Lizenz.)
-  Wird bei Bedarf von jsDelivr geladen, unverändert.
+  Von uns unter /lib/ ausgeliefert oder von jsDelivr geladen, unverändert.
   https://github.com/naptha/tesseract.js
 
 

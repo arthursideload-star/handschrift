@@ -119,7 +119,8 @@ test('Gliederungen (/abi-lernzettel) kommen in der App unverändert als Notizen 
 });
 
 test('jede Seite wird ausgeliefert (Worker und GitHub Pages)', () => {
-  const worker = read('scripts/build-worker.mjs');
+  // Die Liste SITE steht je nach Stand in build-worker.mjs oder in statik.mjs
+  const worker = read('scripts/build-worker.mjs') + (existsSync(join(ROOT, 'scripts/statik.mjs')) ? read('scripts/statik.mjs') : '');
   const pages = read('.github/workflows/deploy.yml');
   for (const f of [...PAGES.filter((p) => p.lang === 'de').map((p) => fileFor(p.path)), 'lizenzen.txt']) {
     assert.ok(worker.includes(`'${f}'`), `build-worker.mjs: ${f}`);
