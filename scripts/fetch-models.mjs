@@ -62,6 +62,8 @@ ppocrv6-small-det.onnx, ppocrv6-small-rec.onnx
   PP-OCRv6 small (PaddleOCR, PaddlePaddle Authors) – Apache License 2.0
   https://github.com/PaddlePaddle/PaddleOCR/blob/main/LICENSE
   Quelle: https://huggingface.co/PaddlePaddle (ONNX-Export, unverändert)
+
+Vollständige Lizenztexte: https://deinehandschrift.com/lizenzen.txt
 `,
 );
 if (failed) {
