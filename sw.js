@@ -7,7 +7,7 @@
 //  - Andere Seiten (Themen, Impressum …): zuerst Netz, nach 3 Sekunden der Speicher, falls die Seite dort liegt.
 // VERSION muss zu APP_VERSION in js/main.js passen. Vor dem Veröffentlichen: node scripts/sw-stand.mjs (setzt STAND).
 const VERSION = 'v87';
-const STAND = 'e3948108a9';
+const STAND = '90e21b3872';
 const CACHE = `handschrift-${VERSION}-${STAND}`; // (bis v87 hieß er nur „handschrift-v87“)
 const WARTEN_MS = 3000;
 const SHELL = [
@@ -158,8 +158,8 @@ async function ladeVersion() {
   // Eine einzelne fehlende Datei hält das Update nicht auf (sie fehlt dann auch ohne Offline-Speicher)
   if (fehlt.length) console.warn('Offline-Speicher: nicht gefunden', fehlt);
   // Während einer Veröffentlichung kann der Server noch alte Dateien liefern: dann später nochmal
-  const app = /APP_VERSION = '([^']+)'/.exec(await da.get('./js/main.js').clone().text())?.[1];
-  if (app && app !== VERSION) throw new Error(`Server liefert ${app} statt ${VERSION}`);
+  const app = /const APP_VERSION = '?v?(\d+)/.exec(await da.get('./js/main.js').clone().text())?.[1];
+  if (app && `v${app}` !== VERSION) throw new Error(`Server liefert v${app} statt ${VERSION}`);
   const cache = await caches.open(CACHE);
   await Promise.all([...da].map(([name, res]) => cache.put(adresse(name), res)));
 }
