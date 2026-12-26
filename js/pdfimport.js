@@ -1,16 +1,13 @@
 // Arbeitsblatt laden: PDF (Text mit Position + Seitenbild über pdf.js) oder Foto/Bild (Texterkennung).
-// pdf.js wird erst bei Bedarf vom CDN geladen.
+// pdf.js wird erst bei Bedarf geladen: von der eigenen Adresse (/lib/…, scripts/libs.mjs), sonst vom CDN.
 import { groupLines, dropOcrNoise, PT_MM } from './worksheet.js';
 import { normalizeBackground, binarize, estimateSkew, scanPage, paperBlocks, findSheetQuad, warpPerspective } from './ws-scan.js';
 import { prepareImage, recognizeCanvas } from './ocr.js';
 import { refineLines } from './blatt-api.js';
 
 const PDFJS = '3.11.174';
-const CDN = 'https://cdn.jsdelivr.net/npm';
-export const PDF_URLS = {
-  lib: `${CDN}/pdfjs-dist@${PDFJS}/build/pdf.min.js`,
-  worker: `${CDN}/pdfjs-dist@${PDFJS}/build/pdf.worker.min.js`,
-};
+// Nacheinander versucht. Die zweite Adresse braucht nur, wer /lib/ nicht hat (GitHub Pages, lokal).
+export const PDF_BASES = [new URL(`../lib/pdfjs-${PDFJS}/`, import.meta.url).href, `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS}/build/`];
 // Subresource Integrity: Der Browser führt die Dateien nur aus, wenn sie genau diesen Prüfsummen entsprechen
 // (sha384 der unveränderlichen, versionierten npm-Dateien). Bei neuer pdf.js-Version die Werte neu berechnen:
 //   curl -s <URL> | openssl dgst -sha384 -binary | openssl base64 -A
@@ -21,29 +18,35 @@ export const PDF_SRI = {
 export const MAX_PAGES = 8; // jede Seite ist ein großes Bild im Speicher (iPad!)
 
 let libPromise = null;
+
+const loadLib = (src) =>
+  new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.integrity = PDF_SRI.lib;
+    s.crossOrigin = 'anonymous';
+    s.onload = resolve;
+    s.onerror = () => (s.remove(), reject(new Error('Der PDF-Leser konnte nicht geladen werden. Prüf deine Internetverbindung.')));
+    document.head.appendChild(s);
+  });
+
+async function loadPdfjs(base) {
+  if (!window.pdfjsLib) await loadLib(base + 'pdf.min.js');
+  // Ein Worker darf nicht direkt von einer anderen Adresse starten: Code holen und lokal starten.
+  // Der Worker-Code wird vor dem Start gegen die Prüfsumme geprüft (fetch bricht bei Abweichung ab).
+  const code = await (await fetch(base + 'pdf.worker.min.js', { integrity: PDF_SRI.worker })).text();
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+  return window.pdfjsLib;
+}
+
 export async function getPdfjs() {
   if (!libPromise) {
-    libPromise = (async () => {
-      if (!window.pdfjsLib) {
-        await new Promise((resolve, reject) => {
-          const s = document.createElement('script');
-          s.src = PDF_URLS.lib;
-          s.integrity = PDF_SRI.lib;
-          s.crossOrigin = 'anonymous';
-          s.onload = resolve;
-          s.onerror = () => reject(new Error('Der PDF-Leser konnte nicht geladen werden. Prüf deine Internetverbindung.'));
-          document.head.appendChild(s);
-        });
-      }
-      // Ein Worker darf nicht direkt von einer anderen Adresse starten: Code holen und lokal starten.
-      // Der Worker-Code wird vor dem Start gegen die Prüfsumme geprüft (fetch bricht bei Abweichung ab).
-      const code = await (await fetch(PDF_URLS.worker, { integrity: PDF_SRI.worker })).text();
-      window.pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
-      return window.pdfjsLib;
-    })().catch((e) => {
-      libPromise = null;
-      throw e;
-    });
+    libPromise = loadPdfjs(PDF_BASES[0])
+      .catch(() => loadPdfjs(PDF_BASES[1]))
+      .catch((e) => {
+        libPromise = null;
+        throw e;
+      });
   }
   return libPromise;
 }
