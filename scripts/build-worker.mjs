@@ -5,7 +5,7 @@
 // Anderer Zielordner (Tests): node scripts/build-worker.mjs --out <Ordner>
 // Alles in den Worker packen, nur /models/ statisch: --im-worker. Für Umgebungen, die keine neuen statischen Dateien hochladen
 //   dürfen (Cloud-Sitzung: Der Proxy ersetzt den Upload-Schlüssel, Cloudflare antwortet mit 401). Jede Datei zählt dann als
-//   Worker-Anfrage; pdf.js und Tesseract kommen von jsDelivr. Der normale Bau ist besser, sobald er sich hochladen lässt.
+//   Worker-Anfrage; mit --ohne-modelle geht es auch für die Testseite, die noch keine Modelle hat. pdf.js und Tesseract kommen von jsDelivr. Der normale Bau ist besser, sobald er sich hochladen lässt.
 // (GitHub Pages liefert dieselben Dateien als Ausweich-Adresse, siehe .github/workflows/deploy.yml.)
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
@@ -39,7 +39,7 @@ checkStand(); // sw.js muss zu den Dateien passen, sonst bekämen Nutzer mit Off
 
 // Erkennung auf dem Gerät (~46 MB), pdf.js und Tesseract (~11 MB): node scripts/fetch-models.mjs. Fehlen die Ordner,
 // lädt die App sie aus den öffentlichen Quellen, und nur dann erlaubt die CSP diese Quellen.
-const ownModels = existsSync(join(ROOT, 'models')) && readdirSync(join(ROOT, 'models')).filter((n) => /\.(onnx|wasm|mjs)$/.test(n)).length === 4;
+const ownModels = !process.argv.includes('--ohne-modelle') && existsSync(join(ROOT, 'models')) && readdirSync(join(ROOT, 'models')).filter((n) => /\.(onnx|wasm|mjs)$/.test(n)).length === 4;
 const ownLibs = !IM_WORKER && LIBS.every((f) => existsSync(join(ROOT, 'lib', f.file)));
 if (ownModels) collect('models', (f) => /\.(onnx|wasm|mjs|txt)$/.test(f));
 if (ownLibs) collect('lib');
@@ -61,7 +61,7 @@ for (const [to, from] of Object.entries(ICON_COPIES)) files[to] = files[from];
 const inline = {};
 if (IM_WORKER) {
   for (const [path, from] of Object.entries(files)) {
-    if (path.startsWith('/models/')) continue;
+    if (path.startsWith('/models/') && !path.endsWith('.txt')) continue; // die vier großen Dateien kennt Cloudflare schon, dann gibt es nichts hochzuladen
     const b = readFileSync(from);
     const h = headersFor(path, BASE_CSP);
     delete h['content-security-policy']; // setzt secure()
@@ -118,6 +118,7 @@ writeFileSync(join(OUT, 'worker.js'), src);
 
 // ------------------------------------------------------------------ alles andere → statische Dateien
 rmSync(STATIC, { recursive: true, force: true });
+mkdirSync(STATIC, { recursive: true });
 let bytes = 0;
 for (const [path, from] of Object.entries(files)) {
   const data = readFileSync(from);
