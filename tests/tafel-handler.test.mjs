@@ -97,7 +97,7 @@ test('Konfiguration über die Umgebung (Modell, Aufwand, Limit); GET meldet, ob 
   assert.equal(client.calls[0].params.output_config.effort, 'medium');
   assert.equal(JSON.parse(f.calls[0].init.body).p_limit, 12);
   const g = await handleTafel(req({ method: 'GET' }), {}, {});
-  assert.deepEqual(await g.json(), { configured: false, limit: 30 });
+  assert.deepEqual(await g.json(), { configured: false, limit: 10 }); // wie max_per_user in supabase/tafel-limit.sql
   const g2 = await handleTafel(req({ method: 'GET' }), env, {});
   assert.equal((await g2.json()).configured, true);
 });
