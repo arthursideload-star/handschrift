@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import { gzipSync } from 'node:zlib';
 import { existsSync, readFileSync } from 'node:fs';
 import { DICT } from '../js/sprache-en.js';
 import { inApp } from '../js/inapp.js';
@@ -52,7 +53,9 @@ test('Abgemeldet lädt weder die App noch Supabase', () => {
   };
   walk('js/boot.js');
   for (const f of ['js/main.js', 'js/vendor/supabase.js', 'js/demo.js', 'js/sprache-en.js', 'js/editor.js']) assert.ok(!files.has(f), `${f} hängt am Einstieg`);
-  assert.ok(files.size <= 12, [...files].join(', '));
+  assert.ok(files.size <= 16, [...files].join(', ')); // seit v88 gehört der Abgleich ohne Datenverlust (mischen, geraet, schriftformat …) dazu
+  const kb = [...files].reduce((n, f) => n + gzipSync(read(f)).length, 0) / 1024;
+  assert.ok(kb < 60, `Einstieg wiegt ${Math.round(kb)} KB (gepackt)`);
   const shell = read('sw.js');
   for (const f of files) assert.ok(shell.includes(`'./${f}'`), `${f} fehlt in SHELL (sw.js)`);
 });

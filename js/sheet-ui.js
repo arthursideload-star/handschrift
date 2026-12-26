@@ -128,12 +128,11 @@ function mount() {
           return;
         }
         try {
-          const current = (await store.get('font')) || { version: 1, glyphs: {} };
-          const merged = cursive
-            ? { ...current, cursive: mergeGlyphs(current.cursive, res.glyphs, b.dataset.mode) }
-            : mergeGlyphs(current, res.glyphs, b.dataset.mode);
-          await store.set('font', merged);
-          window.dispatchEvent(new CustomEvent('font-changed', { detail: { font: merged, source: 'sheet' } }));
+          const change = (current) =>
+            cursive ? { ...current, cursive: mergeGlyphs(current.cursive, res.glyphs, b.dataset.mode) } : mergeGlyphs(current, res.glyphs, b.dataset.mode);
+          const detail = { change, source: 'sheet' };
+          window.dispatchEvent(new CustomEvent('font-changed', { detail })); // js/main.js ändert und speichert
+          await detail.done;
           result.innerHTML = `<p>✓ ${res.chars} Zeichen übernommen.</p>`;
           toast(`${res.chars} Zeichen aus GoodNotes übernommen.`, 'ok');
         } catch (err) {

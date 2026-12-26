@@ -116,6 +116,9 @@ async function fillLogin(page, email, pw) {
   await page.getByLabel('Passwort', { exact: true }).fill(pw);
 }
 
+// Token wie von Supabase: Inhalt lesbar, Unterschrift egal
+const token = (email) => `kopf.${Buffer.from(JSON.stringify({ sub: `u-${email}`, email })).toString('base64url')}.unterschrift`;
+
 const authedEvent = (page) =>
   page.evaluate(() => {
     window.__authed = [];
@@ -287,6 +290,7 @@ test('Login klappt → App; Abmelden → Gate (App wieder gesperrt)', async () =
   await page.locator('#account-btn').click();
   await page.getByText('Angemeldet als').waitFor();
   await page.getByRole('button', { name: 'Abmelden' }).click();
+  await page.locator('#signout-dialog').getByRole('button', { name: 'Abmelden', exact: true }).click();
   await gate(page).waitFor({ state: 'visible' });
   await page.getByRole('heading', { name: 'Willkommen zurück!' }).waitFor();
   const s = await page.evaluate(() => ({ inert: document.querySelector('main').inert, auth: document.body.dataset.auth, last: localStorage.getItem('handschrift.lastUser') }));
@@ -417,6 +421,7 @@ test('Offline mit früherer Anmeldung → App mit lokalen Daten + Offline-Hinwei
   await page.getByText('a@example.com').waitFor();
   assert(await page.getByRole('button', { name: 'Jetzt abgleichen' }).isDisabled(), 'sync disabled offline');
   await page.getByRole('button', { name: 'Abmelden' }).click();
+  await page.locator('#signout-dialog').getByRole('button', { name: 'Abmelden', exact: true }).click();
   await page.getByRole('heading', { name: 'Willkommen zurück!' }).waitFor();
   assert(!(await page.evaluate(() => localStorage.getItem('handschrift.auth'))), 'session removed offline');
   assert(!errors.length, errors.join('\n'));
@@ -470,8 +475,8 @@ test('Lokale Buchstaben ohne Konto → Hinweis auf dem Gate, nach Login hochgela
   await fillLogin(page, 'l@example.com', 'richtig123');
   await page.keyboard.press('Enter');
   await expectUnlocked(page);
-  await page.waitForFunction(() => (window.__sbCalls || []).some((c) => c[0] === 'upsert'));
-  const up = (await calls(page)).find((c) => c[0] === 'upsert');
+  await page.waitForFunction(() => (window.__sbCalls || []).some((c) => c[0] === 'insert'));
+  const up = (await calls(page)).find((c) => c[0] === 'insert');
   assert(up[1].includes('font'), 'local font uploaded');
   const row = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('fake.db')))[0]);
   assert(Object.keys(row.font.glyphs).length === 2, 'cloud row has the 2 local letters');
@@ -493,7 +498,7 @@ test('Passwort vergessen → Link; Reset-Link → „Neues Passwort“ → App',
   assert(r && r[2].redirectTo === BASE, 'reset redirect');
   // open the link from the mail (new page load, not just a hash change)
   await page.goto('about:blank');
-  await page.goto(`${BASE}#access_token=abc&type=recovery&email=r@example.com`);
+  await page.goto(`${BASE}#access_token=${token('r@example.com')}&refresh_token=r&type=recovery`);
   await page.getByRole('heading', { name: 'Neues Passwort' }).waitFor();
   await expectLocked(page);
   await page.getByRole('textbox', { name: 'Neues Passwort' }).fill('neuesPasswort1');
@@ -506,9 +511,29 @@ test('Passwort vergessen → Link; Reset-Link → „Neues Passwort“ → App',
   await context.close();
 });
 
-test('Bestätigungs-Link (#…type=signup) → angemeldet und in der App', async () => {
+test('Bestätigungs-Link im selben Browser (hier registriert) → ohne Rückfrage angemeldet und in der App', async () => {
   const { page, errors, context } = await open();
-  await page.goto(`${BASE}#access_token=abc&type=signup&email=link@example.com`);
+  await page.goto(BASE);
+  await fillSignup(page, 'link@example.com', 'geheim1234');
+  await page.keyboard.press('Enter');
+  await page.getByRole('heading', { name: 'Check deine E-Mails' }).waitFor();
+  await page.goto('about:blank');
+  await page.goto(`${BASE}#access_token=${token('link@example.com')}&refresh_token=r&type=signup`);
+  await expectUnlocked(page);
+  await page.getByText('E-Mail bestätigt').waitFor();
+  assert(!errors.length, errors.join('\n'));
+  await context.close();
+});
+
+// Seit v88 meldet ein Link, den hier niemand angefordert hat, nicht mehr von selbst an (fremdes Konto unterschieben)
+test('Bestätigungs-Link in einem anderen Browser → „Als … anmelden?“, nach „Ja“ in der App', async () => {
+  const { page, errors, context } = await open({ scale: 2 });
+  await page.goto(`${BASE}#access_token=${token('link@example.com')}&refresh_token=r&type=signup`);
+  await page.getByRole('heading', { name: 'Als link@example.com anmelden?' }).waitFor();
+  await expectLocked(page);
+  assert(!/access_token/.test(page.url()), 'Token nicht mehr in der Adresse');
+  await shot(page, 'ipad-link-frage');
+  await page.getByRole('button', { name: 'Ja, das ist mein Konto' }).click();
   await expectUnlocked(page);
   await page.getByText('E-Mail bestätigt').waitFor();
   assert(!errors.length, errors.join('\n'));

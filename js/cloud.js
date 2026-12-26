@@ -2,9 +2,18 @@
 // shows the full-screen gate and uses the auth functions exported here).
 // IndexedDB (store.js) stays the source the app reads from; this module only
 // mirrors 'font', 'settings' and 'gnTemplate' to the user's own cloud row.
+//
+// So läuft der Abgleich (runSync, der einzige Weg in die Cloud und zurück):
+//   1. Cloud-Stand holen (nur wenn er sich seit dem letzten Mal geändert hat).
+//   2. Gerät und Cloud mischen, Grundlage ist der letzte gemeinsame Stand (cloudBase). Regeln: js/mischen.js.
+//   3. Hochladen, aber nur, wenn die Cloud noch genau auf dem Stand aus 1 ist (updated_at). Sonst war jemand schneller: zurück zu 1.
+// Wem die Daten auf dem Gerät gehören, regelt js/geraet.js; für ein anderes Konto wird nie etwas hochgeladen.
 import * as store from './store.js';
 import { toast } from './util.js';
-import { templatesToColumn, templatesFromColumn, templatesSignature } from './templates.js';
+import { ask } from './frage.js';
+import { COLUMNS, KEYS, emptyValue, fromColumn, isEmpty, isOld, isSafe, merge, remember, same, stamp, toColumn } from './mischen.js';
+import { BASE, META, claim, newMeta, ownerOf, wipe } from './geraet.js';
+import { forgetMail, rememberMail } from './anmelde-link.js';
 
 // Public project settings. The publishable key is meant to be in the page –
 // Row Level Security in the database makes sure everybody only sees their own row.
@@ -16,37 +25,29 @@ const SUPABASE_JS = './vendor/supabase.js';
 export const AUTH_STORAGE_KEY = 'handschrift.auth';
 
 const TABLE = 'fonts';
-const META_KEY = 'cloudMeta';
-const KEYS = { font: 'font', settings: 'settings', gnTemplate: 'template' }; // local key -> column
 const PUSH_DELAY = 1500;
+const TRIES = 6; // so oft wird neu gemischt, wenn ein anderes Gerät dazwischenkommt
 
 let sb = null; // supabase client (loaded lazily, so offline start never breaks)
 let user = null;
 let status = 'local';
-let pushing = false;
-let pushAgain = false;
 let pushTimer = 0;
 let retryTimer = 0;
-let syncing = null;
+let syncing = null; // läuft gerade (Promise)
+let again = false; // währenddessen wurde noch einmal gefragt
+let goneAsked = false;
+let autoLink = false; // Token in der Adresse gehört zu einer Anmeldung, die hier gestartet wurde (useLink)
+let viaGoogle = false; // die nächste Anmeldung kommt von Google
+let asking = null; // AbortController, solange eine Frage zum Konto offen ist
+let authQueue = Promise.resolve();
 let connecting = null;
 let attempts = 0;
 let syncHeld = false; // true while a new password is set after a reset link
 let listener = () => {};
 let el = {};
 
-// ------------------------------------------------------------------ meta (persisted sync bookkeeping)
-// { userId, lastSyncedAt, dirty: { font: seq, … }, seq }
-async function getMeta() {
-  return (await store.get(META_KEY).catch(() => null)) || { userId: null, lastSyncedAt: null, dirty: {}, seq: 0 };
-}
-const saveMeta = (meta) => store.set(META_KEY, meta, { quiet: true });
-
-async function markDirty(localKey) {
-  const meta = await getMeta();
-  meta.seq = (meta.seq || 0) + 1;
-  meta.dirty = { ...meta.dirty, [localKey]: meta.seq };
-  await saveMeta(meta);
-}
+const dialogs = () => import('./konto-ui.js'); // Abmelden, Daten herunterladen, Konto löschen: erst bei Bedarf
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ------------------------------------------------------------------ public API
 // `onEvent(type, payload)` tells the login gate what happens:
@@ -57,15 +58,13 @@ async function markDirty(localKey) {
 export function initCloud(onEvent, { later = false } = {}) {
   if (onEvent) listener = onEvent;
   buildUi();
-  // Every local change to font/settings/template marks it for upload.
-  store.onChange((key) => {
-    if (!(key in KEYS)) return;
-    markDirty(key).then(() => user && schedulePush());
-  });
+  // Every local change to font/settings/template is uploaded a moment later. Was offen ist, ergibt der Vergleich mit dem
+  // letzten Cloud-Stand; ein eigener Merker dafür kann also nicht verloren gehen.
+  store.onChange((key) => KEYS.includes(key) && user && schedulePush());
   if (!later) connect();
   window.addEventListener('online', () => (sb ? user && schedulePush(0) : connect()));
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && user) refreshFromCloud();
+    if (document.visibilityState === 'visible' && user) schedulePush(0);
     if (document.visibilityState === 'visible') ping();
   });
   // Statistik für die Zentrale (supabase/dashboard.sql): „gerade online“ und Anzahl der Exporte.
@@ -126,6 +125,8 @@ export async function getAccessToken() {
 // Pause syncing (e.g. while the "Neues Passwort" screen is open), resume with holdSync(false) + syncNow().
 export const holdSync = (on) => (syncHeld = !!on);
 export const isConnected = () => !!sb;
+/** Gerade ist eine Frage zum Konto offen (js/auth-gate.js wartet dann mit „keine Verbindung“) */
+export const isAsking = () => !!asking;
 
 // Try loading Supabase again right now (button "Nochmal versuchen").
 export function connect() {
@@ -137,7 +138,7 @@ export function connect() {
       // Browsers remember a failed module import: retries need a fresh URL.
       const { createClient } = await import(attempts++ ? `${SUPABASE_JS}?retry=${attempts}` : SUPABASE_JS);
       sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
-        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: AUTH_STORAGE_KEY },
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: (_, params) => autoLink && !!params.access_token, storageKey: AUTH_STORAGE_KEY },
       });
     } catch (err) {
       console.warn('Cloud nicht erreichbar', err);
@@ -151,7 +152,10 @@ export function connect() {
     listener('ready');
     sb.auth.onAuthStateChange((event, session) => {
       // Supabase recommends not awaiting other calls inside this callback.
-      setTimeout(() => onAuth(event, session), 0);
+      setTimeout(() => {
+        if (!session) asking?.abort(); // abgemeldet, während noch gefragt wird
+        authQueue = authQueue.then(() => onAuth(event, session)).catch((err) => console.error(err));
+      }, 0);
     });
     return true;
   })();
@@ -168,6 +172,25 @@ async function onAuth(event, session) {
     return;
   }
   const changedUser = !user || user.id !== next.id;
+  if (changedUser) {
+    user = null; // bis die Daten dieses Kontos bereitliegen, wird nichts hochgeladen
+    asking = new AbortController();
+    const { signal } = asking;
+    try {
+      await claim(next.id, (kind) => askOwner(kind, signal));
+      if (viaGoogle) await checkPassword(next, signal);
+    } catch (err) {
+      // Ohne geklärten Besitzer nichts anzeigen und nichts hochladen
+      console.error('Daten auf dem Gerät nicht lesbar', err);
+      toast('Der Speicher auf diesem Gerät antwortet nicht. Lade die Seite neu.', 'error', 15000);
+      return;
+    } finally {
+      viaGoogle = false;
+      asking = null;
+    }
+    if (signal.aborted) return;
+    forgetMail();
+  }
   user = next;
   renderAccount();
   listener('auth', { event, user });
@@ -176,7 +199,99 @@ async function onAuth(event, session) {
     ping();
   }
   // While a new password is being set the gate stays up; sync afterwards.
-  if (changedUser && event !== 'PASSWORD_RECOVERY' && !syncHeld) await syncNow();
+  if (changedUser && event !== 'PASSWORD_RECOVERY' && !syncing) syncNow(); // die Anmeldung gleicht oft schon selbst ab
+}
+
+// Geräte, die vor v88 abgemeldet wurden: Niemand weiß mehr, wem die Daten darauf gehören
+const askOwner = (kind, signal) =>
+  ask({
+    id: 'owner-dialog',
+    signal,
+    title: kind === 'schrift' ? 'Auf diesem Gerät liegt schon eine Schrift. Gehört sie dir?' : 'Auf diesem Gerät liegen schon Texte. Gehören sie dir?',
+    text: ['Wenn ja, kommt alles in dein Konto. Wenn nicht, legen wir es zur Seite, und du startest leer.'],
+    buttons: [
+      { value: true, label: 'Ja, das ist von mir', kind: 'primary' },
+      { value: false, label: 'Nein, nicht von mir' },
+    ],
+  });
+
+// ------------------------------------------------------------------ Google und ein Passwort, das jemand anderes gesetzt hat
+// Konten werden ohne Bestätigungs-Mail freigeschaltet (Trigger auto_confirm_user, supabase/schema.sql). Jemand kann also vorab
+// ein Konto mit einer fremden Adresse anlegen. Meldet sich die Besitzerin der Adresse später mit Google an, verbindet Supabase
+// beides, und das fremde Passwort gilt weiter. Deshalb einmal je Gerät und Konto fragen. Ganz schließen lässt sich die Lücke
+// nur mit bestätigten Adressen (supabase/sicherheit.sql).
+const PW_KEY = 'handschrift.pwfrage'; // Konten, die schon geantwortet haben
+const pwAnswered = () => {
+  try {
+    return JSON.parse(localStorage.getItem(PW_KEY)) || [];
+  } catch (_) {
+    return [];
+  }
+};
+const hasBoth = (u) => ['google', 'email'].every((p) => (u.identities || []).some((i) => i.provider === p));
+
+async function checkPassword(u, signal) {
+  if (!hasBoth(u) || pwAnswered().includes(u.id)) return;
+  let own = await ask({
+    id: 'password-dialog',
+    signal,
+    title: 'Hast du selbst ein Passwort festgelegt?',
+    text: [`Für ${u.email} gibt es neben Google auch ein Passwort. Stammt es nicht von dir, kann sich jemand anderes damit bei dir anmelden.`],
+    buttons: [
+      { value: 'ja', label: 'Ja, das Passwort ist von mir' },
+      { value: 'nein', label: 'Nein oder weiß nicht, Passwort sperren', kind: 'primary' },
+    ],
+  });
+  while (own === 'nein') {
+    try {
+      await replacePassword();
+      toast('Das alte Passwort gilt nicht mehr, und alle anderen Geräte sind abgemeldet. Mit Google kommst du weiter rein.', 'ok', 9000);
+      break;
+    } catch (err) {
+      own = await ask({
+        id: 'password-dialog',
+        signal,
+        title: 'Das Passwort konnte nicht gesperrt werden',
+        text: [err.message, 'Wer es kennt, kommt noch in dein Konto. Wir fragen beim nächsten Anmelden mit Google wieder.'],
+        buttons: [
+          { value: 'nein', label: 'Nochmal versuchen', kind: 'primary' },
+          { value: null, label: 'Später' },
+        ],
+      });
+    }
+  }
+  if (own) {
+    try {
+      localStorage.setItem(PW_KEY, JSON.stringify([...pwAnswered(), u.id]));
+    } catch (_) {
+      /* dann wird beim nächsten Mal wieder gefragt */
+    }
+  }
+}
+
+/** Passwort durch ein zufälliges ersetzen, das niemand kennt, und alle anderen Sitzungen beenden */
+async function replacePassword() {
+  const random = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24))));
+  check(await client().auth.updateUser({ password: `${random}aA1!` })); // Ende: erfüllt auch strenge Regeln (groß, klein, Zahl, Zeichen)
+  check(await client().auth.signOut({ scope: 'others' }));
+}
+
+// ------------------------------------------------------------------ Links mit fertiger Anmeldung (js/anmelde-link.js)
+/** Vor connect(): Das Token in der Adresse darf der Client selbst übernehmen. */
+export function useLink(link) {
+  autoLink = true;
+  viaGoogle = link.google;
+}
+
+/** Nach „Als x@y anmelden?“ mit Ja. Wirft, wenn der Link nicht (mehr) gilt. */
+export async function acceptLink(link) {
+  if (user && user.id !== link.id) await flush(3000); // was der Vorgänger noch nicht hochgeladen hat (sonst hebt es claim auf)
+  viaGoogle = link.google;
+  const { user: got } = check(await client().auth.setSession({ access_token: link.access_token, refresh_token: link.refresh_token }));
+  if (link.email && got?.email !== link.email) {
+    await signOut();
+    throw new Error('Der Link passt nicht zu dieser Adresse.');
+  }
 }
 
 // ------------------------------------------------------------------ auth (used by auth-gate.js)
@@ -205,6 +320,7 @@ export async function signIn(email, password) {
 // { exists: true } when the address already has an account (Supabase hides that
 // behind a fake user without identities).
 export async function signUp(email, password) {
+  rememberMail(email); // der Link aus der Bestätigungs-Mail gilt dann in diesem Browser ohne Rückfrage
   const data = check(await client().auth.signUp({ email, password, options: { emailRedirectTo: appUrl() } }));
   if (!data.session && data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) return { session: null, exists: true };
   return { session: data.session || null, exists: false };
@@ -216,10 +332,12 @@ export async function verifySignupCode(email, token) {
 }
 
 export async function resendSignup(email) {
+  rememberMail(email);
   return check(await client().auth.resend({ type: 'signup', email, options: { emailRedirectTo: appUrl() } }));
 }
 
 export async function sendPasswordReset(email) {
+  rememberMail(email);
   return check(await client().auth.resetPasswordForEmail(email, { redirectTo: appUrl() }));
 }
 
@@ -248,7 +366,7 @@ export function googleEnabled() {
 }
 
 // „Weiter mit Google“: Supabase leitet die ganze Seite zu Google und danach (mit Sitzung im #-Teil der Adresse) zurück
-// zur App; der Client liest sie beim Start selbst (detectSessionInUrl) und meldet SIGNED_IN. `select_account` zeigt
+// zur App; der Client liest sie beim Start selbst (useLink, detectSessionInUrl) und meldet SIGNED_IN. `select_account` zeigt
 // Google jedes Mal die Kontoauswahl – wichtig auf geteilten iPads, auf denen sonst das zuletzt benutzte Konto durchrutscht.
 // Voraussetzung (nur im Dashboard möglich): Authentication → Providers → Google an, App-Adresse unter Redirect URLs.
 // Ohne das zeigt Supabase eine Fehlerseite statt Google (siehe README).
@@ -261,7 +379,7 @@ export async function signInWithGoogle() {
   );
 }
 
-// Signs out on this device. Local letters stay; works offline too.
+// Signs out on this device. Local letters stay and keep belonging to this account (ownerId); works offline too.
 export async function signOut() {
   clearTimeout(pushTimer);
   if (sb) {
@@ -270,8 +388,7 @@ export async function signOut() {
   }
   // Without network (or without the Supabase library) the session would survive: drop it here.
   localStorage.removeItem(AUTH_STORAGE_KEY);
-  const meta = await getMeta();
-  await saveMeta({ ...meta, userId: null, lastSyncedAt: null });
+  await store.change([META], (v) => (v[META] ? { [META]: { ...v[META], ownerId: ownerOf(v[META]), userId: null } } : {}), { quiet: true }).catch((err) => console.warn(err));
   const wasUser = user;
   user = null;
   setStatus('local');
@@ -279,228 +396,237 @@ export async function signOut() {
   if (wasUser || !sb) listener('auth', { event: 'SIGNED_OUT', user: null });
 }
 
-// ------------------------------------------------------------------ local data helpers
-async function readLocal() {
-  const [font, settings, tpl] = await Promise.all([store.get('font'), store.get('settings'), store.get('gnTemplate')]);
-  return { font: font || null, settings: settings || null, gnTemplate: tpl || null };
+/** Alles sichern, was noch offen ist, höchstens ms lang. → true: alles von diesem Gerät liegt in der Cloud. */
+export async function flush(ms) {
+  clearTimeout(pushTimer);
+  const saves = [];
+  // js/main.js speichert angefangene Zeichen und Einstellungen sofort
+  document.dispatchEvent(new CustomEvent('handschrift:sichern', { detail: { wait: (p) => saves.push(p) } }));
+  await Promise.race([Promise.allSettled(saves).then(() => syncNow()), sleep(ms)]);
+  const v = await store.getAll([META, BASE, ...KEYS]);
+  const owner = ownerOf(v[META]);
+  return isSafe(v, v[BASE] && v[BASE].userId === owner ? v[BASE] : null);
 }
 
-const glyphCount = (font) => (font && font.glyphs ? Object.keys(font.glyphs).length : 0);
-
-// GoodNotes templates: a list { version: 2, items } (old single { name, b64 } is still read).
-async function toColumn(localKey, value) {
-  if (localKey !== 'gnTemplate') return value ?? null;
-  return templatesToColumn(value);
-}
-
-function fromColumn(localKey, value) {
-  if (localKey !== 'gnTemplate') return value ?? null;
-  return templatesFromColumn(value);
-}
-
-function mergeFonts(a, b) {
-  const glyphs = {};
-  for (const src of [a, b]) {
-    for (const [ch, list] of Object.entries((src && src.glyphs) || {})) {
-      if (!Array.isArray(list) || !ch || ch.length > 4) continue; // „__proto__“ & Co. aus manipulierten Daten ignorieren
-      const seen = new Set((glyphs[ch] || []).map((v) => JSON.stringify(v)));
-      for (const v of list) {
-        const k = JSON.stringify(v);
-        if (!seen.has(k)) {
-          seen.add(k);
-          (glyphs[ch] ||= []).push(v);
-        }
-      }
-    }
+/**
+ * Konto löschen: erst alles, was wir selbst löschen können, dann das Konto (supabase/konto-loeschen.sql).
+ * Klappt einer der ersten beiden Schritte nicht, ist noch nichts verloren und der Fehler geht an den Aufrufer.
+ * → { gone } false: Der Login selbst ist noch da und muss von Hand gelöscht werden.
+ */
+export async function deleteAccount(deleteChat) {
+  const me = user;
+  if (!me || !sb) throw new Error('Dafür brauchst du Internet und musst angemeldet sein.');
+  syncHeld = true; // sonst lädt der Abgleich die Schrift gleich wieder hoch
+  clearTimeout(pushTimer);
+  clearTimeout(retryTimer);
+  let gone = false;
+  try {
+    await Promise.race([syncing, sleep(8000)]);
+    await deleteChat();
+    check(await sb.from(TABLE).delete().eq('user_id', me.id));
+  } catch (err) {
+    syncHeld = false;
+    throw err;
   }
-  return { version: 1, glyphs };
+  try {
+    const { error } = await sb.rpc('delete_my_account');
+    gone = !error;
+    if (error) console.warn('Konto noch nicht gelöscht', error);
+  } catch (err) {
+    console.warn('Konto noch nicht gelöscht', err);
+  }
+  await wipe(me.id);
+  await signOut();
+  return { gone };
 }
 
-// Write data into the local cache (without triggering an upload) and reload
-// the page, so every part of the app shows the new letters/settings.
-async function writeLocalAndReload(data, message) {
-  for (const key of Object.keys(KEYS)) {
-    if (!(key in data)) continue;
-    if (data[key] == null) await store.del(key, { quiet: true });
-    else await store.set(key, data[key], { quiet: true });
-  }
-  if (store.isMemoryOnly()) {
-    // No IndexedDB: a reload would throw the data away again (and sync again → reload loop).
-    document.dispatchEvent(new CustomEvent('handschrift:data-replaced'));
-    toast(message, 'ok', 5000);
-    return;
-  }
-  sessionStorage.setItem('handschrift.cloudToast', message);
-  location.reload();
+/** Abmelden und nichts von diesem Konto auf dem Gerät lassen. Danach die Seite neu laden. */
+export async function signOutAndWipe(id) {
+  await wipe(id);
+  await signOut();
 }
 
-// ------------------------------------------------------------------ sync on login / on return
-async function fetchRow() {
-  const { data, error } = await sb.from(TABLE).select('*').eq('user_id', user.id).maybeSingle();
+// ------------------------------------------------------------------ Abgleich
+/** Antwort der Datenbank auspacken; Fehler bleiben, wie sie sind (syncFailed erkennt daran, ob nur das Netz fehlt) */
+function rows({ data, error }) {
   if (error) throw error;
   return data;
 }
 
+/** Jetzt abgleichen. Läuft schon ein Abgleich, folgt danach noch einer. → true, wenn alles in der Cloud liegt */
 export function syncNow() {
-  if (syncHeld || !user) return Promise.resolve();
-  if (!syncing) syncing = doSync().finally(() => (syncing = null));
+  if (syncHeld || !user || !sb) return Promise.resolve(false);
+  clearTimeout(pushTimer);
+  if (syncing) {
+    again = true;
+    return syncing;
+  }
+  syncing = (async () => {
+    let ok;
+    do {
+      again = false;
+      ok = await runSync().catch(syncFailed);
+    } while (again && user && !syncHeld);
+    return ok === true;
+  })().finally(() => (syncing = null));
   return syncing;
 }
 
-async function doSync() {
-  if (!user) return;
+/** Cloud-Stand: { same } (unverändert seit base) · { row } · { missing } (keine Zeile) · {} (nicht angemeldet, sagt nichts aus) */
+async function readCloud(me, base) {
+  const read = async (columns) => rows(await sb.from(TABLE).select(columns).eq('user_id', me).maybeSingle());
+  const head = base?.at ? await read('updated_at') : null;
+  if (head && head.updated_at === base.at) return { same: true };
+  const row = head || !base?.at ? await read('*') : null;
+  if (row) return { row };
+  // Ohne gültige Anmeldung sähe die Tabelle genauso leer aus
+  const { data } = await sb.auth.getSession();
+  return data?.session?.user?.id === me ? { missing: true } : {};
+}
+
+async function runSync() {
+  const me = user.id;
+  const mine = () => user?.id === me && !syncHeld;
   setStatus('syncing');
-  let row;
-  try {
-    row = await fetchRow();
-  } catch (err) {
-    return pushFailed(err);
+  clearTimeout(retryTimer);
+  let news = false;
+  for (let i = 0; i < TRIES && mine(); i++) {
+    const before = await store.getAll([META, BASE]);
+    const known = before[BASE]?.userId === me ? before[BASE] : null;
+    const cloud = await readCloud(me, known);
+    if (!mine()) return false;
+    if (!cloud.same && !cloud.row && !cloud.missing) throw new Error('Keine gültige Anmeldung beim Abgleich');
+    if (cloud.missing && (known?.at || (before[META]?.userId === me && before[META].lastSyncedAt))) {
+      // Die Zeile gab es schon einmal: Das Konto wurde auf einem anderen Gerät geleert. Mischen ergibt hier keinen Sinn.
+      if (!(await askGone(me))) return setStatus('local'), false;
+      continue;
+    }
+
+    // Mischen und auf dem Gerät ablegen, in einem Zug (js/store.js)
+    let plan = null;
+    await store.change([META, BASE, ...KEYS], (v) => {
+      plan = null;
+      if (ownerOf(v[META]) !== me) return {}; // inzwischen gehört das Gerät einem anderen Konto
+      const base = v[BASE]?.userId === me ? v[BASE] : null;
+      if ((base?.at || null) !== (known?.at || null)) return (plan = 'nochmal'), {}; // ein anderer Tab hat gerade abgeglichen
+      const patch = {};
+      const local = {};
+      let stand = base;
+      if (cloud.row) {
+        const at = cloud.row.updated_at;
+        stand = { userId: me, at, alt: KEYS.filter((k) => isOld(k, cloud.row[COLUMNS[k]])) };
+        for (const k of KEYS) {
+          const theirs = fromColumn(k, cloud.row[COLUMNS[k]], at);
+          // Ohne gemeinsamen Stand (erstes Mal, Gerät von vor v88) gelten bei den Einstellungen die der Cloud, außer hier wurde etwas geändert
+          local[k] = merge(k, base?.[k] ?? null, v[k] ?? null, theirs, { mineWins: !!base || !!v[META].dirty?.[k] });
+          if (local[k] != null && !same(k, local[k], v[k])) patch[k] = stamp(k, local[k], v[k]);
+          stand[k] = remember(k, theirs);
+        }
+        patch[BASE] = stand;
+        patch[META] = { ...v[META], userId: me, lastSyncedAt: stand.at, dirty: {} };
+      } else for (const k of KEYS) local[k] = v[k] ?? null;
+      const upload = KEYS.filter((k) => (stand ? !same(k, local[k], stand[k]) : !isEmpty(k, local[k])));
+      // Was eine alte App geschrieben hat, beim ersten Hochladen gleich mit dem Stamm versehen (js/mischen.js)
+      if (upload.length) upload.push(...(stand?.alt || []).filter((k) => !upload.includes(k)));
+      plan = { local, stand, at: stand?.at || null, upload, changed: KEYS.filter((k) => k in patch), first: !base };
+      return patch;
+    }, { quiet: true });
+    if (plan === 'nochmal') continue;
+    if (!plan) return false;
+    if (plan.changed.length) {
+      announce(plan.changed);
+      news = plan.first ? 'Deine Schrift wurde aus der Cloud geladen ✓' : 'Neuere Version aus der Cloud geladen ✓';
+    }
+
+    const payload = {};
+    let tooBig = null;
+    for (const k of plan.upload) {
+      try {
+        payload[COLUMNS[k]] = toColumn(k, plan.local[k], plan.stand?.[k]);
+      } catch (err) {
+        tooBig = err; // Vorlagen zu groß: Schrift und Einstellungen gehen trotzdem hoch
+      }
+    }
+    if (Object.keys(payload).length) {
+      const at = await upload(me, payload, plan.at);
+      if (!at) continue; // jemand war schneller: neu holen, neu mischen
+      const open = await store.change([META, BASE], (v) => {
+        const base = v[BASE]?.userId === me ? v[BASE] : null;
+        if (ownerOf(v[META]) !== me || (base?.at || null) !== plan.at) return {}; // ein anderer Tab ist schon weiter
+        const stand = { font: null, settings: null, gnTemplate: null, ...base, userId: me, at, alt: (base?.alt || []).filter((k) => !(COLUMNS[k] in payload)) };
+        for (const k of KEYS) if (COLUMNS[k] in payload) stand[k] = remember(k, { ...plan.local[k], stamm: payload[COLUMNS[k]]?.stamm });
+        return { [BASE]: stand, [META]: { ...newMeta(v[META]), userId: me, lastSyncedAt: at, dirty: {} } };
+      }, { quiet: true });
+      if (!open[BASE]) continue;
+    }
+    if (news) toast(news, 'ok', 5000);
+    if (tooBig) {
+      toast(tooBig.message, 'error', 8000);
+      return setStatus('error'), false;
+    }
+    // Wurde währenddessen weitergezeichnet?
+    const now = await store.getAll([BASE, ...KEYS]);
+    if (!isSafe(now, now[BASE] || null)) return schedulePush(), false;
+    return setStatus('ok'), true;
   }
-  const meta = await getMeta();
-  const local = await readLocal();
-  const sameUser = meta.userId === user.id;
-  const dirty = Object.keys(meta.dirty || {}).length > 0;
-
-  if (!row) {
-    // Nothing in the cloud yet: upload what this device has.
-    const dirtyAll = allDirty(local, meta);
-    await saveMeta({ ...meta, userId: user.id, lastSyncedAt: null, dirty: dirtyAll });
-    if (Object.values(local).some((v) => v != null)) return push();
-    return setStatus('ok');
-  }
-
-  const cloud = {
-    font: row.font,
-    settings: row.settings,
-    gnTemplate: fromColumn('gnTemplate', row.template),
-  };
-
-  if (sameUser) {
-    const cloudChanged = row.updated_at !== meta.lastSyncedAt;
-    if (!cloudChanged) return dirty ? push() : setStatus('ok');
-    if (!dirty) return adoptCloud(cloud, local, row.updated_at, 'Neuere Version aus der Cloud geladen ✓');
-    // Changed here (offline) AND on another device: fall through and ask.
-  } else {
-    // First login on this device (or a different account).
-    const localHas = glyphCount(local.font) > 0;
-    const cloudHas = glyphCount(cloud.font) > 0;
-    if (!localHas) return adoptCloud(cloud, local, row.updated_at, 'Deine Schrift wurde aus der Cloud geladen ✓');
-    if (!cloudHas) return uploadLocal(local, cloud, meta);
-    if (JSON.stringify(local.font.glyphs) === JSON.stringify(cloud.font.glyphs))
-      return adoptCloud(cloud, local, row.updated_at, 'Mit der Cloud verbunden ✓');
-  }
-
-  const choice = await askConflict(glyphCount(local.font), glyphCount(cloud.font));
-  if (choice === 'cloud') return adoptCloud(cloud, local, row.updated_at, 'Schrift aus der Cloud übernommen ✓');
-  if (choice === 'local') return uploadLocal(local, cloud, meta);
-  // merge
-  const merged = {
-    font: mergeFonts(cloud.font, local.font),
-    settings: cloud.settings ?? local.settings,
-    gnTemplate: cloud.gnTemplate ?? local.gnTemplate,
-  };
-  const dirtyMerged = allDirty(merged, meta);
-  await saveMeta({ ...meta, userId: user.id, lastSyncedAt: row.updated_at, dirty: dirtyMerged });
-  return writeLocalAndReload(merged, 'Schriften zusammengeführt ✓ – wird hochgeladen …');
+  if (mine()) throw new Error('Der Abgleich kommt gerade nicht durch, andere Geräte speichern gleichzeitig.');
+  return false;
 }
 
-function allDirty(data, meta) {
-  const dirty = {};
-  for (const k of Object.keys(KEYS)) if (data[k] != null) dirty[k] = ++meta.seq;
-  return dirty;
+/** Nur schreiben, wenn die Zeile noch auf dem Stand `at` ist (null: noch keine Zeile). → neuer Stand oder null (jemand war schneller) */
+async function upload(me, payload, at) {
+  if (at) return rows(await sb.from(TABLE).update(payload).eq('user_id', me).eq('updated_at', at).select('updated_at'))?.[0]?.updated_at || null;
+  const { data, error } = await sb.from(TABLE).insert({ user_id: me, ...payload }).select('updated_at').single();
+  if (error?.code === '23505') return null; // ein anderes Gerät hat die Zeile gerade angelegt
+  if (error) throw error;
+  return data.updated_at;
 }
 
-async function adoptCloud(cloud, local, updatedAt, message) {
-  const data = {
-    font: cloud.font ?? local.font,
-    settings: cloud.settings ?? local.settings,
-    gnTemplate: cloud.gnTemplate ?? local.gnTemplate,
-  };
-  const meta = await getMeta();
-  const dirty = {};
-  // Keep local-only pieces (e.g. template not yet in the cloud) for upload.
-  for (const k of Object.keys(KEYS)) if (cloud[k] == null && local[k] != null) dirty[k] = ++meta.seq;
-  await saveMeta({ ...meta, userId: user.id, lastSyncedAt: updatedAt, dirty });
-  const same = Object.keys(KEYS).every((k) => k === 'gnTemplate' || JSON.stringify(data[k]) === JSON.stringify(local[k]));
-  const sameTpl = templatesSignature(data.gnTemplate) === templatesSignature(local.gnTemplate);
-  if (same && sameTpl) {
-    if (Object.keys(dirty).length) return push();
-    return setStatus('ok');
+// Die laufende App (js/main.js) liest neu ein, ohne die Seite zu laden: ein offenes Arbeitsblatt bleibt stehen.
+const announce = (keys) => document.dispatchEvent(new CustomEvent('handschrift:data-replaced', { detail: { keys } }));
+
+/** Das Konto wurde woanders geleert, hier liegt noch etwas. → true: entschieden, weiter abgleichen */
+async function askGone(me) {
+  const v = await store.getAll(KEYS);
+  let answer = 'weg';
+  if (KEYS.some((k) => k !== 'settings' && !isEmpty(k, v[k]))) {
+    if (goneAsked) return false;
+    goneAsked = true;
+    answer = await ask({
+      id: 'gone-dialog',
+      title: 'Deine Daten in der Cloud wurden gelöscht',
+      text: ['Auf diesem Gerät ist deine Schrift noch da. Was soll damit passieren?'],
+      buttons: [
+        { value: 'hoch', label: 'Behalten und wieder hochladen', kind: 'primary' },
+        { value: 'weg', label: 'Auch hier löschen', kind: 'danger' },
+      ],
+    });
+    if (!answer || user?.id !== me) return false; // ohne Antwort: nichts tun, beim nächsten Öffnen wieder fragen
+    goneAsked = false;
   }
-  return writeLocalAndReload(data, message);
+  await store.change([META, BASE, ...KEYS], (x) => {
+    if (ownerOf(x[META]) !== me) return {};
+    const patch = { [BASE]: null, [META]: { ...x[META], userId: null, lastSyncedAt: null, dirty: {} } };
+    if (answer === 'weg') for (const k of ['font', 'gnTemplate']) patch[k] = stamp(k, emptyValue(k), x[k]);
+    return patch;
+  }, { quiet: true });
+  if (answer === 'weg') announce(['font', 'gnTemplate']);
+  return true;
 }
 
-async function uploadLocal(local, cloud, meta) {
-  // Keep the cloud template if this device has none.
-  if (!local.gnTemplate && cloud.gnTemplate) await store.set('gnTemplate', cloud.gnTemplate, { quiet: true });
-  const data = { ...local, gnTemplate: local.gnTemplate ?? cloud.gnTemplate };
-  const dirtyData = allDirty(data, meta);
-  await saveMeta({ ...meta, userId: user.id, dirty: dirtyData });
-  return push();
-}
-
-async function refreshFromCloud() {
-  if (syncing || pushing) return;
-  const meta = await getMeta();
-  if (Object.keys(meta.dirty || {}).length) return schedulePush(0);
-  try {
-    const { data, error } = await sb.from(TABLE).select('updated_at').eq('user_id', user.id).maybeSingle();
-    if (error) throw error;
-    if (data && data.updated_at !== meta.lastSyncedAt) await syncNow();
-    else setStatus('ok');
-  } catch (err) {
-    setStatus('offline');
-  }
-}
-
-// ------------------------------------------------------------------ upload
 function schedulePush(delay = PUSH_DELAY) {
   clearTimeout(pushTimer);
-  setStatus('pending');
-  pushTimer = setTimeout(() => push(), delay);
+  if (delay) setStatus('pending');
+  pushTimer = setTimeout(syncNow, delay);
 }
 
-async function push() {
-  if (!user || !sb) return;
-  if (pushing) {
-    pushAgain = true;
-    return;
-  }
-  pushing = true;
-  clearTimeout(retryTimer);
-  try {
-    const meta = await getMeta();
-    const sent = { ...(meta.dirty || {}) };
-    if (!Object.keys(sent).length) return setStatus('ok');
-    setStatus('syncing');
-    const payload = { user_id: user.id };
-    for (const k of Object.keys(sent)) payload[KEYS[k]] = await toColumn(k, await store.get(k));
-    const { data, error } = await sb.from(TABLE).upsert(payload, { onConflict: 'user_id' }).select('updated_at').single();
-    if (error) throw error;
-    const now = await getMeta();
-    for (const [k, seq] of Object.entries(sent)) if (now.dirty[k] === seq) delete now.dirty[k];
-    now.lastSyncedAt = data.updated_at;
-    now.userId = user.id;
-    await saveMeta(now);
-    setStatus(Object.keys(now.dirty).length ? 'pending' : 'ok');
-    if (Object.keys(now.dirty).length) pushAgain = true;
-  } catch (err) {
-    pushFailed(err);
-  } finally {
-    pushing = false;
-    if (pushAgain) {
-      pushAgain = false;
-      schedulePush(300);
-    }
-  }
-}
-
-function pushFailed(err) {
+function syncFailed(err) {
   console.warn('Cloud-Sync fehlgeschlagen', err);
   const offline = !navigator.onLine || /fetch|network|load failed/i.test(String(err && (err.message || err)));
   setStatus(offline ? 'offline' : 'error');
   clearTimeout(retryTimer);
-  retryTimer = setTimeout(() => (user ? syncNow() : null), offline ? 20000 : 60000);
+  retryTimer = setTimeout(syncNow, offline ? 20000 : 60000);
+  return false;
 }
 
 // ------------------------------------------------------------------ UI
@@ -542,11 +668,6 @@ function buildUi() {
   el.dlg = dlg;
   renderAccount();
 
-  const msg = sessionStorage.getItem('handschrift.cloudToast');
-  if (msg) {
-    sessionStorage.removeItem('handschrift.cloudToast');
-    setTimeout(() => toast(msg, 'ok', 5000), 300);
-  }
 }
 
 function renderAccount() {
@@ -557,15 +678,15 @@ function renderAccount() {
   setStatus(status);
 }
 
-// Email for the account dialog – also when offline (no Supabase), from the gate's marker.
-function accountEmail() {
-  if (user) return user.email || '';
+// Konto für den Dialog, auch offline (ohne Supabase): aus dem Merker der Anmeldung.
+function lastUser() {
   try {
-    return JSON.parse(localStorage.getItem('handschrift.lastUser') || 'null')?.email || '';
+    return JSON.parse(localStorage.getItem('handschrift.lastUser') || 'null');
   } catch (_) {
-    return '';
+    return null;
   }
 }
+const accountEmail = () => (user || lastUser())?.email || '';
 
 function openDialog(view) {
   const dlg = el.dlg;
@@ -595,22 +716,44 @@ const views = {
         <button type="button" class="btn" data-invite>Freunde einladen</button>
         <button type="button" class="btn danger" data-act="signout">Abmelden</button>
       </div>
-      <p class="muted small">Beim Abmelden bleibt deine Schrift auf diesem Gerät, die App ist dann aber gesperrt, bis du dich wieder anmeldest. Auf fremden/Schul-iPads nach dem Benutzen abmelden.</p>
-      <div class="cloud-actions between"><span></span><button type="button" class="link" data-act="close">Schließen</button></div>
+      <p class="muted small">Auf fremden iPads oder in der Schule nach dem Benutzen abmelden. Dabei kannst du deine Schrift auch vom Gerät löschen.</p>
+      <p class="cloud-msg" role="alert" data-error hidden></p>
+      <div class="cloud-actions between">
+        <span class="cloud-links">
+          <button type="button" class="link" data-act="export">Meine Daten herunterladen</button>
+          <button type="button" class="link danger" data-act="delete">Konto löschen</button>
+        </span>
+        <button type="button" class="link" data-act="close">Schließen</button>
+      </div>
     </div>`,
 };
 
 const bind = {
   account(dlg) {
     dlg.querySelector('[data-act="sync"]').onclick = () => syncNow();
-    const out = dlg.querySelector('[data-act="signout"]');
-    out.onclick = async () => {
-      out.disabled = true;
-      out.textContent = 'Abmelden …';
-      await signOut();
-      dlg.close();
-      toast('Abgemeldet. Deine Schrift bleibt auf diesem Gerät.');
+    const me = user || lastUser();
+    const busy = (act, label, fn) => {
+      const b = dlg.querySelector(`[data-act="${act}"]`);
+      b.onclick = async () => {
+        const was = b.textContent;
+        b.disabled = true;
+        b.textContent = label;
+        dlg.querySelector('[data-error]').hidden = true;
+        try {
+          if (await fn()) dlg.close();
+        } catch (err) {
+          console.error(err);
+          const msg = dlg.querySelector('[data-error]');
+          msg.textContent = err?.message || 'Das hat nicht geklappt.';
+          msg.hidden = false;
+        }
+        b.disabled = false;
+        b.textContent = was;
+      };
     };
+    busy('signout', 'Sichern …', async () => (await dialogs()).signOutDialog({ me, flush, signOut, wipe: () => signOutAndWipe(me?.id) }));
+    busy('export', 'Einen Moment …', async () => (await dialogs()).exportData({ me, flush, close: () => dlg.close() }));
+    busy('delete', 'Einen Moment …', async () => (await dialogs()).deleteDialog({ me, deleteAccount }));
     dlg.querySelector('[data-act="close"]').onclick = () => dlg.close();
   },
 };
@@ -652,31 +795,4 @@ export function authError(err) {
 
 export function isMailSendError(err) {
   return /error sending .*email|sending email|not authorized/i.test(String((err && (err.raw || err.message)) || ''));
-}
-
-// Ask once what to do when this device and the cloud both have letters.
-function askConflict(localCount, cloudCount) {
-  return new Promise((resolve) => {
-    const dlg = el.dlg;
-    dlg.innerHTML = `
-      <div class="cloud-form">
-        <h2>Zwei Versionen deiner Schrift</h2>
-        <p>Auf diesem Gerät: <b>${localCount}</b> Zeichen · In der Cloud: <b>${cloudCount}</b> Zeichen.</p>
-        <p class="muted small">Was soll gelten?</p>
-        <div class="cloud-choices">
-          <button type="button" class="btn primary" data-v="cloud">Cloud übernehmen<small>Version dieses Geräts wird ersetzt</small></button>
-          <button type="button" class="btn" data-v="local">Lokal hochladen<small>Cloud-Version wird ersetzt</small></button>
-          <button type="button" class="btn" data-v="merge">Zusammenführen<small>alle Varianten aus beiden behalten</small></button>
-        </div>
-      </div>`;
-    dlg.querySelectorAll('[data-v]').forEach(
-      (b) =>
-        (b.onclick = () => {
-          dlg.close();
-          resolve(b.dataset.v);
-        }),
-    );
-    dlg.oncancel = (e) => e.preventDefault(); // must choose
-    if (!dlg.open) dlg.showModal();
-  }).finally(() => (el.dlg.oncancel = null));
 }

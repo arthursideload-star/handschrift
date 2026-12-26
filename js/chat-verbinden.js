@@ -1,10 +1,10 @@
 // „Mit ChatGPT verbinden“: persönliche Adresse für ChatGPT/Claude anlegen, damit die eigene Schrift direkt im Chat steht.
 // Die Schrift geht nur auf ausdrücklichen Tipp an /api/chat (scripts/chat-handler.mjs) und wird danach still aktuell gehalten.
 import { getAccessToken, getUser } from './cloud.js';
-import { packGlyphs, packPressure, packSettings, thin } from './schriftformat.js';
+import { countGlyphs, packGlyphs, packPressure, packSettings, thin } from './schriftformat.js';
 import { toast } from './util.js';
 
-const KEY = 'handschrift.chat'; // { user, hash } = es gibt eine Verbindung · { user, none: Zeitpunkt } = noch keine gefunden
+const KEY = 'handschrift.chat'; // { user, hash } = es gibt eine Verbindung · { user, none: Zeitpunkt } = noch keine gefunden · { user, weg } = muss noch gelöscht werden
 const DAY = 24 * 3600_000;
 const API = new URL('../api/chat', import.meta.url);
 
@@ -24,7 +24,7 @@ const recall = () => {
 };
 
 function pack(font, settings) {
-  const g = packGlyphs(font.glyphs);
+  const g = packGlyphs(font.glyphs || {});
   const c = packGlyphs(font.cursive?.glyphs);
   const fountain = settings.penType === 'fountain'; // nur beim Füller ändert der Druck den Strich
   return thin({
@@ -43,7 +43,7 @@ async function api(method, body) {
   if (!token) throw new Error('Dafür brauchst du Internet und musst angemeldet sein.');
   const r = await fetch(API, { method, headers: { authorization: `Bearer ${token}`, ...(body ? { 'content-type': 'application/json' } : {}) }, body, cache: 'no-store' }).catch(() => null);
   const data = await r?.json().catch(() => null);
-  if (!r?.ok || !data) throw new Error(data?.message || 'Das hat gerade nicht geklappt. Probier es gleich nochmal.');
+  if (!r?.ok || !data) throw Object.assign(new Error(data?.message || 'Das hat gerade nicht geklappt. Probier es gleich nochmal.'), { status: r?.status || 0, code: data?.error || '' });
   return data;
 }
 
@@ -55,20 +55,41 @@ async function push(font, settings) {
   return data;
 }
 
+/**
+ * Verbindung und Kopie der Schrift auf dem Server löschen („Alles löschen“, „Konto löschen“). Wirft, wenn es nicht geklappt hat.
+ * later: dann merken und beim nächsten Abgleich nachholen (syncChat).
+ */
+export async function deleteChat({ later = false } = {}) {
+  const user = getUser()?.id || recall()?.user;
+  if (later && user) remember({ user, weg: true });
+  try {
+    await api('DELETE');
+  } catch (err) {
+    // Hier läuft gar kein Chat-Server (GitHub Pages, noch nicht eingerichtet): dann gibt es auch keine Kopie
+    if (![404, 405].includes(err.status) && err.code !== 'not_configured') throw err;
+  }
+  remember({ user, none: Date.now() });
+}
+
 let again = 0;
 /** Schrift und Einstellungen für den Chat aktuell halten, falls es eine Verbindung gibt (auch von einem anderen Gerät). */
 export async function syncChat(font, settings) {
   const me = getUser()?.id;
-  if (!me || !Object.keys(font.glyphs || {}).length) return;
+  if (!me) return;
   clearTimeout(again);
   try {
     let had = recall();
+    if (had?.user === me && had.weg) return void (await deleteChat());
+    if (!countGlyphs(font)) return;
     if (had?.user !== me || (had.none && Date.now() - had.none > DAY)) {
       had = (await api('GET')).code ? { user: me, hash: '' } : { user: me, none: Date.now() };
       remember(had);
     }
     if (had.none) return;
-    if ((await hashOf(JSON.stringify({ font: pack(font, settings) }))) !== had.hash) await push(font, settings);
+    if ((await hashOf(JSON.stringify({ font: pack(font, settings) }))) === had.hash) return;
+    // Auf einem anderen Gerät gelöscht? Dann nicht ungefragt neu anlegen.
+    if (had.hash && !(await api('GET')).code) return remember({ user: me, none: Date.now() });
+    await push(font, settings);
   } catch (err) {
     console.warn('Schrift für den Chat nicht aktualisiert', err?.message);
     again = setTimeout(() => syncChat(font, settings), 60_000);
@@ -120,7 +141,7 @@ export async function openChatDialog(font, settings) {
 
   const offer = () => {
     q('[data-delete]').hidden = true;
-    if (!Object.keys(font.glyphs || {}).length) {
+    if (!countGlyphs(font)) {
       body.innerHTML = '<p>Zeichne zuerst deine Schrift, der Schnelltest mit 14 Buchstaben reicht zum Ausprobieren.</p>';
       return;
     }
@@ -166,8 +187,7 @@ export async function openChatDialog(font, settings) {
     del.onclick = async () => {
       del.disabled = true;
       try {
-        await api('DELETE');
-        remember({ user: getUser()?.id, none: Date.now() });
+        await deleteChat();
         toast('Verbindung gelöscht. Die Adresse geht nicht mehr.', 'ok');
         offer();
       } catch (err) {
@@ -181,7 +201,7 @@ export async function openChatDialog(font, settings) {
     const have = await api('GET');
     if (!have.code) return offer();
     ready(have.code);
-    if (Object.keys(font.glyphs || {}).length) await push(font, settings); // neues Gerät oder geänderte Schrift
+    if (countGlyphs(font)) await push(font, settings); // neues Gerät oder geänderte Schrift
   } catch (err) {
     if (!q('[data-url]')) problem(err);
   }
