@@ -19,7 +19,7 @@ const walk = (dir, base = '') => {
   }
 };
 const ROOT = fileURLToPath(new URL('..', import.meta.url)); // .pathname ging unter Windows schief („/C:/…“)
-const SITE = ['index.html', '404.html', 'impressum.html', 'datenschutz.html', 'agb.html', 'kontakt.html', 'lernzettel.html', 'chatgpt.html', 'datei.html', 'goodnotes.html', 'mathe.html', 'arbeitsblatt.html', 'mindmap.html', 'eigene-handschrift.html', 'en', 'sitemap.xml', 'robots.txt', 'dashboard', 'css', 'js', 'img', 'templates', 'icon.svg', 'icon-180.png', 'icon-512.png', 'manifest.webmanifest', 'sw.js', '.well-known'];
+const SITE = ['index.html', '404.html', 'impressum.html', 'datenschutz.html', 'agb.html', 'kontakt.html', 'lernzettel.html', 'chatgpt.html', 'datei.html', 'goodnotes.html', 'mathe.html', 'arbeitsblatt.html', 'mindmap.html', 'eigene-handschrift.html', 'handschrift-generator.html', 'schreibschrift.html', 'abi-lernzettel.html', 'vergleich.html', 'wenn-schreiben-schwerfaellt.html', 'lehrkraefte.html', 'lizenzen.txt', 'en', 'sitemap.xml', 'robots.txt', 'dashboard', 'css', 'js', 'img', 'templates', 'icon.svg', 'icon-180.png', 'icon-512.png', 'manifest.webmanifest', 'sw.js', '.well-known'];
 for (const item of SITE) {
   const p = join(ROOT, item);
   if (statSync(p).isDirectory()) walk(p, '/' + item);
