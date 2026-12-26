@@ -6,14 +6,14 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
-const SKIP = new Set(['node_modules', '.git', 'dist', '_site', 'models', 'tests', 'scripts', 'supabase', '_test', '.wrangler']);
+const SKIP = new Set(['node_modules', '.git', 'dist', '_site', 'models', 'lib', 'tests', 'scripts', 'supabase', '_test', '.wrangler']);
 
 const sw = read('sw.js');
 const shellSource = sw.match(/const SHELL\s*=\s*\[([\s\S]*?)\]/);
@@ -112,7 +112,8 @@ const tmp = mkdtempSync(join(tmpdir(), 'handschrift-shell-'));
 after(() => rmSync(tmp, { recursive: true, force: true }));
 const copy = (name) => {
   const to = join(tmp, name);
-  cpSync(ROOT, to, { recursive: true, filter: (src) => !['node_modules', '.git', 'dist', 'models', '_site', '.wrangler'].includes(src.slice(ROOT.length).split(/[\\/]/).filter(Boolean)[0]) });
+  cpSync(ROOT, to, { recursive: true, filter: (src) => !['node_modules', '.git', 'dist', 'models', 'lib', '_site', '.wrangler'].includes(src.slice(ROOT.length).split(/[\\/]/).filter(Boolean)[0]) });
+  if (existsSync(join(ROOT, 'node_modules'))) symlinkSync(join(ROOT, 'node_modules'), join(to, 'node_modules'), 'junction');
   return to;
 };
 /** Was beide Auslieferungen enthalten müssen: alle Seiten, alles aus der Cache-Liste und was die Seiten selbst laden. */
@@ -126,10 +127,11 @@ test('Worker-Build enthält alle Seiten und die Dateien, die sie brauchen', asyn
   const dir = copy('worker');
   execFileSync(process.execPath, [join(dir, 'scripts/build-worker.mjs')], { stdio: 'pipe' });
   const src = readFileSync(join(dir, 'dist/worker.js'), 'utf8');
-  const json = src.match(/^const FILES = (\{.*\});$/m)?.[1];
-  assert.ok(json, 'FILES im gebauten Worker nicht gefunden');
-  const files = JSON.parse(json);
-  assert.deepEqual(needed().filter((p) => !files[`/${p}`]), [], `fehlt im Worker (SITE in ${pathToFileURL(join(ROOT, 'scripts/build-worker.mjs')).pathname.split('/').slice(-2).join('/')})`);
+  // Seiten und Dateien stehen entweder im Worker selbst (FILES/PAGES) oder liegen als statische Dateien daneben
+  const inWorker = [...src.matchAll(/^const (?:FILES|PAGES) = (\{.*\});$/gm)].flatMap((m) => Object.keys(JSON.parse(m[1])));
+  assert.ok(inWorker.length, 'Seitenliste im gebauten Worker nicht gefunden');
+  const has = new Set(inWorker);
+  assert.deepEqual(needed().filter((p) => !has.has(`/${p}`) && !existsSync(join(dir, 'dist/static', p))), [], 'fehlt im Worker-Build (Liste SITE)');
 });
 
 test('GitHub Pages (deploy.yml) kopiert alle Seiten und die Dateien, die sie brauchen', { skip: process.platform === 'win32' && 'braucht eine Unix-Shell' }, () => {
