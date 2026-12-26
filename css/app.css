@@ -285,6 +285,7 @@ code { background: var(--hover, #efece4); padding: 2px 5px; border-radius: 5px; 
 .cloud-form { padding: 20px; display: flex; flex-direction: column; gap: 10px; }
 .cloud-form h2 { margin: 0; font-size: 20px; }
 .cloud-form p { margin: 0; }
+.cloud-form p a { color: var(--accent); }
 .cloud-field { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 14px; }
 .cloud-field input {
   min-height: 44px; padding: 0 12px; border: 1px solid var(--line-strong, #d6d1c4); border-radius: 10px; background: var(--field, #fff); font-size: 16px;
@@ -299,6 +300,20 @@ code { background: var(--hover, #efece4); padding: 2px 5px; border-radius: 5px; 
 .cloud-choices { display: flex; flex-direction: column; gap: 8px; }
 .cloud-choices .btn { flex-direction: column; min-height: 54px; gap: 2px; }
 .cloud-choices .btn small { font-weight: 500; font-size: 12px; opacity: .8; }
+.cloud-msg[role="alert"] { color: var(--danger); }
+.cloud-form h2:focus { outline: none; }
+.cloud-stack { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.cloud-stack .btn { min-height: 46px; white-space: normal; }
+.cloud-links { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.cloud-actions.between .link { min-height: 34px; }
+.link.danger { color: var(--danger); }
+.update-bar {
+  position: fixed; left: 50%; bottom: calc(16px + var(--nav-h, 0px) + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 60;
+  display: flex; gap: 4px; align-items: center; padding: 6px; max-width: calc(100vw - 24px);
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 30px rgba(20, 20, 10, 0.25);
+}
+.update-bar .btn { min-height: 44px; }
+.update-x { min-width: 44px; min-height: 44px; border: 0; background: none; color: var(--muted); font-size: 20px; cursor: pointer; }
 @media (max-width: 980px) {
   .brand { order: 0; }
   .top-right { order: 1; margin-left: auto; }

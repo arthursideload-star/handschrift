@@ -1,6 +1,7 @@
 // "Meine Schrift": draw each character a few times with Apple Pencil / mouse.
 import { GROUPS as ALL_GROUPS, EXTRA_GROUPS, EXTRA_HINT, HINTS, PAIRS, PAIR_HINT } from './charset.js';
 import { simplify, roundStroke, toQuads, cleanStroke } from './geom.js';
+import { variantKey } from './schriftformat.js';
 import { toast } from './util.js';
 
 // Visible glyph area in glyph units (baseline 0, cap line -1).
@@ -57,7 +58,7 @@ export function createEditor({ getFont, saveFont, onChange, onTestDone }) {
   let ORDER = STEPS.flatMap((x) => x.chars); // Reihenfolge beim Zeichnen
   let current = ORDER[0];
   let strokes = []; // gerade gezeichnet: { cell, s } (s in glyph units)
-  let history = []; // zuletzt gespeichert, für „Rückgängig“ über das Zeichen hinaus: { ch, mode, n, strokes }
+  let history = []; // zuletzt gespeichert, für „Rückgängig“ über das Zeichen hinaus: { ch, mode, keys, strokes, fields }
   let timer = 0; // läuft nach dem letzten Strich, dann wird gespeichert
   let saved = {};
   try {
@@ -298,7 +299,7 @@ export function createEditor({ getFont, saveFont, onChange, onTestDone }) {
         return pts;
       });
       setTimeout(() => document.dispatchEvent(new CustomEvent('handschrift:glyph-saved', { detail: { char, lines } })));
-      history.push({ ch: current, mode, n: list.length, strokes, fields });
+      history.push({ ch: current, mode, keys: list.map(variantKey), strokes, fields });
       if (history.length > 30) history.shift();
     }
     strokes = [];
@@ -417,9 +418,10 @@ export function createEditor({ getFont, saveFont, onChange, onTestDone }) {
     else if (history.length && history[history.length - 1].mode === mode) {
       // letztes gespeichertes Zeichen zurückholen und dort weitermachen
       const h = history.pop();
-      const list = getFont().glyphs[h.ch] || [];
-      list.splice(Math.max(0, list.length - h.n), h.n);
-      if (!list.length) delete getFont().glyphs[h.ch];
+      // genau diese Varianten, nicht „die letzten“: Aus einem anderen Tab oder Gerät kann inzwischen etwas dazugekommen sein
+      const list = (getFont().glyphs[h.ch] || []).filter((v) => !h.keys.includes(variantKey(v)));
+      if (list.length) getFont().glyphs[h.ch] = list;
+      else delete getFont().glyphs[h.ch];
       saveFont();
       onChange();
       if (wanted && !wanted.chars.includes(h.ch)) wanted.chars.unshift(h.ch);
@@ -597,8 +599,11 @@ export function createEditor({ getFont, saveFont, onChange, onTestDone }) {
   }
 
   function refresh() {
-    cells = cellCount(current);
-    pad.dataset.cells = cells;
+    // Neues aus der Cloud kann mitten im Schreiben ankommen: Die Felder bleiben, solange etwas darin steht
+    if (!strokes.length && !active) {
+      cells = cellCount(current);
+      pad.dataset.cells = cells;
+    }
     renderCells();
     renderCharset();
     renderVariants();
@@ -638,6 +643,13 @@ export function createEditor({ getFont, saveFont, onChange, onTestDone }) {
     /** Beim Verlassen des Reiters: angefangene Felder speichern. */
     leave() {
       if (commit()) refresh();
+    },
+    /** Angefangenes verwerfen („Alles löschen“). */
+    discard() {
+      clearTimeout(timer);
+      strokes = [];
+      history = [];
+      wanted = null;
     },
     show() {
       if (!shown) {

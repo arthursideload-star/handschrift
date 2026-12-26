@@ -18,6 +18,11 @@ import {
 import { createEditor } from './editor.js';
 import { startAuthGate } from './auth-gate.js';
 import { cleanFont } from './fontcheck.js';
+import { countGlyphs } from './schriftformat.js';
+import { hashOf } from './mischen.js';
+import { sharedDoc } from './geraet.js';
+import { syncNow } from './cloud.js';
+import { startUpdates } from './neue-version.js';
 import { initBoard } from './board-ui.js';
 import { initWorksheet, renderWorksheet } from './worksheet-ui.js';
 import { startLang, t } from './sprache.js';
@@ -148,25 +153,64 @@ const state = {
 const $ = (id) => document.getElementById(id);
 
 // ------------------------------------------------------------------ init
+// Schrift, Einstellungen und Vorlagen liegen in `state` und auf dem Gerät. Gespeichert wird nie blind, sondern gemischt mit dem,
+// was ein anderer Tab oder die Cloud inzwischen abgelegt hat (js/geraet.js). Neues von dort kommt über write() ohne Neuladen an.
+const docs = {
+  font: sharedDoc('font', {
+    read: () => state.font,
+    write: (font) => {
+      state.font = cleanFont(font).font;
+      state.editor?.refresh();
+      render();
+    },
+  }),
+  settings: sharedDoc('settings', {
+    read: () => state.settings,
+    write: (settings) => {
+      Object.assign(state.settings, readSettings(settings)); // dasselbe Objekt: Die Oberfläche hält es fest
+      syncSettingsUi();
+      render();
+    },
+  }),
+  gnTemplate: sharedDoc('gnTemplate', {
+    read: () => toStored(state.templates),
+    prepare: analyzeAll,
+    write: (value) => {
+      state.templates = readTemplates(value).items;
+      renderTemplateList();
+      syncTemplatePicks();
+      render();
+    },
+  }),
+};
+
+function readSettings(stored) {
+  const s = { ...DEFAULTS, ...(stored || {}) };
+  s.paper = LEGACY_PAPERS[s.paper] || s.paper;
+  // Settings saved before the GoodNotes thickness presets: the old default 0.45 mm looked too fat.
+  if (stored?.penWidthV !== 2) {
+    if (!stored || stored.penWidth === 0.45) s.penWidth = DEFAULTS.penWidth;
+    s.penWidthV = 2;
+  }
+  s.penWidth = clampPenWidth(s.penWidth);
+  if (!PAPERS[s.paper]) s.paper = DEFAULTS.paper;
+  for (const k of DIAGRAM_KINDS) if (!PAPERS[s[`${k}Paper`]]) s[`${k}Paper`] = DEFAULTS[`${k}Paper`];
+  if (!Object.prototype.hasOwnProperty.call(PAGE_SIZES, s.pageFormat) && s.pageFormat !== 'vorlage') s.pageFormat = DEFAULTS.pageFormat;
+  s.gnPick = { ...DEFAULTS.gnPick, ...(s.gnPick || {}) };
+  return s;
+}
+
 // Read font, settings and templates from the local store into `state`.
 async function loadStored() {
-  const [font, settings, storedTemplates] = await Promise.all([store.get('font'), store.get('settings'), store.get('gnTemplate')]);
+  const { font, settings, gnTemplate } = await store.getAll(['font', 'settings', 'gnTemplate']);
   const checked = cleanFont(font);
   if (checked.valid) state.font = checked.font;
   if (checked.dropped) console.warn(`Schrift: ${checked.dropped} beschädigte Varianten übersprungen`);
-  if (settings) state.settings = { ...DEFAULTS, ...settings };
-  state.settings.paper = LEGACY_PAPERS[state.settings.paper] || state.settings.paper;
-  // Settings saved before the GoodNotes thickness presets: the old default 0.45 mm looked too fat.
-  if (!settings || settings.penWidthV !== 2) {
-    if (!settings || settings.penWidth === 0.45) state.settings.penWidth = DEFAULTS.penWidth;
-    state.settings.penWidthV = 2;
-  }
-  state.settings.penWidth = clampPenWidth(state.settings.penWidth);
-  if (!PAPERS[state.settings.paper]) state.settings.paper = DEFAULTS.paper;
-  for (const k of DIAGRAM_KINDS) if (!PAPERS[state.settings[`${k}Paper`]]) state.settings[`${k}Paper`] = DEFAULTS[`${k}Paper`];
-  if (!Object.prototype.hasOwnProperty.call(PAGE_SIZES, state.settings.pageFormat) && state.settings.pageFormat !== 'vorlage') state.settings.pageFormat = DEFAULTS.pageFormat;
-  state.settings.gnPick = { ...DEFAULTS.gnPick, ...(state.settings.gnPick || {}) };
-  await Promise.all([loadTemplates(storedTemplates), loadBuiltinTemplate()]);
+  docs.font.loaded(font);
+  state.settings = readSettings(settings);
+  docs.settings.loaded({ ...DEFAULTS, ...(settings || {}) }); // was hier nur ergänzt wurde, ist keine Änderung des Nutzers
+  docs.gnTemplate.loaded(gnTemplate);
+  await Promise.all([loadTemplates(gnTemplate), loadBuiltinTemplate()]);
 }
 
 async function init() {
@@ -184,7 +228,7 @@ async function init() {
   const editor = createEditor({
     getFont: editorFont,
     saveFont: () =>
-      store.set('font', state.font).catch((err) => {
+      docs.font.save().catch((err) => {
         console.warn('Speichern fehlgeschlagen', err);
         toast('Konnte nicht auf dem Gerät speichern (privater Modus?). Die Variante gilt bis zum Neuladen.', 'error', 6000);
       }),
@@ -216,7 +260,7 @@ async function init() {
   );
   document.querySelector('[data-gn-open]').onclick = () => document.querySelector('[data-tab="gn"]').click();
   document.querySelector('[data-gn-back]').onclick = () => showTab(lastForm);
-  const hasFont = Object.keys(state.font.glyphs).length > 0;
+  const hasFont = countGlyphs(state.font) > 0;
   if (DIAGRAM_KINDS.includes(linked?.form)) lastForm = linked.form; // ohne Schrift geht es erst zu „Meine Schrift“, „Schreiben“ führt dann hierher
   showTab(!hasFont ? 'font' : lastForm);
   if (linked) showIncoming(linked);
@@ -587,6 +631,20 @@ async function importDoc(file) {
 }
 
 // ------------------------------------------------------------------ settings UI
+const percent = (v) => `${v} %`;
+const RANGES = [
+  ['set-width', 'penWidth', fmtMm],
+  ['set-size', 'size', percent],
+  ['set-mess', 'messiness', percent],
+  ['set-slant', 'slant', (v) => `${v}°`],
+  ['set-letter', 'letterSpacing', percent],
+  ['set-word', 'wordSpacing', percent],
+  ['set-line', 'lineSpacing', (v) => (v ? `${String(v).replace('.', ',')} mm` : 'Auto')],
+  ['set-margin', 'margin', (v) => `${v} mm`],
+];
+// Regler der anderen Reiter: Sie melden Änderungen selbst, hier wird nur angezeigt, was aus der Cloud oder einem anderen Tab kommt
+const OTHER_RANGES = [...DIAGRAM_KINDS.map((k) => [`${k}-size`, `${k}Size`, percent]), ['ws-size', 'wsSize', percent]];
+
 function buildSettingsUi() {
   const s = state.settings;
   const paperSel = $('set-paper');
@@ -644,29 +702,15 @@ function buildSettingsUi() {
     update({ penWidth: w });
   };
 
-  const ranges = [
-    ['set-width', 'penWidth', fmtMm],
-    ['set-size', 'size', (v) => `${v} %`],
-    ['set-mess', 'messiness', (v) => `${v} %`],
-    ['set-slant', 'slant', (v) => `${v}°`],
-    ['set-letter', 'letterSpacing', (v) => `${v} %`],
-    ['set-word', 'wordSpacing', (v) => `${v} %`],
-    ['set-line', 'lineSpacing', (v) => (v ? `${String(v).replace('.', ',')} mm` : 'Auto')],
-    ['set-margin', 'margin', (v) => `${v} mm`],
-  ];
-  for (const [id, key, fmt] of ranges) {
+  for (const [id, key, fmt] of RANGES) {
     const el = $(id);
     const out = el.parentElement.querySelector('output');
-    el.value = s[key];
-    out.textContent = fmt(Number(el.value));
     el.addEventListener('input', () => {
       out.textContent = fmt(Number(el.value));
       update({ [key]: Number(el.value) }, true);
     });
   }
-  $('set-strip').checked = s.stripMd;
   $('set-strip').onchange = (e) => update({ stripMd: e.target.checked });
-  $('set-keep-bg').checked = s.keepGnBackground;
   $('set-keep-bg').onchange = (e) => {
     update({ keepGnBackground: e.target.checked });
     renderTemplateList();
@@ -708,11 +752,33 @@ function syncSettingsUi() {
     $(`${k}-color`).checked = !!s[`${k}Color`];
   }
   $('table-header').checked = !!s.tableHeader;
+  $('set-strip').checked = !!s.stripMd;
+  $('set-keep-bg').checked = !!s.keepGnBackground;
+  for (const [id, key, fmt] of [...RANGES, ...OTHER_RANGES]) {
+    const el = $(id);
+    el.value = s[key];
+    el.parentElement.querySelector('output').textContent = fmt(Number(el.value));
+  }
   document.querySelectorAll('#timeline-dir button').forEach((b) => b.classList.toggle('on', b.dataset.v === s.timelineDir));
   syncTemplatePicks();
 }
 
-const saveSettings = debounce(() => store.set('settings', state.settings).catch(() => {}), 300);
+let settingsOpen = false; // geändert, aber noch nicht abgelegt
+const storeSettings = () => {
+  if (!settingsOpen) return undefined;
+  settingsOpen = false;
+  return docs.settings.save().catch((err) => console.warn('Einstellungen nicht gespeichert', err));
+};
+const settingsLater = debounce(storeSettings, 300);
+const saveSettings = () => ((settingsOpen = true), settingsLater());
+document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && storeSettings());
+// Vor dem Abmelden oder Neuladen: Angefangenes sofort ablegen (js/cloud.js, js/neue-version.js)
+document.addEventListener('handschrift:sichern', (e) => {
+  if (!state.editor) return;
+  state.editor.leave();
+  storeSettings();
+  e.detail.wait(Promise.all(Object.values(docs).map((d) => d.idle())));
+});
 let chatDirty = false;
 const chatLater = debounce(() => chatDirty && updateChat(), 8000);
 const chatSoon = () => ((chatDirty = true), chatLater());
@@ -901,7 +967,7 @@ function escapeHtml(s) {
 }
 
 function ensureContent(res) {
-  if (!Object.keys(state.font.glyphs).length) throw new Error('Leg zuerst unter „Meine Schrift“ deine Buchstaben an.');
+  if (!countGlyphs(state.font)) throw new Error('Leg zuerst unter „Meine Schrift“ deine Buchstaben an.');
   if (!res.text.trim()) throw new Error('Gib zuerst einen Text ein.');
 }
 
@@ -1214,28 +1280,43 @@ async function loadBuiltinTemplate() {
   }
 }
 
-async function loadTemplates(stored) {
+// Gelesene Vorlagen nach Prüfsumme: Kommt dieselbe Datei aus der Cloud oder einem anderen Tab, muss sie nicht nochmal gelesen werden
+const analysed = new Map(); // Prüfsumme → { tpl, error }
+async function analyzeAll(stored) {
+  for (const it of normalizeStored(stored).items) {
+    const hash = hashOf(it.buffer);
+    if (analysed.has(hash)) continue;
+    const { tpl, error } = await analyzeItem(it);
+    analysed.set(hash, { tpl, error });
+  }
+}
+
+/** Gespeicherte Form → Vorlagen für die App (vorher analyzeAll); changed: alte Form, die einmal neu gespeichert werden sollte */
+function readTemplates(stored) {
   const { items, migrated } = normalizeStored(stored);
-  await Promise.all(items.map(analyzeItem));
   let changed = migrated;
   for (const it of items) {
+    Object.assign(it, analysed.get(hashOf(it.buffer)) || { tpl: null, error: '' });
     if (it.kind == null) {
       it.kind = it.tpl ? detectKind(it.name, it.tpl) : '';
       changed = true;
     }
     if (migrated) it.name = suggestName(it.name, it.kind);
   }
+  return { items, changed };
+}
+
+async function loadTemplates(stored) {
+  await analyzeAll(stored);
+  const { items, changed } = readTemplates(stored);
   state.templates = items;
-  // Write the list back quietly: the old single template becomes version 2.
-  if (changed) await store.set('gnTemplate', toStored(items), { quiet: true }).catch(() => {});
+  if (changed) await docs.gnTemplate.save().catch(() => {}); // the old single template becomes version 2
 }
 
 async function saveTemplates() {
   fixDefault(state.templates);
-  const value = toStored(state.templates);
   try {
-    if (value) await store.set('gnTemplate', value);
-    else await store.del('gnTemplate');
+    await docs.gnTemplate.save();
   } catch (err) {
     fail(new Error('Die Vorlagen konnten auf diesem Gerät nicht gespeichert werden.'));
   }
@@ -1251,6 +1332,7 @@ async function addTemplates(files) {
         continue;
       }
       const tpl = await analyzeTemplate(buffer);
+      analysed.set(hashOf(buffer), { tpl, error: '' });
       const kind = detectKind(file.name, tpl);
       const item = {
         id: uuidUpper(),
@@ -1405,31 +1487,47 @@ async function importFont(file) {
     for (const [ch, list] of Object.entries(font.glyphs)) (state.font.glyphs[ch] ||= []).push(...list);
     for (const [ch, list] of Object.entries((font.cursive && font.cursive.glyphs) || {})) ((state.font.cursive ||= { glyphs: {} }).glyphs[ch] ||= []).push(...list);
   }
-  await store.set('font', state.font);
+  await docs.font.save();
   state.editor.refresh();
   toast(dropped ? `Schrift geladen – ${dropped} beschädigte Varianten übersprungen.` : 'Schrift geladen.', 'ok');
 }
 
 async function resetFont() {
-  if (!confirm('Wirklich alle gezeichneten Buchstaben löschen? Das kann man nicht rückgängig machen – sichere sie vorher als Datei.')) return;
-  state.font = { version: 1, glyphs: {} };
-  await store.set('font', state.font);
-  state.editor.refresh();
+  if (!confirm('Wirklich alle gezeichneten Buchstaben löschen? Auch in deinem Konto und in der Kopie für ChatGPT und Claude. Das kann man nicht rückgängig machen – sichere sie vorher als Datei.')) return;
+  const btn = $('font-reset');
+  btn.disabled = true;
+  try {
+    state.editor.discard(); // auch Striche, die noch nicht gespeichert sind
+    // Erst holen, was andere Geräte zuletzt gezeichnet haben, sonst käme das nach dem Löschen wieder an
+    await Promise.race([syncNow(), new Promise((r) => setTimeout(r, 4000))]);
+    await docs.font.idle();
+    state.font = { version: 1, glyphs: {} };
+    state.editor.refresh();
+    await docs.font.save({ replace: true });
+    render();
+    const { deleteChat } = await import('./chat-verbinden.js');
+    const ok = await deleteChat({ later: true }).then(() => true, () => false);
+    toast(ok ? 'Alle Buchstaben sind gelöscht.' : 'Deine Buchstaben sind gelöscht. Die Kopie für ChatGPT und Claude löschen wir, sobald du wieder online bist.', ok ? 'ok' : 'info', 7000);
+  } catch (err) {
+    fail(err);
+  } finally {
+    btn.disabled = false;
+  }
 }
 
-// Cloud data replaced the local copy while the store only lives in memory (IndexedDB
-// blocked): a page reload would lose it, so re-read it in place (see js/cloud.js).
-document.addEventListener('handschrift:data-replaced', async () => {
+// Neues aus der Cloud oder einem anderen Tab übernehmen, ohne die Seite zu laden. Was hier gerade offen ist, bleibt stehen.
+async function takeStored(keys = Object.keys(docs)) {
   if (!state.editor) return;
-  try {
-    await loadStored();
-  } catch (err) {
-    console.warn(err);
-  }
-  syncSettingsUi();
-  renderTemplateList();
-  state.editor.refresh();
-  render();
+  // Vorlagen zuerst: Die Einstellungen können sich auf eine beziehen
+  for (const k of ['gnTemplate', 'settings', 'font'].filter((x) => keys.includes(x))) await docs[k].refresh().catch((err) => console.warn('Neuer Stand nicht übernommen', err));
+}
+document.addEventListener('handschrift:data-replaced', (e) => takeStored(e.detail?.keys));
+store.onOtherTab(takeStored);
+let fullToldAt = 0;
+store.onFull(() => {
+  if (Date.now() - fullToldAt < 60_000) return;
+  fullToldAt = Date.now();
+  toast('Der Speicher auf diesem Gerät ist voll. Bleib online, dann kommt alles in dein Konto. Mach danach Platz frei.', 'error', 9000);
 });
 
 // Login first: init() only runs once someone is signed in (js/auth-gate.js, which also
@@ -1437,28 +1535,13 @@ document.addEventListener('handschrift:data-replaced', async () => {
 captureLink();
 startLang().then(() => startAuthGate(init));
 
-if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  // A new version took over (e.g. the old cache-first worker was replaced): reload once
-  // so the page shows the new version right away instead of on the next visit.
-  const hadController = !!navigator.serviceWorker.controller;
-  let reloaded = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || reloaded) return;
-    reloaded = true;
-    location.reload();
-  });
-  navigator.serviceWorker
-    .register('sw.js', { updateViaCache: 'none' })
-    .then((reg) => {
-      reg.update().catch(() => {});
-      document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && reg.update().catch(() => {}));
-    })
-    .catch((err) => console.warn('Offline-Modus nicht verfügbar', err));
-}
+startUpdates();
 
-// Font replaced from outside the editor (e.g. GoodNotes Schreibblatt import in sheet-ui.js).
+// Font changed from outside the editor (GoodNotes Schreibblatt import in sheet-ui.js). Der Absender wartet auf detail.done.
 window.addEventListener('font-changed', (e) => {
-  if (e.detail && e.detail.font) state.font = e.detail.font;
-  if (state.editor) state.editor.refresh();
+  state.editor?.leave();
+  state.font = e.detail.change(state.font);
+  e.detail.done = docs.font.save();
+  state.editor?.refresh();
   scheduleRender();
 });

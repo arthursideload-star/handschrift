@@ -17,6 +17,9 @@
 import * as cloud from './cloud.js';
 import * as store from './store.js';
 import { toast } from './util.js';
+import { countGlyphs } from './schriftformat.js';
+import { META, claim, loadedFor, setLoaded } from './geraet.js';
+import { decideLink, parseLink, rememberedMail } from './anmelde-link.js';
 
 const LAST_USER_KEY = 'handschrift.lastUser'; // { id, email } of the last signed-in user (offline entry)
 const GOOGLE_KEY = 'handschrift.google'; // sessionStorage: „gerade zu Google geschickt“ (Zeitpunkt), überlebt den Seitenwechsel
@@ -42,6 +45,8 @@ const st = {
   googleOn: false, // der Server hat gemeldet: Google ist als Anmeldeweg eingeschaltet
   googleAsked: false,
   linkError: '',
+  link: null, // Link mit fertiger Anmeldung, die hier niemand gestartet hat: erst fragen (js/anmelde-link.js)
+  held: null, // Anmelde-Ereignis, das während dieser Frage kam
   resendAt: 0,
   localGlyphs: 0,
 };
@@ -60,13 +65,11 @@ export function startAuthGate(init) {
   readUrl();
   mount();
   lock();
-  render('loading');
+  render(st.link ? 'link' : 'loading');
   countLocalGlyphs();
   if (st.recovery) cloud.holdSync(true);
   cloud.initCloud(onCloudEvent);
-  setTimeout(() => {
-    if (!st.unlocked && st.view === 'loading') onSlowStart();
-  }, START_TIMEOUT);
+  setTimeout(onSlowStart, START_TIMEOUT);
   window.addEventListener('online', updateNetNote);
   window.addEventListener('offline', updateNetNote);
   // „Zurück“ von der Google-Seite: der Browser holt die Anmeldeseite aus dem Zwischenspeicher – mit dem noch
@@ -91,7 +94,12 @@ function readUrl() {
   const params = new URLSearchParams(location.hash.slice(1));
   const query = new URLSearchParams(location.search);
   st.fromGoogle = takeGoogleMark();
-  if (params.get('access_token')) {
+  const link = parseLink(location.hash);
+  if (link && decideLink(link, { started: st.fromGoogle, mail: rememberedMail(), current: storedUser() }) === 'fragen') {
+    st.link = link;
+    history.replaceState(null, '', location.pathname + location.search); // das Token gehört nicht in Verlauf und Lesezeichen
+  } else if (link) {
+    cloud.useLink(link);
     if (params.get('type') === 'recovery') st.recovery = true;
     if (params.get('type') === 'signup') st.fromLink = 'signup';
     // Zurück von Google: wie nach der Anmeldung im Formular erst die Schrift abgleichen, dann die App öffnen
@@ -113,9 +121,9 @@ function readUrl() {
 
 async function countLocalGlyphs() {
   try {
-    const font = await store.get('font');
-    const n = (f) => (f && f.glyphs ? Object.keys(f.glyphs).length : 0);
-    st.localGlyphs = n(font) + n(font && font.cursive);
+    // Nur Buchstaben, die ohne Konto gezeichnet wurden. Was einem Konto gehört, geht hier niemanden etwas an.
+    const v = await store.getAll(['font', META]);
+    st.localGlyphs = v[META] ? 0 : countGlyphs(v.font);
     if (st.view === 'auth') renderLocalNote();
   } catch (_) {
     /* no IndexedDB – nothing to take along */
@@ -130,11 +138,24 @@ function lastUser() {
     return null;
   }
 }
+/** Konto, das in diesem Browser gerade angemeldet ist, noch bevor Supabase geladen ist */
+function storedUser() {
+  try {
+    const u = JSON.parse(localStorage.getItem(cloud.AUTH_STORAGE_KEY) || 'null')?.user;
+    return u?.id ? { id: u.id, email: u.email || '' } : null;
+  } catch (_) {
+    return null;
+  }
+}
 const saveLastUser = (u) => localStorage.setItem(LAST_USER_KEY, JSON.stringify({ id: u.id, email: u.email || '' }));
 const clearLastUser = () => localStorage.removeItem(LAST_USER_KEY);
 
 // ------------------------------------------------------------------ cloud events
 function onCloudEvent(type, payload) {
+  if (st.link) {
+    if (type === 'auth') st.held = payload; // erst die Antwort auf „Als x@y anmelden?“
+    return;
+  }
   if (type === 'unavailable') {
     if (st.unlocked) return;
     if (lastUser()) unlock({ offline: true });
@@ -149,7 +170,47 @@ function onCloudEvent(type, payload) {
 }
 
 function onSlowStart() {
+  if (st.unlocked || st.view !== 'loading') return;
+  if (cloud.isAsking()) return void setTimeout(onSlowStart, START_TIMEOUT); // der Nutzer liest gerade eine Frage
   if (lastUser()) unlock({ offline: true });
+  else render('offline');
+}
+
+/** Antwort auf die Frage „Als x@y anmelden?“ */
+async function answerLink(yes) {
+  const link = st.link;
+  let error = '';
+  if (yes) {
+    st.recovery = link.type === 'recovery';
+    if (link.type === 'signup') st.fromLink = 'signup';
+    else if (!st.recovery) st.interactive = true;
+    if (st.recovery) cloud.holdSync(true);
+    try {
+      if (!(await cloud.connect())) throw new Error('Keine Verbindung zum Server. Bist du online?');
+      await cloud.acceptLink(link);
+    } catch (err) {
+      error = /Verbindung|Internet|Adresse/.test(err.message) ? err.message : 'Der Link aus der Mail ist abgelaufen oder wurde schon benutzt. Melde dich an oder lass dir eine neue Mail schicken.';
+      st.recovery = false;
+      st.fromLink = '';
+      st.interactive = false;
+      cloud.holdSync(false);
+    }
+  }
+  const held = st.held;
+  st.link = null;
+  st.held = null;
+  if (error) st.linkError = error;
+  if (yes && !error) {
+    if (held?.user?.id === link.id) handleAuth(held.event, held.user);
+    else render('loading'); // das Ereignis kommt gleich
+  } else if (held) {
+    render('loading');
+    if (error && held.user) toast(error, 'error', 7000);
+    handleAuth(held.event, held.user);
+  } else if (cloud.isConnected() || !error) {
+    render('loading');
+    setTimeout(onSlowStart, START_TIMEOUT);
+  } else if (lastUser()) unlock({ offline: true });
   else render('offline');
 }
 
@@ -167,6 +228,7 @@ async function handleAuth(event, user) {
     saveLastUser(user);
     st.offline = false;
     hideBanner();
+    if (st.initDone && loadedFor() && loadedFor() !== user.id) return leaveOldAccount();
     if (st.unlocked) return;
     if (st.fromLink === 'signup') {
       st.fromLink = '';
@@ -200,6 +262,16 @@ async function handleAuth(event, user) {
   }
 }
 
+/** Im Arbeitsspeicher dieses Tabs steht noch alles vom vorigen Konto: Angefangenes ablegen (für ihn), dann neu laden. */
+async function leaveOldAccount() {
+  lock();
+  render('syncing');
+  const saves = [];
+  document.dispatchEvent(new CustomEvent('handschrift:sichern', { detail: { wait: (p) => saves.push(p) } }));
+  await Promise.race([Promise.allSettled(saves), sleep(2000)]);
+  location.reload();
+}
+
 // ------------------------------------------------------------------ lock / unlock
 function appParts() {
   return [document.querySelector('body > header'), document.querySelector('body > main')].filter(Boolean);
@@ -217,7 +289,20 @@ function lock() {
 async function unlock({ offline }) {
   if (st.unlocked) return;
   st.unlocked = true;
-  st.offline = offline;
+  const me = cloud.getUser() || lastUser();
+  if (!st.initDone && me) {
+    try {
+      // Online ist das schon passiert (js/cloud.js). Offline gilt: Die Daten hier müssen dem Konto gehören, das hineinkommt.
+      if (offline) await claim(me.id, async () => null);
+      setLoaded(me.id);
+    } catch (err) {
+      console.error(err);
+      st.unlocked = false;
+      toast('Der Speicher auf diesem Gerät antwortet nicht. Lade die Seite neu.', 'error', 15000);
+      return;
+    }
+  }
+  st.offline = offline && !cloud.getUser();
   st.interactive = false;
   st.password = '';
   clearInterval(tick);
@@ -225,7 +310,7 @@ async function unlock({ offline }) {
   document.body.classList.remove('auth-locked');
   document.body.dataset.auth = 'unlocked';
   appParts().forEach((n) => (n.inert = false));
-  if (offline) showBanner();
+  if (st.offline) showBanner();
   const initial = !st.initDone;
   if (initial) {
     st.initDone = true;
@@ -235,9 +320,9 @@ async function unlock({ offline }) {
       console.error(err);
     }
   }
-  const u = cloud.getUser() || lastUser();
+  const u = cloud.getUser() || me;
   document.dispatchEvent(
-    new CustomEvent('handschrift:authed', { detail: { user: u ? { id: u.id, email: u.email || '', createdAt: u.created_at || null } : null, offline, initial } }),
+    new CustomEvent('handschrift:authed', { detail: { user: u ? { id: u.id, email: u.email || '', createdAt: u.created_at || null } : null, offline: st.offline, initial } }),
   );
 }
 
@@ -275,7 +360,7 @@ const PEN_ICON = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 23c4-1
 // Startseite nur für neue Besucher: wer schon einmal angemeldet war oder über einen Link aus einer Mail
 // kommt, sieht direkt die Anmeldung (wie bisher).
 function wantsLanding() {
-  if (st.recovery || st.fromLink || st.linkError || /access_token|error_code/.test(location.hash + location.search)) return false;
+  if (st.link || st.recovery || st.fromLink || st.linkError || /access_token|error_code/.test(location.hash + location.search)) return false;
   try {
     return !lastUser() && !localStorage.getItem(cloud.AUTH_STORAGE_KEY);
   } catch (_) {
@@ -500,6 +585,20 @@ function emailField(value = '') {
 
 const views = {
   loading: () => `<div class="gate-center">${SPINNER}<p class="muted" id="gate-title">Einen Moment …</p></div>`,
+
+  // Die Adresse stammt aus dem Link, also von irgendwem: nur maskiert anzeigen
+  link: () => {
+    const { email, type } = st.link;
+    const now = storedUser();
+    return `
+      <div class="gate-icon" aria-hidden="true">🔑</div>
+      <h2 id="gate-title" class="gate-addr">${email ? `Als ${esc(email)} anmelden?` : 'Mit diesem Link anmelden?'}</h2>
+      <p>Der Link, den du geöffnet hast, meldet dich bei diesem Konto an. ${type === 'recovery' ? 'Danach legst du ein neues Passwort fest.' : 'Deine Schrift wird dann dort gespeichert.'}</p>
+      ${now && now.id !== st.link.id ? `<p class="gate-addr">Gerade bist du hier als ${esc(now.email)} angemeldet.</p>` : ''}
+      <p class="muted small">Du kennst die Adresse nicht oder hast den Link von jemand anderem? Dann tipp auf „Nein“.</p>
+      <button type="button" class="btn primary gate-submit" data-act="link-yes">Ja, das ist mein Konto</button>
+      <button type="button" class="btn gate-continue" data-act="link-no">Nein</button>`;
+  },
 
   syncing: () => `<div class="gate-center">${SPINNER}<h2 id="gate-title">Angemeldet ✓</h2><p class="muted">Deine Schrift wird geladen …</p></div>`,
 
@@ -761,6 +860,12 @@ const actions = {
     st.tab = 'signup';
     render('auth', { focus: true });
   },
+
+  'link-yes': () => {
+    busy(null);
+    answerLink(true);
+  },
+  'link-no': () => answerLink(false),
 
   retry: async (b) => {
     b.disabled = true;

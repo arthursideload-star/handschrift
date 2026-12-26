@@ -9,6 +9,7 @@ import { getAccessToken } from './cloud.js';
 import { drawStrokes } from './render.js';
 import { buildPdf, pageContent } from './pdf.js';
 import { buildGoodnotes } from './goodnotes.js';
+import { countGlyphs } from './schriftformat.js';
 import { deliverFiles, toast } from './util.js';
 import { applyTransform, boxOf, fromBox, resizeBox, hitHandle, handlePos, HANDLES, scaleAbout, nudge, pickAt, norm, TEXT_HANDLES, textFrame, hitTextHandle, resizeText, textOp, snapBaseline } from './ws-transform.js';
 
@@ -576,7 +577,7 @@ function initSelectionBar() {
 export function renderWorksheet() {
   const { state } = ws.api;
   const notice = $('ws-notice');
-  const hasFont = Object.keys(state.font.glyphs).length > 0;
+  const hasFont = countGlyphs(state.font) > 0;
   const res = layoutAll();
   const msgs = [];
   if (!hasFont) msgs.push('Leg zuerst unter „Meine Schrift“ deine Buchstaben an.');
@@ -594,7 +595,7 @@ export function renderWorksheet() {
 // ------------------------------------------------------------------ Export
 function ensureReady() {
   if (!ws.sheet) throw new Error('Lade zuerst ein Arbeitsblatt.');
-  if (!Object.keys(ws.api.state.font.glyphs).length) throw new Error('Leg zuerst unter „Meine Schrift“ deine Buchstaben an.');
+  if (!countGlyphs(ws.api.state.font)) throw new Error('Leg zuerst unter „Meine Schrift“ deine Buchstaben an.');
   layoutAll();
   if (!ws.layouts.size) throw new Error('Füg zuerst die Lösung ein.');
 }
