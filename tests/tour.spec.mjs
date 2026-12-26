@@ -27,10 +27,32 @@ async function open(viewport) {
   return [ctx, p];
 }
 
-// 1) frisches Profil → Rundgang, alle Schritte, Zurück, Ende
+// 1) frisches Profil → zwei Karten, dann Zeichenfeld im Bild; der Rest kommt beim ersten Öffnen eines Bereichs, „Rundgang starten“ zeigt alles
 {
   const [ctx, p] = await open({ width: 1024, height: 768 });
   await card(p).waitFor({ timeout: 5000 });
+  assert.equal(await p.locator('.tour-count').textContent(), '1/2', 'vor dem Schnelltest nur zwei Karten');
+  await p.click('.tour-next'); await p.waitForTimeout(450);
+  await inView(p);
+  await p.click('.tour-next'); await p.waitForTimeout(450);
+  assert.equal(await card(p).count(), 0);
+  assert.equal(await p.locator('main > .tab.active').getAttribute('id'), 'tab-font');
+  const pad = await p.locator('#pad').boundingBox();
+  assert(pad.y >= 0 && pad.y + pad.height <= 768, `Zeichenfeld nicht im Bild: ${JSON.stringify(pad)}`);
+  await p.click('.tabs [data-tab="write"]');
+  await card(p).waitFor({ timeout: 3000 });
+  assert.equal(await p.locator('.tour-title').textContent(), 'Schreiben');
+  for (let k = 0; k < 3; k++) { await p.click('.tour-next'); await p.waitForTimeout(450); }
+  assert.equal(await card(p).count(), 0);
+  assert.equal(await p.locator('main > .tab.active').getAttribute('id'), 'tab-write');
+  await p.click('.tabs [data-tab="font"]'); await p.click('.tabs [data-tab="write"]'); await p.waitForTimeout(900);
+  assert.equal(await card(p).count(), 0, 'Bereich nur einmal');
+  await p.click('.tabs [data-tab="worksheet"]');
+  await card(p).waitFor({ timeout: 3000 });
+  await p.click('.tour-next'); await p.waitForTimeout(300);
+  assert.equal(await p.evaluate(() => localStorage.getItem('handschrift.tourRest')), null, 'alle Bereiche gesehen');
+  await p.click('.tabs [data-tab="write"]');
+  await p.click('[data-tour-start]'); await card(p).waitFor(); await p.waitForTimeout(450);
   const total = Number((await p.locator('.tour-count').textContent()).split('/')[1]);
   assert(total >= 5 && total <= 10, 'Schrittzahl ' + total);
   for (let k = 1; k <= total; k++) {
@@ -65,6 +87,8 @@ async function open(viewport) {
   await card(p).waitFor();
   await p.click('.tour-skip');
   assert.equal(await card(p).count(), 0);
+  await p.click('.tabs [data-tab="write"]'); await p.waitForTimeout(900);
+  assert.equal(await card(p).count(), 0, 'übersprungen heißt Ruhe');
   await p.reload(); await p.waitForTimeout(1500);
   assert.equal(await card(p).count(), 0);
   await ctx.close();
@@ -86,7 +110,8 @@ async function open(viewport) {
 // 4) Phone + iPad hochkant
 for (const [name, vp] of [['phone', { width: 390, height: 844 }], ['ipad-portrait', { width: 768, height: 1024 }]]) {
   const [ctx, p] = await open(vp);
-  await card(p).waitFor();
+  await card(p).waitFor(); await p.click('.tour-skip');
+  await p.locator('[data-tour-start]').click(); await card(p).waitFor(); await p.waitForTimeout(450); // ganzer Rundgang
   const total = Number((await p.locator('.tour-count').textContent()).split('/')[1]);
   for (let k = 1; k <= total; k++) {
     await p.screenshot({ path: `${shots}/tour-${name}-${k}.png` });
