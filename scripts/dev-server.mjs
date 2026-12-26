@@ -1,11 +1,13 @@
 // Tiny static dev server: node scripts/dev-server.mjs [port]
 import http from 'node:http';
+import { existsSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handleDownload } from './download-handler.mjs';
 import { buildCsp, SECURITY_HEADERS } from './security-headers.mjs';
 import { inlineScriptHashes } from './csp-hash.mjs';
+import { LIBS } from './libs.mjs';
 
 const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 const port = Number(process.argv[2] || 4200);
@@ -25,7 +27,9 @@ const types = {
 
 // Dieselben Sicherheits-Header wie auf deinehandschrift.com (scripts/security-headers.mjs), damit Tests und
 // lokales Ausprobieren eine zu strenge Content-Security-Policy sofort zeigen. (Ohne upgrade-insecure-requests: http://localhost.)
-const BASE_CSP = buildCsp({ upgrade: false });
+// Ausweichquellen (jsDelivr, Hugging Face) nur, solange lib/ bzw. models/ fehlen – wie beim Bauen des Workers
+const own = { ownLibs: LIBS.every((f) => existsSync(join(root, 'lib', f.file))), ownModels: existsSync(join(root, 'models', 'ort.wasm.bundle.min.mjs')) };
+const BASE_CSP = buildCsp({ upgrade: false, ...own });
 const sec = (h, csp = BASE_CSP) => {
   const o = { ...h };
   for (const [k, v] of Object.entries({ ...SECURITY_HEADERS, 'content-security-policy': csp })) if (!(k in o)) o[k] = v;
@@ -112,14 +116,14 @@ http
       if (!s.isFile()) throw new Error('not a file');
       const buf = await readFile(file);
       const type = types[extname(file)] || 'application/octet-stream';
-      const csp = type.startsWith('text/html') ? buildCsp({ scriptHashes: inlineScriptHashes(buf.toString('utf8')), upgrade: false }) : BASE_CSP;
+      const csp = type.startsWith('text/html') ? buildCsp({ scriptHashes: inlineScriptHashes(buf.toString('utf8')), upgrade: false, ...own }) : BASE_CSP;
       res.writeHead(200, sec({ 'content-type': type, 'cache-control': 'no-store' }, csp));
       res.end(buf);
     } catch {
       // wie im Worker: Seiten bekommen 404.html, alles andere kurzen Text
       if ((req.headers.accept || '').includes('text/html')) {
         const nf = await readFile(join(root, '404.html')).catch(() => 'not found');
-        res.writeHead(404, sec({ 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }, buildCsp({ scriptHashes: inlineScriptHashes(String(nf)), upgrade: false })));
+        res.writeHead(404, sec({ 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }, buildCsp({ scriptHashes: inlineScriptHashes(String(nf)), upgrade: false, ...own })));
         res.end(nf);
         return;
       }

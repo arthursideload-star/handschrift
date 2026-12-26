@@ -9,14 +9,15 @@ import { paperGeometry, paperOps } from '../js/paper.js';
 import { normalizeText } from '../js/charset.js';
 import { toQuads } from '../js/geom.js';
 import { unpackGlyphs } from '../js/schriftformat.js';
+import { sheet, startText } from '../js/demo.js';
 
 const OUT = join(fileURLToPath(new URL('..', import.meta.url)), 'img', 'beispiele');
 mkdirSync(OUT, { recursive: true });
 const font = { version: 1, glyphs: unpackGlyphs(JSON.parse(readFileSync(new URL('../js/beispielschrift.json', import.meta.url), 'utf8'))) };
 const INK = '#1f2f6b';
-const f = (v) => Math.round(v * 100) / 100;
+const f2 = (v) => Math.round(v * 100) / 100;
 
-function svg({ page, paper, strokes, pen = 0.45, crop, print = '' }) {
+function svg({ page, paper, strokes, pen = 0.45, crop, print = '', f = f2 }) {
   const [x0, y0, w, h] = crop || [0, 0, page.w, page.h];
   const ops = paper.ops
     .map((o) => (o.t === 'line' ? `<line x1="${f(o.x1)}" y1="${f(o.y1)}" x2="${f(o.x2)}" y2="${f(o.y2)}" stroke="${o.color}" stroke-width="${o.width}"/>` : `<circle cx="${f(o.x)}" cy="${f(o.y)}" r="${o.r}" fill="${o.color}"/>`))
@@ -34,11 +35,11 @@ function svg({ page, paper, strokes, pen = 0.45, crop, print = '' }) {
 
 const base = { messiness: 0.35, slant: 0, letterSpacing: 1, wordSpacing: 1 };
 
-// 1) Schreiben: Hausaufgabe auf liniertem Papier
+// 1) Schreiben: Lernzettel auf liniertem Papier
 {
   const page = { w: 148, h: 105 };
   const geo = paperGeometry('liniert', page, 0, 8);
-  const text = normalizeText('Deutsch – Hausaufgabe\nDer Herbst ist meine liebste Jahreszeit. Die Blätter werden bunt, morgens ist es neblig und es riecht nach Regen. Am Wochenende sammeln wir Kastanien im Park.', {});
+  const text = normalizeText('Bio-Lernzettel: Die Zelle\nDer Zellkern enthält die Erbinformation. Die Mitochondrien liefern Energie. Nur Pflanzenzellen haben Chloroplasten. Dort findet die Fotosynthese statt.', {});
   const res = layoutText(text, font, { ...base, page, geo, capHeight: geo.spacing * 0.62, seed: 3 });
   writeFileSync(join(OUT, 'text.svg'), svg({ page, paper: paperOps('liniert', 'weiss', page, 0, 8), strokes: res.pages[0].strokes, crop: [0, 0, 148, 66] }));
 }
@@ -90,6 +91,13 @@ const base = { messiness: 0.35, slant: 0, letterSpacing: 1, wordSpacing: 1 };
   const text = normalizeText('Seite nicht gefunden …\nVielleicht ein Tippfehler im Link?\nAm besten zurück zum Anfang.', {});
   const res = layoutText(text, font, { ...base, messiness: 0.4, page, geo, capHeight: geo.spacing * 0.62, seed: 11 });
   writeFileSync(join(OUT, '..', '404.svg'), svg({ page, paper: paperOps('liniert', 'weiss', page, 0, 8), strokes: res.pages[0].strokes, crop: [0, 7, 120, 41] }));
+}
+
+// 7) Beispielblatt der Startseite: steht sofort da, die Vorschau (js/demo.js) zeichnet später genau dasselbe
+for (const lang of ['de', 'en']) {
+  const r = sheet(startText(lang), font);
+  const f1 = (v) => Math.round(v * 10) / 10; // Zehntelmillimeter reichen, halbiert die Datei
+  writeFileSync(join(OUT, lang === 'de' ? 'start.svg' : 'start-en.svg'), svg({ page: r.size, paper: r.ops, strokes: r.page.strokes, pen: r.pen.width, f: f1 }));
 }
 
 console.log('Beispiele in', OUT);

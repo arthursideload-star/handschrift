@@ -33,7 +33,7 @@ const BASE = 'https://deinehandschrift.com';
 const MODERN = ['2026-07-28'];
 const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const SUPPORTED = [...MODERN, ...LEGACY];
-export const LIMITS = { body: 1100 * 1024, text: 6000, title: 200, batch: 10 };
+export const LIMITS = { body: 1100 * 1024, text: 6000, title: 200, batch: 5 };
 export const FORMS = ['auto', 'text', 'notizen', 'tabelle', 'mindmap', 'zeitstrahl'];
 const SERVER_INFO = { name: 'deinehandschrift', title: 'Deine Handschrift', version: '1.0.0' };
 const ORIGINS = ['https://deinehandschrift.com', 'https://www.deinehandschrift.com', 'https://chatgpt.com', 'https://chat.openai.com', 'https://claude.ai', 'https://claude.com'];
@@ -42,7 +42,7 @@ const META_VERSION = 'io.modelcontextprotocol/protocolVersion';
 const META_CAPS = 'io.modelcontextprotocol/clientCapabilities';
 
 // Ansicht im Chat. ChatGPT merkt sich die Ansicht je Adresse: bei jeder Änderung an scripts/chat/ hochzählen. Ältere Adressen bleiben gültig.
-export const WIDGET_URI = 'ui://deinehandschrift/blatt-v5.html';
+export const WIDGET_URI = 'ui://deinehandschrift/blatt-v6.html';
 const WIDGET_ANY = /^ui:\/\/deinehandschrift\/blatt-v\d+\.html$/;
 const WIDGET_MIME = 'text/html;profile=mcp-app';
 const widgetInfo = { uri: WIDGET_URI, name: 'handschrift-blatt', title: 'Handschrift', description: 'Shows the text as handwriting on paper.', mimeType: WIDGET_MIME };
@@ -230,7 +230,10 @@ async function write(args, cx) {
   if (check.isError) return check;
   const files = Array.isArray(args.images) ? args.images.filter(isObject).slice(0, MAX_IMAGES) : [];
   const diagram = ['tabelle', 'mindmap', 'zeitstrahl'].includes(args.form) && !files.length;
-  const [{ font, kind }, pics] = await Promise.all([loadFont(cx), diagram ? { text: args.text.replace(/^[ \t]*!\[[^\]\n]*\]\([^)\n]*\)[ \t]*\n?/gm, ''), images: {}, missing: 0 } : resolveImages(cx.env, args.text.replace(/\r\n?/g, '\n'), files, cx.fetch)]);
+  // Bilder aus dem Chat legt der Server nur für eine gültige persönliche Adresse ab. Ohne sie könnte sonst jeder
+  // anonym Bilder unter deinehandschrift.com ablegen; die Ansicht holt sie dann einzeln über „picture“.
+  const { font, kind } = await loadFont(cx);
+  const pics = await (diagram ? { text: args.text.replace(/^[ \t]*!\[[^\]\n]*\]\([^)\n]*\)[ \t]*\n?/gm, ''), images: {}, missing: 0 } : resolveImages(cx.env, args.text.replace(/\r\n?/g, '\n'), files, cx.fetch, { store: kind === 'own' }));
   const res = createLink({ ...args, text: pics.text.trim() ? pics.text : args.text }, cx.base);
   if (res.isError) return res;
   res.structuredContent.handwriting = kind;
@@ -272,7 +275,8 @@ async function callTool(params, cx) {
   if (name === 'write_in_handwriting') return write(args, cx);
   if (name === 'load_letters') return letters(args, cx);
   if (name === 'picture') {
-    const got = await pictureTool(args, cx.env, cx.fetch);
+    const store = typeof args.download_url === 'string' && (await loadFont(cx)).kind === 'own';
+    const got = await pictureTool(args, cx.env, cx.fetch, { store });
     return got ? { content: [], structuredContent: got, isError: false } : toolError('Das Bild gibt es nicht mehr.');
   }
   if (name === 'formatting_help') return { content: [{ type: 'text', text: FORMATTING_HELP }], isError: false };
@@ -433,14 +437,15 @@ export async function handleMcp(req, env = {}, widget = '', doFetch = fetch) {
     return fail(405, -32600, 'Method not allowed', { allow: 'POST, OPTIONS' });
   }
 
-  if (env.MCP_LIMIT && typeof env.MCP_LIMIT.limit === 'function') {
-    try {
-      const { success } = await env.MCP_LIMIT.limit({ key: req.headers.get('cf-connecting-ip') || 'unbekannt' });
-      if (!success) return fail(429, 429, 'Zu viele Anfragen. Bitte warte eine Minute.', { 'retry-after': '60' });
-    } catch {
-      /* Begrenzung nicht erreichbar → ohne weiter */
-    }
-  }
+  const tooMany = async (n = 1) => {
+    if (typeof env.MCP_LIMIT?.limit !== 'function') return false;
+    const key = req.headers.get('cf-connecting-ip') || 'unbekannt';
+    // Begrenzung nicht erreichbar → ohne weiter
+    const all = await Promise.all(Array.from({ length: n }, async () => env.MCP_LIMIT.limit({ key }).catch(() => ({ success: true }))));
+    return all.some((r) => !r.success);
+  };
+  const busy = () => fail(429, 429, 'Zu viele Anfragen. Bitte warte eine Minute.', { 'retry-after': '60' });
+  if (await tooMany()) return busy();
   if (!(req.headers.get('content-type') || '').toLowerCase().startsWith('application/json')) return fail(415, -32600, 'Content-Type must be application/json');
   const accept = req.headers.get('accept');
   if (accept && !/application\/json|application\/\*|\*\/\*|text\/event-stream/i.test(accept)) return fail(406, -32600, 'Not Acceptable');
@@ -463,6 +468,7 @@ export async function handleMcp(req, env = {}, widget = '', doFetch = fetch) {
     const version = req.headers.get('mcp-protocol-version');
     if (version && version !== '2025-03-26') return fail(400, -32600, 'Batching is not supported in this protocol version');
     if (!msg.length || msg.length > LIMITS.batch) return fail(400, -32600, 'Invalid batch');
+    if (msg.length > 1 && (await tooMany(msg.length - 1))) return busy(); // jede Nachricht im Stapel zählt, nicht nur der Stapel
     const answers = await Promise.all(msg.map((m) => (m?.method === 'initialize' ? { body: errorBody(validId(m.id) ? m.id : null, -32600, 'initialize must not be batched') } : handleMessage(req, m, cx))));
     const bodies = answers.map((a) => a.body).filter(Boolean);
     return bodies.length ? reply(200, bodies) : reply(202, null);

@@ -2,7 +2,7 @@
 // MCP-Apps-Spezifikation) und prüft den Dialog „Mit ChatGPT verbinden“ in der App.
 //   node tests/chat.spec.mjs [Ordner für Bilder]   (startet den Dev-Server selbst auf Port 4296)
 import { createRequire } from 'node:module';
-import { spawn } from 'node:child_process';
+import { startServer } from './server.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { readStrokes } from '../js/goodnotes.js';
@@ -10,9 +10,8 @@ import { signedIn } from './login-helper.mjs';
 import { buildFont } from './bots/lib/glyphs.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
-const PORT = 4296, BASE = `http://localhost:${PORT}/`, SHOTS = process.argv[2];
-const srv = spawn('node', ['scripts/dev-server.mjs', String(PORT)], { stdio: 'ignore', env: { ...process.env, FAKE_BILDER: '1' } });
-await new Promise((r) => setTimeout(r, 800));
+const PORT = Number(process.env.PORT || 4296), BASE = `http://localhost:${PORT}/`, SHOTS = process.argv[2];
+const srv = await startServer(PORT, { FAKE_BILDER: '1' });
 const browser = await chromium.launch();
 let failed = 0;
 const CSP = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data:; connect-src 'none'";

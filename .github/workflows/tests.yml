@@ -1,0 +1,59 @@
+# Läuft bei jedem Pull Request und jedem Push auf main. Liest nur, braucht keine Geheimnisse (auch Forks laufen).
+# Actions sind auf Commit-SHAs festgenagelt (Tag im Kommentar): Ein verschobenes Tag ändert so nichts.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  unit:
+    name: Unit-Tests und Worker-Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - name: Worker zur Probe bauen (ohne Modelle, ohne Hochladen)
+        run: node scripts/build-worker.mjs
+
+  browser:
+    name: Browser-Tests (Auswahl)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - name: Playwright mit Chromium (nur für diesen Lauf, keine Abhängigkeit der App)
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Specs
+        # alle laufen lassen, auch wenn einer scheitert – am Ende zählt, ob einer rot war
+        run: |
+          rot=""
+          for name in auth abgleich anmeldung-echt startseite version export links tour kontakt zeichnen zack; do
+            echo "::group::$name"
+            node tests/$name.spec.mjs || rot="$rot $name"
+            echo "::endgroup::"
+          done
+          if [ -n "$rot" ]; then echo "::error::Rot:$rot"; exit 1; fi

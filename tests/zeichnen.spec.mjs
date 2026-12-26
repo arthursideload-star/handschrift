@@ -1,16 +1,15 @@
 // Browser-Test: Schrift anlegen. Schnelltest, drei Felder, von selbst weiter, Rückgängig, Einzeln.
 //   node tests/zeichnen.spec.mjs   (startet den Dev-Server selbst auf Port 4295)
 import { createRequire } from 'node:module';
-import { spawn } from 'node:child_process';
+import { startServer } from './server.mjs';
 import assert from 'node:assert/strict';
 import { signedIn } from './login-helper.mjs';
 import { glyphPolys } from './bots/lib/glyphs.mjs';
 import { drawPolys, padGeometry } from './bots/lib/draw.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
-const PORT = 4295, BASE = `http://localhost:${PORT}/`;
-const srv = spawn('node', ['scripts/dev-server.mjs', String(PORT)], { stdio: 'ignore' });
-await new Promise((r) => setTimeout(r, 800));
+const PORT = Number(process.env.PORT || 4295), BASE = `http://localhost:${PORT}/`;
+const srv = await startServer(PORT);
 const browser = await chromium.launch();
 let failed = 0;
 async function open(size = { width: 1200, height: 900 }) {
@@ -39,10 +38,11 @@ async function check(name, fn) {
 }
 const cur = async (p) => (await p.locator('#cur-char').textContent()).trim();
 const count = (p, c) => p.evaluate(async (c) => ((await (await import('/js/store.js')).get('font'))?.glyphs[c] || []).length, c);
-const write = async (p, cells) => {
+// form: Jede Runde ein bisschen anders, wie von Hand. Punktgleiche Varianten legt die App zusammen (js/schriftformat.js)
+const write = async (p, cells, form = 0) => {
   const g = await padGeometry(p);
   const c = await cur(p);
-  for (const cell of cells) await drawPolys(p, glyphPolys(c, cell, 'print'), g, cell);
+  for (const cell of cells) await drawPolys(p, glyphPolys(c, cell + form, 'print'), g, cell);
   return c;
 };
 const moved = (p, c) => p.waitForFunction((x) => document.getElementById('cur-char').textContent !== x, c, { timeout: 4500 });
@@ -90,7 +90,7 @@ await Promise.all([
     assert.equal(await p.locator('#pad').getAttribute('data-cells'), '1');
     const c = await cur(p);
     for (let i = 0; i < 3; i++) {
-      await write(p, [0]);
+      await write(p, [0], i);
       await p.click('#pad-save');
       await p.waitForTimeout(100);
     }
@@ -122,7 +122,7 @@ await Promise.all([
     assert.equal(seen.join(''), 'DasitmenHdchrf');
     await p.waitForSelector('#test-dialog[open]');
     await p.click('#test-dialog [data-more]');
-    assert.equal(await cur(p), 'b');
+    assert.equal(await cur(p), 'u', 'danach das Häufigste zuerst');
     return p;
   }),
 ]);

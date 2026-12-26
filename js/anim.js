@@ -160,41 +160,31 @@ function kringel() {
   document.documentElement.classList.add('has-kringel');
 }
 
-// ---------------------------------------------------------------- 6 · Nach dem Export: großer Papierflieger, dann großer Haken
-// Läuft erst, wenn die Datei gesichert bzw. geteilt ist (auf dem iPad läge vorher das Teilen-Menü davor).
+// ---------------------------------------------------------------- 6 · Nach dem Export: kurzer Papierflieger
+// Fliegt nur vorbei (1,4 Sekunden) und fängt keine Klicks ab: Was fertig ist, steht auf der Ergebniskarte (js/nachher.js).
 const PLANE = '<svg viewBox="0 0 200 140"><path d="M4 62L196 6 132 132 92 92z" fill="#fffefb"/><path d="M196 6L92 92l-6 40 26-20z" fill="#cdd8fb"/><path d="M4 62L196 6 132 132 92 92zM196 6L92 92l-6 40 26-20" fill="none" stroke="#2b4acb" stroke-width="5" stroke-linejoin="round"/></svg>';
 document.addEventListener('handschrift:exported', () => {
   if (off()) return;
-  const en = lang() === 'en';
-  const box = overlay('anim-export', 5200);
+  const box = overlay('anim-export', 1450);
   const W = innerWidth;
   const H = innerHeight;
-  const size = Math.min(W * 0.55, 460);
   // Flugbahn mit einem Looping in der Mitte
   const path = [[-0.75, 0.3, 8], [-0.35, 0.12, -8], [-0.05, 0.02, -20], [0.12, -0.12, -75], [0, -0.22, -180], [-0.12, -0.1, -285], [0.05, 0.02, -368], [0.3, -0.12, -385], [0.85, -0.45, -390]];
   const at = ([x, y, r], k = 1) => `translate(${x * W}px, ${y * H}px) rotate(${r}deg) scale(${k})`;
   const plane = el('div', 'anim-plane', box);
   plane.innerHTML = PLANE;
-  plane.style.width = `${size}px`;
-  anim(plane, path.map((p, i) => ({ transform: at(p, i === 0 ? 0.6 : i === path.length - 1 ? 0.45 : 1) })), { duration: 2400, easing: 'linear' });
-  // Spur aus Punkten hinter dem Flieger
-  for (let i = 0; i < path.length - 1; i++) {
+  plane.style.width = `${Math.min(W * 0.4, 280)}px`;
+  anim(plane, path.map((p, i) => ({ transform: at(p, i === 0 ? 0.6 : i === path.length - 1 ? 0.45 : 1) })), { duration: 1350, easing: 'linear' });
+  for (let i = 0; i < path.length - 1; i++) { // Spur aus Punkten hinter dem Flieger
     for (let k = 0; k < 3; k++) {
       const f = k / 3;
       const dot = el('i', 'anim-trail', box);
       const x = (path[i][0] + (path[i + 1][0] - path[i][0]) * f) * W;
       const y = (path[i][1] + (path[i + 1][1] - path[i][1]) * f) * H;
       dot.style.transform = `translate(${x}px, ${y}px)`;
-      anim(dot, [{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 0 }], { duration: 900, delay: ((i + f) / (path.length - 1)) * 2400 + 120 });
+      anim(dot, [{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 0 }], { duration: 350, delay: ((i + f) / (path.length - 1)) * 1000 + 60 });
     }
   }
-  const done_ = el('div', 'anim-done', box);
-  done_.innerHTML = `<div class="anim-hook"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/><path pathLength="1" d="M24 53C32 58 39 65 44 72 52 52 64 38 79 29"/></svg></div>
-    <b>${en ? 'Done!' : 'ZACK!'}</b><span>${en ? 'Saved' : 'Gespeichert'}</span><img src="img/maskottchen/zack-jubeln.svg" alt="">`;
-  anim(done_, [{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(1.1)', opacity: 1, offset: 0.7 }, { transform: 'scale(1)', opacity: 1 }], { duration: 500, delay: 2150 });
-  anim(done_.querySelector('path'), [{ strokeDashoffset: 1.01, opacity: 0 }, { opacity: 1, offset: 0.05 }, { strokeDashoffset: 0, opacity: 1 }], { duration: 500, delay: 2500 });
-  confetti(box, 34, 2750);
-  anim(box, [{ opacity: 1 }, { opacity: 0 }], { duration: 400, delay: 4700, fill: 'forwards' });
 });
 
 // ---------------------------------------------------------------- 8 · Gezeichneter Buchstabe fliegt ins Kästchen
@@ -231,30 +221,6 @@ document.addEventListener('handschrift:glyph-saved', (e) => {
   }
   anim(cell, [{ transform: 'scale(1)' }, { transform: 'scale(1.45)' }, { transform: 'scale(1)' }], { duration: 400, delay: 620, fill: 'none' });
 });
-
-// ---------------------------------------------------------------- 9 · Startseite: Blätter segeln herein
-export function flyInTiles(root) {
-  const tiles = [...root.querySelectorAll('.lp-tile, .lp-steps li')];
-  if (!tiles.length || reduced.matches || !('IntersectionObserver' in window)) return;
-  let n = 0;
-  let reset = 0;
-  const io = new IntersectionObserver((entries) => {
-    for (const en of entries) {
-      if (!en.isIntersecting) continue;
-      io.unobserve(en.target);
-      const rot = (n % 2 ? 1 : -1) * (5 + (n % 3) * 3);
-      en.target.classList.remove('anim-wait');
-      anim(en.target, [
-        { transform: `translate(${-rot * 6}px, -110px) rotate(${rot * 3}deg)`, opacity: 0 },
-        { transform: `translate(0, 8px) rotate(${-rot / 4}deg)`, opacity: 1, offset: 0.75 },
-        { transform: 'none', opacity: 1 },
-      ], { duration: 750, delay: (n++ % 4) * 130, easing: 'ease-out', fill: 'backwards' });
-      clearTimeout(reset);
-      reset = setTimeout(() => { n = 0; }, 300);
-    }
-  }, { threshold: 0.15 });
-  tiles.forEach((t) => { t.classList.add('anim-wait'); io.observe(t); });
-}
 
 // ---------------------------------------------------------------- 10 · Tintenklecks auf großen Knöpfen
 document.addEventListener('click', (e) => {

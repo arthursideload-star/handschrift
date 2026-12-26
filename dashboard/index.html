@@ -342,6 +342,7 @@
   .vkey i.cur{background:var(--accent-wash)}
   .vpages h4{font-size:13.5px;font-weight:650;color:var(--ink-2);margin-bottom:12px}
   .vpages h4 span{font-weight:500;color:var(--muted)}
+  #vThemen{margin-top:22px;grid-column:1/-1} #vThemen .steps + h4,#vThemen .vnote + h4{margin-top:22px} #vThemen .step span{overflow-wrap:anywhere}
   .vnote{margin-top:18px;padding-top:14px;border-top:1px solid var(--line);font-size:12.5px;line-height:1.5;color:var(--muted)}
   .vnote b{color:var(--ink-2);font-weight:600}
   .vtable{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
@@ -1106,6 +1107,32 @@ async function loadViews(t) {
   else if (r && r.ok && r.data && Array.isArray(r.data.per_day) && r.data.per_day.length) { viewsPrev = views; views = r.data; viewsState = 'ok'; }
   else if (!views) viewsState = 'err'; // kurze Störung: letzte Zahlen stehen lassen
   renderViews();
+  loadThemen(t);
+}
+
+// Themenseiten und Kampagnen-Kürzel (supabase/seitenaufrufe-v2.sql). Ohne diese Datei bleibt der Abschnitt einfach weg.
+let themen = null, themenNext = 0;
+async function loadThemen(t) {
+  if (Date.now() < themenNext) return;
+  themenNext = Date.now() + 60e3;
+  let r; try { r = await rpc('dashboard_seiten', { token: t }); } catch (_) { return; }
+  if (r && notSetUp(r)) { themenNext = Infinity; return; }
+  if (r && r.ok && r.data && Array.isArray(r.data.rows)) { themen = r.data; renderThemen(); }
+}
+function renderThemen() {
+  const box = $('#vThemen'); if (!box || !themen) return;
+  const key = { h: 'heute', d: 'd30', w: 'all', m: 'all' }[viewsRange], txt = { heute: 'heute', d30: 'letzte 30 Tage', all: 'insgesamt' }[key];
+  const part = (art, title) => {
+    const rows = themen.rows.filter((x) => x.art === art), top = rows.filter((x) => +x[key] > 0).sort((a, b) => b[key] - a[key]).slice(0, 13);
+    if (!rows.length) return '';
+    const sum = top.reduce((s, x) => s + +x[key], 0);
+    return `<h4>${title} <span>· ${txt}${sum ? ' · ' + fmtN(sum) : ''}</span></h4>` + (top.length
+      ? `<div class="steps">${top.map((x) => `<div class="step"><span>${esc(x.name)}</span><b>${fmtN(+x[key])}</b><div class="track"><i style="width:${Math.max(1.5, (x[key] / +top[0][key]) * 100)}%"></i></div></div>`).join('')}</div>`
+      : '<p class="vnote">Noch keine Aufrufe.</p>');
+  };
+  const html = part('seite', 'Themenseiten') + part('kuerzel', 'Links mit Kürzel');
+  if (box.dataset.html !== html) { box.dataset.html = html; box.innerHTML = html; }
+  box.hidden = !html;
 }
 $('#viewsRange').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b || b.dataset.r === viewsRange) return;
@@ -1181,7 +1208,7 @@ function renderViews(switched) {
       </div>
       <div class="vbody">
         <div><div class="vchart plot" id="vChart"></div><div class="vkey" id="vKey"></div></div>
-        <aside class="vpages" aria-labelledby="vPagesH"><h4 id="vPagesH"></h4><div class="steps" id="vPages"></div>
+        <aside class="vpages" aria-labelledby="vPagesH"><h4 id="vPagesH"></h4><div class="steps" id="vPages"></div><div id="vThemen" hidden></div>
           <p class="vnote"><b>Datenschutzfreundlich gezählt:</b> ohne Cookies und ohne IP-Adressen, nur eine Summe pro Stunde und Seite. Bots, Link-Vorschauen und diese Zentrale zählen nicht mit.</p></aside>
       </div>
       <details class="vtable"><summary>Zahlen als Tabelle</summary><div class="tw" id="vTable"></div></details>`;
@@ -1214,6 +1241,7 @@ function renderViews(switched) {
     $('b', el).innerHTML = `${fmtN(val)}<small>${val && !share ? '< 1' : share} %</small>`;
     requestAnimationFrame(() => { $('i', el).style.width = (tn ? Math.max(val ? 1.5 : 0, (val / tn) * 100) : 0) + '%'; });
   });
+  renderThemen();
   $('#vKey').innerHTML = `<span><i></i>Aufrufe pro ${VIEWS_UNIT[viewsRange]}</span><span><i class="cur"></i>${viewsRange === 'd' ? 'Heute' : viewsRange === 'h' ? 'Laufende Stunde' : viewsRange === 'w' ? 'Diese Woche' : 'Dieser Monat'} (läuft noch)</span>` +
     (P.some((p) => p.pre) && v.since ? `<span>Gezählt seit ${esc(sinceTxt)}</span>` : '');
 

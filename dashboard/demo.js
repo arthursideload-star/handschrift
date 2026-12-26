@@ -110,6 +110,10 @@
     if (name === 'dashboard_login') return { ok: true, status: 200, data: { ok: true, token: 'demo', expires_at: iso(Date.now() + DAY) }, ms };
     if (name === 'dashboard_logout') return { ok: true, status: 200, data: { ok: true }, ms };
     if (name === 'dashboard_page_views') { if (rnd() < 0.6) addView(1 + Math.floor(rnd() * 3)); return { ok: true, status: 200, data: pageViews(), ms }; }
+    if (name === 'dashboard_seiten') {
+      const rows = [['seite', '/goodnotes', 212], ['seite', '/chatgpt', 148], ['seite', '/en/', 61], ['seite', '/mathe', 0], ['kuerzel', 'tiktok-1', 97]].map(([art, name, n]) => ({ art, name, heute: Math.round(n / 9), d7: Math.round(n / 2), d30: n, all: n * 2 }));
+      return { ok: true, status: 200, data: { since: iso(Date.now() - 30 * DAY).slice(0, 10), rows }, ms };
+    }
     if (name === 'dashboard_stats') {
       if (++polls % 3 === 0) tickOnline();
       if (rnd() < 0.3) exports.push({ at: Date.now(), kind: rnd() < 0.5 ? 'goodnotes' : 'pdf' });

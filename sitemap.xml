@@ -2,82 +2,142 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://deinehandschrift.com/</loc>
+    <lastmod>2026-12-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://deinehandschrift.com/en/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/en/"/>
   </url>
   <url>
     <loc>https://deinehandschrift.com/lernzettel</loc>
+    <lastmod>2026-12-26</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://deinehandschrift.com/en/study-notes"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/lernzettel"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/en/study-notes"/>
   </url>
   <url>
     <loc>https://deinehandschrift.com/chatgpt</loc>
+    <lastmod>2026-12-26</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://deinehandschrift.com/en/chatgpt"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/chatgpt"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/en/chatgpt"/>
   </url>
   <url>
     <loc>https://deinehandschrift.com/goodnotes</loc>
+    <lastmod>2026-12-26</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://deinehandschrift.com/en/goodnotes"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/goodnotes"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/en/goodnotes"/>
   </url>
   <url>
     <loc>https://deinehandschrift.com/mathe</loc>
+    <lastmod>2026-12-26</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://deinehandschrift.com/en/math"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/mathe"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/en/math"/>
   </url>
   <url>
     <loc>https://deinehandschrift.com/arbeitsblatt</loc>
+    <lastmod>2026-12-26</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://deinehandschrift.com/en/worksheet"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/arbeitsblatt"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/en/worksheet"/>
   </url>
   <url>
     <loc>https://deinehandschrift.com/mindmap</loc>
+    <lastmod>2026-12-26</lastmod>
     <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/mindmap"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/mindmap"/>
   </url>
   <url>
     <loc>https://deinehandschrift.com/eigene-handschrift</loc>
-    <xhtml:link rel="alternate" hreflang="en" href="https://deinehandschrift.com/en/"/>
+    <lastmod>2026-12-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://deinehandschrift.com/en/handwriting-font"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/eigene-handschrift"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/en/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/en/handwriting-font"/>
+  </url>
+  <url>
+    <loc>https://deinehandschrift.com/handschrift-generator</loc>
+    <lastmod>2026-12-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/handschrift-generator"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/handschrift-generator"/>
+  </url>
+  <url>
+    <loc>https://deinehandschrift.com/schreibschrift</loc>
+    <lastmod>2026-12-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/schreibschrift"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/schreibschrift"/>
+  </url>
+  <url>
+    <loc>https://deinehandschrift.com/abi-lernzettel</loc>
+    <lastmod>2026-12-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/abi-lernzettel"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/abi-lernzettel"/>
+  </url>
+  <url>
+    <loc>https://deinehandschrift.com/vergleich</loc>
+    <lastmod>2026-12-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/vergleich"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/vergleich"/>
+  </url>
+  <url>
+    <loc>https://deinehandschrift.com/wenn-schreiben-schwerfaellt</loc>
+    <lastmod>2026-12-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/wenn-schreiben-schwerfaellt"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/wenn-schreiben-schwerfaellt"/>
+  </url>
+  <url>
+    <loc>https://deinehandschrift.com/lehrkraefte</loc>
+    <lastmod>2026-12-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/lehrkraefte"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/lehrkraefte"/>
   </url>
   <url>
     <loc>https://deinehandschrift.com/en/</loc>
+    <lastmod>2026-12-26</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://deinehandschrift.com/en/"/>
-    <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/eigene-handschrift"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/en/"/>
   </url>
   <url>
     <loc>https://deinehandschrift.com/en/study-notes</loc>
+    <lastmod>2026-12-26</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://deinehandschrift.com/en/study-notes"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/lernzettel"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/en/study-notes"/>
   </url>
   <url>
     <loc>https://deinehandschrift.com/en/chatgpt</loc>
+    <lastmod>2026-12-26</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://deinehandschrift.com/en/chatgpt"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/chatgpt"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/en/chatgpt"/>
   </url>
   <url>
     <loc>https://deinehandschrift.com/en/goodnotes</loc>
+    <lastmod>2026-12-26</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://deinehandschrift.com/en/goodnotes"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/goodnotes"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/en/goodnotes"/>
   </url>
   <url>
     <loc>https://deinehandschrift.com/en/math</loc>
+    <lastmod>2026-12-26</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://deinehandschrift.com/en/math"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/mathe"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/en/math"/>
   </url>
   <url>
     <loc>https://deinehandschrift.com/en/worksheet</loc>
+    <lastmod>2026-12-26</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://deinehandschrift.com/en/worksheet"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/arbeitsblatt"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/en/worksheet"/>
+  </url>
+  <url>
+    <loc>https://deinehandschrift.com/en/handwriting-font</loc>
+    <lastmod>2026-12-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://deinehandschrift.com/en/handwriting-font"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://deinehandschrift.com/eigene-handschrift"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://deinehandschrift.com/en/handwriting-font"/>
   </url>
 </urlset>

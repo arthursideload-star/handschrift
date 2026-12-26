@@ -1,7 +1,8 @@
 import * as store from './store.js';
 import { ALL_CHARS, EXTRA_CHARS } from './charset.js';
 import { prepareText } from './mathtext.js';
-import { detectForm, readLink, FORM_NAMES } from './formen.js';
+import { detectForm, FORM_NAMES } from './formen.js';
+import { LINK_KEY, CHAT_KEY } from './link.js';
 import { PAPERS, PAPER_COLORS, PAGE_SIZES, LEGACY_PAPERS, DEFAULT_MARGIN, paperGeometry, paperOps } from './paper.js';
 import { layoutText } from './layout.js';
 import { layoutNotes } from './notes-layout.js';
@@ -15,18 +16,25 @@ import { describeGeo } from './gn-paper.js';
 import {
   TEMPLATE_KINDS, TEMPLATE_LIMIT_BYTES, normalizeStored, toStored, totalBytes, detectKind, suggestName, pickTemplate, fixDefault,
 } from './templates.js';
-import { createEditor } from './editor.js';
-import { startAuthGate } from './auth-gate.js';
+import { createEditor, TEST_TEXT } from './editor.js';
 import { cleanFont } from './fontcheck.js';
+import { countGlyphs } from './schriftformat.js';
+import { hashOf } from './mischen.js';
+import { sharedDoc } from './geraet.js';
+import { syncNow } from './cloud.js';
 import { initBoard } from './board-ui.js';
 import { initWorksheet, renderWorksheet } from './worksheet-ui.js';
-import { startLang, t } from './sprache.js';
-import './nachher.js'; // Rückfrage nach dem Export, Freunde einladen, Seiten zählen
+import { t } from './sprache.js';
+import { openShareText } from './nachher.js'; // Ergebniskarte, Rückfrage nach dem Export, Freunde einladen, Seiten zählen
 import './tour.js'; // first-visit tour, starts on 'handschrift:authed'
+import './sheet-ui.js';
+import './theme-ui.js';
 // Zack, das Maskottchen (schwebender Begleiter). Dynamisch geladen: fällt er aus, läuft die App trotzdem.
 import('./zack-companion.js').then((m) => m.initCompanion()).catch((err) => console.warn('Zack konnte nicht starten', err));
 import('./zack-friends.js').then((m) => m.initFriends()).catch((err) => console.warn('Karo und Gummi konnten nicht starten', err));
-import { debounce, randomSeed, deliverFiles, toast, uuidUpper } from './util.js';
+import { debounce, randomSeed, deliverFiles, toast, uuidUpper, setOn } from './util.js';
+import { tidy } from './ersatz.js';
+import { sampleGlyphs, loadSample, inSample, askGaps, gapChoice, forgetGapChoice, inkOf, canvasBlob, canvasBytes } from './ausgabe.js';
 
 const DEFAULTS = {
   paper: 'liniert',
@@ -69,8 +77,16 @@ const DEFAULTS = {
 };
 
 // Shown next to the logo so you can see which version is running (keep in sync with sw.js).
-const APP_VERSION = 87;
+const APP_VERSION = 88;
 const SAMPLE_TEXT = 'Hallo! Das hier ist meine eigene Handschrift.';
+
+// Nur Buchstaben aus dem Schnelltest: Wer danach zum ersten Mal schreibt, sieht einen Text ohne fehlende Zeichen.
+const isSample = (text) => [t(SAMPLE_TEXT), TEST_TEXT].includes(text);
+const starterText = () => {
+  const glyphs = { ...state.font.glyphs, ...(state.settings.script === 'cursive' ? state.font.cursive?.glyphs : null) };
+  const has = (text) => [...text.replace(/\s/g, '')].every((c) => glyphs[c]?.length);
+  return !has(t(SAMPLE_TEXT)) && has(TEST_TEXT) ? TEST_TEXT : t(SAMPLE_TEXT);
+};
 
 const DIAGRAM_KINDS = ['timeline', 'mindmap', 'table'];
 const TABS = ['write', ...DIAGRAM_KINDS]; // alles, was im Menü unter „Schreiben“ liegt
@@ -148,32 +164,75 @@ const state = {
 const $ = (id) => document.getElementById(id);
 
 // ------------------------------------------------------------------ init
+// Schrift, Einstellungen und Vorlagen liegen in `state` und auf dem Gerät. Gespeichert wird nie blind, sondern gemischt mit dem,
+// was ein anderer Tab oder die Cloud inzwischen abgelegt hat (js/geraet.js). Neues von dort kommt über write() ohne Neuladen an.
+const docs = {
+  font: sharedDoc('font', {
+    read: () => state.font,
+    write: (font) => {
+      state.font = cleanFont(font).font;
+      state.editor?.refresh();
+      render();
+    },
+  }),
+  settings: sharedDoc('settings', {
+    read: () => state.settings,
+    write: (settings) => {
+      Object.assign(state.settings, readSettings(settings)); // dasselbe Objekt: Die Oberfläche hält es fest
+      syncSettingsUi();
+      render();
+    },
+  }),
+  gnTemplate: sharedDoc('gnTemplate', {
+    read: () => toStored(state.templates),
+    prepare: analyzeAll,
+    write: (value) => {
+      state.templates = readTemplates(value).items;
+      renderTemplateList();
+      syncTemplatePicks();
+      render();
+    },
+  }),
+};
+
+function readSettings(stored) {
+  const s = { ...DEFAULTS, ...(stored || {}) };
+  s.paper = LEGACY_PAPERS[s.paper] || s.paper;
+  // Settings saved before the GoodNotes thickness presets: the old default 0.45 mm looked too fat.
+  if (stored?.penWidthV !== 2) {
+    if (!stored || stored.penWidth === 0.45) s.penWidth = DEFAULTS.penWidth;
+    s.penWidthV = 2;
+  }
+  s.penWidth = clampPenWidth(s.penWidth);
+  if (!PAPERS[s.paper]) s.paper = DEFAULTS.paper;
+  for (const k of DIAGRAM_KINDS) if (!PAPERS[s[`${k}Paper`]]) s[`${k}Paper`] = DEFAULTS[`${k}Paper`];
+  if (!Object.prototype.hasOwnProperty.call(PAGE_SIZES, s.pageFormat) && s.pageFormat !== 'vorlage') s.pageFormat = DEFAULTS.pageFormat;
+  s.gnPick = { ...DEFAULTS.gnPick, ...(s.gnPick || {}) };
+  return s;
+}
+
 // Read font, settings and templates from the local store into `state`.
 async function loadStored() {
-  const [font, settings, storedTemplates] = await Promise.all([store.get('font'), store.get('settings'), store.get('gnTemplate')]);
+  const { font, settings, gnTemplate } = await store.getAll(['font', 'settings', 'gnTemplate']).catch((err) => {
+    throw Object.assign(new Error('Speicher nicht lesbar', { cause: err }), { speicher: true });
+  });
   const checked = cleanFont(font);
   if (checked.valid) state.font = checked.font;
   if (checked.dropped) console.warn(`Schrift: ${checked.dropped} beschädigte Varianten übersprungen`);
-  if (settings) state.settings = { ...DEFAULTS, ...settings };
-  state.settings.paper = LEGACY_PAPERS[state.settings.paper] || state.settings.paper;
-  // Settings saved before the GoodNotes thickness presets: the old default 0.45 mm looked too fat.
-  if (!settings || settings.penWidthV !== 2) {
-    if (!settings || settings.penWidth === 0.45) state.settings.penWidth = DEFAULTS.penWidth;
-    state.settings.penWidthV = 2;
-  }
-  state.settings.penWidth = clampPenWidth(state.settings.penWidth);
-  if (!PAPERS[state.settings.paper]) state.settings.paper = DEFAULTS.paper;
-  for (const k of DIAGRAM_KINDS) if (!PAPERS[state.settings[`${k}Paper`]]) state.settings[`${k}Paper`] = DEFAULTS[`${k}Paper`];
-  if (!Object.prototype.hasOwnProperty.call(PAGE_SIZES, state.settings.pageFormat) && state.settings.pageFormat !== 'vorlage') state.settings.pageFormat = DEFAULTS.pageFormat;
-  state.settings.gnPick = { ...DEFAULTS.gnPick, ...(state.settings.gnPick || {}) };
-  await Promise.all([loadTemplates(storedTemplates), loadBuiltinTemplate()]);
+  docs.font.loaded(font);
+  state.settings = readSettings(settings);
+  docs.settings.loaded({ ...DEFAULTS, ...(settings || {}) }); // was hier nur ergänzt wurde, ist keine Änderung des Nutzers
+  docs.gnTemplate.loaded(gnTemplate);
+  await Promise.all([loadTemplates(gnTemplate), loadBuiltinTemplate()]);
 }
 
-async function init() {
+/** Einmal nach dem Anmelden, aufgerufen von js/auth-gate.js. */
+export async function init() {
   try {
     await loadStored();
   } catch (err) {
-    console.warn('Speicher nicht verfügbar', err);
+    if (err?.speicher) throw err; // js/auth-gate.js zeigt „Neu laden“
+    console.warn('Vorlagen nicht geladen', err);
   }
 
   $('app-version').textContent = `Version ${APP_VERSION}`;
@@ -184,12 +243,13 @@ async function init() {
   const editor = createEditor({
     getFont: editorFont,
     saveFont: () =>
-      store.set('font', state.font).catch((err) => {
+      docs.font.save().catch((err) => {
         console.warn('Speichern fehlgeschlagen', err);
         toast('Konnte nicht auf dem Gerät speichern (privater Modus?). Die Variante gilt bis zum Neuladen.', 'error', 6000);
       }),
     onChange: () => scheduleRender(),
-    onTestDone: () => import('./schnelltest.js').then((m) => m.showTestResult({ font: editorFont(), cursive: fontMode === 'cursive', onWrite: () => showTab('write') })).catch(fail),
+    onTestDone: () => import('./schnelltest.js').then((m) => m.showTestResult({ font: editorFont(), cursive: fontMode === 'cursive', onWrite: startWriting })).catch(fail),
+    onMilestone: showDone,
   });
   state.editor = editor;
   $('font-mode').onclick = (e) => {
@@ -216,7 +276,7 @@ async function init() {
   );
   document.querySelector('[data-gn-open]').onclick = () => document.querySelector('[data-tab="gn"]').click();
   document.querySelector('[data-gn-back]').onclick = () => showTab(lastForm);
-  const hasFont = Object.keys(state.font.glyphs).length > 0;
+  const hasFont = countGlyphs(state.font) > 0;
   if (DIAGRAM_KINDS.includes(linked?.form)) lastForm = linked.form; // ohne Schrift geht es erst zu „Meine Schrift“, „Schreiben“ führt dann hierher
   showTab(!hasFont ? 'font' : lastForm);
   if (linked) showIncoming(linked);
@@ -225,6 +285,23 @@ async function init() {
     e.preventDefault();
     document.getElementById('account-dialog')?.close();
     openChat();
+  });
+  // Handy: Einstellungen stehen eingeklappt unter der Vorschau (css/app.css, .ctl-set)
+  document.querySelectorAll('.set-toggle').forEach((b) => {
+    b.onclick = () => {
+      const open = b.parentElement.classList.toggle('open');
+      b.setAttribute('aria-expanded', String(open));
+      const parts = b.parentElement.querySelectorAll('details');
+      if (open && parts.length === 1) parts[0].open = true; // nur ein Abschnitt: nicht zweimal aufklappen
+    };
+  });
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest?.('[data-share-text]')) return;
+    const kind = DIAGRAM_KINDS.includes(currentTab) ? currentTab : null;
+    const title = kind && $(`${kind}-title`)?.value.trim();
+    openShareText(kind
+      ? { text: `${title ? `# ${title}\n` : ''}${$(`${kind}-text`).value}`, form: kind }
+      : { text: $('text').value, form: state.settings.writeMode === 'notes' ? 'notes' : 'text' }).catch(fail);
   });
   if (sessionStorage.getItem(CHAT_KEY)) {
     sessionStorage.removeItem(CHAT_KEY);
@@ -253,7 +330,7 @@ async function init() {
     toast,
     hasText: () => {
       const cur = $('text').value.trim();
-      return !!cur && cur !== t(SAMPLE_TEXT);
+      return !!cur && !isSample(cur);
     },
     onDone: (markup, { append, unsure }) => {
       const ta = $('text');
@@ -297,7 +374,7 @@ async function init() {
   initTemplateList();
   initWorksheet({
     state, update, render, scheduleRender, saveSettings, clampPenWidth, fail, showMissing, showTab, $,
-    usableTemplates, pickTemplate, PAPERS,
+    usableTemplates, pickTemplate, PAPERS, settleGaps,
   });
   $('gn-diag').onclick = () => exportDiagnostics().catch(fail);
   $('font-export').onclick = exportFont;
@@ -310,13 +387,14 @@ async function init() {
   renderTemplateList();
   render();
   store.requestPersistence();
+  takeStored(); // Kam während des Starts etwas aus der Cloud oder einem anderen Tab an?
 }
 
 function setFontMode(m) {
   state.editor.leave(); // Angefangenes gehört noch zur bisherigen Schrift
   fontMode = m === 'cursive' ? 'cursive' : 'print';
   document.body.dataset.fontMode = fontMode; // read by the Schreibblatt import (sheet-ui.js)
-  document.querySelectorAll('#font-mode button').forEach((b) => b.classList.toggle('on', b.dataset.v === fontMode));
+  document.querySelectorAll('#font-mode button').forEach((b) => setOn(b, b.dataset.v === fontMode));
   $('font-mode-hint').hidden = fontMode !== 'cursive';
   state.editor.setMode(fontMode);
 }
@@ -361,34 +439,8 @@ function syncForms() {
 }
 
 // ------------------------------------------------------------------ Text aus einem Link (#text=…&form=…)
-// Schon vor der Anmeldung gesichert: Wer den Link ohne Konto öffnet, hat seinen Text nach dem Anmelden noch da –
-// auch wenn Google oder eine Bestätigungs-Mail die Seite zwischendurch neu lädt.
-// Der gespeicherte Text des Nutzers wird erst in takeIncoming() ersetzt und lässt sich dort zurückholen.
-const LINK_KEY = 'handschrift.link'; // { text, form }
-const LINK_MAX = 20000;
-const CHAT_KEY = 'handschrift.verbinden'; // von der Anleitung (?verbinden): nach dem Anmelden den Dialog öffnen
-function captureLink() {
-  const params = new URLSearchParams(location.search);
-  if (params.has('verbinden')) {
-    sessionStorage.setItem(CHAT_KEY, '1');
-    params.delete('verbinden');
-    history.replaceState(null, '', location.pathname + (params.size ? `?${params}` : '') + location.hash);
-  }
-  const link = readLink(location.hash, location.search);
-  if (link) link.text = link.text.replace(/^!\[[^\]]*\]\(bild:\d+\)$\n?/gm, ''); // Bilder gibt es nur im Chat
-  if (!link) return;
-  try {
-    localStorage.setItem(LINK_KEY, JSON.stringify({ text: link.text.slice(0, LINK_MAX), form: link.form }));
-  } catch (_) {
-    return; // kein Speicher: Adresse stehen lassen
-  }
-  // Text aus der Adresse nehmen, alles andere (?lang=en …) bleibt
-  const q = new URLSearchParams(location.search);
-  q.delete('text');
-  q.delete('form');
-  history.replaceState(null, '', location.pathname + (q.size ?? [...q].length ? `?${q}` : ''));
-}
-
+// Gesichert wird er schon vor der Anmeldung (js/link.js). Der gespeicherte Text des Nutzers wird erst in takeIncoming()
+// ersetzt und lässt sich dort zurückholen.
 const readJson = (storage, key) => {
   try {
     return JSON.parse(storage.getItem(key));
@@ -410,7 +462,7 @@ function takeIncoming() {
     const diagram = DIAGRAM_KINDS.includes(link.form);
     const keys = diagram ? [textKey(link.form), textKey(`${link.form}.title`)] : ['handschrift.text'];
     const old = keys.map((k) => [k, localStorage.getItem(k)]);
-    const known = [link.text, t(SAMPLE_TEXT), diagram && t(EXAMPLES[link.form])];
+    const known = [link.text, t(SAMPLE_TEXT), TEST_TEXT, diagram && t(EXAMPLES[link.form])];
     r = { form: link.form, undo: old[0][1]?.trim() && !known.includes(old[0][1]) ? old : null };
     localStorage.setItem(keys[0], link.text);
     if (diagram && link.form !== 'mindmap') localStorage.setItem(keys[1], '');
@@ -420,7 +472,7 @@ function takeIncoming() {
     sessionStorage.removeItem(AGAIN);
     if (again && Date.now() - again.at < 20000) r = again;
   }
-  $('text').value = localStorage.getItem('handschrift.text') ?? t(SAMPLE_TEXT);
+  $('text').value = localStorage.getItem('handschrift.text') ?? starterText();
   // Nicht speichern: Das würde als Änderung an den Einstellungen gelten und sich mit dem ersten Cloud-Abgleich beißen
   if (r && (r.form === 'text' || r.form === 'notes')) {
     state.settings.writeMode = r.form;
@@ -577,7 +629,7 @@ async function importDoc(file) {
   put(doc.markup, doc.structured ? 'notes' : 'text');
   const pages = state.result ? state.result.pages.length : 0;
   toast(`Fertig: ${pages} Seite${pages === 1 ? '' : 'n'} in deiner Handschrift.`, 'ok');
-  const undo = before.text.trim() && before.text.trim() !== t(SAMPLE_TEXT);
+  const undo = before.text.trim() && !isSample(before.text.trim());
   if (doc.warnings.length || undo) {
     showSuggest([`„${doc.name || file.name}“ ist geladen.`, ...doc.warnings].join(' '), [
       ['Alles klar', () => {}, true],
@@ -587,6 +639,20 @@ async function importDoc(file) {
 }
 
 // ------------------------------------------------------------------ settings UI
+const percent = (v) => `${v} %`;
+const RANGES = [
+  ['set-width', 'penWidth', fmtMm],
+  ['set-size', 'size', percent],
+  ['set-mess', 'messiness', percent],
+  ['set-slant', 'slant', (v) => `${v}°`],
+  ['set-letter', 'letterSpacing', percent],
+  ['set-word', 'wordSpacing', percent],
+  ['set-line', 'lineSpacing', (v) => (v ? `${String(v).replace('.', ',')} mm` : 'Auto')],
+  ['set-margin', 'margin', (v) => `${v} mm`],
+];
+// Regler der anderen Reiter: Sie melden Änderungen selbst, hier wird nur angezeigt, was aus der Cloud oder einem anderen Tab kommt
+const OTHER_RANGES = [...DIAGRAM_KINDS.map((k) => [`${k}-size`, `${k}Size`, percent]), ['ws-size', 'wsSize', percent]];
+
 function buildSettingsUi() {
   const s = state.settings;
   const paperSel = $('set-paper');
@@ -599,7 +665,7 @@ function buildSettingsUi() {
 
   const colors = $('set-paper-color');
   colors.innerHTML = Object.entries(PAPER_COLORS)
-    .map(([k, v]) => `<button type="button" data-v="${k}" title="${v.name}" style="--c:${v.bg}"></button>`)
+    .map(([k, v]) => `<button type="button" data-v="${k}" title="${v.name}" aria-label="${v.name}" style="--c:${v.bg}"></button>`)
     .join('');
   colors.onclick = (e) => {
     const b = e.target.closest('button');
@@ -612,8 +678,8 @@ function buildSettingsUi() {
 
   const ink = $('set-ink');
   ink.innerHTML =
-    INK_SWATCHES.map(([c, n]) => `<button type="button" data-v="${c}" title="${n}" style="--c:${c}"></button>`).join('') +
-    `<label class="swatch-custom" title="Eigene Farbe"><input type="color" id="set-ink-custom"></label>`;
+    INK_SWATCHES.map(([c, n]) => `<button type="button" data-v="${c}" title="${n}" aria-label="${n}" style="--c:${c}"></button>`).join('') +
+    `<label class="swatch-custom" title="Eigene Farbe"><input type="color" id="set-ink-custom" aria-label="Eigene Farbe"></label>`;
   ink.onclick = (e) => {
     const b = e.target.closest('button');
     if (b) update({ inkColor: b.dataset.v });
@@ -644,29 +710,15 @@ function buildSettingsUi() {
     update({ penWidth: w });
   };
 
-  const ranges = [
-    ['set-width', 'penWidth', fmtMm],
-    ['set-size', 'size', (v) => `${v} %`],
-    ['set-mess', 'messiness', (v) => `${v} %`],
-    ['set-slant', 'slant', (v) => `${v}°`],
-    ['set-letter', 'letterSpacing', (v) => `${v} %`],
-    ['set-word', 'wordSpacing', (v) => `${v} %`],
-    ['set-line', 'lineSpacing', (v) => (v ? `${String(v).replace('.', ',')} mm` : 'Auto')],
-    ['set-margin', 'margin', (v) => `${v} mm`],
-  ];
-  for (const [id, key, fmt] of ranges) {
+  for (const [id, key, fmt] of RANGES) {
     const el = $(id);
     const out = el.parentElement.querySelector('output');
-    el.value = s[key];
-    out.textContent = fmt(Number(el.value));
     el.addEventListener('input', () => {
       out.textContent = fmt(Number(el.value));
       update({ [key]: Number(el.value) }, true);
     });
   }
-  $('set-strip').checked = s.stripMd;
   $('set-strip').onchange = (e) => update({ stripMd: e.target.checked });
-  $('set-keep-bg').checked = s.keepGnBackground;
   $('set-keep-bg').onchange = (e) => {
     update({ keepGnBackground: e.target.checked });
     renderTemplateList();
@@ -680,39 +732,61 @@ function buildSettingsUi() {
 function syncSettingsUi() {
   const s = state.settings;
   $('set-paper').value = s.paper;
-  document.querySelectorAll('#set-paper-color button').forEach((b) => b.classList.toggle('on', b.dataset.v === s.paperColor));
-  document.querySelectorAll('#set-ink button').forEach((b) => b.classList.toggle('on', b.dataset.v === s.inkColor));
-  document.querySelectorAll('#set-pen button').forEach((b) => b.classList.toggle('on', b.dataset.v === s.penType));
-  document.querySelectorAll('#set-width-presets button').forEach((b) => b.classList.toggle('on', Math.abs(Number(b.dataset.v) - s.penWidth) < 0.001));
+  document.querySelectorAll('#set-paper-color button').forEach((b) => setOn(b, b.dataset.v === s.paperColor));
+  document.querySelectorAll('#set-ink button').forEach((b) => setOn(b, b.dataset.v === s.inkColor));
+  document.querySelectorAll('#set-pen button').forEach((b) => setOn(b, b.dataset.v === s.penType));
+  document.querySelectorAll('#set-width-presets button').forEach((b) => setOn(b, Math.abs(Number(b.dataset.v) - s.penWidth) < 0.001));
   const fmt = $('set-format');
   const hasTpl = usableTemplates().length > 0;
   fmt.querySelector('option[value="vorlage"]').disabled = !hasTpl;
   if (!hasTpl && s.pageFormat === 'vorlage') s.pageFormat = DEFAULTS.pageFormat;
   fmt.value = s.pageFormat;
   document.querySelectorAll('#set-orient button').forEach((b) => {
-    b.classList.toggle('on', b.dataset.v === s.orientation);
+    setOn(b, b.dataset.v === s.orientation);
     b.disabled = s.pageFormat === 'vorlage';
   });
-  document.querySelectorAll('[data-script] button').forEach((b) => b.classList.toggle('on', b.dataset.v === s.script));
+  document.querySelectorAll('[data-script] button').forEach((b) => setOn(b, b.dataset.v === s.script));
   const notes = s.writeMode === 'notes';
-  document.querySelectorAll('#set-writemode button').forEach((b) => b.classList.toggle('on', b.dataset.v === (notes ? 'notes' : 'text')));
+  document.querySelectorAll('#set-writemode button').forEach((b) => setOn(b, b.dataset.v === (notes ? 'notes' : 'text')));
   $('set-strip').closest('label').style.display = notes ? 'none' : ''; // .check setzt display, hidden allein reicht nicht
   $('notes-help').hidden = !notes;
   syncForms();
   for (const k of DIAGRAM_KINDS) {
     document.querySelectorAll(`#${k}-orient button`).forEach((b) => {
-      b.classList.toggle('on', b.dataset.v === s[`${k}Orient`]);
+      setOn(b, b.dataset.v === s[`${k}Orient`]);
       b.disabled = s.pageFormat === 'vorlage';
     });
     $(`${k}-paper`).value = s[`${k}Paper`];
     $(`${k}-color`).checked = !!s[`${k}Color`];
   }
   $('table-header').checked = !!s.tableHeader;
-  document.querySelectorAll('#timeline-dir button').forEach((b) => b.classList.toggle('on', b.dataset.v === s.timelineDir));
+  $('set-strip').checked = !!s.stripMd;
+  $('set-keep-bg').checked = !!s.keepGnBackground;
+  for (const [id, key, fmt] of [...RANGES, ...OTHER_RANGES]) {
+    const el = $(id);
+    el.value = s[key];
+    el.parentElement.querySelector('output').textContent = fmt(Number(el.value));
+  }
+  document.querySelectorAll('#timeline-dir button').forEach((b) => setOn(b, b.dataset.v === s.timelineDir));
   syncTemplatePicks();
 }
 
-const saveSettings = debounce(() => store.set('settings', state.settings).catch(() => {}), 300);
+let settingsOpen = false; // geändert, aber noch nicht abgelegt
+const storeSettings = () => {
+  if (!settingsOpen) return undefined;
+  settingsOpen = false;
+  return docs.settings.save().catch((err) => console.warn('Einstellungen nicht gespeichert', err));
+};
+const settingsLater = debounce(storeSettings, 300);
+const saveSettings = () => ((settingsOpen = true), settingsLater());
+document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && storeSettings());
+// Vor dem Abmelden oder Neuladen: Angefangenes sofort ablegen (js/cloud.js, js/neue-version.js)
+document.addEventListener('handschrift:sichern', (e) => {
+  if (!state.editor) return;
+  state.editor.leave();
+  storeSettings();
+  e.detail.wait(Promise.all(Object.values(docs).map((d) => d.idle())));
+});
 let chatDirty = false;
 const chatLater = debounce(() => chatDirty && updateChat(), 8000);
 const chatSoon = () => ((chatDirty = true), chatLater());
@@ -746,7 +820,8 @@ function compute() {
   const notes = s.writeMode === 'notes';
   // Notizen: Gliederung (Überschriften, Stichpunkte, Formeln …) bleibt, Zeichen werden einzeln normalisiert.
   // Fließtext: Brüche, Wurzeln und Hochzahlen aus LaTeX/ChatGPT werden zu Bausteinen (js/mathtext.js)
-  const prep = notes ? { text: $('text').value.replace(/\r\n?/g, '\n').trim() } : prepareText($('text').value, { stripMd: s.stripMd });
+  const clean = tidy($('text').value); // Emojis und unsichtbare Zeichen weg, der Hinweis steht über der Vorschau
+  const prep = notes ? { text: clean.text.replace(/\r\n?/g, '\n').trim() } : prepareText(clean.text, { stripMd: s.stripMd });
   const text = prep.text;
   const capHeight = geo.spacing * 0.62 * (s.size / 100);
   const opts = {
@@ -759,6 +834,7 @@ function compute() {
     wordSpacing: s.wordSpacing / 100,
     seed: s.seed,
     cursive: s.script === 'cursive',
+    fallback: sampleGlyphs(), // fehlende Zeichen blass aus der Beispielschrift (js/ausgabe.js)
   };
   const res = notes ? layoutNotes(text, state.font, opts) : layoutText(text, state.font, { ...opts, styles: prep.styles, atoms: prep.atoms, symbols: true });
   res.cursive = s.script === 'cursive';
@@ -766,6 +842,8 @@ function compute() {
   res.paper = paperOps(paper, s.paperColor, page, s.lineSpacing || 0, s.margin);
   res.pen = { type: s.penType, color: s.inkColor, width: clampPenWidth(s.penWidth) };
   res.text = text;
+  res.raw = $('text').value;
+  res.left = clean;
   res.template = onTpl ? item : null;
   return res;
 }
@@ -792,6 +870,39 @@ function renderWrite() {
   showResume();
 }
 
+/** „Ersten Text schreiben“ nach dem Schnelltest: eigener Text bleibt, der Beispielsatz wird passend zu den fertigen Zeichen. */
+function startWriting() {
+  if (!$('text').value.trim() || isSample($('text').value.trim())) $('text').value = starterText();
+  showTab('write');
+  scheduleRender();
+}
+
+/** Etappe geschafft (js/editor.js): einmal je Gerät und Schrift ein Dialog mit Schriftprobe und den nächsten Schritten. */
+const DONE_KEY = 'handschrift.fertig';
+function showDone(step) {
+  const id = `${fontMode}:${step}`;
+  const seen = readJson(localStorage, DONE_KEY) || [];
+  if (seen.includes(id)) return false;
+  try { localStorage.setItem(DONE_KEY, JSON.stringify([...seen, id])); } catch (_) { /* privater Modus */ }
+  import('./schnelltest.js').then((m) => m.showFontDone({
+    step, font: editorFont(), print: state.font.glyphs, cursive: fontMode === 'cursive',
+    onText: () => {
+      startWriting();
+      $('text').focus();
+      $('text').select();
+    },
+    onSheet: () => {
+      showTab('worksheet');
+      $('ws-load').click();
+    },
+    onGoodnotes: () => {
+      startWriting();
+      $('export-gn').click();
+    },
+  })).catch(fail);
+  return true;
+}
+
 // „Weiterzeichnen“: Schrift angefangen, aber nicht fertig – ein Tipp führt genau dorthin, wo man aufgehört hat.
 let resumeOff = false;
 function showResume() {
@@ -812,79 +923,179 @@ function showResume() {
   };
 }
 
+// Vorschau: Jede Seite hat ihren Platz, gezeichnet sind aber nur die Seiten in der Nähe des Bildschirms. 30 Seiten auf
+// einmal wären auf dem iPad über 300 MB. Die erste Seite ist immer da (Zack schreibt darauf, js/zack-writes.js).
+const views = new WeakMap(); // .pages → { res, px, near: Set der Leinwände in der Nähe, io }
+function viewOf(wrap) {
+  let v = views.get(wrap);
+  if (v) return v;
+  v = { res: null, px: 1, near: new Set(), io: null };
+  if ('IntersectionObserver' in window) {
+    v.io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (e.isIntersecting) v.near.add(e.target);
+        else v.near.delete(e.target);
+        paintPage(v, e.target);
+      }
+    }, { rootMargin: '900px 0px' });
+  }
+  views.set(wrap, v);
+  return v;
+}
+function paintPage(v, c) {
+  const i = Number(c.dataset.i);
+  const page = v.res?.pages[i];
+  if (!page || !c.isConnected) return;
+  if (i === 0 || !v.io || v.near.has(c)) {
+    if (c.painted !== v.res) renderPage(c, page, v.res.paper, v.res.pen, v.res.page, v.px);
+    c.painted = v.res;
+  } else if (c.painted) {
+    c.width = c.height = 0; // Speicher frei, der Platz bleibt (aspect-ratio)
+    c.painted = null;
+  }
+}
 function showPages(wrap, res) {
   const width = Math.max(240, wrap.clientWidth - 2);
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const pxPerMm = (width * dpr) / res.page.w;
+  const v = viewOf(wrap);
+  v.res = res;
+  v.px = (width * dpr) / res.page.w;
   const canvases = [...wrap.querySelectorAll('canvas')];
+  const start = (res.raw ?? res.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 160);
   res.pages.forEach((p, i) => {
     let c = canvases[i];
     if (!c) {
       c = document.createElement('canvas');
       c.className = 'page';
+      c.width = c.height = 0; // leer, bis die Seite in die Nähe kommt
+      c.setAttribute('role', 'img');
+      c.dataset.i = i;
       wrap.append(c);
+      v.io?.observe(c);
     }
-    renderPage(c, p, res.paper, res.pen, res.page, pxPerMm);
+    c.setAttribute('aria-label', `Seite ${i + 1} von ${res.pages.length}${start && !i ? `: ${start}` : ''}`);
     c.style.width = `${width}px`;
+    c.style.aspectRatio = `${res.page.w} / ${res.page.h}`;
+    paintPage(v, c);
   });
-  canvases.slice(res.pages.length).forEach((c) => c.remove());
+  canvases.slice(res.pages.length).forEach((c) => {
+    v.io?.unobserve(c);
+    v.near.delete(c);
+    c.width = c.height = 0;
+    c.remove();
+  });
   // Zack (js/zack-companion.js) kann die erste Seite nach dem Einfügen eines Textes Strich für Strich neu schreiben
   document.dispatchEvent(new CustomEvent('handschrift:preview', { detail: { res, canvas: wrap.querySelector('canvas'), wrap } }));
 }
 
 const isLetter = (c) => /^\p{L}+$/u.test(c) && !EXTRA_CHARS.includes(c);
 
+const inOrder = (chars) => [...chars].sort((a, b) => (ALL_CHARS.indexOf(a) + 1 || 999) - (ALL_CHARS.indexOf(b) + 1 || 999));
+const canDraw = (c) => ALL_CHARS.includes(c) || EXTRA_CHARS.includes(c);
+
+/**
+ * Was fehlt, sortiert nach dem, was man tun kann: draw = selbst zeichnen, unknown = kennt die App nicht (Lücke),
+ * subst = Formelzeichen in Ersatzform, sampled = in der Vorschau blass aus der Beispielschrift.
+ */
+function gapsOf(res) {
+  const own = (c) => !!(state.font.glyphs[c] || []).length;
+  const lost = [...res.missing].filter((c) => c.trim());
+  const subst = [...(res.substituted || [])];
+  // Punkt, Minus oder Plus sind keine Formelzeichen: Sie fehlen einfach noch in der Schrift
+  const draw = inOrder(new Set([...lost, ...subst].filter((c) => (lost.includes(c) ? canDraw(c) : ALL_CHARS.includes(c)))));
+  const rest = lost.filter((c) => !own(c));
+  return {
+    draw,
+    subst: subst.filter((c) => !ALL_CHARS.includes(c)),
+    sampled: inOrder(rest.filter((c) => (sampleGlyphs() ? inSample(c) : canDraw(c)))),
+    unknown: rest.filter((c) => (sampleGlyphs() ? !inSample(c) : !canDraw(c))),
+  };
+}
+
+/** Fehlende Zeichen der Reihe nach zeichnen, danach zurück zum Text. */
+function drawMissing(chars) {
+  const back = currentTab;
+  const mode = state.settings.script === 'cursive' ? 'cursive' : 'print';
+  const done = () => {
+    showTab(back);
+    // Erst nachsehen, dann melden: Es kann trotzdem noch etwas fehlen (übersprungen oder nicht zu zeichnen)
+    const box = back === 'write' ? $('missing') : back === 'worksheet' ? $('ws-missing') : section(back)?.querySelector('.missing');
+    if (!box || box.hidden || box.dataset.state !== 'chars') toast('Alle Zeichen da. Dein Text ist jetzt komplett in deiner Schrift.', 'ok');
+    else toast('Gespeichert. Was noch fehlt, steht über der Vorschau.', 'ok');
+  };
+  const draw = (m, list, next) => {
+    if (!list.length) return next();
+    setFontMode(m);
+    state.editor.queue(list, next);
+  };
+  showTab('font');
+  if (mode === 'cursive') draw('cursive', chars.filter(isLetter), () => draw('print', chars.filter((c) => !isLetter(c)), done));
+  else draw('print', chars, done);
+}
+
+/** Zeile „Weggelassen: 😀 🎉“ (Emojis und unsichtbare Zeichen, js/ersatz.js) */
+function leftOutHtml(left) {
+  if (!left || (!left.omitted.length && !left.hidden)) return '';
+  const emojis = left.omitted.length ? `<span>Emojis kann ich nicht von Hand schreiben, sie fallen weg: </span><span translate="no">${left.omitted.slice(0, 12).map(escapeHtml).join(' ')}</span>` : '';
+  const hidden = left.hidden ? `<span>${left.hidden === 1 ? '1 unsichtbares Zeichen' : `${left.hidden} unsichtbare Zeichen`} aus dem Text entfernt.</span>` : '';
+  return `<div class="miss-row">${[emojis, hidden].filter(Boolean).join(' ')}</div>`;
+}
+
 function showMissing(miss, res) {
-  const glyphCount = Object.keys(state.font.glyphs).length;
+  const glyphCount = countGlyphs(state.font);
   const mode = res.cursive ? 'cursive' : 'print';
+  const chip = (c) => `<button type="button" class="chip" data-char="${encodeURIComponent(c)}" aria-label="${escapeHtml(c)} zeichnen">${escapeHtml(c)}</button>`;
+  const rows = [];
+  let status = '';
+  const gaps = gapsOf(res);
   // Zustand für Zack (js/zack-companion.js): kein Text parsen müssen
   delete miss.dataset.chars;
   if (!glyphCount) {
-    miss.dataset.state = 'nofont';
-    miss.hidden = false;
-    miss.innerHTML = `Du hast noch keine Buchstaben gezeichnet. <button type="button" class="link" data-go="font">Jetzt deine Schrift anlegen →</button>`;
+    status = 'nofont';
+    rows.push(`Du hast noch keine Buchstaben gezeichnet. <button type="button" class="link" data-go="font">Jetzt deine Schrift anlegen →</button>`);
   } else if (res.cursive && !hasCursive()) {
-    miss.dataset.state = 'nocursive';
-    miss.hidden = false;
-    miss.innerHTML = `Du hast noch keine Schreibschrift gezeichnet – bis dahin siehst du deine Druckschrift. <button type="button" class="link" data-go="font">Schreibschrift anlegen →</button>`;
-  } else if (res.missing.size || (res.substituted && res.substituted.size)) {
-    miss.hidden = false;
-    const chars = [...res.missing].sort((a, b) => ALL_CHARS.indexOf(a) - ALL_CHARS.indexOf(b));
-    miss.dataset.state = chars.length ? 'chars' : 'subst';
-    if (chars.length) miss.dataset.chars = chars.join('');
-    const chip = (c) => `<button type="button" class="chip" data-char="${encodeURIComponent(c)}">${escapeHtml(c)}</button>`;
-    const subst = [...(res.substituted || [])];
-    const substHtml = subst.length
-      ? `${chars.length ? '<br>' : ''}Diese Formelzeichen stehen in einer einfachen Ersatzform da${subst.some((c) => EXTRA_CHARS.includes(c)) ? ' – unter „Meine Schrift → Formelzeichen“ kannst du sie selbst zeichnen' : ''}: ${subst.map((c) => (EXTRA_CHARS.includes(c) ? chip(c) : escapeHtml(c))).join(' ')}`
-      : '';
-    const missHtml = chars.length
-      ? (res.cursive ? 'Diese Buchstaben fehlen noch in deiner Schreibschrift (solange nimmt die App die Druckschrift): ' : 'Diese Zeichen fehlen noch in deiner Schrift: ') + chars.map(chip).join(' ')
-      : '';
-    const allBtn = chars.length > 1 ? ` <button type="button" class="btn small" data-draw-all>Diese ${chars.length} jetzt zeichnen</button>` : '';
-    miss.innerHTML = missHtml + allBtn + substHtml;
+    status = 'nocursive';
+    rows.push(`Du hast noch keine Schreibschrift gezeichnet – bis dahin siehst du deine Druckschrift. <button type="button" class="link" data-go="font">Schreibschrift anlegen →</button>`);
   } else {
-    delete miss.dataset.state;
-    miss.hidden = true;
+    const { draw, subst, sampled, unknown } = gaps;
+    if (draw.length || sampled.length || unknown.length) {
+      status = 'chars';
+      if (draw.length) miss.dataset.chars = draw.join('');
+    } else if (subst.length) status = 'subst';
+    if (sampled.length && !sampleGlyphs()) loadSample().then((ok) => ok && scheduleRender());
+    if (draw.length) {
+      const all = draw.length > 1 ? ` <button type="button" class="btn small" data-draw-all>Diese ${draw.length} jetzt zeichnen</button>` : '';
+      rows.push(`<span>${res.cursive ? 'Diese Buchstaben fehlen noch in deiner Schreibschrift (solange nimmt die App die Druckschrift):' : 'Diese Zeichen fehlen noch in deiner Schrift:'}</span> ${draw.map(chip).join(' ')}${all}`);
+    }
+    if (sampled.length) {
+      const pick = gapChoice();
+      rows.push(pick
+        ? `<span>${pick === 'gaps' ? 'Beim Export bleiben dort Lücken.' : 'Beim Export ergänzt die App sie mit der Beispielschrift.'}</span> <button type="button" class="link" data-ask-again>Ändern</button>`
+        : '<span>In der Vorschau stehen sie blass in einer Beispielschrift.</span>');
+    }
+    if (unknown.length) rows.push(`<span>Diese Zeichen kennt die App nicht, dort bleibt eine Lücke:</span> <span translate="no">${unknown.slice(0, 20).map(escapeHtml).join(' ')}</span>`);
+    if (subst.length) {
+      const own = subst.some((c) => EXTRA_CHARS.includes(c));
+      rows.push(`<span>${own ? 'Diese Formelzeichen stehen in einer einfachen Ersatzform da. Unter „Meine Schrift → Formelzeichen“ kannst du sie selbst zeichnen:' : 'Diese Formelzeichen stehen in einer einfachen Ersatzform da:'}</span> ${subst.map((c) => (EXTRA_CHARS.includes(c) ? chip(c) : `<span translate="no">${escapeHtml(c)}</span>`)).join(' ')}`);
+    }
+  }
+  const left = leftOutHtml(res.left);
+  if (status) miss.dataset.state = status;
+  else delete miss.dataset.state;
+  const html = rows.map((r) => `<div class="miss-row">${r}</div>`).join('') + left;
+  miss.hidden = !html;
+  if (miss.dataset.html !== html) { // nicht bei jedem Tastendruck neu bauen: der Fokus auf einem Zeichen bliebe sonst nicht stehen
+    miss.innerHTML = html;
+    miss.dataset.html = html;
   }
   miss.onclick = (e) => {
     const go = e.target.closest('[data-go]');
     const ch = e.target.closest('[data-char]');
-    const back = currentTab;
-    if (e.target.closest('[data-draw-all]')) {
-      const chars = [...res.missing].filter((c) => ALL_CHARS.includes(c)).sort((a, b) => ALL_CHARS.indexOf(a) - ALL_CHARS.indexOf(b));
-      const done = () => {
-        showTab(back);
-        toast('Alle Zeichen da. Dein Text ist jetzt komplett in deiner Schrift.', 'ok');
-      };
-      const draw = (m, list, next) => {
-        if (!list.length) return next();
-        setFontMode(m);
-        state.editor.queue(list, next);
-      };
-      showTab('font');
-      if (mode === 'cursive') draw('cursive', chars.filter(isLetter), () => draw('print', chars.filter((c) => !isLetter(c)), done));
-      else draw('print', chars, done);
-      return;
+    if (e.target.closest('[data-draw-all]')) return drawMissing(gaps.draw);
+    if (e.target.closest('[data-ask-again]')) {
+      forgetGapChoice();
+      toast('Vor dem nächsten Export fragt die App wieder nach.', 'ok');
+      return render();
     }
     if (go || ch) {
       showTab('font');
@@ -900,31 +1111,59 @@ function escapeHtml(s) {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 
-function ensureContent(res) {
-  if (!Object.keys(state.font.glyphs).length) throw new Error('Leg zuerst unter „Meine Schrift“ deine Buchstaben an.');
-  if (!res.text.trim()) throw new Error('Gib zuerst einen Text ein.');
-}
-
 // ------------------------------------------------------------------ exports
 const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+const someInk = (pages) => pages.some((p) => p.strokes.length);
+
+/** Fehlende Zeichen klären: { choice, notes } oder null (abgebrochen bzw. es geht erst ans Zeichnen). */
+async function settleGaps(res) {
+  if (res.missing.size && !sampleGlyphs()) await loadSample();
+  const gaps = gapsOf(res);
+  const known = gapChoice();
+  const choice = await askGaps(gaps);
+  if (gapChoice() !== known) scheduleRender(); // gemerkt: der Hinweis über der Vorschau nennt jetzt die Wahl
+  if (choice === 'draw') drawMissing(gaps.draw.length ? gaps.draw : gaps.sampled);
+  if (!choice || choice === 'draw') return null;
+  const n = gaps.sampled.length;
+  const notes = !n ? [] : [choice === 'gaps' ? 'Wo Zeichen fehlen, ist eine Lücke.' : n === 1 ? '1 Zeichen ist aus der Beispielschrift.' : `${n} Zeichen sind aus der Beispielschrift.`];
+  return { choice, notes };
+}
+
+/**
+ * Seiten für eine Datei: prüft, ob überhaupt etwas zu schreiben ist, und klärt fehlende Zeichen (js/ausgabe.js).
+ * @returns {Promise<object|null>}  Ergebnis wie compute(), Striche nur noch echte Tinte; null = abgebrochen oder erst zeichnen
+ */
+async function inkFor(computeFn) {
+  if (!countGlyphs(state.font)) throw new Error('Leg zuerst unter „Meine Schrift“ deine Buchstaben an.');
+  let res = computeFn();
+  if (!res.text.trim()) throw new Error(res.left?.omitted?.length ? 'In deinem Text stehen nur Emojis. Die kann ich nicht von Hand schreiben, gib bitte noch ein paar Wörter ein.' : 'Gib zuerst einen Text ein.');
+  if (res.missing.size && !sampleGlyphs() && (await loadSample())) res = computeFn();
+  if (!someInk(res.pages)) throw new Error('Die Zeichen in deinem Text kennt die App nicht. Es gibt noch nichts zu exportieren.');
+  const settled = await settleGaps(res);
+  if (!settled) return null;
+  const { choice, notes } = settled;
+  const pages = res.pages.map((p) => ({ ...p, strokes: inkOf(p.strokes, choice) }));
+  if (!someInk(pages)) throw new Error('Ohne die fehlenden Zeichen ist die Seite leer. Zeichne sie zuerst oder nimm die Beispielschrift.');
+  if (res.fitted) notes.push('Das Seitenformat passt jetzt zu GoodNotes.');
+  return { ...res, pages, notes };
+}
 
 async function exportPng(computeFn, name) {
-  const res = computeFn();
-  ensureContent(res);
+  const res = await inkFor(computeFn);
+  if (!res) return;
   const files = [];
   for (let i = 0; i < res.pages.length; i++) {
-    const c = renderPage(document.createElement('canvas'), res.pages[i], res.paper, res.pen, res.page, 8);
-    const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+    const blob = await canvasBlob(renderPage(document.createElement('canvas'), res.pages[i], res.paper, res.pen, res.page, 8));
     files.push(new File([blob], `${name}-${stamp()}-${i + 1}.png`, { type: 'image/png' }));
   }
-  await deliverFiles(files);
+  await deliverFiles(files, { notes: res.notes });
 }
 
 // Transparent PNG with only the handwriting, cropped to it – pastes into a GoodNotes
 // page without a white paper block around it.
 async function exportCutout(computeFn, name) {
-  const res = computeFn();
-  ensureContent(res);
+  const res = await inkFor(computeFn);
+  if (!res) return;
   const files = [];
   const px = 10; // px per mm
   for (let i = 0; i < res.pages.length; i++) {
@@ -938,31 +1177,31 @@ async function exportCutout(computeFn, name) {
     const ctx = c.getContext('2d');
     ctx.translate((pad - bb.x0) * px, (pad - bb.y0) * px);
     drawStrokes(ctx, strokes, res.pen, px);
-    const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
-    files.push(new File([blob], `${name}-Schrift-${stamp()}-${i + 1}.png`, { type: 'image/png' }));
+    files.push(new File([await canvasBlob(c)], `${name}-Schrift-${stamp()}-${i + 1}.png`, { type: 'image/png' }));
   }
-  await deliverFiles(files);
+  await deliverFiles(files, { notes: res.notes });
 }
 
 async function exportPdf(computeFn, name) {
-  const res = computeFn();
-  ensureContent(res);
+  const res = await inkFor(computeFn);
+  if (!res) return;
   const pages = res.pages.map((p) => ({
     wPt: res.page.w * PT_PER_MM,
     hPt: res.page.h * PT_PER_MM,
     content: pageContent({ pageMm: res.page, paper: res.paper, strokes: p.strokes, pen: res.pen }),
   }));
   const bytes = await buildPdf(pages);
-  await deliverFiles([new File([bytes], `${name}-${stamp()}.pdf`, { type: 'application/pdf' })], { pages: pages.length });
+  await deliverFiles([new File([bytes], `${name}-${stamp()}.pdf`, { type: 'application/pdf' })], { pages: pages.length, notes: res.notes });
 }
 
 // "Schreiben" for GoodNotes: the page must have the template's size.
+let fitted = false; // dieser Export hat das Seitenformat umgestellt (steht auf der Ergebniskarte)
 function writeForTemplate() {
   if (state.settings.pageFormat !== 'vorlage') {
     update({ pageFormat: 'vorlage' });
-    toast('Seitenformat an GoodNotes angepasst. Für Bild und PDF stellst du es unter „Papier genauer“ um.');
+    fitted = true;
   }
-  return compute();
+  return Object.assign(compute(), { fitted });
 }
 
 async function exportGoodnotes(computeFn, name) {
@@ -971,8 +1210,9 @@ async function exportGoodnotes(computeFn, name) {
     toast('Die eingebaute GoodNotes-Vorlage konnte nicht geladen werden (offline?). Mit Internet neu laden oder hier eine eigene Vorlage hinzufügen.', 'error', 7000);
     return;
   }
-  const res = computeFn();
-  ensureContent(res);
+  fitted = false;
+  const res = await inkFor(computeFn);
+  if (!res) return;
   if (!res.template) throw new Error('Keine passende GoodNotes-Vorlage gefunden.');
   const tpl = res.template.tpl;
   const files = [];
@@ -987,20 +1227,12 @@ async function exportGoodnotes(computeFn, name) {
         },
       ]);
     }
-    const thumbCanvas = renderPage(document.createElement('canvas'), res.pages[i], res.paper, res.pen, res.page, 1.6);
-    const thumb = new Uint8Array(await (await new Promise((r) => thumbCanvas.toBlob(r, 'image/jpeg', 0.8))).arrayBuffer());
+    const thumb = await canvasBytes(renderPage(document.createElement('canvas'), res.pages[i], res.paper, res.pen, res.page, 1.6), 'image/jpeg', 0.8);
     const blob = buildGoodnotes(tpl, res.pages[i].strokes, res.pen, bg, thumb);
     files.push(new File([blob], `${name}-${stamp()}-${i + 1}.goodnotes`, { type: 'application/octet-stream' }));
   }
-  await deliverFiles(files);
-  const which = usableTemplates().length > 1 ? ` mit Vorlage „${res.template.name}“` : '';
-  toast(
-    files.length > 1
-      ? `${files.length} GoodNotes-Dateien erstellt${which} (eine pro Seite). In GoodNotes über „Importieren“ öffnen.`
-      : `GoodNotes-Datei erstellt${which}. In GoodNotes über „Importieren“ öffnen.`,
-    'ok',
-    6000,
-  );
+  if (usableTemplates().length > 1) res.notes.push(`Vorlage: „${res.template.name}“.`);
+  await deliverFiles(files, { notes: res.notes });
 }
 
 async function exportDiagnostics() {
@@ -1013,8 +1245,8 @@ async function exportDiagnostics() {
   const bg = await buildPdf([
     { wPt: tpl.ptSize.w, hPt: tpl.ptSize.h, content: pageContent({ pageMm: res.page, paper: res.paper, strokes: [], pen: res.pen, includeInk: false }) },
   ]);
-  const thumbCanvas = renderPage(document.createElement('canvas'), { strokes }, res.paper, res.pen, res.page, 1.6);
-  const thumb = new Uint8Array(await (await new Promise((r) => thumbCanvas.toBlob(r, 'image/jpeg', 0.8))).arrayBuffer());
+  strokes = inkOf(strokes, 'sample');
+  const thumb = await canvasBytes(renderPage(document.createElement('canvas'), { strokes }, res.paper, res.pen, res.page, 1.6), 'image/jpeg', 0.8);
   const files = diagnosticFiles(tpl, strokes, res.pen, bg, thumb).map(
     ([name, blob]) => new File([blob], `Test-${name}.goodnotes`, { type: 'application/octet-stream' }),
   );
@@ -1111,7 +1343,10 @@ function computeDiagram(kind, forTemplate = false) {
   const item = templateFor(kind);
   const page = diagramPage(kind, item, forTemplate);
   const onTpl = !!item && (forTemplate || s.pageFormat === 'vorlage');
-  const raw = $(`${kind}-text`).value;
+  const typed = $(`${kind}-text`).value;
+  const title = $(`${kind}-title`) ? tidy($(`${kind}-title`).value).text : '';
+  const clean = tidy(typed);
+  const raw = clean.text;
   const o = {
     page,
     margin: s.margin,
@@ -1123,14 +1358,13 @@ function computeDiagram(kind, forTemplate = false) {
     wordSpacing: s.wordSpacing / 100,
     seed: s.seed,
     cursive: s.script === 'cursive',
+    fallback: sampleGlyphs(),
   };
   let res;
   if (kind === 'timeline') {
-    const title = $('timeline-title').value;
     res = layoutTimeline(parseTimeline(raw), state.font, { ...o, title, direction: s.timelineDir });
     res.text = raw + title;
   } else if (kind === 'table') {
-    const title = $('table-title').value;
     res = layoutTable(parseTable(raw), state.font, { ...o, title, header: s.tableHeader });
     res.text = raw + title;
   } else {
@@ -1138,6 +1372,8 @@ function computeDiagram(kind, forTemplate = false) {
     res.text = raw;
   }
   if (!res.pages.length) res.pages = [{ strokes: [] }];
+  res.raw = typed + title;
+  res.left = clean;
   res.cursive = o.cursive;
   res.page = page;
   res.paper = paperOps(paperFor(kind, item, onTpl), s.paperColor, page, 0, s.margin);
@@ -1152,6 +1388,7 @@ function renderDiagram(kind) {
   showPages(sec.querySelector('.pages'), res);
   const info = [`${res.pages.length} Seite${res.pages.length === 1 ? '' : 'n'}`];
   if (res.shrunk) info.push('Schrift verkleinert, damit alles draufpasst');
+  if (res.cut) info.push(`Die letzten ${res.cut} Einträge passen nicht mehr aufs Blatt`);
   sec.querySelector('.page-info').textContent = info.join(' · ');
   showMissing(sec.querySelector('.missing'), res);
 }
@@ -1214,28 +1451,43 @@ async function loadBuiltinTemplate() {
   }
 }
 
-async function loadTemplates(stored) {
+// Gelesene Vorlagen nach Prüfsumme: Kommt dieselbe Datei aus der Cloud oder einem anderen Tab, muss sie nicht nochmal gelesen werden
+const analysed = new Map(); // Prüfsumme → { tpl, error }
+async function analyzeAll(stored) {
+  for (const it of normalizeStored(stored).items) {
+    const hash = hashOf(it.buffer);
+    if (analysed.has(hash)) continue;
+    const { tpl, error } = await analyzeItem(it);
+    analysed.set(hash, { tpl, error });
+  }
+}
+
+/** Gespeicherte Form → Vorlagen für die App (vorher analyzeAll); changed: alte Form, die einmal neu gespeichert werden sollte */
+function readTemplates(stored) {
   const { items, migrated } = normalizeStored(stored);
-  await Promise.all(items.map(analyzeItem));
   let changed = migrated;
   for (const it of items) {
+    Object.assign(it, analysed.get(hashOf(it.buffer)) || { tpl: null, error: '' });
     if (it.kind == null) {
       it.kind = it.tpl ? detectKind(it.name, it.tpl) : '';
       changed = true;
     }
     if (migrated) it.name = suggestName(it.name, it.kind);
   }
+  return { items, changed };
+}
+
+async function loadTemplates(stored) {
+  await analyzeAll(stored);
+  const { items, changed } = readTemplates(stored);
   state.templates = items;
-  // Write the list back quietly: the old single template becomes version 2.
-  if (changed) await store.set('gnTemplate', toStored(items), { quiet: true }).catch(() => {});
+  if (changed) await docs.gnTemplate.save().catch(() => {}); // the old single template becomes version 2
 }
 
 async function saveTemplates() {
   fixDefault(state.templates);
-  const value = toStored(state.templates);
   try {
-    if (value) await store.set('gnTemplate', value);
-    else await store.del('gnTemplate');
+    await docs.gnTemplate.save();
   } catch (err) {
     fail(new Error('Die Vorlagen konnten auf diesem Gerät nicht gespeichert werden.'));
   }
@@ -1251,6 +1503,7 @@ async function addTemplates(files) {
         continue;
       }
       const tpl = await analyzeTemplate(buffer);
+      analysed.set(hashOf(buffer), { tpl, error: '' });
       const kind = detectKind(file.name, tpl);
       const item = {
         id: uuidUpper(),
@@ -1405,60 +1658,57 @@ async function importFont(file) {
     for (const [ch, list] of Object.entries(font.glyphs)) (state.font.glyphs[ch] ||= []).push(...list);
     for (const [ch, list] of Object.entries((font.cursive && font.cursive.glyphs) || {})) ((state.font.cursive ||= { glyphs: {} }).glyphs[ch] ||= []).push(...list);
   }
-  await store.set('font', state.font);
+  await docs.font.save();
   state.editor.refresh();
   toast(dropped ? `Schrift geladen – ${dropped} beschädigte Varianten übersprungen.` : 'Schrift geladen.', 'ok');
 }
 
 async function resetFont() {
-  if (!confirm('Wirklich alle gezeichneten Buchstaben löschen? Das kann man nicht rückgängig machen – sichere sie vorher als Datei.')) return;
-  state.font = { version: 1, glyphs: {} };
-  await store.set('font', state.font);
-  state.editor.refresh();
+  if (!confirm('Wirklich alle gezeichneten Buchstaben löschen? Auch in deinem Konto und in der Kopie für ChatGPT und Claude. Das kann man nicht rückgängig machen – sichere sie vorher als Datei.')) return;
+  const btn = $('font-reset');
+  btn.disabled = true;
+  try {
+    state.editor.discard(); // auch Striche, die noch nicht gespeichert sind
+    // Erst holen, was andere Geräte zuletzt gezeichnet haben, sonst käme das nach dem Löschen wieder an
+    await Promise.race([syncNow(), new Promise((r) => setTimeout(r, 4000))]);
+    await docs.font.idle();
+    state.font = { version: 1, glyphs: {} };
+    state.editor.refresh();
+    await docs.font.save({ replace: true });
+    render();
+    const { deleteChat } = await import('./chat-verbinden.js');
+    const ok = await deleteChat({ later: true }).then(() => true, () => false);
+    toast(ok ? 'Alle Buchstaben sind gelöscht.' : 'Deine Buchstaben sind gelöscht. Die Kopie für ChatGPT und Claude löschen wir, sobald du wieder online bist.', ok ? 'ok' : 'info', 7000);
+  } catch (err) {
+    fail(err);
+  } finally {
+    btn.disabled = false;
+  }
 }
 
-// Cloud data replaced the local copy while the store only lives in memory (IndexedDB
-// blocked): a page reload would lose it, so re-read it in place (see js/cloud.js).
-document.addEventListener('handschrift:data-replaced', async () => {
+// Neues aus der Cloud oder einem anderen Tab übernehmen, ohne die Seite zu laden. Was hier gerade offen ist, bleibt stehen.
+async function takeStored(keys = Object.keys(docs)) {
   if (!state.editor) return;
-  try {
-    await loadStored();
-  } catch (err) {
-    console.warn(err);
-  }
-  syncSettingsUi();
-  renderTemplateList();
-  state.editor.refresh();
-  render();
+  // Vorlagen zuerst: Die Einstellungen können sich auf eine beziehen
+  for (const k of ['gnTemplate', 'settings', 'font'].filter((x) => keys.includes(x))) await docs[k].refresh().catch((err) => console.warn('Neuer Stand nicht übernommen', err));
+}
+document.addEventListener('handschrift:data-replaced', (e) => takeStored(e.detail?.keys));
+store.onOtherTab(takeStored);
+let fullToldAt = 0;
+store.onFull((keys) => {
+  const locked = store.isMemoryOnly();
+  if (!keys.some((k) => k in docs) || Date.now() - fullToldAt < (locked ? 5 * 60_000 : 60_000)) return;
+  fullToldAt = Date.now();
+  if (locked) return toast('Dieser Browser lässt gerade kein Speichern zu (privater Modus?). Bleib online, dann kommt alles in dein Konto. Sonst ist es nach dem Neuladen weg.', 'error', 12000);
+  toast('Der Speicher auf diesem Gerät ist voll. Bleib online, dann kommt alles in dein Konto. Mach danach Platz frei.', 'error', 9000);
 });
 
-// Login first: init() only runs once someone is signed in (js/auth-gate.js, which also
-// starts the cloud sync). Afterwards the event 'handschrift:authed' fires on document.
-captureLink();
-startLang().then(() => startAuthGate(init));
-
-if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  // A new version took over (e.g. the old cache-first worker was replaced): reload once
-  // so the page shows the new version right away instead of on the next visit.
-  const hadController = !!navigator.serviceWorker.controller;
-  let reloaded = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || reloaded) return;
-    reloaded = true;
-    location.reload();
-  });
-  navigator.serviceWorker
-    .register('sw.js', { updateViaCache: 'none' })
-    .then((reg) => {
-      reg.update().catch(() => {});
-      document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && reg.update().catch(() => {}));
-    })
-    .catch((err) => console.warn('Offline-Modus nicht verfügbar', err));
-}
-
-// Font replaced from outside the editor (e.g. GoodNotes Schreibblatt import in sheet-ui.js).
+// Font changed from outside the editor (GoodNotes Schreibblatt import in sheet-ui.js). Der Absender wartet auf detail.done.
 window.addEventListener('font-changed', (e) => {
-  if (e.detail && e.detail.font) state.font = e.detail.font;
-  if (state.editor) state.editor.refresh();
+  state.editor?.leave();
+  state.font = e.detail.change(state.font);
+  e.detail.done = docs.font.save();
+  state.editor?.refresh();
   scheduleRender();
+  if (e.detail?.source === 'sheet' && fontMode === 'print' && ALL_CHARS.every((c) => state.font.glyphs[c]?.length)) showDone('alle');
 });

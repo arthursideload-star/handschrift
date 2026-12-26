@@ -9,7 +9,10 @@ import { getAccessToken } from './cloud.js';
 import { drawStrokes } from './render.js';
 import { buildPdf, pageContent } from './pdf.js';
 import { buildGoodnotes } from './goodnotes.js';
+import { countGlyphs } from './schriftformat.js';
 import { deliverFiles, toast } from './util.js';
+import { tidy } from './ersatz.js';
+import { sampleGlyphs, loadSample, inkOf, canvasBlob, canvasBytes } from './ausgabe.js';
 import { applyTransform, boxOf, fromBox, resizeBox, hitHandle, handlePos, HANDLES, scaleAbout, nudge, pickAt, norm, TEXT_HANDLES, textFrame, hitTextHandle, resizeText, textOp, snapBaseline } from './ws-transform.js';
 
 const TEXT_KEY = 'handschrift.ws.text';
@@ -29,6 +32,7 @@ const ws = {
   cssW: 600, // Anzeigebreite der Seiten in CSS-Pixeln
   notes: [],
   moveMode: false,
+  run: 0, // laufende Nummer: nur das zuletzt gewählte Blatt darf ankommen
   api: null,
 };
 export const worksheetState = ws;
@@ -104,17 +108,20 @@ export function initWorksheet(api) {
 const run = (fn) => fn().catch(ws.api.fail);
 
 async function openFile(file) {
-  const btn = $('ws-load');
-  const label = btn.textContent;
-  btn.disabled = true;
+  const run = ++ws.run;
+  const old = () => run !== ws.run; // inzwischen wurde ein anderes Blatt gewählt
   const info = $('ws-info');
+  if (!info.dataset.busy) info.dataset.before = info.innerHTML;
+  info.dataset.busy = '1';
+  info.textContent = 'Das Blatt wird gelesen …';
   try {
     const isPhoto = !(file.type === 'application/pdf' || /\.pdf$/i.test(file.name));
     const wantAi = isPhoto && !$('ws-ai-row').hidden && $('ws-ai').checked;
     const ai = wantAi ? { token: await getAccessToken().catch(() => null) } : null;
     const sheet = await loadWorksheet(file, ({ status, progress }) => {
-      info.textContent = `${status}${progress ? ` … ${Math.round(progress * 100)} %` : ' …'}`;
+      if (!old()) info.textContent = `${status}${progress ? ` … ${Math.round(progress * 100)} %` : ' …'}`;
     }, { ai });
+    if (old()) return;
     ws.sheet = sheet;
     ws.xf.clear();
     ws.box.clear();
@@ -135,9 +142,12 @@ async function openFile(file) {
     $('ws-drop').hidden = true;
     ws.api.render();
     if (!$('ws-text').value.trim()) $('ws-text').focus();
-  } finally {
-    btn.disabled = false;
-    btn.textContent = label;
+    delete info.dataset.busy;
+  } catch (err) {
+    if (old()) return;
+    delete info.dataset.busy;
+    info.innerHTML = info.dataset.before; // kein „wird gelesen …“ stehen lassen, das bisherige Blatt gilt weiter
+    throw err;
   }
 }
 
@@ -152,9 +162,10 @@ export function layoutAll() {
   const s = state.settings;
   ws.layouts = new Map();
   ws.notes = [];
+  ws.clean = tidy($('ws-text').value);
   if (!ws.sheet) return { missing: new Set() };
-  const base = { font: state.font, size: (s.wsSize || 100) / 100 * (s.size / 100), messiness: s.messiness / 100, slant: s.slant, letterSpacing: s.letterSpacing / 100, wordSpacing: s.wordSpacing / 100, seed: s.seed, cursive: s.script === 'cursive', stripMd: s.stripMd };
-  const res = fillSheet(ws.sheet, ws.analysis, $('ws-text').value, base);
+  const base = { font: state.font, size: (s.wsSize || 100) / 100 * (s.size / 100), messiness: s.messiness / 100, slant: s.slant, letterSpacing: s.letterSpacing / 100, wordSpacing: s.wordSpacing / 100, seed: s.seed, cursive: s.script === 'cursive', stripMd: s.stripMd, fallback: sampleGlyphs() };
+  const res = fillSheet(ws.sheet, ws.analysis, ws.clean.text, base);
   ws.layouts = res.layouts;
   ws.notes = res.notes;
   ws.regions = res.regions;
@@ -169,6 +180,7 @@ export function layoutAll() {
     ws.sel = null;
     syncSelection();
   }
+  ws.missing = res.missing;
   return { missing: res.missing };
 }
 
@@ -216,7 +228,7 @@ function pageBaselines(pi) {
 }
 const mmPerCss = (pi) => (ws.sheet.pages[pi].wPt / PT_MM) / (ws.cssW || 600);
 
-function drawPage(canvas, pi, pxPerMm, { overlay = true, withBg = true } = {}) {
+function drawPage(canvas, pi, pxPerMm, { overlay = true, withBg = true, choice = null } = {}) {
   const pg = ws.sheet.pages[pi];
   const W = Math.round((pg.wPt / PT_MM) * pxPerMm), H = Math.round((pg.hPt / PT_MM) * pxPerMm);
   canvas.width = W;
@@ -229,7 +241,7 @@ function drawPage(canvas, pi, pxPerMm, { overlay = true, withBg = true } = {}) {
   for (const lay of ws.layouts.values()) {
     if (lay.page !== pi) continue;
     ctx.save();
-    drawStrokes(ctx, strokesOf(lay), pen, pxPerMm);
+    drawStrokes(ctx, choice ? inkOf(strokesOf(lay), choice) : strokesOf(lay), pen, pxPerMm);
     const b = boxFor(lay);
     if (overlay && lay.overflow && b && ws.sel !== lay.id) {
       ctx.strokeStyle = 'rgba(224,130,30,.9)';
@@ -336,6 +348,8 @@ function draw() {
       attachDrag(c);
     }
     drawPage(c, i, (width * dpr) / (pg.wPt / PT_MM));
+    c.setAttribute('role', 'img');
+    c.setAttribute('aria-label', `Arbeitsblatt mit deinen Antworten, Seite ${i + 1} von ${ws.sheet.pages.length}`);
     c.style.width = `${width}px`;
   });
   canvases.slice(ws.sheet.pages.length).forEach((c) => c.remove());
@@ -576,7 +590,7 @@ function initSelectionBar() {
 export function renderWorksheet() {
   const { state } = ws.api;
   const notice = $('ws-notice');
-  const hasFont = Object.keys(state.font.glyphs).length > 0;
+  const hasFont = countGlyphs(state.font) > 0;
   const res = layoutAll();
   const msgs = [];
   if (!hasFont) msgs.push('Leg zuerst unter „Meine Schrift“ deine Buchstaben an.');
@@ -588,51 +602,61 @@ export function renderWorksheet() {
   $('ws-drop').hidden = !!ws.sheet;
   $('ws-page-info').textContent = ws.sheet ? `${ws.sheet.pages.length} Seite${ws.sheet.pages.length === 1 ? '' : 'n'} · ${ws.layouts.size} Antwort${ws.layouts.size === 1 ? '' : 'en'} · Antwort antippen zum Anpassen` : '';
   draw();
-  ws.api.showMissing($('ws-missing'), { missing: res.missing, cursive: state.settings.script === 'cursive', text: $('ws-text').value });
+  ws.api.showMissing($('ws-missing'), { missing: res.missing, cursive: state.settings.script === 'cursive', left: ws.clean });
 }
 
 // ------------------------------------------------------------------ Export
-function ensureReady() {
+/** Alles da? Dann fehlende Zeichen klären (js/main.js: settleGaps); null = abgebrochen. */
+async function ensureReady() {
   if (!ws.sheet) throw new Error('Lade zuerst ein Arbeitsblatt.');
-  if (!Object.keys(ws.api.state.font.glyphs).length) throw new Error('Leg zuerst unter „Meine Schrift“ deine Buchstaben an.');
-  layoutAll();
+  if (!countGlyphs(ws.api.state.font)) throw new Error('Leg zuerst unter „Meine Schrift“ deine Buchstaben an.');
+  if (layoutAll().missing.size && !sampleGlyphs() && (await loadSample())) layoutAll();
   if (!ws.layouts.size) throw new Error('Füg zuerst die Lösung ein.');
+  const settled = await ws.api.settleGaps({ missing: ws.missing });
+  if (settled && !ws.sheet.pages.some((_, i) => pageStrokes(i, settled.choice).length)) throw new Error('Ohne die fehlenden Zeichen steht nichts auf dem Blatt. Zeichne sie zuerst oder nimm die Beispielschrift.');
+  return settled;
 }
 
-const pageStrokes = (pi) =>
-  [...ws.layouts.values()]
-    .filter((l) => l.page === pi)
-    .flatMap((l) => strokesOf(l));
+const pageStrokes = (pi, choice) =>
+  inkOf([...ws.layouts.values()].filter((l) => l.page === pi).flatMap((l) => strokesOf(l)), choice);
 
-const toBlob = (c, type, q) => new Promise((r) => c.toBlob(r, type, q));
-const jpegOf = async (canvas, q = 0.9) => new Uint8Array(await (await toBlob(canvas, 'image/jpeg', q)).arrayBuffer());
+/** Das Blatt selbst als JPEG. Aus einer Kopie: canvasBlob gibt die Leinwand danach frei, das Blatt wird aber noch gebraucht. */
+function jpegOf(canvas, q = 0.9) {
+  const c = document.createElement('canvas');
+  c.width = canvas.width;
+  c.height = canvas.height;
+  c.getContext('2d').drawImage(canvas, 0, 0);
+  return canvasBytes(c, 'image/jpeg', q);
+}
 const baseName = () => (ws.sheet.name || 'Arbeitsblatt').replace(/\.[A-Za-z0-9]+$/, '').replace(/[^\wÄÖÜäöüß\- ]+/g, '').trim().slice(0, 40) || 'Arbeitsblatt';
 
 async function exportPng() {
-  ensureReady();
+  const settled = await ensureReady();
+  if (!settled) return;
   const files = [];
   for (let i = 0; i < ws.sheet.pages.length; i++) {
     const pg = ws.sheet.pages[i];
     const c = document.createElement('canvas');
-    drawPage(c, i, Math.min(10, 2200 / (pg.wPt / PT_MM)), { overlay: false });
-    files.push(new File([await toBlob(c, 'image/png')], `${baseName()}-geloest-${stamp()}-${i + 1}.png`, { type: 'image/png' }));
+    drawPage(c, i, Math.min(10, 2200 / (pg.wPt / PT_MM)), { overlay: false, choice: settled.choice });
+    files.push(new File([await canvasBlob(c)], `${baseName()}-geloest-${stamp()}-${i + 1}.png`, { type: 'image/png' }));
   }
-  await deliverFiles(files);
+  await deliverFiles(files, { notes: settled.notes });
 }
 
 async function exportPdf() {
-  ensureReady();
+  const settled = await ensureReady();
+  if (!settled) return;
   const pen = penOf();
   const pages = [];
   for (let i = 0; i < ws.sheet.pages.length; i++) {
     const pg = ws.sheet.pages[i];
     const jpeg = await jpegOf(pg.canvas);
     const bgOp = `q ${pg.wPt.toFixed(2)} 0 0 ${pg.hPt.toFixed(2)} 0 0 cm /Im0 Do Q`;
-    const ink = pageContent({ pageMm: { w: pg.wPt / PT_MM, h: pg.hPt / PT_MM }, paper: null, strokes: pageStrokes(i), pen, includePaper: false });
+    const ink = pageContent({ pageMm: { w: pg.wPt / PT_MM, h: pg.hPt / PT_MM }, paper: null, strokes: pageStrokes(i, settled.choice), pen, includePaper: false });
     pages.push({ wPt: pg.wPt, hPt: pg.hPt, content: `${bgOp}\n${ink}`, images: [{ jpeg, w: pg.canvas.width, h: pg.canvas.height }] });
   }
   const bytes = await buildPdf(pages);
-  await deliverFiles([new File([bytes], `${baseName()}-geloest-${stamp()}.pdf`, { type: 'application/pdf' })], { pages: pages.length });
+  await deliverFiles([new File([bytes], `${baseName()}-geloest-${stamp()}.pdf`, { type: 'application/pdf' })], { pages: pages.length, notes: settled.notes });
 }
 
 async function exportGoodnotes() {
@@ -643,7 +667,8 @@ async function exportGoodnotes() {
     toast('Die eingebaute GoodNotes-Vorlage konnte nicht geladen werden (offline?). Mit Internet neu laden oder unter „GoodNotes“ eine eigene Vorlage hinzufügen.', 'error', 7000);
     return;
   }
-  ensureReady();
+  const settled = await ensureReady();
+  if (!settled) return;
   const item = api.pickTemplate(tpls, api.PAPERS.leer, 'auto');
   const tpl = item.tpl;
   const pen = penOf();
@@ -660,13 +685,12 @@ async function exportGoodnotes() {
       content: `q ${(wMm * k * PT_MM).toFixed(2)} 0 0 ${(hMm * k * PT_MM).toFixed(2)} ${(ox * PT_MM).toFixed(2)} ${((tpl.pageMm.h - oy - hMm * k) * PT_MM).toFixed(2)} cm /Im0 Do Q`,
       images: [{ jpeg, w: pg.canvas.width, h: pg.canvas.height }],
     }]);
-    const strokes = pageStrokes(i).map((s) => s.map((v, j) => (j % 3 === 0 ? v * k + ox : j % 3 === 1 ? v * k + oy : v)));
+    const strokes = pageStrokes(i, settled.choice).map((s) => s.map((v, j) => (j % 3 === 0 ? v * k + ox : j % 3 === 1 ? v * k + oy : v)));
     const thumbC = document.createElement('canvas');
-    drawPage(thumbC, i, 1.6, { overlay: false });
-    const thumb = await jpegOf(thumbC, 0.8);
+    drawPage(thumbC, i, 1.6, { overlay: false, choice: settled.choice });
+    const thumb = await canvasBytes(thumbC, 'image/jpeg', 0.8);
     const blob = buildGoodnotes(tpl, strokes, pen, bgPdf, thumb);
     files.push(new File([blob], `${baseName()}-geloest-${stamp()}-${i + 1}.goodnotes`, { type: 'application/octet-stream' }));
   }
-  await deliverFiles(files);
-  toast(files.length > 1 ? `${files.length} GoodNotes-Dateien erstellt (eine pro Seite). In GoodNotes über „Importieren“ öffnen.` : 'GoodNotes-Datei erstellt. In GoodNotes über „Importieren“ öffnen.', 'ok', 6000);
+  await deliverFiles(files, { notes: settled.notes });
 }

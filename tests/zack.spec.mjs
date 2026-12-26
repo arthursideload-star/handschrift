@@ -1,6 +1,6 @@
 // Browser-Test für Zack: node tests/zack.spec.mjs  (startet den Dev-Server selbst auf Port 4298, braucht Playwright, kein echtes Konto)
 import { createRequire } from 'node:module';
-import { spawn } from 'node:child_process';
+import { startServer } from './server.mjs';
 import assert from 'node:assert/strict';
 import { signedIn } from './login-helper.mjs';
 import { T, tipText } from '../js/zack-texts.js';
@@ -8,9 +8,8 @@ import { makeFont } from './fixtures.mjs';
 import { readFileSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
-const PORT = 4298, URL = `http://localhost:${PORT}/`;
-const srv = spawn('node', ['scripts/dev-server.mjs', String(PORT)], { stdio: 'ignore' });
-await new Promise((r) => setTimeout(r, 800));
+const PORT = Number(process.env.PORT || 4298), URL = `http://localhost:${PORT}/`;
+const srv = await startServer(PORT);
 const browser = await chromium.launch();
 const errors = [];
 
@@ -202,7 +201,7 @@ async function clickZack(p) {
   await ctx.close();
 }
 
-// 4b) Echter Export: PDF-Knopf → Download → Zack freut sich
+// 4b) Echter Export: PDF-Knopf → Download → Zack freut sich auf der Ergebniskarte (statt daneben noch eine Sprechblase zu zeigen)
 {
   const [ctx, p] = await open();
   await p.click('[data-tab="write"]');
@@ -211,10 +210,10 @@ async function clickZack(p) {
   await hide(p);
   const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.click('#export-pdf')]);
   assert.match(dl.suggestedFilename(), /\.pdf$/);
-  await waitBubble(p, 5000);
-  const b = await bubble(p);
-  assert.equal(b.title, 'ZACK!');
-  assert.equal(b.text, T.exported.pdf);
+  await p.waitForSelector('#fb-card .fb-zack');
+  assert.equal(await p.locator('#fb-card h3').textContent(), 'Dein PDF ist fertig.');
+  await p.waitForTimeout(800);
+  assert.equal(await bubble(p), null, 'eine Karte reicht');
   await ctx.close();
 }
 
@@ -492,9 +491,18 @@ async function clickZack(p) {
 
   // Kurzauftritt neben Zack: Karo beim Wechsel auf kariertes Papier, kleiner als Zack, geht von selbst wieder
   await p.click('[data-tab="write"]');
-  await p.waitForTimeout(61000); // Mindestpause zwischen zwei Kurzauftritten
-  await p.selectOption('#set-paper', 'kariert');
-  await p.waitForSelector('.fr-cameo.fr-in', { timeout: 20000 });
+  // Mindestpause zwischen zwei Kurzauftritten (60 s) überspringen, statt sie abzuwarten: Wer so lange nichts tut,
+  // bei dem schläft Zack ein, und dann kommt zu Recht kein Gast (das war der wackelnde Fehler).
+  await p.evaluate(() => { const now = Date.now.bind(Date); Date.now = () => now() + 61000; });
+  // Der Gast kommt nur, wenn Zack wach ist und steht. Läuft er gerade los, war es ein vergeblicher Versuch: neu wählen.
+  for (let versuch = 1; ; versuch++) {
+    await p.evaluate(() => { const z = window.handschriftZack; z.hide(); z.state.last = Date.now(); });
+    await p.waitForFunction(() => { const z = window.handschriftZack; return !z.moving && !z.visit && !z.state.asleep && z.box.clip <= 0 && z.box.S >= 100; }, null, { timeout: 15000 });
+    await p.selectOption('#set-paper', 'liniert');
+    await p.selectOption('#set-paper', 'kariert');
+    if (await p.waitForSelector('.fr-cameo.fr-in', { timeout: 8000 }).catch(() => null)) break;
+    assert(versuch < 3, 'Karo kommt beim Wechsel auf kariertes Papier vorbei');
+  }
   const sizes = await p.evaluate(() => ({ cameo: document.querySelector('.fr-cameo').getBoundingClientRect().width, zack: window.handschriftZack.box.S }));
   assert(sizes.cameo < sizes.zack, `Zack bleibt die größte Figur: ${sizes.cameo} < ${sizes.zack}`);
   assert(T.friends.karo.paper.includes(await p.locator('.fr-cameo .fr-bubble').textContent()), 'Karo-Spruch zum Papier');

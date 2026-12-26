@@ -75,7 +75,7 @@ export function prepareWrite(canvas, res) {
               const n = count(s);
               const upto = Math.min(n, want - acc);
               const part = upto === n ? s : s.slice(0, upto * 3);
-              if (part !== s) part.color = s.color;
+              if (part !== s) (part.color = s.color), (part.ghost = s.ghost);
               chunk.push(part);
               last = [s[(upto - 1) * 3], s[(upto - 1) * 3 + 1]];
               if (upto === n) { si = i + 1; before = acc + n; }

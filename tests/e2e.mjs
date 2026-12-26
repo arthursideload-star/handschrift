@@ -243,7 +243,7 @@ try {
     await page.click('#gn-list .gn-item:first-child .gn-del');
     await page.waitForFunction((k) => document.querySelectorAll('#gn-list .gn-item').length === k - 1, n);
   }
-  assert.equal(await idb('gnTemplate'), null);
+  assert.deepEqual((await idb('gnTemplate')).items, []); // leere Liste mit Kennung statt null: Nur so weiß ein anderes Gerät, dass gelöscht wurde (js/mischen.js)
   assert.equal(await page.isVisible('#gn-builtin'), true, 'hint: built-in template in use');
   await page.click('[data-tab="write"]');
   assert.equal(await page.isVisible('[data-gn-pick="write"]'), false);

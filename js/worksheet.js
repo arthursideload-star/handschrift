@@ -1565,6 +1565,7 @@ function write(text, o, geo, cap, extra = {}) {
     wordSpacing: o.wordSpacing,
     seed: o.seed,
     cursive: o.cursive,
+    fallback: o.fallback,
     ...extra,
   });
 }
@@ -1750,7 +1751,7 @@ function layoutCloze(region, text, o0, cap0) {
     }
     if (squeeze < 1) {
       const sx = (v) => slot.left + (v - slot.left) * squeeze;
-      best.res = { ...best.res, pages: best.res.pages.map((pg) => ({ ...pg, strokes: pg.strokes.map((st) => st.map((v, k) => (k % 3 === 0 ? sx(v) : v))) })), rows: best.res.rows.map((r) => ({ ...r, x0: sx(r.x0), x1: sx(r.x1), ...(r.strokes ? { strokes: r.strokes.map((st) => st.map((v, k) => (k % 3 === 0 ? sx(v) : v))) } : {}) })) };
+      best.res = { ...best.res, pages: best.res.pages.map((pg) => ({ ...pg, strokes: pg.strokes.map((st) => Object.assign(st.map((v, k) => (k % 3 === 0 ? sx(v) : v)), st.ghost && { ghost: true })) })), rows: best.res.rows.map((r) => ({ ...r, x0: sx(r.x0), x1: sx(r.x1), ...(r.strokes ? { strokes: r.strokes.map((st) => st.map((v, k) => (k % 3 === 0 ? sx(v) : v))) } : {}) })) };
     }
     if (best.res.lines > (cont ? 2 : 1)) {
       // passt nicht in die Lücke: in einer Zeile, über das Ende hinaus
@@ -2263,7 +2264,7 @@ function layoutCells(region, text, o0, cap0) {
     const bb = bbox(r.strokes);
     if (bb) {
       const dy = (mm(cell.y0 + cell.y1) - (bb.y0 + bb.y1)) / 2;
-      if (dy > 0.6) r.strokes = r.strokes.map((s) => s.map((v, k) => (k % 3 === 1 ? v + dy : v)));
+      if (dy > 0.6) r.strokes = r.strokes.map((s) => Object.assign(s.map((v, k) => (k % 3 === 1 ? v + dy : v)), s.ghost && { ghost: true }));
     }
     strokes.push(...r.strokes);
     rows.push(...r.rows);

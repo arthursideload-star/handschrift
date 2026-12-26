@@ -42,8 +42,8 @@ test('Formular ist da, beschriftet, mit Datenschutzhinweis und Link zur Datensch
   for (const id of ['k-topic', 'k-name', 'k-email', 'k-message']) {
     assert(await page.locator(`label[for="${id}"]`).count() === 1, `Label für ${id} fehlt`);
   }
-  assert(await page.locator('form#kontakt-form .privacy-note a[href="/datenschutz.html#kontakt"]').count() === 1, 'Datenschutz-Link fehlt');
-  assert(await page.locator('.legal-nav a[href="/impressum.html"]').count() === 1, 'Navigation fehlt');
+  assert(await page.locator('form#kontakt-form .privacy-note a[href="./datenschutz.html#kontakt"]').count() === 1, 'Datenschutz-Link fehlt');
+  assert(await page.locator('.legal-nav a[href="./impressum.html"]').count() === 1, 'Navigation fehlt');
   assert(await page.locator('.hp').evaluate((el) => el.getBoundingClientRect().right < 0), 'Köder-Feld muss außerhalb des Bildschirms liegen');
   assert(await page.locator('.hp').getAttribute('aria-hidden') === 'true', 'Köder-Feld muss für Screenreader versteckt sein');
   await page.screenshot({ path: join(SHOTS, 'kontakt-desktop.png'), fullPage: true });
@@ -66,6 +66,23 @@ test('Pflichtfelder: leere Eingaben → Hinweise statt Absenden, Fokus im ersten
   assert((await page.locator('#k-email-err').textContent()).includes('nicht richtig'), 'Formathinweis fehlt');
   assert(posted === 0, 'ungültig: nichts senden');
   await page.screenshot({ path: join(SHOTS, 'kontakt-fehler.png'), fullPage: true });
+  await context.close();
+});
+
+test('Englische Kontaktseite: Hinweise und Bestätigung auf Englisch, Links relativ', async () => {
+  const { page, context, errors } = await open();
+  await page.goto(BASE + '/en/contact?thema=fehler');
+  assert(await page.inputValue('#k-topic') === 'fehler', 'Thema aus der Adresse nicht übernommen');
+  await page.click('#k-send');
+  assert((await page.locator('#k-email-err').textContent()).startsWith('Please enter'), 'Hinweis nicht auf Englisch');
+  await page.fill('#k-email', 'mia@example.org');
+  await page.fill('#k-message', 'The preview stays empty on my iPad.');
+  await settle(page);
+  await page.click('#k-send');
+  await page.waitForSelector('#k-status.status-ok');
+  assert((await page.locator('#k-status').textContent()).includes('Thank you'), 'Bestätigung nicht auf Englisch');
+  assert(await page.textContent('#k-send') === 'Send message', 'Knopf nicht auf Englisch');
+  assert(errors.length === 0, `Konsolenfehler: ${errors.join(' | ')}`);
   await context.close();
 });
 
@@ -140,10 +157,10 @@ test('Impressum, Datenschutz, AGB und Startseite verlinken das Kontaktformular',
   const { page, context } = await open();
   for (const p of ['/impressum.html', '/datenschutz.html', '/agb.html']) {
     await page.goto(BASE + p);
-    assert(await page.locator('a[href="/kontakt.html"]').count() >= 1, `${p}: Link zum Kontaktformular fehlt`);
+    assert(await page.locator('a[href="./kontakt.html"]').count() >= 1, `${p}: Link zum Kontaktformular fehlt`);
   }
   await page.goto(BASE + '/impressum.html');
-  assert(await page.locator('main a[href="/kontakt.html"]').count() >= 2, 'Impressum: Link im Kontaktabschnitt fehlt');
+  assert(await page.locator('main a[href="./kontakt.html"]').count() >= 2, 'Impressum: Link im Kontaktabschnitt fehlt');
   await page.goto(BASE + '/');
   assert(await page.locator('.site-footer .legal-links a[href="./kontakt.html"]').count() === 1, 'Startseite: Footer-Link fehlt');
   await context.close();

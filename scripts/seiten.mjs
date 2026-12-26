@@ -14,7 +14,10 @@ export const fileFor = (path) => (path.endsWith('/') ? `${path}index.html` : `${
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const inline = (s) => esc(s)
   .replace(/`([^`]+)`/g, '<code>$1</code>')
-  .replace(/\[([^\]]+)\]\((\/[^)\s]*)\)/g, '<a href="$2">$1</a>');
+  .replace(/\[([^\]]+)\]\((\/[^)\s]*)\)/g, '<a href="$2">$1</a>')
+  .replace(/\[([^\]]+)\]\((https:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+// Text im Link hinter dem „#“ (js/formen.js liest ihn); Klammern und ' lässt encodeURIComponent stehen
+const textLink = (text, form) => `/#text=${encodeURIComponent(text).replace(/[()']/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}&amp;form=${form}`;
 const plain = (s) => s.replace(/`/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
 
 function block(b, lang) {
@@ -24,11 +27,24 @@ function block(b, lang) {
     // Anleitung mit Bildern (scripts/anleitung.mjs). Das Bild wiederholt nur den Text daneben, deshalb alt=""
     return `<ol class="bilder">\n${b.bilder.map(([bild, h, txt]) => `          <li><img src="/img/anleitung/${bild}-${lang}.svg" alt="" width="320" height="220" loading="lazy"><div><b>${inline(h)}</b><p>${inline(txt)}</p></div></li>`).join('\n')}\n        </ol>`;
   }
+  if (b.table) {
+    const [head, ...rows] = b.table;
+    return `<div class="tabelle" role="region" tabindex="0" aria-label="${esc(b.label)}"><table>\n          <tr>${head.map((x) => `<th scope="col">${inline(x)}</th>`).join('')}</tr>\n${rows.map(([first, ...rest]) => `          <tr><th scope="row">${inline(first)}</th>${rest.map((x) => `<td>${inline(x)}</td>`).join('')}</tr>`).join('\n')}\n        </table></div>`;
+  }
+  if (b.vorlage) {
+    // Leere Gliederung, die sich mit einem Tipp in der App öffnet
+    const { name, text, form } = b.vorlage;
+    return `<h3>${esc(name)}</h3>\n        <pre tabindex="0"><code>${esc(text)}</code></pre>\n        <p><a class="btn small" href="${textLink(text, form)}">${esc(name)} in der App öffnen</a></p>`;
+  }
   const tag = b.ol ? 'ol' : 'ul';
   return `<${tag}>\n${(b.ol || b.ul).map((x) => `          <li>${inline(x)}</li>`).join('\n')}\n        </${tag}>`;
 }
 
 const byPath = new Map(PAGES.map((p) => [p.path, p]));
+
+// Die Startseite (index.html) wird nicht hier erzeugt, gehört aber zu /en/: beide nennen sich gegenseitig.
+export const START = { path: '/', lang: 'de', pair: '/en/', stand: '2026-12-26' };
+byPath.set('/', START);
 
 /** hreflang-Einträge einer Seite; x-default zeigt auf die englische Fassung, ohne Paar auf die Seite selbst */
 export function alternates(p) {
@@ -55,12 +71,12 @@ function jsonLd(p, ui) {
 export function renderPage(p) {
   const ui = UI[p.lang];
   const url = SITE + p.path;
-  const others = PAGES.filter((x) => x.lang === p.lang && x !== p);
+  const groups = ui.groups.map(([key, name]) => [name, PAGES.filter((x) => x.lang === p.lang && x !== p && x.group === key)]).filter(([, list]) => list.length);
   const [otherLang, otherName, otherFallback] = ui.other;
-  const otherPath = p.pair || otherFallback;
+  const otherPath = !p.pair || p.pair === '/' ? otherFallback : p.pair;
   const h1 = esc(p.h1).replace(/\*([^*]+)\*/, '<span class="hand">$1</span>');
   const og = [['og:type', 'website'], ['og:site_name', 'Handschrift'], ['og:locale', p.lang === 'de' ? 'de_DE' : 'en_US'], ['og:title', p.title],
-    ['og:description', p.description], ['og:url', url], ['og:image', `${SITE}/img/vorschau.png`], ['og:image:width', '1200'], ['og:image:height', '630']];
+    ['og:description', p.description], ['og:url', url], ['og:image', `${SITE}/img/${ui.image}`], ['og:image:alt', ui.imageAlt], ['og:image:width', '1200'], ['og:image:height', '630']];
   // Adressen relativ, damit die Seiten auch unter github.io/handschrift/ laufen
   const up = p.path.startsWith('/en/') ? '../' : './';
   return `<!doctype html>
@@ -124,17 +140,21 @@ ${p.faq.map(([q, a]) => `        <details>
     </aside>
     <nav class="more" aria-label="${ui.more}">
       <h2>${ui.more}</h2>
-      <ul>
-${others.map((x) => `        <li><a href="${x.path}">${esc(x.nav)}</a></li>`).join('\n')}
-      </ul>
+${groups.map(([name, list]) => `      <div>
+        <h3>${name}</h3>
+        <ul>
+${list.map((x) => `          <li><a href="${x.path}">${esc(x.nav)}</a></li>`).join('\n')}
+        </ul>
+      </div>`).join('\n')}
     </nav>
   </main>
   <footer>
+    <p>${ui.marks}</p>
     <nav aria-label="${ui.foot}">
-      <a href="/impressum.html">Impressum</a>
+      <a href="/impressum.html">${p.lang === 'de' ? 'Impressum' : 'Legal notice (German)'}</a>
       <a href="/datenschutz.html">${p.lang === 'de' ? 'Datenschutz' : 'Privacy (German)'}</a>
       <a href="/agb.html">${p.lang === 'de' ? 'AGB' : 'Terms (German)'}</a>
-      <a href="/kontakt.html">${p.lang === 'de' ? 'Kontakt' : 'Contact'}</a>
+      <a href="${p.lang === 'de' ? '/kontakt.html' : '/en/contact'}">${p.lang === 'de' ? 'Kontakt' : 'Contact'}</a>
       <a href="${otherPath}" lang="${otherLang}" hreflang="${otherLang}">${otherName}</a>
     </nav>
   </footer>
@@ -145,15 +165,13 @@ ${others.map((x) => `        <li><a href="${x.path}">${esc(x.nav)}</a></li>`).jo
 }
 
 export function renderSitemap() {
-  const entries = PAGES.map((p) => `  <url>
+  const entries = [START, ...PAGES].map((p) => `  <url>
     <loc>${SITE + p.path}</loc>
+    <lastmod>${p.stand}</lastmod>
 ${alternates(p).map(([l, h]) => `    <xhtml:link rel="alternate" hreflang="${l}" href="${h}"/>`).join('\n')}
   </url>`);
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-  <url>
-    <loc>${SITE}/</loc>
-  </url>
 ${entries.join('\n')}
 </urlset>
 `;

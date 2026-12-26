@@ -17,7 +17,7 @@
 const DEFAULTS = {
   model: 'claude-opus-5-5',
   effort: 'high',
-  limit: 30,
+  limit: 10, // je Konto und Tag; die Datenbank deckelt zusätzlich (supabase/tafel-limit.sql)
   supabaseUrl: 'https://bzoqgzvnoxiygxulncjp.supabase.co',
   supabaseKey: 'sb_publishable__nme3P2nKV-ap1K1LQ-Ciw_7oDqcDYp',
 };

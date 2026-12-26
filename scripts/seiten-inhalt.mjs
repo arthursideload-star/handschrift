@@ -2,13 +2,16 @@
 // Nach jeder Änderung: node scripts/seiten.mjs && node --test tests/seiten.test.mjs
 //
 // Schreibweise in Texten: [Linktext](/adresse), `Code`, *Wort* (nur in h1: Akzentwort in Handschrift).
-// Blöcke in einem Abschnitt (body): 'Absatz', { ol: [] }, { ul: [] }, { pre: '' }
+// Blöcke in einem Abschnitt (body): 'Absatz', { ol: [] }, { ul: [] }, { pre: '' }, { bilder: [] }, { label, table: [Kopf, …Zeilen] },
+//   { vorlage: { name, text, form } } = leere Gliederung mit Knopf, der sie in der App öffnet (#text=…&form=…)
+// group: Spalte unter „Weitere Seiten“ (UI.groups). stand: Tag der letzten inhaltlichen Änderung, wird lastmod in der Sitemap.
+// Wer eine Seite neu anlegt: auch in scripts/build-worker.mjs (SITE) und .github/workflows/deploy.yml eintragen.
 
 export const PAGES = [
   {
-    path: '/lernzettel', lang: 'de', pair: '/en/study-notes', nav: 'Lernzettel',
-    title: 'Lernzettel in deiner Handschrift erstellen | Handschrift',
-    description: 'Tipp deinen Lernstoff und hol dir einen Lernzettel in deiner eigenen Handschrift: Überschriften, Stichpunkte, Kästen, Tabellen. Kostenlos im Browser.',
+    path: '/lernzettel', lang: 'de', pair: '/en/study-notes', group: 'form', stand: '2026-12-26', nav: 'Lernzettel',
+    title: 'Lernzettel erstellen in deiner Handschrift – kostenlos',
+    description: 'Stoff tippen oder aus ChatGPT einfügen und als Lernzettel in deiner Handschrift speichern: liniert, kariert oder Cornell. Für Klausur und Abi.',
     h1: 'Lernzettel in deiner *Handschrift*',
     lead: 'Du tippst den Stoff. Die App schreibt ihn mit deinen Buchstaben auf, gegliedert wie im Heft.',
     demo: { paper: 'liniert', text: '# Fotosynthese\n- findet in den Chloroplasten statt\n- braucht Licht, Wasser und CO2\n> Ergebnis: Zucker und Sauerstoff' },
@@ -16,7 +19,7 @@ export const PAGES = [
       { h: 'So wird aus Text ein Lernzettel', body: [
         { ol: [
           'Zeichne deine Buchstaben, mit Apple Pencil, Finger oder Maus. Zum Testen reichen 14 davon.',
-          'Tipp deinen Stoff ein oder füg ihn ein und wähle „Notizen“.',
+          'Tipp deinen Stoff ein oder füg ihn ein und wähle die Form „Notizen“. So heißt der Lernzettel in der App.',
           'Such dir Papier aus: liniert, kariert, gepunktet, leer oder Cornell.',
           'Speichere den Zettel als PDF, als Bild oder als GoodNotes-Datei.',
         ] },
@@ -24,7 +27,7 @@ export const PAGES = [
       { h: 'Ein Beispiel zum Abschauen', body: [
         'Ein paar Zeichen am Zeilenanfang reichen für die Gliederung:',
         { pre: '# Französische Revolution\n- 1789: Sturm auf die Bastille\n  - Auslöser: Hunger und Schulden\n> Merke: Freiheit, Gleichheit, Brüderlichkeit\n\n| Stand | Wer |\n| 1. | Klerus |\n| 2. | Adel |\n| 3. | alle anderen |' },
-        '`#` macht eine Überschrift, `-` einen Stichpunkt, `>` einen Kasten. Zeilen mit `|` werden zur Tabelle. Formeln setzt du zwischen `$$`.',
+        '`#` macht eine Überschrift, `-` einen Stichpunkt, `>` einen Kasten. Zeilen mit `|` werden zur Tabelle. Vor und hinter eine Formel setzt du `$$`.',
       ] },
       { h: 'Tipps für Zettel, mit denen du lernen kannst', body: [
         { ul: [
@@ -38,7 +41,7 @@ export const PAGES = [
       ] },
       { h: 'Was es nicht kann', body: [
         'Die App denkt sich keinen Inhalt aus und prüft keine Fakten. Sie schreibt, was du eingibst. Die Schrift wird so gut wie deine gezeichneten Buchstaben. Zeichne sie in Ruhe und in deiner normalen Größe.',
-        'Passend dazu: [Mindmap in Handschrift](/mindmap) und [ChatGPT-Antworten übernehmen](/chatgpt).',
+        'Passend dazu: [leere Gliederungen fürs Abi](/abi-lernzettel), [Mindmap in Handschrift](/mindmap) und [ChatGPT-Antworten übernehmen](/chatgpt).',
       ] },
     ],
     faq: [
@@ -48,8 +51,8 @@ export const PAGES = [
     ],
   },
   {
-    path: '/chatgpt', lang: 'de', pair: '/en/chatgpt', nav: 'ChatGPT',
-    title: 'ChatGPT-Text in deine Handschrift umwandeln | Handschrift',
+    path: '/chatgpt', lang: 'de', pair: '/en/chatgpt', group: 'weg', stand: '2026-12-26', nav: 'ChatGPT',
+    title: 'ChatGPT in Handschrift: Antworten in deiner Schrift',
     description: 'ChatGPT-Antwort in deiner eigenen Handschrift: kopieren und einfügen oder direkt im Chat schreiben lassen. Anleitung mit Bildern für iPad und Computer.',
     h1: 'Aus ChatGPT in deine *Handschrift*',
     lead: 'Kopieren, einfügen, fertig. Oder die Handschrift erscheint gleich im Chat.',
@@ -72,7 +75,8 @@ export const PAGES = [
           ['imchat', 'Losfragen', '„Schreib mir einen Lernzettel über Vulkane in meiner Handschrift.“'],
         ] },
         '[Adresse in der App holen](/?verbinden)',
-        'In unserem Test ging das auch mit dem kostenlosen ChatGPT. OpenAI sagt das aber nicht für jeden Tarif zu. Fehlt das Plus bei dir, nimm Claude: Dort geht es laut Anthropic auch kostenlos, mit einer eigenen Verbindung.',
+        'Ob du eigene Adressen hinzufügen kannst, hängt von deinem Tarif ab. Das entscheidet der Anbieter. Fehlt das Plus bei dir, nimm kopieren und einfügen.',
+        'Alter: ChatGPT darfst du laut [OpenAI](https://openai.com/policies/eu-terms-of-use/) frühestens ab 13 nutzen, unter 18 nur mit Erlaubnis deiner Eltern. Claude ist laut [Anthropic](https://www.anthropic.com/legal/consumer-terms) erst ab 18. Kopieren und einfügen geht mit jedem Text, auch ohne eines der beiden Konten.',
         'Dein Text geht dafür kurz durch unseren Server und wird dort nicht gespeichert. Eine Kopie deiner Schrift liegt dort, bis du die Verbindung löschst.',
       ] },
       { h: 'Fertiger Prompt', id: 'prompt', body: [
@@ -91,26 +95,28 @@ export const PAGES = [
       ] },
     ],
     faq: [
-      ['Muss ich ChatGPT bezahlen?', 'Nein. Kopieren geht immer, und die Verbindung im Chat ging in unserem Test auch mit dem kostenlosen ChatGPT.'],
-      ['Mein Schul-iPad hat keine Kurzbefehle. Was nun?', 'Nimm kopieren und einfügen, dafür brauchst du nur den Browser. Auch die Verbindung mit Claude oder ChatGPT geht ohne Kurzbefehle.'],
+      ['Muss ich ChatGPT bezahlen?', 'Zum Kopieren nicht. Ob die Verbindung im Chat in deinem Tarif geht, legt OpenAI fest.'],
+      ['Mein Schul-iPad hat keine Kurzbefehle. Was nun?', 'Nimm kopieren und einfügen, dafür brauchst du nur den Browser. Auch die Verbindung im Chat geht ohne Kurzbefehle.'],
       ['Werden Formeln richtig geschrieben?', 'Brüche und Wurzeln setzt die App als echte Brüche und Wurzeln. Kontrolliere lange Formeln trotzdem.'],
-      ['Brauche ich ein Konto?', 'Für deine eigene Schrift und den Export ja, es ist kostenlos.'],    ],
+      ['Brauche ich ein Konto?', 'Für deine eigene Schrift und den Export ja, es ist kostenlos.'],
+    ],
   },
   {
-    path: '/goodnotes', lang: 'de', pair: '/en/goodnotes', nav: 'GoodNotes',
-    title: 'Getippten Text als Handschrift in GoodNotes | Handschrift',
-    description: 'Exportiere getippten Text als GoodNotes-Datei in deiner eigenen Handschrift. Jeder Strich lässt sich radieren und ergänzen. Kostenlos im Browser.',
+    path: '/goodnotes', lang: 'de', pair: '/en/goodnotes', group: 'weg', stand: '2026-12-26', nav: 'GoodNotes',
+    title: 'GoodNotes: getippten Text in deine Handschrift umwandeln',
+    description: 'Aus getipptem Text wird eine GoodNotes-Datei mit echten Stiftstrichen in deiner Handschrift: radierbar und zum Weiterschreiben. Kostenlos.',
     h1: 'Deine *Handschrift* direkt in GoodNotes',
     lead: 'Kein eingefügtes Bild, sondern echte Striche. Du kannst radieren, ergänzen und weiterschreiben.',
     demo: { paper: 'gepunktet', text: 'Vokabeln bis Freitag:\n- to improve: verbessern\n- although: obwohl\n- journey: Reise' },
     sections: [
-      { h: 'In vier Schritten zur GoodNotes-Seite', body: [
+      { h: 'Getippten Text in GoodNotes als Handschrift: vier Schritte', body: [
         { ol: [
           'Zeichne deine Buchstaben in der App, in Druckschrift oder Schreibschrift.',
           'Füg deinen Text ein und wähle Papier, Stift und wie unordentlich es aussehen darf.',
           'Exportiere als radierbare GoodNotes-Datei.',
           'Wähle auf dem iPad im Teilen-Menü GoodNotes. Am Computer lädst du die Datei herunter und öffnest sie später.',
         ] },
+        'Die Seite kommt als neues Dokument in GoodNotes an. Klappt das Teilen nicht, öffne GoodNotes, tipp auf „Neu“ und dann auf „Importieren“.',
       ] },
       { h: 'Warum eine GoodNotes-Datei statt PDF', body: [
         'Ein PDF oder Bild liegt in GoodNotes wie ein Ausdruck unter deinem Stift. Du kannst darauf schreiben, aber nichts davon wegnehmen. In der GoodNotes-Datei ist jeder Buchstabe aus Strichen gebaut, so als hättest du ihn dort geschrieben. Ein falsches Wort radierst du weg und schreibst es neu.',
@@ -123,22 +129,28 @@ export const PAGES = [
           'Für eine vorhandene Seite gibt es „Nur Schrift“: ein durchsichtiges Bild ohne Papier.',
         ] },
       ] },
-      { h: 'Beispiel: Zusammenfassung weiterbearbeiten', body: [
-        'Du hast deine Zusammenfassung am Computer getippt, willst sie aber im selben Notizbuch wie deine Mitschriften haben. Füg den Text ein, nimm dasselbe Papier wie in deinem Heft und exportiere. In GoodNotes ergänzt du Pfeile, markierst Wichtiges und streichst Überflüssiges. Prüf vorher in der Vorschau, ob Zeilen und Überschriften so umbrechen, wie du es willst.',
+      { h: 'GoodNotes-Datei, PDF oder Bild?', body: [
+        { label: 'Welche Datei wofür', table: [
+          ['Datei', 'Radieren', 'Gut für'],
+          ['GoodNotes', 'ja, Strich für Strich', 'Lernzettel, die du weiterbearbeitest'],
+          ['PDF', 'nein', 'Drucken, Abheften, andere Notiz-Apps'],
+          ['Bild', 'nein', 'Verschicken'],
+          ['Nur Schrift', 'nein', 'auf eine Seite legen, die es schon gibt'],
+        ] },
       ] },
       { h: 'Grenzen', body: [
-        'Die radierbare Datei ist für GoodNotes gemacht. Für andere Apps nimm PDF oder Bild. GoodNotes entwickelt sich weiter, deshalb probier nach großen Updates erst eine Seite aus. Handschrift ist kein Produkt von GoodNotes.',
+        'Die radierbare Datei ist für GoodNotes gemacht. Für andere Apps nimm PDF oder Bild. GoodNotes entwickelt sich weiter, deshalb probier nach großen Updates erst eine Seite aus. Wir gehören nicht zu Goodnotes und arbeiten nicht mit Goodnotes zusammen.',
         'Passend dazu: [eigene Handschrift anlegen](/eigene-handschrift), [Lernzettel](/lernzettel) und [Arbeitsblatt ausfüllen](/arbeitsblatt).',
       ] },
     ],
     faq: [
-      ['Kann ich die Schrift in GoodNotes wirklich radieren?', 'Ja, wenn du die GoodNotes-Datei exportierst. Bei PDF und Bild geht das nicht.'],
+      ['Kann ich die Schrift in GoodNotes wirklich radieren?', 'Ja, wenn du die GoodNotes-Datei exportierst. Mit dem Lasso kannst du die Striche auch verschieben.'],
       ['Brauche ich einen Apple Pencil?', 'Nein. Du kannst die Buchstaben auch mit der Maus zeichnen. Mit dem Pencil sieht es meist natürlicher aus.'],
       ['Gibt es ein Seitenlimit?', 'Derzeit nicht. Die App ist kostenlos, für den Export brauchst du ein Konto.'],
     ],
   },
   {
-    path: '/mathe', lang: 'de', pair: '/en/math', nav: 'Mathe',
+    path: '/mathe', lang: 'de', pair: '/en/math', group: 'form', stand: '2026-12-26', nav: 'Mathe',
     title: 'Mathe in Handschrift: Brüche, Wurzeln, Formeln | Handschrift',
     description: 'Formeln tippen oder aus ChatGPT einfügen und in deiner Handschrift bekommen, mit echten Brüchen und Wurzeln auf Kästchenpapier. Kostenlos.',
     h1: 'Mathe in deiner *Handschrift*',
@@ -146,14 +158,14 @@ export const PAGES = [
     demo: { paper: 'kariert', text: 'Bruchrechnen:\n$$ \\frac{1}{2} + \\frac{1}{4} = \\frac{3}{4} $$\n$$ \\sqrt{16} = 4 $$' },
     sections: [
       { h: 'So tippst du Formeln', body: [
-        'Setz eine Formel zwischen zwei Dollarzeichen auf jeder Seite, dann steht sie mittig in einer eigenen Zeile. Die Schreibweise ist dieselbe, die ChatGPT meist benutzt (LaTeX).',
+        'Schreib vor und hinter die Formel je zwei Dollarzeichen, dann steht sie mittig in einer eigenen Zeile. Die Schreibweise ist dieselbe, die ChatGPT meist benutzt (LaTeX).',
         { pre: '$$ \\frac{a}{b} \\cdot \\frac{c}{d} = \\frac{a \\cdot c}{b \\cdot d} $$\n$$ \\sqrt{25} = 5 $$\nA = a^2\nH_2O' },
         '`\\frac{1}{2}` wird ein Bruch, `\\sqrt{16}` eine Wurzel, `x^2` eine Hochzahl und `H_2O` eine tiefgestellte Zahl.',
       ] },
       { h: 'Schritt für Schritt zur Formelsammlung', body: [
         { ol: [
           'Zeichne deine Buchstaben, Ziffern und Rechenzeichen.',
-          'Wähle „Notizen“ und kariertes Papier.',
+          'Wähle die Form „Notizen“ und kariertes Papier.',
           'Gliedere mit `#` je Thema und schreib die Formeln darunter.',
           'Exportiere als PDF zum Drucken oder als GoodNotes-Datei.',
         ] },
@@ -182,7 +194,7 @@ export const PAGES = [
     ],
   },
   {
-    path: '/arbeitsblatt', lang: 'de', pair: '/en/worksheet', nav: 'Arbeitsblatt',
+    path: '/arbeitsblatt', lang: 'de', pair: '/en/worksheet', group: 'form', stand: '2026-12-26', nav: 'Arbeitsblatt',
     title: 'Arbeitsblatt in deiner Handschrift ausfüllen | Handschrift',
     description: 'Arbeitsblatt als PDF oder Foto laden, deine Lösung mit Aufgabennummern einfügen: Jede Antwort landet in ihrem Feld, in deiner Handschrift.',
     h1: 'Arbeitsblatt sauber *ausfüllen*',
@@ -227,7 +239,7 @@ export const PAGES = [
     ],
   },
   {
-    path: '/mindmap', lang: 'de', pair: null, nav: 'Mindmap',
+    path: '/mindmap', lang: 'de', pair: null, group: 'form', stand: '2026-12-26', nav: 'Mindmap',
     title: 'Mindmap in eigener Handschrift erstellen | Handschrift',
     description: 'Aus eingerückten Stichpunkten wird eine handgezeichnete Mindmap in deiner Schrift, mit bunten Ästen, wenn du magst. Kostenlos im Browser.',
     h1: 'Mindmap aus *Stichpunkten*',
@@ -272,53 +284,307 @@ export const PAGES = [
     ],
   },
   {
-    path: '/eigene-handschrift', lang: 'de', pair: '/en/', nav: 'Eigene Schrift',
-    title: 'Eigene Handschrift digital erstellen | Handschrift',
-    description: 'Mach aus deiner Handschrift eine digitale Schrift für getippte Texte. Buchstaben einmal zeichnen, Druck- oder Schreibschrift, kostenlos im Browser.',
-    h1: 'Tippen und wie *du* schreiben',
-    lead: 'Du zeichnest deine Buchstaben einmal. Danach schreibt die App getippten Text mit ihnen.',
+    path: '/eigene-handschrift', lang: 'de', pair: '/en/handwriting-font', group: 'weg', stand: '2026-12-26', nav: 'Handschrift als Schriftart',
+    title: 'Eigene Handschrift als Schriftart nutzen | Handschrift',
+    description: 'Zeichne deine Buchstaben am iPad oder mit der Maus und schreib getippten Text damit. Ohne Vorlage drucken, ohne Scannen. Kostenlos im Browser.',
+    h1: 'Deine Handschrift als *Schriftart*',
+    lead: 'Du zeichnest deine Buchstaben einmal im Browser. Danach schreibt die App getippten Text mit ihnen.',
     demo: { paper: 'liniert', text: 'Das hier habe ich getippt.\nEs sieht aus wie von Hand.' },
     sections: [
-      { h: 'Deine Schrift in wenigen Schritten', body: [
+      { h: 'Vorweg: Es gibt keine TTF-Datei', body: [
+        'Brauchst du eine Schriftdatei für Word, Canva oder dein iPad, bist du hier falsch. Dafür gibt es Werkzeuge wie Calligraphr, siehe [Vergleich](/vergleich). Bei uns tippst du in der App und bekommst fertige Seiten: PDF, Bild oder eine GoodNotes-Datei.',
+        'Der Vorteil: Eine einfache Schriftdatei hat für jeden Buchstaben eine Form. Die App wechselt zwischen mehreren ab und verschiebt sie leicht. Im Wort „Seerose“ sehen die drei e deshalb nicht wie Kopien aus.',
+      ] },
+      { h: 'So legst du deine Schrift an', body: [
         { ol: [
-          'Leg ein kostenloses Konto an.',
-          'Entscheide dich für Druckschrift oder Schreibschrift.',
+          'Leg ein kostenloses Konto an und öffne „Meine Schrift“.',
+          'Entscheide dich für Druckschrift oder [Schreibschrift](/schreibschrift).',
           'Mach den Schnelltest: 14 Buchstaben, jeder dreimal nebeneinander, mit Apple Pencil, Finger oder Maus. Danach steht „Das ist meine Handschrift“ in deiner Schrift da.',
-          'Gefällt sie dir, zeichne den Rest: insgesamt 102 Zeichen, in kleinen Gruppen. Zeichen, die dir nicht gefallen, schreibst du neu.',
+          'Gefällt sie dir, zeichne den Rest: insgesamt 102 Zeichen, in kleinen Gruppen.',
         ] },
       ] },
-      { h: 'Warum jedes Zeichen dreimal?', body: [
-        'Niemand schreibt ein e zweimal gleich. Deshalb stehen beim Zeichnen drei Felder nebeneinander: Du schreibst a, a, a, setzt kurz ab, und es geht von selbst weiter. Mit drei Varianten pro Zeichen wechselt die App ab, und die Zeile wirkt weniger gestempelt. Ein Beispiel: Im Wort „Seerose“ sehen die drei e nicht wie Kopien aus.',
-        'Bei Schreibschrift zeichnest du die Buchstaben mit An- und Abstrich. Die App verbindet sie beim Schreiben eines Wortes selbst.',
+      { h: 'Im Browser zeichnen oder Vorlage ausfüllen?', body: [
+        'Bei vielen Werkzeugen druckst du ein Blatt aus, füllst es aus und fotografierst oder scannst es. Das ist gut, wenn du lieber auf Papier schreibst. Hier zeichnest du direkt auf dem Bildschirm und siehst sofort, wie der Buchstabe im Text wirkt. Drucker und Scanner brauchst du nicht. Mit der Maus wird die Schrift allerdings wackliger als mit einem Stift.',
       ] },
       { h: 'Tipps fürs Zeichnen', body: [
         { ul: [
           'Schreib so schnell wie sonst. Schönschrift sieht später fremd aus.',
           'Achte auf die Grundlinie, vor allem bei g, j, p, q und y.',
-          'Mach eine Pause, wenn die Hand müde wird.',
+          'Prüf mit „Zwölf Boxkämpfer jagen Viktor quer über den großen Sylter Deich.“ Fällt ein Zeichen auf, zeichnest du nur dieses neu.',
+          'Lade ab und zu mit „Schrift sichern“ eine Kopie deiner Buchstaben herunter.',
         ] },
       ] },
-      { h: 'Ein Testsatz zum Prüfen', body: [
-        'Nimm einen Satz mit vielen verschiedenen Buchstaben, zum Beispiel: „Zwölf Boxkämpfer jagen Viktor quer über den großen Sylter Deich.“ Er enthält Umlaute, ß und seltene Buchstaben. Fällt ein Zeichen auf, zeichnest du nur dieses neu. Auch Größe, Stift und Unordentlichkeit kannst du danach einstellen.',
-      ] },
-      { h: 'Was du bekommst, und was nicht', body: [
-        'Deine Schrift liegt in deinem Konto und ist auf jedem angemeldeten Gerät da. Die App läuft im Browser, lässt sich installieren und geht nach der ersten Anmeldung auch offline. Gemacht ist sie fürs iPad, sie läuft aber auch am Computer mit Maus.',
-        'Du bekommst keine Schriftdatei für Word oder andere Programme. Ausgegeben werden PDF, Bild, durchsichtiges Bild und GoodNotes-Datei. Echtes Schreiben ersetzt das nicht, und es ist nicht dafür gedacht, sich für jemand anderen auszugeben.',
+      { h: 'Wo du deine Schrift benutzen kannst', body: [
+        'Deine Schrift liegt in deinem Konto und ist auf jedem angemeldeten Gerät da. Die App läuft im Browser, lässt sich installieren und geht nach der ersten Anmeldung auch offline. In Word fügst du die Schrift als Bild ein, zum Beispiel durchsichtig ohne Papier.',
+        'Benutze nur deine eigene Handschrift. Sie ist nicht dafür gedacht, sich für jemand anderen auszugeben.',
         'Weiter geht es mit [Lernzetteln](/lernzettel), [GoodNotes](/goodnotes) oder [Text aus ChatGPT](/chatgpt).',
       ] },
     ],
     faq: [
+      ['Kann ich meine Handschrift in Word installieren?', 'Nein, eine Schriftdatei gibt es nicht. Du kannst die geschriebene Seite aber als Bild einfügen.'],
       ['Kann ich es ohne Konto ausprobieren?', 'Ja, mit der Vorschau oben. Sie nutzt eine Beispielschrift. Für deine eigene brauchst du ein kostenloses Konto.'],
-      ['Wie lange dauert das Zeichnen?', 'Das hängt von dir ab. Du musst nicht alles auf einmal machen.'],
-      ['Geht auch Schreibschrift?', 'Ja. Die Buchstaben eines Wortes werden automatisch verbunden.'],
+      ['Wie lange dauert das Zeichnen?', 'Der Schnelltest etwa drei Minuten. Für alle Zeichen brauchst du länger, du musst aber nicht alles auf einmal machen.'],
+    ],
+  },
+  {
+    path: '/handschrift-generator', lang: 'de', pair: null, group: 'weg', nav: 'Handschrift-Generator', stand: '2026-12-26',
+    title: 'Handschrift Generator mit deiner eigenen Schrift – kostenlos',
+    description: 'Text tippen, Handschrift bekommen: erst mit Beispielschrift ohne Konto, dann mit deinen eigenen Buchstaben. Als PDF, Bild oder GoodNotes-Datei.',
+    h1: 'Handschrift-Generator mit *deiner* Schrift',
+    lead: 'Tipp etwas ein und schau, wie es von Hand aussieht. Ohne Konto, direkt hier.',
+    demo: { paper: 'liniert', text: 'Liebe Oma,\ndanke für das Paket!\nDie Kekse sind schon weg.' },
+    sections: [
+      { h: 'Was die Vorschau zeigt und was nicht', body: [
+        'Die Vorschau schreibt mit einer Beispielschrift. Sie zeigt dir Papier, Zeilen und Unordentlichkeit, aber nicht deine Hand. Deine eigene Schrift entsteht, wenn du in der App deine Buchstaben zeichnest. Zum Testen reichen 14.',
+      ] },
+      { h: 'Fertige Schrift oder eigene Schrift?', body: [
+        'Viele Generatoren bieten eine Liste fertiger Handschriften. Das geht schneller, weil du nichts zeichnen musst. Dafür schreibt jeder, der dieselbe Schrift wählt, genau gleich.',
+        'Hier ist es umgekehrt: Du brauchst einmal etwas Zeit fürs Zeichnen, danach sieht jeder Text nach dir aus. Fertige Schriften zur Auswahl hat die App nicht. Brauchst du nur schnell einen Zettel in irgendeiner Handschrift, ist ein Generator mit fertigen Schriften die bessere Wahl. Welche es gibt, steht im [Vergleich](/vergleich).',
+      ] },
+      { h: 'Was du einstellen kannst', body: [
+        { ul: [
+          'Papier: liniert, kariert, gepunktet, leer oder Cornell, in verschiedenen Größen.',
+          'Stift: Farbe und Strichstärke, Kugelschreiber oder Füller.',
+          'Unordentlichkeit: von ordentlich bis eilig. „Neu würfeln“ schreibt alles noch einmal ein bisschen anders.',
+          'Form: Fließtext, Notizen mit Überschriften, Tabelle, Mindmap oder Zeitstrahl.',
+        ] },
+      ] },
+      { h: 'So kommt der Text aufs Papier', body: [
+        { ol: [
+          'Tippen, einfügen oder aus Word, PDF oder einem Foto laden.',
+          'Vorschau ansehen und Einstellungen ändern.',
+          'Als PDF drucken, als Bild verschicken oder als GoodNotes-Datei öffnen, in der du jeden Strich radieren kannst.',
+        ] },
+        'Für einen Brief nimmst du leeres oder liniertes Papier und druckst das PDF in Originalgröße. Ein durchsichtiges Bild ohne Papier legst du auf eine Karte, die du schon gestaltet hast.',
+      ] },
+      { h: 'Grenzen', body: [
+        'Aus der Nähe merkt man einem Ausdruck an, dass er gedruckt ist: Kein Stift hat sich ins Papier gedrückt. Fehlt dir ein Buchstabe, bleibt an der Stelle eine Lücke, die App zeigt dir dann, was du noch zeichnen musst. Und bitte nur die eigene Schrift: Die Handschrift oder Unterschrift anderer Leute nachzumachen ist in den Nutzungsbedingungen verboten.',
+        'Weiter: [eigene Handschrift als Schriftart](/eigene-handschrift), [Schreibschrift](/schreibschrift) oder [Text aus ChatGPT](/chatgpt).',
+      ] },
+    ],
+    faq: [
+      ['Kostet der Generator etwas?', 'Nein. Es gibt derzeit kein Seitenlimit und kein Wasserzeichen. Für deine eigene Schrift und den Export brauchst du ein kostenloses Konto.'],
+      ['Muss ich etwas installieren?', 'Nein, alles läuft im Browser. Du kannst die Seite aber auf den Home-Bildschirm legen, dann startet sie wie eine App.'],
+      ['Was passiert mit meinem Text?', 'Was du in der Vorschau tippst, bleibt in deinem Browser. Genaues steht in der [Datenschutzerklärung](/datenschutz.html).'],
+    ],
+  },
+  {
+    path: '/schreibschrift', lang: 'de', pair: null, group: 'weg', nav: 'Schreibschrift', stand: '2026-12-26',
+    title: 'Text in Schreibschrift umwandeln, mit deinen Buchstaben',
+    description: 'Getippten Text in Schreibschrift umwandeln: Du zeichnest die Buchstaben mit An- und Abstrich, die App verbindet sie zu Wörtern. Kostenlos im Browser.',
+    h1: 'Text in *Schreibschrift* umwandeln',
+    lead: 'Du zeichnest einzelne Buchstaben. Die App verbindet sie zu ganzen Wörtern.',
+    demo: { paper: 'liniert', text: 'So sieht getippter Text auf\nliniertem Papier aus.' },
+    sections: [
+      { h: 'Vorweg: Die Vorschau zeigt Druckschrift', body: [
+        'Unsere Beispielschrift ist eine Druckschrift, deshalb siehst du oben keine verbundenen Buchstaben. Die gibt es, sobald du in der App deine eigene Schreibschrift gezeichnet hast.',
+      ] },
+      { h: 'So legst du deine Schreibschrift an', body: [
+        { ol: [
+          'Leg ein kostenloses Konto an und öffne „Meine Schrift“.',
+          'Stell oben auf „Schreibschrift“.',
+          'Zeichne jeden Buchstaben mit Anstrich und Abstrich, also so, wie er mitten im Wort steht.',
+          'Wechsle zu „Schreiben“ und wähle als Schriftart „Schreibschrift“.',
+        ] },
+        'Du kannst Druckschrift und Schreibschrift nebeneinander anlegen und bei jedem Text neu entscheiden. Ziffern und Satzzeichen nimmt die App aus deiner Druckschrift.',
+      ] },
+      { h: 'Damit die Verbindungen gut aussehen', body: [
+        { ul: [
+          'Lass den Abstrich etwa dort enden, wo der nächste Buchstabe anfängt, meist knapp über der Grundlinie.',
+          'Schreib vorher ein Wort wie „minimum“ auf Papier. Daran siehst du, wie deine Verbindungen laufen.',
+          'Zeichne mehrere Varianten, besonders von e, n und r. Sie kommen oft vor.',
+          'Prüf schwierige Paare: „br“, „ov“, „wi“. Bei b, o, v und w sitzt der Übergang oben statt unten.',
+        ] },
+      ] },
+      { h: 'Nicht dasselbe wie „Schreibschrift zum Kopieren“', body: [
+        'Manche Seiten machen aus Text besondere Zeichen wie 𝓗𝓪𝓵𝓵𝓸, die man in ein Profil oder eine Nachricht kopiert. Das sind Unicode-Zeichen: Umlaute fehlen meist, und Vorleseprogramme kommen damit schlecht zurecht.',
+        'Hier entsteht kein kopierbarer Text, sondern eine geschriebene Seite: ein PDF zum Drucken, ein Bild oder eine GoodNotes-Datei mit Strichen, die du radieren kannst.',
+      ] },
+      { h: 'Wofür das praktisch ist', body: [
+        'Für Karten und Briefe, für Merksätze im Heft oder für Lernzettel, die zu deinen Mitschriften passen sollen. Wenn du Schreibschrift erst lernst oder übst, ersetzt die App das Üben nicht. Dafür brauchst du Stift und Papier.',
+        'Passend dazu: [Handschrift als Schriftart](/eigene-handschrift), [Lernzettel](/lernzettel) und [GoodNotes](/goodnotes).',
+      ] },
+    ],
+    faq: [
+      ['Muss ich alle Buchstaben zeichnen?', 'Nur die, die in deinem Text vorkommen. Fehlende Zeichen zeigt dir die App an.'],
+      ['Gibt es Sütterlin oder Lateinische Ausgangsschrift zur Auswahl?', 'Nein, fertige Schriften gibt es nicht. Du kannst aber jede Schrift zeichnen, die du beherrschst.'],
+      ['Ist das kostenlos?', 'Ja. Für die eigene Schrift und den Export brauchst du ein kostenloses Konto.'],
+    ],
+  },
+  {
+    path: '/abi-lernzettel', lang: 'de', pair: null, group: 'form', nav: 'Abi-Lernzettel', stand: '2026-12-26',
+    title: 'Abi-Lernzettel: leere Gliederungen für sechs Fächer',
+    description: 'Leere Gliederungen für Abi-Lernzettel in Geschichte, Bio, Deutsch, Mathe, Englisch und Politik. Antippen, ausfüllen, in deiner Handschrift speichern.',
+    h1: 'Abi-Lernzettel, die *du* füllst',
+    lead: 'Sechs leere Gliederungen. Antippen öffnet sie in der App, den Inhalt schreibst du.',
+    demo: { paper: 'liniert', text: '# Weimarer Republik\n- Zeitraum: 1918 bis 1933\n- Auslöser: Novemberrevolution\n> Merke: erste Demokratie' },
+    sections: [
+      { h: 'So benutzt du die Gliederungen', body: [
+        'Tipp unter einer Gliederung auf den Knopf. Sie steht dann als Text in der App, und zwar in der Form „Notizen“. Füll die Stichpunkte aus dem Kopf aus, bevor du ins Buch schaust. Die Lücken zeigen dir, was du noch wiederholen musst.',
+        'Welche Themen drankommen, steht in den Vorgaben deines Bundeslandes. Die Gliederungen hier sind Vorschläge, keine Themenliste.',
+      ] },
+      { h: 'Gliederungen nach Fach', id: 'faecher', body: [
+        { vorlage: { name: 'Geschichte', form: 'notizen', text: '# Epoche:\n- Zeitraum:\n- Auslöser:\n- Verlauf:\n- Folgen:\n- Wichtige Personen:\n> Deutung und Gegenposition:' } },
+        { vorlage: { name: 'Biologie', form: 'notizen', text: '# Vorgang:\n- Ort in der Zelle oder im Körper:\n- Ausgangsstoffe:\n- Ablauf in Schritten:\n- Ergebnis:\n- Was passiert bei einer Störung:\n> Fachbegriffe:' } },
+        { vorlage: { name: 'Deutsch', form: 'notizen', text: '# Werk:\n- Autor und Jahr:\n- Epoche und Merkmale:\n- Handlung in drei Sätzen:\n- Figuren und Beziehungen:\n- Sprache und Form:\n> Deutungsansatz mit Textstelle:' } },
+        { vorlage: { name: 'Mathe', form: 'notizen', text: '# Thema:\n- Wann brauche ich das:\n- Formel:\n- Rechenweg in Schritten:\n- Beispiel mit Zahlen:\n> Typischer Fehler:' } },
+        { vorlage: { name: 'Englisch', form: 'notizen', text: '# Topic:\n- Key facts:\n- Arguments for:\n- Arguments against:\n- Useful vocabulary:\n> My position:' } },
+        { vorlage: { name: 'Politik', form: 'notizen', text: '# Streitfrage:\n- Beteiligte und Interessen:\n- Argumente dafür:\n- Argumente dagegen:\n- Rechtliche Grundlage:\n> Mein Urteil und Kriterium:' } },
+      ] },
+      { h: 'Ein Plan, der realistisch bleibt', body: [
+        { ul: [
+          'Pro Thema ein Zettel, höchstens eine Seite. Passt es nicht, teil das Thema.',
+          'Am Tag danach: Zettel weglegen, Überschriften aufsagen, dann vergleichen.',
+          'Eine Woche später nur noch das, was gefehlt hat.',
+          'Mit Cornell-Papier kommt links die Frage hin, rechts die Antwort.',
+        ] },
+      ] },
+      { h: 'Was die App nicht macht', body: [
+        'Sie kennt deinen Stoff nicht und prüft keine Fakten. Und ehrlich: Einen Zettel selbst von Hand zu schreiben hilft vielen beim Merken. Tippen lohnt sich, wenn du viel umstellst, verbesserst oder den Zettel mehrfach brauchst.',
+        'Mehr dazu: [Lernzettel gestalten](/lernzettel), [Formeln schreiben](/mathe) und [Mindmap](/mindmap).',
+      ] },
+    ],
+    faq: [
+      ['Brauche ich ein Konto, um eine Gliederung zu öffnen?', 'Ansehen kannst du sie ohne Konto. Für deine eigene Schrift und zum Speichern als Datei brauchst du ein kostenloses.'],
+      ['Gibt es fertige Lernzettel zum Herunterladen?', 'Nein, mit Absicht. Das Ausfüllen ist der Teil, bei dem du lernst.'],
+      ['Überschreibt der Link meinen Text in der App?', 'Er ersetzt den aktuellen Text im Feld. Direkt danach kannst du ihn zurückholen.'],
+    ],
+  },
+  {
+    path: '/vergleich', lang: 'de', pair: null, group: 'info', nav: 'Apps im Vergleich', stand: '2026-12-26',
+    title: 'Text in Handschrift: 6 Werkzeuge im Vergleich | Handschrift',
+    description: 'Calligraphr, Conwrite, TypedHand, Schriftify, handschrift-app.de und wir: was die Werkzeuge können und kosten. Mit Quellen, Stand Dezember 2026.',
+    h1: 'Welches Werkzeug passt zu *dir*?',
+    lead: 'Sechs Wege von getipptem Text zu Handschrift. Einer davon ist unserer, das solltest du beim Lesen wissen.',
+    demo: { paper: 'kariert', text: 'Pro und Contra:\n- was brauche ich?\n- was kostet es?\n- was fehlt?' },
+    sections: [
+      { h: 'Überblick', body: [
+        'Stand: 25. Dezember 2026. Alle Angaben stammen von den Seiten der Anbieter. Getestet haben wir die anderen Werkzeuge nicht. Preise ändern sich, schau vor dem Kauf dort nach.',
+        { label: 'Vergleich der Werkzeuge, seitlich schiebbar', table: [
+          ['Werkzeug', 'Handschrift', 'Ergebnis', 'Gratis', 'Bezahlt'],
+          ['deinehandschrift.com (wir)', 'eigene, im Browser gezeichnet', 'PDF, Bild, radierbare GoodNotes-Datei', 'alles, derzeit ohne Seitenlimit', 'gibt es nicht'],
+          ['[TypedHand](https://typedhand.com/de)', 'eigene, über eine Vorlage auf Tablet oder Papier', 'PDF, radierbar in GoodNotes', '3 Exporte im Monat, je 1 Seite, kleines Wasserzeichen', '2,99 € oder 5,99 € im Monat'],
+          ['[handschrift-app.de](https://handschrift-app.de/)', '9 fertige oder eigene', 'PDF, PNG, radierbar in GoodNotes', 'laut Seite gerade alles', 'Preisliste: 1,99 € pro Woche, 2,99 € im Monat, 29,99 € einmalig'],
+          ['[Conwrite](https://apps.apple.com/us/app/conwrite-text-to-handwriting/id1585355403)', 'eigene oder fertige', 'Dokumente in der App, Export', 'Laden kostenlos', 'In-App-Käufe, im US-Store z. B. 44,99 $ einmalig'],
+          ['[Calligraphr](https://www.calligraphr.com/en/pricing/)', 'eigene', 'Schriftdatei (TTF, OTF)', '75 Zeichen, 2 Varianten je Zeichen', '10 $ für einen Monat oder 6 $ im Monat bei 6 Monaten'],
+          ['[Schriftify](https://schriftify.com/)', 'fertige, eigene zum Hochladen in Pro', 'PDF', '500 Zeichen, 3 PDFs am Tag, Wasserzeichen', '2,99 € oder 5,99 € im Monat'],
+        ] },
+      ] },
+      { h: 'Was wofür gut ist', body: [
+        { ul: [
+          'Du willst deine Schrift in Word oder Canva benutzen: Nimm Calligraphr. Dort bekommst du eine echte Schriftdatei, bei uns nicht.',
+          'Du willst sofort loslegen, ohne etwas zu zeichnen: Nimm ein Werkzeug mit fertigen Schriften, etwa handschrift-app.de, Schriftify oder Conwrite.',
+          'Du willst eine App aus dem App Store für iPhone, iPad und Mac: Conwrite. Es braucht iOS 26 oder neuer.',
+          'Du schreibst lieber mit Stift auf Papier: TypedHand liest eine ausgefüllte Vorlage vom Foto ein.',
+          'Du willst Arbeitsblätter ausfüllen, Mindmaps zeichnen oder direkt im Chat schreiben: Das kann unsere App.',
+        ] },
+      ] },
+      { h: 'Was bei uns fehlt', body: [
+        'Es gibt keine Schriftdatei, keine fertigen Schriften zur Auswahl und keine App im App Store. Für die eigene Schrift brauchst du ein Konto. Das Zeichnen aller 102 Zeichen kostet Zeit, auch wenn 14 zum Testen reichen. Und hinter der Seite steht kein großes Unternehmen, sondern eine einzelne Person.',
+        'Mehr über unseren Weg: [eigene Handschrift](/eigene-handschrift), [Export nach GoodNotes](/goodnotes) und [Arbeitsblatt](/arbeitsblatt).',
+      ] },
+      { h: 'Etwas stimmt nicht?', body: [
+        'Bist du Anbieter oder ist dir ein Fehler aufgefallen, [schreib uns](/kontakt.html). Wir korrigieren falsche Angaben. Alle genannten Namen gehören ihren Inhabern. Wir sind mit keinem der anderen Anbieter verbunden und bekommen kein Geld für die Links.',
+      ] },
+    ],
+    faq: [
+      ['Welches Werkzeug ist das beste?', 'Das hängt davon ab, was du brauchst: Schriftdatei, fertige Schrift oder eigene Schrift auf fertigen Seiten. Eine Rangliste machen wir nicht, weil wir selbst dabei sind.'],
+      ['Warum ist eure App kostenlos?', 'Sie wird derzeit ohne Bezahlangebot betrieben. Kommt einmal etwas Kostenpflichtiges dazu, siehst du den Preis vorher und musst ausdrücklich zustimmen.'],
+      ['Kann ich meine Schrift später mitnehmen?', 'Deine Buchstaben kannst du in der App als Datei sichern. Andere Programme lesen dieses Format nicht.'],
+    ],
+  },
+  {
+    path: '/wenn-schreiben-schwerfaellt', lang: 'de', pair: null, group: 'info', nav: 'Wenn Schreiben schwerfällt', stand: '2026-12-26',
+    title: 'Wenn Schreiben schwerfällt: tippen in deiner Handschrift',
+    description: 'Tippen geht, von Hand schreiben strengt an? So nutzt du die App für Notizen in deiner eigenen Schrift, und wo sie an Grenzen kommt.',
+    h1: 'Wenn Schreiben *schwerfällt*',
+    lead: 'Manche tippen leichter, als sie schreiben. Mit der App sehen getippte Notizen trotzdem nach dir aus.',
+    demo: { paper: 'liniert', text: 'Heute in Erdkunde:\n- Vulkane haben eine Kammer\n- darin sammelt sich Magma' },
+    sections: [
+      { h: 'Was die App leisten kann', body: [
+        'Lange von Hand zu schreiben ist für manche anstrengend, zum Beispiel weil die Hand schmerzt, schnell müde wird oder die Buchstaben unleserlich werden. Die App nimmt dir das Schreiben langer Texte ab: Du tippst oder diktierst mit der Tastatur deines Geräts, und auf dem Blatt steht deine Schrift.',
+        'Sie ist ein Schreibwerkzeug, keine Therapie und kein Übungsprogramm. Sie verbessert weder Motorik noch Rechtschreibung und stellt nichts fest. Wenn Schreiben wehtut oder dauerhaft Mühe macht, sprich mit Ärztin oder Arzt, Ergotherapie oder deiner Schule.',
+      ] },
+      { h: 'Die Buchstaben in kleinen Portionen anlegen', body: [
+        'Am Anfang musst du deine Buchstaben einmal zeichnen. So wird es leichter:',
+        { ul: [
+          'Beginne mit den 14 Buchstaben des Schnelltests. Danach siehst du schon einen Satz.',
+          'Mach Pausen. Was du gezeichnet hast, bleibt gespeichert, du machst später weiter.',
+          'Nimm, was am besten geht: Stift, Finger oder Maus. Das Feld ist groß.',
+          'Misslingt ein Buchstabe, zeichnest du nur diesen neu.',
+        ] },
+        'Die Buchstaben sollten von dir selbst kommen. Es muss nicht schön sein.',
+      ] },
+      { h: 'Besser lesbar machen', body: [
+        'Stell die Unordentlichkeit niedrig ein und wähle größere Zeilenabstände. Überschriften und Kästen gliedern den Text, dazu reichen `#` und `>` am Zeilenanfang. Als [Mindmap](/mindmap) oder Tabelle kommst du mit wenigen Wörtern aus.',
+      ] },
+      { h: 'In der Schule vorher absprechen', body: [
+        'Ob du Aufgaben getippt abgeben darfst, entscheidet deine Schule. Für Klassenarbeiten und Prüfungen gelten eigene Regeln, und sie unterscheiden sich je nach Bundesland. Frag deine Klassenleitung oder die Beratung an deiner Schule nach einem Nachteilsausgleich. Sag dabei offen, dass du tippst und die App den Text in deine Schrift setzt.',
+        'Lehrkräften hilft vielleicht unsere Seite [für Lehrkräfte](/lehrkraefte).',
+      ] },
+      { h: 'Was noch hakt', body: [
+        'Zeichenfeld und Vorschau brauchen Sehen und Zeigen. Ganz ohne Zeichnen geht es nicht, denn fertige Schriften bietet die App nicht an. Stört dich etwas bei der Bedienung, [schreib uns](/kontakt.html). Solche Hinweise sind wertvoll.',
+        'Weiter: [Schrift anlegen](/eigene-handschrift) und [Lernzettel schreiben](/lernzettel).',
+      ] },
+    ],
+    faq: [
+      ['Hilft die App bei LRS?', 'Sie korrigiert keine Rechtschreibung und fördert sie nicht. Sie schreibt genau das, was du tippst, auch Fehler.'],
+      ['Kann ich diktieren?', 'Ja, wenn dein Gerät eine Diktierfunktion auf der Tastatur hat. Der Text landet dann im Textfeld wie getippt.'],
+      ['Kostet das etwas?', 'Nein. Du brauchst nur ein kostenloses Konto. Unter 18 müssen deine Eltern einverstanden sein.'],
+    ],
+  },
+  {
+    path: '/lehrkraefte', lang: 'de', pair: null, group: 'info', nav: 'Für Lehrkräfte', stand: '2026-12-26',
+    title: 'Für Lehrkräfte: was die App kann und wofür nicht',
+    description: 'Was deinehandschrift.com kann, wofür die App nicht gedacht ist und wie du damit im Unterricht umgehst. Offen erklärt, mit Kontakt.',
+    h1: 'Für *Lehrkräfte*',
+    lead: 'Hier steht offen, was die App kann, wofür sie nicht gedacht ist und wie Sie uns erreichen.',
+    demo: { paper: 'kariert', text: 'Hausaufgabe bis Montag:\n- Buch S. 42, Nr. 3\n- Rechenweg aufschreiben' },
+    sections: [
+      { h: 'Was die App kann', body: [
+        'Nutzerinnen und Nutzer zeichnen ihre Buchstaben einmal selbst. Danach setzt die App getippten Text mit diesen Buchstaben auf liniertes oder kariertes Papier, auch Formeln, Tabellen und Mindmaps. Sie kann Antworten in ein Arbeitsblatt eintragen. Der Text kann aus einem Chat wie ChatGPT kommen. Das Ergebnis ist ein PDF, ein Bild oder eine Datei für GoodNotes.',
+        'Die App erfindet keine Inhalte und löst keine Aufgaben. Aber sie sieht einem Text auch nicht an, woher er stammt.',
+      ] },
+      { h: 'Wofür sie gedacht ist', body: [
+        { ul: [
+          'eigene Lernzettel, Übersichten und Formelsammlungen',
+          'Reinschriften selbst erarbeiteter Lösungen',
+          'Karten, Briefe und persönliche Notizen',
+          'Notizen von Menschen, denen das Schreiben von Hand [schwerfällt](/wenn-schreiben-schwerfaellt), in Absprache mit der Schule',
+        ] },
+      ] },
+      { h: 'Wofür sie nicht gedacht ist', body: [
+        'Nicht für Aufgaben, die ausdrücklich von Hand geschrieben werden sollen. Nicht für Prüfungen. Nicht, um fremde Texte als eigene Arbeit auszugeben, und nicht, um die Schrift oder Unterschrift anderer nachzumachen. Täuschung und Fälschung mit fremder Handschrift verbieten unsere [Nutzungsbedingungen](/agb.html). Für Abgaben gelten die Regeln der Schule.',
+        'Verhindern können wir Missbrauch technisch nicht. Das wäre ein leeres Versprechen.',
+      ] },
+      { h: 'Was im Unterricht hilft', body: [
+        { ul: [
+          'Klar sagen, wann Handschrift Teil der Aufgabe ist und wann nur das Ergebnis zählt.',
+          'Zwischenschritte sehen wollen: Entwurf, Stichpunkte, verworfene Ideen.',
+          'Kurz nachfragen: Wer den Zettel selbst erarbeitet hat, kann ihn erklären.',
+          'Schrift allein ist kein Beleg für eigene Arbeit. Umgekehrt ist gleichmäßige Schrift kein Beweis für eine App.',
+        ] },
+      ] },
+      { h: 'Für eigene Materialien', body: [
+        'Sie können Tafelbilder, Beispielhefte oder Rückmeldungen in Ihrer eigenen Schrift erstellen. Bitte laden Sie dabei keine Namen, Noten oder Arbeiten von Schülerinnen und Schülern hoch.',
+        'Als Pflichtwerkzeug für eine Klasse ist die App nicht eingerichtet: Es gibt keine Klassenkonten und keine Verwaltung für Schulen. Wer unter 18 ist, braucht die Einwilligung der Eltern. Welche Daten verarbeitet werden, steht in der [Datenschutzerklärung](/datenschutz.html).',
+      ] },
+      { h: 'Kontakt', body: [
+        'Fragen, Kritik oder ein konkreter Vorfall? [Schreiben Sie uns](/kontakt.html). Auskünfte über einzelne Konten können wir aus Datenschutzgründen nicht einfach herausgeben.',
+      ] },
+    ],
+    faq: [
+      ['Kann ich erkennen, ob ein Text mit der App geschrieben wurde?', 'Nicht zuverlässig. Wiederkehrende gleiche Buchstaben können ein Hinweis sein, beweisen aber nichts.'],
+      ['Merkt die App, dass ein Text aus ChatGPT stammt?', 'Nein, sie prüft die Herkunft nicht.'],
+      ['Kostet die App etwas?', 'Nein, sie ist derzeit kostenlos und zeigt keine Werbung.'],
     ],
   },
 
   {
-    path: '/en/', lang: 'en', pair: '/eigene-handschrift', nav: 'Overview',
-    title: 'Text to Handwriting in Your Own Writing | Handschrift',
+    path: '/en/', lang: 'en', pair: '/', group: 'weg', stand: '2026-12-26', nav: 'Overview',
+    title: 'Text to Handwriting in Your Own Handwriting – Free',
     description: 'Turn typed text into your own handwriting. Draw your letters, then export PNG, PDF or erasable GoodNotes files. Free, in the browser.',
-    h1: 'Text to *handwriting*, in yours',
+    h1: 'Your text in *your* handwriting',
     lead: 'Not a handwriting font picked from a list. You draw your own letters, and your typed text is written with them.',
     demo: { paper: 'liniert', text: 'I typed this.\nIt looks handwritten.' },
     sections: [
@@ -350,7 +616,7 @@ export const PAGES = [
       ] },
       { h: 'Good to know', body: [
         'The app runs in the browser, can be installed and works offline after your first login. It is made for iPad but works on any computer with a mouse. It is free and currently has no page limit.',
-        'Limits: you do not get a font file for other programs, and the result is only as good as the letters you draw. It is meant for your own notes and clean copies, not for passing off work as handwritten by someone else.',
+        'Limits: you do not get a font file for other programs (more on that under [your handwriting as a font](/en/handwriting-font)), and the result is only as good as the letters you draw. It is meant for your own notes and clean copies, not for passing off work as handwritten by someone else.',
       ] },
     ],
     faq: [
@@ -360,7 +626,7 @@ export const PAGES = [
     ],
   },
   {
-    path: '/en/study-notes', lang: 'en', pair: '/lernzettel', nav: 'Study notes',
+    path: '/en/study-notes', lang: 'en', pair: '/lernzettel', group: 'form', stand: '2026-12-26', nav: 'Study notes',
     title: 'Handwritten Study Notes from Typed Text | Handschrift',
     description: 'Type your material and get study notes in your own handwriting, with headings, bullets, boxes and tables. Free, in the browser.',
     h1: 'Study notes in your *own* hand',
@@ -370,7 +636,7 @@ export const PAGES = [
       { h: 'From text to a study sheet', body: [
         { ol: [
           'Draw your letters. 14 of them are enough for a first test.',
-          'Type or paste your material and choose the notes layout.',
+          'Type or paste your material and choose the form “Notes”.',
           'Pick lined, grid, dotted, blank or Cornell paper.',
           'Save it as PDF, image or GoodNotes file.',
         ] },
@@ -378,7 +644,7 @@ export const PAGES = [
       { h: 'An example to copy', body: [
         'A few characters at the start of a line set the structure:',
         { pre: '# French Revolution\n- 1789: storming of the Bastille\n  - causes: hunger and debt\n> Remember: liberty, equality, fraternity\n\n| Estate | Who |\n| First | clergy |\n| Second | nobility |\n| Third | everyone else |' },
-        '`#` makes a heading, `-` a bullet, `>` a box. Lines with `|` become a table. Put formulas between `$$`.',
+        '`#` makes a heading, `-` a bullet, `>` a box. Lines with `|` become a table. Put `$$` before and after a formula.',
       ] },
       { h: 'Tips for notes you can actually study with', body: [
         { ul: [
@@ -402,10 +668,10 @@ export const PAGES = [
     ],
   },
   {
-    path: '/en/chatgpt', lang: 'en', pair: '/chatgpt', nav: 'ChatGPT',
-    title: 'ChatGPT Text to Your Own Handwriting | Handschrift',
+    path: '/en/chatgpt', lang: 'en', pair: '/chatgpt', group: 'weg', stand: '2026-12-26', nav: 'ChatGPT',
+    title: 'ChatGPT Text in Your Own Handwriting | Handschrift',
     description: 'ChatGPT answers in your own handwriting: copy and paste, or let it write right in the chat. Picture guide for iPad and computer.',
-    h1: 'From ChatGPT to your *handwriting*',
+    h1: 'ChatGPT in your *handwriting*',
     lead: 'Copy, paste, done. Or the handwriting appears right in the chat.',
     demo: { paper: 'liniert', text: '# Cell respiration\n- happens in the mitochondria\n- sugar and oxygen become energy' },
     sections: [
@@ -426,7 +692,8 @@ export const PAGES = [
           ['imchat', 'Ask', '“Write me study notes on volcanoes in my handwriting.”'],
         ] },
         '[Get your address in the app](/?lang=en&verbinden)',
-        'In our test this also worked with free ChatGPT, but OpenAI does not promise it for every plan. If you do not see the plus button, use Claude: Anthropic says it works on the free plan too, with one custom connection.',
+        'Whether you can add your own address depends on your plan, and the provider decides that. If you do not see the plus button, use copy and paste.',
+        'Age: according to [OpenAI](https://openai.com/policies/eu-terms-of-use/), you must be at least 13 to use ChatGPT, and under 18 you need a parent’s permission. Claude is for adults of 18 and over, says [Anthropic](https://www.anthropic.com/legal/consumer-terms). Copy and paste works with any text, without either account.',
         'Your text passes through our server for this and is not stored there. A copy of your handwriting stays there until you delete the connection.',
       ] },
       { h: 'Ready prompt', id: 'prompt', body: [
@@ -445,13 +712,14 @@ export const PAGES = [
       ] },
     ],
     faq: [
-      ['Do I need a paid ChatGPT plan?', 'No. Copying always works, and in our test the connection in the chat worked with free ChatGPT too.'],
-      ['My school iPad has no Shortcuts app. What now?', 'Use copy and paste, all you need is the browser. Connecting Claude or ChatGPT also works without Shortcuts.'],
+      ['Do I need a paid ChatGPT plan?', 'Not for copying. Whether the connection in the chat works on your plan is up to OpenAI.'],
+      ['My school iPad has no Shortcuts app. What now?', 'Use copy and paste, all you need is the browser. The connection in the chat also works without Shortcuts.'],
       ['Do formulas come out right?', 'Fractions and roots are written as real fractions and roots. Still check long formulas.'],
-      ['Do I need an account?', 'For your own handwriting and export, yes. It is free.'],    ],
+      ['Do I need an account?', 'For your own handwriting and export, yes. It is free.'],
+    ],
   },
   {
-    path: '/en/goodnotes', lang: 'en', pair: '/goodnotes', nav: 'GoodNotes',
+    path: '/en/goodnotes', lang: 'en', pair: '/goodnotes', group: 'weg', stand: '2026-12-26', nav: 'GoodNotes',
     title: 'Typed Text to Handwriting for GoodNotes | Handschrift',
     description: 'Export typed text as a GoodNotes file in your own handwriting. Every stroke can be erased and edited. Free, in the browser.',
     h1: 'Your *handwriting*, inside GoodNotes',
@@ -481,8 +749,8 @@ export const PAGES = [
         'You typed a summary on your laptop but want it in the same notebook as your class notes. Paste the text, pick the same paper as your notebook and export. In GoodNotes you add arrows, highlight what matters and cross out what does not. Check the preview first to see that headings and lines break the way you want.',
       ] },
       { h: 'Limits', body: [
-        'The erasable file is made for GoodNotes. For other apps, use PDF or PNG. GoodNotes keeps changing, so try one page first after a big update. Handschrift is not a GoodNotes product.',
-        'Related: [how to set up your handwriting](/en/), [study notes](/en/study-notes) and [worksheets](/en/worksheet).',
+        'The erasable file is made for GoodNotes. For other apps, use PDF or PNG. GoodNotes keeps changing, so try one page first after a big update. We are not part of Goodnotes and do not work with them.',
+        'Related: [how to set up your handwriting](/en/handwriting-font), [study notes](/en/study-notes) and [worksheets](/en/worksheet).',
       ] },
     ],
     faq: [
@@ -492,22 +760,22 @@ export const PAGES = [
     ],
   },
   {
-    path: '/en/math', lang: 'en', pair: '/mathe', nav: 'Maths',
-    title: 'Math in Handwriting: Fractions and Roots | Handschrift',
+    path: '/en/math', lang: 'en', pair: '/mathe', group: 'form', stand: '2026-12-26', nav: 'Maths',
+    title: 'Maths in Handwriting: Fractions and Roots | Handschrift',
     description: 'Type formulas or paste them from ChatGPT and get them in your own handwriting, with real fractions and roots on grid paper. Free.',
-    h1: 'Math in your *handwriting*',
+    h1: 'Maths in your *handwriting*',
     lead: 'Fractions with a bar, roots with a roof, exponents up top. On grid paper.',
     demo: { paper: 'kariert', text: 'Fractions:\n$$ \\frac{1}{2} + \\frac{1}{4} = \\frac{3}{4} $$\n$$ \\sqrt{16} = 4 $$' },
     sections: [
       { h: 'How to type formulas', body: [
-        'Put a formula between double dollar signs and it is centred on its own line. It is the notation ChatGPT usually uses (LaTeX).',
+        'Put two dollar signs before and after a formula and it is centred on its own line. It is the notation ChatGPT usually uses (LaTeX).',
         { pre: '$$ \\frac{a}{b} \\cdot \\frac{c}{d} = \\frac{a \\cdot c}{b \\cdot d} $$\n$$ \\sqrt{25} = 5 $$\nA = a^2\nH_2O' },
         '`\\frac{1}{2}` becomes a fraction, `\\sqrt{16}` a root, `x^2` an exponent and `H_2O` a subscript.',
       ] },
       { h: 'Build a formula sheet', body: [
         { ol: [
           'Draw your letters, digits and operators.',
-          'Choose the notes layout and grid paper.',
+          'Choose the form “Notes” and grid paper.',
           'Add a `#` heading per topic and list the formulas below it.',
           'Export as PDF to print, or as a GoodNotes file.',
         ] },
@@ -536,7 +804,7 @@ export const PAGES = [
     ],
   },
   {
-    path: '/en/worksheet', lang: 'en', pair: '/arbeitsblatt', nav: 'Worksheets',
+    path: '/en/worksheet', lang: 'en', pair: '/arbeitsblatt', group: 'form', stand: '2026-12-26', nav: 'Worksheets',
     title: 'Fill In a Worksheet in Your Handwriting | Handschrift',
     description: 'Load a worksheet as PDF or photo and paste your numbered answers. Each one lands in its field, written in your own handwriting.',
     h1: 'A clean copy of your *worksheet*',
@@ -580,20 +848,71 @@ export const PAGES = [
       ['Can I open the filled sheet in GoodNotes?', 'Yes. The sheet becomes the background and your answers are erasable strokes.'],
     ],
   },
+  {
+    path: '/en/handwriting-font', lang: 'en', pair: '/eigene-handschrift', group: 'weg', nav: 'Your handwriting as a font', stand: '2026-12-26',
+    title: 'Use Your Own Handwriting as a Font – Free, No Template',
+    description: 'Draw your letters in the browser and write typed text with them. No template to print, no scanning. What you get, and what you do not: no TTF file.',
+    h1: 'Your handwriting, used like a *font*',
+    lead: 'Draw each letter in the browser. After that, whatever you type is written with your letters.',
+    demo: { paper: 'liniert', text: 'No template, no scanner.\nJust my own letters.' },
+    sections: [
+      { h: 'First things first: no font file', body: [
+        'If you need a TTF or OTF file for Word, Canva or your operating system, this is the wrong tool. Our app does not create one. You need a font maker such as Calligraphr for that.',
+        'What you get here is finished pages: you type in the app and save a PDF, an image or a GoodNotes file with strokes you can erase.',
+      ] },
+      { h: 'Why not simply a font?', body: [
+        'A basic font has one shape per letter, so every e looks the same. The app stores several drawings of each letter and alternates them. It also varies position and size a little. You decide how messy that gets. Formulas, tables, boxes and mind maps are written in the same hand.',
+        'The price for that: it only works inside the app.',
+      ] },
+      { h: 'Set it up without printing', body: [
+        { ol: [
+          'Create a free account and open “My handwriting”.',
+          'Do the quick test: 14 letters, three times each, with Apple Pencil, a finger or a mouse.',
+          'Look at the sample sentence. If you like it, draw the rest, 102 characters in all, in small groups.',
+          'Switch to “Write” and type or paste your text.',
+        ] },
+        'Do you have your letters in GoodNotes already? You can also import a sheet you filled in there.',
+      ] },
+      { h: 'Print, cursive or both', body: [
+        'You can keep a print and a cursive set side by side and choose for each text. In cursive, draw the letters with their entry and exit strokes, and the app joins them within a word. Digits and punctuation come from your print letters.',
+      ] },
+      { h: 'Tips for letters that look like you', body: [
+        { ul: [
+          'Write at your usual speed. Careful letters look strange later.',
+          'Mind the baseline, especially for g, j, p, q and y.',
+          'Redraw single letters whenever you like. The rest stays.',
+          'Save a backup file from time to time.',
+        ] },
+        'Only use your own handwriting. Imitating someone else’s hand or signature without permission is not allowed.',
+        'Related: [overview](/en/), [GoodNotes export](/en/goodnotes) and [study notes](/en/study-notes).',
+      ] },
+    ],
+    faq: [
+      ['Can I install my handwriting in Word?', 'No. There is no font file. You can place an exported image or a transparent PNG in Word instead.'],
+      ['Is it free?', 'Yes. You need a free account, and there is currently no page limit.'],
+      ['Does it have accents such as é or ñ?', 'No. German umlauts and ß are included, other accented letters are not.'],
+    ],
+  },
 ];
 
 /** Feste Texte je Sprache */
 export const UI = {
   de: {
-    home: '/', overview: ['/eigene-handschrift', 'Handschrift'], app: '/', cta: 'Kostenlos starten', ctaTitle: 'Mit deiner eigenen Schrift schreiben',
+    home: '/', overview: ['/', 'Handschrift'], app: '/#konto', cta: 'Jetzt mit meiner Schrift', ctaTitle: 'Mit deiner eigenen Schrift schreiben',
     ctaText: 'Kostenlos, im Browser. Konto anlegen, Buchstaben zeichnen, losschreiben.', faq: 'Häufige Fragen', more: 'Weitere Seiten', main: 'Hauptnavigation',
     foot: 'Rechtliches', skip: 'Zum Inhalt',
     noscript: 'Für die Vorschau braucht dein Browser JavaScript.', other: ['en', 'English', '/en/'],
+    groups: [['form', 'Was du schreiben kannst'], ['weg', 'Schrift, ChatGPT, GoodNotes'], ['info', 'Gut zu wissen']],
+    image: 'vorschau.png', imageAlt: 'Dein Text. In deiner Handschrift. Ein handgeschriebener Zettel, daneben der Stift Zack.',
+    marks: 'Unabhängiges Projekt, nicht verbunden mit Goodnotes, OpenAI, Anthropic oder Apple. Alle Marken gehören ihren Inhabern.',
   },
   en: {
-    home: '/en/', overview: ['/en/', 'Text to handwriting'], app: '/?lang=en', cta: 'Start for free', ctaTitle: 'Write in your own handwriting',
+    home: '/en/', overview: ['/en/', 'Text to handwriting'], app: '/?lang=en#konto', cta: 'Use my own handwriting', ctaTitle: 'Write in your own handwriting',
     ctaText: 'Free, in your browser. Create an account, draw your letters, start writing.', faq: 'Questions', more: 'More pages', main: 'Main',
     foot: 'Legal', skip: 'Skip to content',
-    noscript: 'The preview needs JavaScript.', other: ['de', 'Deutsch', '/eigene-handschrift'],
+    noscript: 'The preview needs JavaScript.', other: ['de', 'Deutsch', '/?lang=de'],
+    groups: [['form', 'What you can write'], ['weg', 'Handwriting, ChatGPT, GoodNotes']],
+    image: 'vorschau-en.png', imageAlt: 'Your text. In your handwriting. A handwritten note next to Zack the pen.',
+    marks: 'Independent project, not affiliated with Goodnotes, OpenAI, Anthropic or Apple. All trademarks belong to their owners.',
   },
 };

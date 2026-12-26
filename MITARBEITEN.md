@@ -13,6 +13,16 @@ Du brauchst: ein **GitHub-Konto** und ein **Claude Pro/Max-Abo** (deine eigenen 
 - Zum Übernehmen: Pull Request öffnen (Claude bitten: „Erstell einen Pull Request“). Der Besitzer prüft und merged.
 - Regeln stehen in `CLAUDE.md`; Claude liest sie automatisch.
 
+## Tests
+Bei jedem Pull Request laufen auf GitHub die Unit-Tests, ein Probe-Build des Workers und eine Auswahl der Browser-Tests (`.github/workflows/tests.yml`). Ohne grüne Unit-Tests wird auch nicht veröffentlicht.
+
+```bash
+npm ci && npm test                 # Unit-Tests
+node tests/links.spec.mjs          # ein Browser-Test (braucht Playwright + Chromium, PORT=… wählt den Port)
+```
+
+Neue Datei, die die App lädt? In `sw.js` (`SHELL`) eintragen – `tests/shell.test.mjs` sagt, wenn etwas fehlt.
+
 ## Lokal ausprobieren (optional)
 ```bash
 node scripts/dev-server.mjs 4200

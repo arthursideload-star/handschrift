@@ -92,6 +92,7 @@ body.auth-locked .zc { display: none; }
   display: grid; place-items: center; border-radius: 50%; background: #fff; border: 2px solid var(--zk-ink);
   font: 700 17px/1 var(--zk-hand); color: var(--zk-ink);
 }
+.zc-x::after { content: ""; position: absolute; inset: -11px; } /* Tippfläche 44 px, ohne dass das × größer aussieht */
 .zc-x:hover { background: var(--zk-yellow); }
 .zc-x:focus-visible { outline: 3px solid var(--accent, #2b4acb); outline-offset: 2px; }
 .zc-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px; }

@@ -259,15 +259,20 @@ export default async function (run) {
     run.note(`Tabelle 90 Zeilen: ${i.text}`);
     expect(i.pages >= 2, `90 Zeilen sollten mehrere Seiten ergeben, Anzeige: „${i.text}“`);
     // Kopfzeile wiederholt? Vorschau jeder Seite braucht Tinte im oberen Bereich
-    const tops = await page().locator('#tab-table canvas.page').evaluateAll((cs) =>
-      cs.map((c) => {
+    // Die Vorschau zeichnet nur Seiten in der Nähe des Bildschirms: jede erst ins Bild holen
+    const tops = await page().locator('#tab-table canvas.page').evaluateAll(async (cs) => {
+      const out = [];
+      for (const c of cs) {
+        c.scrollIntoView();
+        for (let k = 0; k < 40 && !c.width; k++) await new Promise((r) => setTimeout(r, 50));
         const h = Math.round(c.height * 0.12);
         const d = c.getContext('2d').getImageData(0, 0, c.width, h).data;
         let n = 0;
         for (let k = 0; k < d.length; k += 16) if (d[k] < 120 && d[k + 1] < 120) n++;
-        return n;
-      }),
-    );
+        out.push(n);
+      }
+      return out;
+    });
     expect(tops.every((n) => n > 20), `Seiten ohne Kopfzeile oben: ${JSON.stringify(tops)}`);
     await run.screenshot('tabelle-lang', { locator: page().locator('#tab-table .pages'), quiet: true });
     await exportAll('table', i.pages, 'Tabelle lang');

@@ -23,6 +23,7 @@ const move = (s, dx, dy) => {
     o[i + 2] = s[i + 2];
   }
   if (s.color) o.color = s.color;
+  if (s.ghost) o.ghost = true;
   return o;
 };
 const inkCount = (t) => {
@@ -44,9 +45,9 @@ function inline(text, opts) {
  * @param {string} markup  Tafel-Markup
  * @param {object} font    eigene Schrift { glyphs, cursive? }
  * @param {object} o       { page:{w,h}, geo:{spacing,left,right,bottom,firstBaseline}, capHeight, messiness(0..1),
- *                           slant, letterSpacing, wordSpacing, seed, cursive, markUnsure? (Standard true),
+ *                           slant, letterSpacing, wordSpacing, seed, cursive, markUnsure? (Standard true), fallback? (Beispielschrift, s. layout.js),
  *                           formulaAlign? ('center' | 'left'), images? { [n]: { ratio: Höhe/Breite, scale: 0…1 der Textbreite } } }
- * @returns {{ pages:{strokes:number[][], images?:{n,x,y,w,h}[]}[], missing:Set<string>, substituted:Set<string>, lines:number,
+ * @returns {{ pages:{strokes:number[][], images?:{n,x,y,w,h}[]}[], missing:Set<string>, substituted:Set<string>, sampled:Set<string>, lines:number,
  *             stats:{ chars:number, placed:number, unsure:number, blocks:number } }}
  *   stats.chars = Zeichen mit Tinte im Text, stats.placed = davon in Handschrift gesetzt
  *   (Rest = fehlende Glyphen, stehen in `missing`)
@@ -60,6 +61,7 @@ export function layoutNotes(markup, font, o) {
   const blocks = parseMarkup(prepareMarkup(markup));
   const missing = new Set();
   const substituted = new Set();
+  const sampled = new Set();
   const stats = { chars: 0, placed: 0, unsure: 0, blocks: blocks.length };
   let calls = 0;
   let lineCount = 0;
@@ -106,12 +108,14 @@ export function layoutNotes(markup, font, o) {
       styles: r.styles,
       atoms: r.atoms,
       symbols: true,
+      fallback: o.fallback,
       align,
       display,
       indentJitter: jitter,
     });
     res.missing.forEach((ch) => missing.add(ch));
     res.substituted.forEach((ch) => substituted.add(ch));
+    res.sampled.forEach((ch) => sampled.add(ch));
     stats.placed += res.placed;
     return res.rows;
   }
@@ -133,6 +137,7 @@ export function layoutNotes(markup, font, o) {
       styles: r.styles,
       atoms: r.atoms,
       symbols: true,
+      fallback: o.fallback,
       indentJitter: 0,
     });
     return res.rows.reduce((a, row) => Math.max(a, row.x1), 0);
@@ -390,5 +395,5 @@ export function layoutNotes(markup, font, o) {
   }
   // leere Seiten am Ende (nach einem Umbruch ohne Inhalt) weglassen
   while (pages.length > 1 && !pages[pages.length - 1].strokes.length && !pages[pages.length - 1].images) pages.pop();
-  return { pages, missing, substituted, lines: lineCount, stats };
+  return { pages, missing, substituted, sampled, lines: lineCount, stats };
 }

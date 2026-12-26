@@ -1,7 +1,8 @@
 // "Meine Schrift": draw each character a few times with Apple Pencil / mouse.
 import { GROUPS as ALL_GROUPS, EXTRA_GROUPS, EXTRA_HINT, HINTS, PAIRS, PAIR_HINT } from './charset.js';
 import { simplify, roundStroke, toQuads, cleanStroke } from './geom.js';
-import { toast } from './util.js';
+import { variantKey } from './schriftformat.js';
+import { toast, setOn } from './util.js';
 
 // Visible glyph area in glyph units (baseline 0, cap line -1).
 const VIEW_CHAR = { x0: -0.35, x1: 1.85, y0: -1.45, y1: 0.75 };
@@ -16,11 +17,21 @@ const MAX_VARIANTS = 10;
 // zwei, drei Minuten seine eigene Schrift sieht. Danach der Rest in Gruppen.
 export const TEST_TEXT = 'Das ist meine Handschrift';
 const TEST_CHARS = [...new Set([...TEST_TEXT.replace(/ /g, '')])];
-const stepsFor = (groups) => {
+// Danach das Häufigste zuerst (deutsche Texte): Wer früh aufhört, hat trotzdem schon fast alles, was ein Text braucht.
+// Nur die Reihenfolge beim Zeichnen: Übersicht, Schreibblatt und gespeicherte Zeichen richten sich weiter nach GROUPS.
+const STEP_PLAN = [
+  ['Kleinbuchstaben', 'ulgobkwzvpjyxq'],
+  ['Umlaute & Satzzeichen', '.,üäöß-?!:"'],
+  ['Ziffern', '1023456789'],
+  ['Großbuchstaben', 'SEAIBGMWKFNRTVLPZUJOCQXY'],
+];
+export const stepsFor = (groups) => {
   const all = groups.flatMap((g) => [...g.chars]);
-  const steps = [{ name: 'Schnelltest', chars: TEST_CHARS.filter((c) => all.includes(c)) }];
-  for (const g of groups) steps.push({ name: g.name, chars: [...g.chars].filter((c) => !TEST_CHARS.includes(c)) });
-  return steps;
+  const steps = [{ name: 'Schnelltest', chars: TEST_CHARS }, ...STEP_PLAN.map(([name, chars]) => ({ name, chars: [...chars] }))];
+  const rest = all.filter((c) => !steps.some((x) => x.chars.includes(c)));
+  return [...steps, { name: 'Seltene Zeichen', chars: rest }]
+    .map((x) => ({ ...x, chars: x.chars.filter((c) => all.includes(c)) }))
+    .filter((x) => x.chars.length);
 };
 const PAUSE = 1100; // ms nach dem letzten Strich, dann geht es von selbst weiter
 const PAUSE_UNSURE = 2600; // … wenn noch ein Strich fehlen könnte (i-Punkt, t-Balken)
@@ -32,7 +43,7 @@ const SMALL = new Set([...'acemnorsuvwxzäöü']);
 /** Zone, die das Zeichen füllen soll: -1 bis zur oberen Linie, -0.5 bis zur Mittellinie, null = keine Vorgabe. */
 const zoneOf = (ch) => ([...ch].some((c) => TALL.has(c)) ? -1 : [...ch].every((c) => SMALL.has(c)) || PAIRS.includes(ch) ? -0.5 : null);
 
-export function createEditor({ getFont, saveFont, onChange, onTestDone }) {
+export function createEditor({ getFont, saveFont, onChange, onTestDone, onMilestone }) {
   const pad = document.getElementById('pad');
   const ctx = pad.getContext('2d');
   const curEl = document.getElementById('cur-char');
@@ -57,7 +68,7 @@ export function createEditor({ getFont, saveFont, onChange, onTestDone }) {
   let ORDER = STEPS.flatMap((x) => x.chars); // Reihenfolge beim Zeichnen
   let current = ORDER[0];
   let strokes = []; // gerade gezeichnet: { cell, s } (s in glyph units)
-  let history = []; // zuletzt gespeichert, für „Rückgängig“ über das Zeichen hinaus: { ch, mode, n, strokes }
+  let history = []; // zuletzt gespeichert, für „Rückgängig“ über das Zeichen hinaus: { ch, mode, keys, strokes, fields }
   let timer = 0; // läuft nach dem letzten Strich, dann wird gespeichert
   let saved = {};
   try {
@@ -298,7 +309,7 @@ export function createEditor({ getFont, saveFont, onChange, onTestDone }) {
         return pts;
       });
       setTimeout(() => document.dispatchEvent(new CustomEvent('handschrift:glyph-saved', { detail: { char, lines } })));
-      history.push({ ch: current, mode, n: list.length, strokes, fields });
+      history.push({ ch: current, mode, keys: list.map(variantKey), strokes, fields });
       if (history.length > 30) history.shift();
     }
     strokes = [];
@@ -312,12 +323,17 @@ export function createEditor({ getFont, saveFont, onChange, onTestDone }) {
     const testOpen = openIn(STEPS[0]);
     const stepBefore = stepOf(current);
     const openBefore = stepBefore ? openIn(stepBefore) : 0;
+    const before0 = level();
     const ok = commit();
     if (!ok && fields === 'one') {
       toast('Erst das Zeichen schreiben, dann speichern.');
       return;
     }
-    if (wanted) return nextWanted();
+    if (wanted) {
+      nextWanted();
+      if (!wanted) reached(before0);
+      return;
+    }
     // Einzeln: beim selben Zeichen bleiben, bis es drei Varianten hat
     if (fields === 'one' && have(current) < TARGET_VARIANTS) return refresh();
     const before = current;
@@ -328,7 +344,16 @@ export function createEditor({ getFont, saveFont, onChange, onTestDone }) {
       pad.classList.add('pad-next');
     }
     if (testOpen && !openIn(STEPS[0])) onTestDone?.();
+    else if (reached(before0)) return;
     else if (openBefore && stepBefore !== STEPS[0] && !openIn(stepBefore)) toast(`${stepBefore.name}: geschafft.`, 'ok', 5000);
+  }
+
+  // ---------- Etappen: 1 = alle Kleinbuchstaben, 2 = alle Zeichen (je mindestens einmal gezeichnet)
+  const level = () => (!ALL_CHARS.every(have) ? Number([...ALL_GROUPS[0].chars].every(have)) : 2);
+  /** Gerade eine Etappe geschafft? Dann melden (js/main.js zeigt den Dialog, jede Etappe nur einmal). */
+  function reached(before) {
+    const now = level();
+    return now > before && !!onMilestone?.(now === 2 ? 'alle' : 'klein');
   }
 
   // ---------- Schritte (Schnelltest, Kleinbuchstaben, …)
@@ -417,9 +442,10 @@ export function createEditor({ getFont, saveFont, onChange, onTestDone }) {
     else if (history.length && history[history.length - 1].mode === mode) {
       // letztes gespeichertes Zeichen zurückholen und dort weitermachen
       const h = history.pop();
-      const list = getFont().glyphs[h.ch] || [];
-      list.splice(Math.max(0, list.length - h.n), h.n);
-      if (!list.length) delete getFont().glyphs[h.ch];
+      // genau diese Varianten, nicht „die letzten“: Aus einem anderen Tab oder Gerät kann inzwischen etwas dazugekommen sein
+      const list = (getFont().glyphs[h.ch] || []).filter((v) => !h.keys.includes(variantKey(v)));
+      if (list.length) getFont().glyphs[h.ch] = list;
+      else delete getFont().glyphs[h.ch];
       saveFont();
       onChange();
       if (wanted && !wanted.chars.includes(h.ch)) wanted.chars.unshift(h.ch);
@@ -487,7 +513,7 @@ export function createEditor({ getFont, saveFont, onChange, onTestDone }) {
     VIEW = fields === 'row' ? (pair ? VIEW_ROW_PAIR : VIEW_ROW) : pair ? VIEW_PAIR : VIEW_CHAR;
     pad.classList.toggle('row', fields === 'row');
     pad.dataset.cells = cells;
-    fieldsEl.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === fields));
+    fieldsEl.querySelectorAll('button').forEach((b) => setOn(b, b.dataset.v === fields));
     saveBtn.textContent = fields === 'row' ? 'Weiter ›' : 'Speichern ✓';
     renderCells();
     curEl.classList.toggle('pair', pair);
@@ -597,8 +623,11 @@ export function createEditor({ getFont, saveFont, onChange, onTestDone }) {
   }
 
   function refresh() {
-    cells = cellCount(current);
-    pad.dataset.cells = cells;
+    // Neues aus der Cloud kann mitten im Schreiben ankommen: Die Felder bleiben, solange etwas darin steht
+    if (!strokes.length && !active) {
+      cells = cellCount(current);
+      pad.dataset.cells = cells;
+    }
     renderCells();
     renderCharset();
     renderVariants();
@@ -638,6 +667,13 @@ export function createEditor({ getFont, saveFont, onChange, onTestDone }) {
     /** Beim Verlassen des Reiters: angefangene Felder speichern. */
     leave() {
       if (commit()) refresh();
+    },
+    /** Angefangenes verwerfen („Alles löschen“). */
+    discard() {
+      clearTimeout(timer);
+      strokes = [];
+      history = [];
+      wanted = null;
     },
     show() {
       if (!shown) {

@@ -1,6 +1,9 @@
 // „Ausprobieren ohne Konto“: links tippen, rechts steht es in einer Beispielschrift auf Papier. Läuft ganz im Browser.
-// Füllt jedes Element mit [data-demo] (Seiten aus scripts/seiten.mjs); die Startseite ruft mountDemo() selbst auf.
+// Füllt jedes Element mit [data-demo] (Seiten aus scripts/seiten.mjs):
 //   data-demo-text, data-demo-paper (liniert | kariert | leer …), data-demo-lang (de | en)
+// Auf der Startseite steht das Gerüst schon fertig in index.html, mit einem gezeichneten Beispielblatt als Bild
+// (img/beispiele/start.svg, aus scripts/beispiele.mjs). js/startseite.js ruft dort mountDemo() auf, sobald jemand tippt:
+// Das Blatt wird dann vom Bild zur lebenden Vorschau, ohne dass sich etwas verschiebt.
 import { layoutNotes } from './notes-layout.js';
 import { paperGeometry, paperOps } from './paper.js';
 import { renderPage } from './render.js';
@@ -10,14 +13,14 @@ const T = {
   de: {
     label: 'Schreib hier etwas', sheet: 'Beispielschrift', mess: 'Unordentlichkeit', paper: 'Papier',
     papers: { liniert: 'Liniert', kariert: 'Kariert', leer: 'Blanko' }, dots: 'Gepunktet',
-    cta: 'Mit meiner Schrift schreiben', note: 'Kostenlos. Zum Testen reichen 14 Buchstaben, das dauert etwa drei Minuten.',
-    more: 'Der Rest passt auf die nächste Seite.', fail: 'Die Vorschau lädt gerade nicht. Probier es gleich nochmal.', start: 'Der Herbst ist meine liebste Jahreszeit.',
+    cta: 'Jetzt mit meiner Schrift', note: 'Kostenlos. Zum Testen reichen 14 Buchstaben, das dauert etwa drei Minuten.',
+    more: 'Der Rest passt auf die nächste Seite.', fail: 'Die Vorschau lädt gerade nicht. Probier es gleich nochmal.', start: 'Der Herbst ist meine liebste Jahreszeit. Die Blätter werden bunt.',
   },
   en: {
     label: 'Write something here', sheet: 'Sample handwriting', mess: 'Messiness', paper: 'Paper',
     papers: { liniert: 'Lined', kariert: 'Grid', leer: 'Blank' }, dots: 'Dotted',
-    cta: 'Write it in my handwriting', note: 'Free. 14 letters are enough to try it, that takes about three minutes.',
-    more: 'The rest goes on the next page.', fail: 'The preview is not loading right now. Please try again.', start: 'Autumn is my favourite season.',
+    cta: 'Use my own handwriting', note: 'Free. 14 letters are enough to try it, that takes about three minutes.',
+    more: 'The rest goes on the next page.', fail: 'The preview is not loading right now. Please try again.', start: 'Autumn is my favourite season. The leaves turn red and gold.',
   },
 };
 const MAX = 600;
@@ -39,11 +42,23 @@ export function loadSampleFont() {
   return fontPromise;
 }
 
+/** Beispieltext der Startseite, solange das Textfeld leer ist (auch für das fertige Bild davon) */
+export const startText = (lang) => T[lang === 'en' ? 'en' : 'de'].start;
+
+/** Text auf den Zettel setzen. Dieselbe Rechnung wie für img/beispiele/start.svg, damit Bild und Vorschau übereinstimmen. */
+export function sheet(text, font, { paper = 'liniert', mess = 35, seed = 7 } = {}) {
+  const geo = paperGeometry(paper, PAGE, 0, 10);
+  const res = layoutNotes(text.slice(0, MAX).replace(/\r\n?/g, '\n').trim(), font, {
+    page: PAGE, geo, capHeight: geo.spacing * 0.62, messiness: mess / 100, slant: 0, letterSpacing: 1, wordSpacing: 1, seed, symbols: true,
+  });
+  return { page: res.pages[0] || { strokes: [] }, more: res.pages.length > 1 || text.trim().length > MAX, ops: paperOps(paper, 'weiss', PAGE, 0, 10), size: PAGE, pen: PEN };
+}
+
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * @param {HTMLElement} el
- * @param {{ text?: string, paper?: string, lang?: string, cta?: string, href?: string, onStart?: (text: string, changed: boolean) => void }} [o]
+ * @param {{ text?: string, paper?: string, lang?: string, cta?: string, href?: string }} [o]
  */
 export function mountDemo(el, o = {}) {
   if (el.dataset.demoOn) return;
@@ -55,7 +70,8 @@ export function mountDemo(el, o = {}) {
   if (st.paper === 'gepunktet') (kinds.gepunktet = t.dots), delete kinds.leer; // GoodNotes-Seiten: Punkte statt Blanko
   if (!kinds[st.paper]) st.paper = 'liniert';
   el.classList.add('demo');
-  el.innerHTML = `
+  const ready = !!el.querySelector('.demo-text'); // Startseite: Gerüst steht schon in der Seite
+  if (!ready) el.innerHTML = `
     <div class="demo-in">
       <label class="demo-label"></label>
       <textarea class="demo-text" rows="3" maxlength="${MAX}" spellcheck="false"></textarea>
@@ -70,18 +86,22 @@ export function mountDemo(el, o = {}) {
   const q = (s) => el.querySelector(s);
   const id = `demo-${Math.random().toString(36).slice(2, 8)}`;
   const ta = q('.demo-text');
-  const canvas = q('canvas');
-  q('.demo-label').textContent = t.label;
-  q('.demo-label').htmlFor = ta.id = id;
-  q('figcaption').textContent = t.sheet;
+  let canvas = q('canvas');
+  if (ready) {
+    canvas = Object.assign(document.createElement('canvas'), { className: 'demo-page' }); // kommt erst mit dem ersten Zeichnen auf das Blatt
+    q('.demo-tools').innerHTML = '<div class="demo-papers" role="group"></div><label class="demo-mess"><span></span><input type="range" min="0" max="100" step="5"></label>';
+  } else {
+    q('.demo-label').textContent = t.label;
+    q('.demo-label').htmlFor = ta.id = id;
+    q('figcaption').textContent = t.sheet;
+    q('.demo-note').textContent = t.note;
+    q('.demo-cta').textContent = o.cta || t.cta;
+    ta.value = (o.text || el.dataset.demoText || t.start).slice(0, MAX);
+  }
   q('.demo-mess span').textContent = t.mess;
   q('.demo-papers').setAttribute('aria-label', t.paper);
   q('.demo-more').textContent = t.more;
-  q('.demo-note').textContent = t.note;
-  q('.demo-cta').textContent = o.cta || t.cta;
   canvas.setAttribute('role', 'img');
-  const initial = (o.text || el.dataset.demoText || t.start).slice(0, MAX);
-  ta.value = initial;
 
   const papers = q('.demo-papers');
   for (const [k, name] of Object.entries(kinds)) {
@@ -102,29 +122,20 @@ export function mountDemo(el, o = {}) {
     st.mess = Number(mess.value);
     draw();
   };
-  const cta = q('.demo-cta');
-  const link = () => `${o.href || new URL(lang === 'en' ? '../?lang=en' : '..', import.meta.url).href}#text=${encodeURIComponent(ta.value)}`;
-  cta.href = '#';
-  cta.onclick = (e) => {
-    if (o.onStart) {
-      e.preventDefault();
-      o.onStart(ta.value, ta.value !== initial);
-    } else cta.href = link();
-  };
+  if (!ready) {
+    const cta = q('.demo-cta');
+    const link = () => `${o.href || new URL(lang === 'en' ? '../?lang=en' : '..', import.meta.url).href}#text=${encodeURIComponent(ta.value)}`;
+    cta.href = '#';
+    cta.onclick = () => (cta.href = link());
+  }
   const sync = () => papers.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === st.paper)));
   sync();
 
+  const box = q('.demo-sheet');
   let font = null;
   let anim = 0;
-  function layout() {
-    const geo = paperGeometry(st.paper, PAGE, 0, 10);
-    const res = layoutNotes(ta.value.replace(/\r\n?/g, '\n').trim(), font, {
-      page: PAGE, geo, capHeight: geo.spacing * 0.62, messiness: st.mess / 100, slant: 0, letterSpacing: 1, wordSpacing: 1, seed: st.seed, symbols: true,
-    });
-    return { page: res.pages[0] || { strokes: [] }, more: res.pages.length > 1, ops: paperOps(st.paper, 'weiss', PAGE, 0, 10) };
-  }
   function paint(strokes, ops, page) {
-    const w = Math.max(200, canvas.parentElement.clientWidth);
+    const w = Math.max(200, box.clientWidth);
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     renderPage(canvas, { ...page, strokes }, ops, PEN, PAGE, (w * dpr) / PAGE.w);
     canvas.style.width = `${w}px`;
@@ -132,8 +143,13 @@ export function mountDemo(el, o = {}) {
   function draw({ write = false } = {}) {
     if (!font) return;
     cancelAnimationFrame(anim);
-    const r = layout();
-    canvas.setAttribute('aria-label', `${t.sheet}: ${ta.value.slice(0, 160)}`);
+    const text = ta.value.trim() ? ta.value : ready ? t.start : '';
+    const r = sheet(text, font, st);
+    canvas.setAttribute('aria-label', `${t.sheet}: ${text.slice(0, 160)}`);
+    if (!canvas.isConnected) {
+      paint(r.page.strokes, r.ops, r.page);
+      box.querySelector('img')?.replaceWith(canvas);
+    }
     q('.demo-more').hidden = !r.more;
     const all = r.page.strokes;
     if (!write || reduced() || all.length < 4) return paint(all, r.ops, r.page);
@@ -157,14 +173,14 @@ export function mountDemo(el, o = {}) {
   const start = () =>
     loadSampleFont().then((f) => {
       font = f;
-      draw({ write: true });
+      draw({ write: !ready });
       new ResizeObserver(() => {
-        const w = canvas.parentElement.clientWidth;
+        const w = box.clientWidth;
         if (w && w !== lastW) {
           if (lastW) draw();
           lastW = w;
         }
-      }).observe(canvas.parentElement);
+      }).observe(box);
     }).catch((err) => {
       console.warn('Demo', err);
       q('.demo-more').textContent = t.fail;
@@ -182,7 +198,7 @@ export function mountDemo(el, o = {}) {
 if (typeof document !== 'undefined') document.querySelectorAll('[data-demo]').forEach((el) => mountDemo(el));
 
 // Anleitungsseiten: Kopier-Knopf unter jedem Kasten zum Kopieren
-for (const pre of document.querySelectorAll('article pre')) {
+if (typeof document !== 'undefined') for (const pre of document.querySelectorAll('article pre')) {
   const en = document.documentElement.lang === 'en';
   const b = Object.assign(document.createElement('button'), { type: 'button', className: 'kopieren', textContent: en ? 'Copy' : 'Kopieren' });
   b.onclick = async () => {
