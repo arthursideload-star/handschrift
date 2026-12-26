@@ -119,6 +119,8 @@ async function tool(name, args, ms) {
   return null;
 }
 
+const fromData = async (d) => (d?.data ? loadBitmap(new Blob([Uint8Array.from(atob(d.data), (c) => c.charCodeAt(0))], { type: d.type })).catch(() => null) : null);
+
 async function fetchPicture(src) {
   try {
     const r = await late(fetch(`${base()}/api/chat-bild/${src}`), 12_000);
@@ -127,8 +129,7 @@ async function fetchPicture(src) {
   } catch (_) {
     /* Chat lässt die Adresse nicht zu: über das Werkzeug holen */
   }
-  const d = await tool('picture', { src }, 12_000);
-  return d?.data ? loadBitmap(new Blob([Uint8Array.from(atob(d.data), (c) => c.charCodeAt(0))], { type: d.type })).catch(() => null) : null;
+  return fromData(await tool('picture', { src }, 12_000));
 }
 
 /** Größe zu Beginn: gut die halbe Breite, hohe Bilder schmaler, damit noch Text auf die Seite passt */
@@ -141,12 +142,12 @@ async function loadPicture(im, dir = 1) {
     const got = await fetchPicture(im.list[at].src);
     if (got) return fit(Object.assign(im, got, { at, src: im.list[at].src, credit: im.list[at].credit || '' }));
   }
-  // Bild aus dem Chat, bei uns schon gelöscht: ChatGPT um eine frische Adresse bitten
+  // Bild aus dem Chat, bei uns nicht (mehr) gespeichert: ChatGPT um eine frische Adresse bitten
   if (im.file && window.openai?.getFileDownloadUrl) {
     try {
       const { downloadUrl } = await late(window.openai.getFileDownloadUrl({ fileId: im.file }));
       const d = await tool('picture', { download_url: downloadUrl, file_id: im.file }, 15_000);
-      const got = d?.src && (await fetchPicture(d.src));
+      const got = d?.src ? await fetchPicture(d.src) : await fromData(d); // ohne persönliche Adresse kommt das Bild direkt
       if (got) return fit(Object.assign(im, got, { src: d.src, credit: '' }));
     } catch (_) {
       /* bleibt weg */

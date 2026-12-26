@@ -156,6 +156,15 @@ test('Stapel: nur 2025-03-26 bzw. ohne Versions-Header', async () => {
   assert.equal((await post(Array(LIMITS.batch + 1).fill(rpc('ping')))).status, 400);
 });
 
+test('Stapel: jede Nachricht zählt fürs Limit', async () => {
+  let n = 0;
+  const env = { MCP_LIMIT: { limit: async () => ({ success: ++n <= 6 }) } };
+  assert.equal((await post(Array(LIMITS.batch).fill(rpc('ping')), { env })).status, 200);
+  assert.equal(n, LIMITS.batch);
+  assert.equal((await post(Array(LIMITS.batch).fill(rpc('ping')), { env })).status, 429);
+  assert.ok(LIMITS.batch <= 5);
+});
+
 test('Origin und CORS', async () => {
   for (const origin of ['https://chatgpt.com', 'https://claude.ai', 'http://localhost:6274']) {
     const r = await post(rpc('ping'), { headers: { origin } });

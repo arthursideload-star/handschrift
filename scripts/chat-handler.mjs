@@ -14,6 +14,7 @@ const DEFAULTS = { supabaseUrl: 'https://bzoqgzvnoxiygxulncjp.supabase.co', supa
 
 const TTL = 365 * 24 * 3600;
 export const MAX_BODY = 1024 * 1024;
+export const WRITES_PER_DAY = 40; // geänderte Schrift je Konto und Tag (Cloudflare KV: 1.000 Schreibvorgänge am Tag für alle)
 export const CODE_RE = /^[A-Za-z0-9_-]{22}$/;
 
 const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
@@ -60,6 +61,9 @@ export function checkFont(f) {
   return { g, ...(c ? { c } : {}), ...(d ? { d } : {}), ...(dc ? { dc } : {}), s: f.s === 'cursive' && c ? 'cursive' : 'print', p: { color, width, type }, ...(f.e && typeof f.e === 'object' ? { e: cleanSettings(f.e) } : {}) };
 }
 
+/** Wert als Text samt Zähler (Metadaten); Ersatzspeicher in Tests kennen nur get() */
+const stored = async (env, key) => (env.CHAT.getWithMetadata ? env.CHAT.getWithMetadata(key) : { value: await env.CHAT.get(key), metadata: null });
+
 async function userId(req, env, doFetch) {
   const auth = req.headers.get('authorization') || '';
   if (!/^Bearer \S+$/.test(auth)) return null;
@@ -99,10 +103,18 @@ export async function handleChat(req, env = {}, doFetch = fetch) {
       /* kein JSON → unten */
     }
     if (!font) return fail(400, 'bad_font', 'Zeichne zuerst deine Schrift.');
+    // Schreiben ist bei Cloudflare begrenzt: unveränderte Schrift gar nicht, den Eintrag zum Konto nur neu anlegen oder
+    // einmal im Monat verlängern
+    const fresh = have && Date.now() - Date.parse(have.updated) < 30 * 24 * 3600_000;
+    const text = JSON.stringify(font);
+    const old = have ? await stored(env, `font:${have.code}`) : { value: null, metadata: null };
+    if (fresh && old.value === text) return json(200, { code: have.code, updated: have.updated });
+    const day = new Date().toISOString().slice(0, 10);
+    const n = old.metadata?.d === day ? old.metadata.n : 0;
+    if (n >= WRITES_PER_DAY) return fail(429, 'limit', 'Deine Schrift wurde heute schon sehr oft geändert. Der Chat bekommt die neueste Fassung ab morgen.');
     const entry = { code: have?.code || newCode(), updated: new Date().toISOString() };
-    await env.CHAT.put(`font:${entry.code}`, JSON.stringify(font), { expirationTtl: TTL });
-    // Schreiben ist bei Cloudflare begrenzt: den Eintrag zum Konto nur neu anlegen oder einmal im Monat verlängern
-    if (!have || !(Date.now() - Date.parse(have.updated) < 30 * 24 * 3600_000)) await env.CHAT.put(`user:${id}`, JSON.stringify(entry), { expirationTtl: TTL });
+    await env.CHAT.put(`font:${entry.code}`, text, { expirationTtl: TTL, metadata: { d: day, n: n + 1 } });
+    if (!fresh) await env.CHAT.put(`user:${id}`, JSON.stringify(entry), { expirationTtl: TTL });
     return json(200, entry);
   } catch (err) {
     console.error('chat: Fehler', err?.message || 'unbekannt'); // nie Inhalte oder Codes loggen

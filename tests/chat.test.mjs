@@ -1,7 +1,7 @@
 // Handschrift im Chat: persönliche Adresse (/api/chat), eigene Schrift in /mcp/<code>, Ansicht als eine Datei.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { handleChat, checkFont, fontFor, MAX_BODY, CODE_RE } from '../scripts/chat-handler.mjs';
+import { handleChat, checkFont, fontFor, MAX_BODY, CODE_RE, WRITES_PER_DAY } from '../scripts/chat-handler.mjs';
 import { handleMcp, WIDGET_URI } from '../scripts/mcp-handler.mjs';
 import { fileLink, openFont, paperOf, readFileLink, startRegler } from '../js/chat-blatt.js';
 import { chatPages } from '../js/chat-blatt.js';
@@ -32,6 +32,33 @@ test('Adresse anlegen, erneuern, löschen; jeder sieht nur seine', async () => {
   await api(env, 'DELETE');
   assert.equal(env.CHAT.m.size, 2, 'nur b bleibt übrig');
   assert.ok(![...env.CHAT.m.keys()].some((k) => k.includes(a.code)));
+});
+
+test('Speichern: unveränderte Schrift wird nicht neu geschrieben, je Konto gibt es eine Tagesgrenze', async () => {
+  const CHAT = store();
+  const meta = new Map();
+  let writes = 0;
+  const raw = CHAT.put;
+  CHAT.put = async (k, v, o) => (writes++, meta.set(k, o.metadata ?? null), raw(k, v, o));
+  CHAT.getWithMetadata = async (k) => ({ value: await CHAT.get(k), metadata: meta.get(k) ?? null });
+  const env = { CHAT };
+  const first = await (await put(env, 'a')).json();
+  assert.equal(writes, 2, 'Schrift und Konto-Eintrag');
+  for (let i = 0; i < 20; i++) assert.deepEqual(await (await put(env, 'a')).json(), first);
+  assert.equal(writes, 2, '20-mal dasselbe: kein Schreibvorgang');
+  const changed = (n) => ({ ...font, p: { ...font.p, width: 0.4 + n / 1000 } });
+  for (let i = 1; i < WRITES_PER_DAY; i++) assert.equal((await put(env, 'a', changed(i))).status, 200);
+  assert.equal(writes, 1 + WRITES_PER_DAY);
+  assert.equal((await put(env, 'a', changed(99))).status, 429);
+  assert.equal((await put(env, 'b')).status, 200, 'andere Konten sind nicht betroffen');
+  // Neuer Tag: geht wieder. Nach einem Monat wird auch eine unveränderte Schrift verlängert (sonst liefe sie nach einem Jahr ab)
+  meta.set(`font:${first.code}`, { d: '2000-01-01', n: 999 });
+  assert.equal((await put(env, 'a', changed(99))).status, 200);
+  const user = `user:${ID.a}`;
+  CHAT.m.set(user, JSON.stringify({ ...JSON.parse(CHAT.m.get(user)), updated: '2026-01-01T00:00:00Z' }));
+  const before = writes;
+  await put(env, 'a', changed(99));
+  assert.equal(writes, before + 2);
 });
 
 test('Ohne Anmeldung, fremde Seite, falsche Daten, ohne Speicher', async () => {

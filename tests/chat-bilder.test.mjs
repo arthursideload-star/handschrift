@@ -1,7 +1,7 @@
 // Bilder für Seiten aus dem Chat (scripts/chat-bilder.mjs) und ihr Platz auf der Seite (js/chat-blatt.js, js/notes-layout.js)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { articleNames, chatFileAllowed, handleChatBild, isGerman, pickImages, pictureTool, resolveImages, searchImages, sniff } from '../scripts/chat-bilder.mjs';
+import { articleNames, chatFileAllowed, handleChatBild, isGerman, pickImages, pictureTool, readImage, resolveImages, searchImages, sniff } from '../scripts/chat-bilder.mjs';
 import { makeTicket } from '../scripts/chat-export.mjs';
 import { handleMcp } from '../scripts/mcp-handler.mjs';
 import { chatPages, fileLink, openFont, readFileLink, unwrap } from '../js/chat-blatt.js';
@@ -11,7 +11,7 @@ import { COMMONS, calls, fakeFetch } from './fake-bilder.mjs';
 const PNG = readFileSync(new URL('../icon-180.png', import.meta.url));
 const store = () => {
   const m = new Map();
-  return { m, get: async (k) => m.get(k) ?? null, put: async (k, v, o) => void (m.set(k, v), m.set(`${k}:ttl`, o?.expirationTtl)) };
+  return { m, get: async (k, o) => (m.has(k) ? ((o?.type || o) === 'json' ? JSON.parse(m.get(k)) : m.get(k)) : null), put: async (k, v, o) => void (m.set(k, v), m.set(`${k}:ttl`, o?.expirationTtl)) };
 };
 const file = (name) => ({ download_url: `https://files.oaiusercontent.com/${name}`, file_id: 'file_1' });
 const font = openFont({ g: JSON.parse(readFileSync(new URL('../js/beispielschrift.json', import.meta.url), 'utf8')) });
@@ -130,4 +130,55 @@ test('Bild auf der Seite: links am Rand, darunter geht es weiter; im Link steht 
   for (const p of big.pages) for (const x of p.page.images || []) assert.ok(x.y + x.h <= 210);
   assert.deepEqual(readFileLink(new URL(fileLink('https://x.de', 'pdf', o)).hash).images, { 1: { src: 'a'.repeat(22), scale: 0.6, credit: 'x' } });
   assert.deepEqual(readFileLink(`#text=a&b=${encodeURIComponent('[[1,"https://boese.test/",1,""]]')}`).images, {});
+});
+
+test('Bilder aus dem Chat: gespeichert nur mit persönlicher Adresse, sonst direkt an die Ansicht', async () => {
+  const CHAT = store();
+  const code = 'AbCdEfGhIjKlMnOpQrSt-_';
+  await CHAT.put(`font:${code}`, JSON.stringify({ g: { a: [[[0, 0, 5, 5]]] }, s: 'print', p: { color: '#112233', width: 0.4 } }), { expirationTtl: 60 });
+  const call = async (path, name, args) => (await (await handleMcp(new Request(`https://deinehandschrift.com${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), { CHAT }, '', fakeFetch)).json()).result;
+  const pictures = () => [...CHAT.m.keys()].filter((k) => /^bild:.{22}$/.test(k)).length;
+  const args = { text: 'a\n![Foto](file:1)', images: [file('a')] };
+
+  // Beispielschrift: nichts abgelegt, aber die Ansicht weiß, welches Bild sie holen soll, und bekommt es direkt
+  const sample = await call('/mcp', 'write_in_handwriting', args);
+  assert.equal(pictures(), 0, 'anonym wird nichts gespeichert');
+  assert.deepEqual(sample._meta['deinehandschrift/bilder'][1], { list: [], file: file('a').file_id });
+  assert.match(decodeURIComponent(sample.structuredContent.url), /!\[Foto\]\(bild:1\)/);
+  assert.doesNotMatch(JSON.stringify(sample.content), /nicht gefunden/);
+  const direct = (await call('/mcp', 'picture', file('a'))).structuredContent;
+  assert.equal(direct.type, 'image/png');
+  assert.equal(sniff(Uint8Array.from(atob(direct.data), (c) => c.charCodeAt(0))), 'image/png');
+  await call(`/mcp/${'x'.repeat(22)}`, 'picture', file('a')); // erfundener Code
+  assert.equal(pictures(), 0);
+
+  await call(`/mcp/${code}`, 'write_in_handwriting', args);
+  assert.equal(pictures(), 1);
+  assert.match((await call(`/mcp/${code}`, 'picture', file('a'))).structuredContent.src, /^[\w-]{22}$/);
+});
+
+test('Weiterleitungen und fremde Azure-Speicher führen nicht hinaus', async () => {
+  for (const u of ['https://oaiboese.blob.core.windows.net/a.png', 'https://oai.blob.core.windows.net/a.png', 'https://files.openai.com.boese.test/']) assert.equal(chatFileAllowed(u), false, u);
+  assert.equal(chatFileAllowed('https://oaidalleapiprodscus.blob.core.windows.net/a.png'), true);
+  const asked = [];
+  const to = (location) => async (url, o) => {
+    asked.push(url);
+    assert.equal(o.redirect, 'manual');
+    return /start/.test(url) ? new Response(null, { status: 302, headers: { location } }) : new Response(PNG);
+  };
+  const start = { download_url: 'https://files.oaiusercontent.com/start', file_id: 'x' };
+  assert.equal(await pictureTool(start, { CHAT: store() }, to('http://169.254.169.254/geheim')), null);
+  assert.deepEqual(asked, ['https://files.oaiusercontent.com/start'], 'das fremde Ziel wird gar nicht erst gefragt');
+  assert.equal((await pictureTool(start, { CHAT: store() }, to('/ziel.png'))).type, 'image/png');
+  assert.equal(await pictureTool(start, { CHAT: store() }, to('/start')), null, 'Kreis');
+});
+
+test('Durchreiche zu Commons: „../“ kommt nicht aus dem erlaubten Ordner heraus', async () => {
+  const src = (u) => `w/${btoa(u).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
+  const asked = [];
+  const spy = async (u) => (asked.push(u), new Response(PNG));
+  const base = 'https://upload.wikimedia.org/wikipedia/commons/thumb/';
+  for (const u of [`${base}../../../private/a.png`, `${base}%2e%2e/%2e%2e/a.png`, `${base}..\\..\\a.png`]) assert.equal(await readImage({}, src(u), spy), null, u);
+  assert.deepEqual(asked, []);
+  assert.equal((await readImage({}, src(`${base}a/ab/X.png/960px-X.png`), spy)).type, 'image/png');
 });
