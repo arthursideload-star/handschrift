@@ -191,7 +191,7 @@ export function displayMath(src, wrap = (l) => `$$ ${l} $$`) {
     .replace(/\n{3,}/g, '\n\n');
 }
 
-const cleanInput = (raw) => String(raw ?? '').replace(/\r\n?/g, '\n').replace(PUA, '');
+const cleanInput = (raw) => String(raw ?? '').normalize('NFC').replace(/\r\n?/g, '\n').replace(PUA, '');
 
 /** Form „Notizen“: nur die Blockformeln vorbereiten, den Rest macht js/notes-layout.js zeilenweise. */
 export const prepareMarkup = (raw) => displayMath(cleanInput(raw)).trim();

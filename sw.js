@@ -44,6 +44,7 @@ const SHELL = [
   './js/sheet.js',
   './js/sheet-ui.js',
   './js/editor.js',
+  './js/ersatz.js',
   './js/schnelltest.js',
   './js/schriftformat.js',
   './js/chat-verbinden.js',

@@ -55,11 +55,14 @@ export function parseTimeline(text) {
   return { title, events };
 }
 
+/** Mehr Einträge sind auf einem Blatt nicht mehr zu lesen (und zu rechnen); js/main.js sagt es dazu. */
+export const MAX_NODES = 400;
+
 /**
  * Mind map input: an indented outline. Indentation (spaces/tabs), list bullets
  * and Markdown headings define the levels. The first top-level line is the centre;
  * further top-level lines become main branches.
- * @returns {{ label: string, children: object[] } | null}
+ * @returns {{ label: string, children: object[], cut?: number } | null}  cut = Einträge, die nicht mehr aufs Blatt passen
  */
 export function parseMindmap(text) {
   const items = [];
@@ -81,6 +84,8 @@ export function parseMindmap(text) {
     if (l) items.push({ rank, label: l, children: [] });
   }
   if (!items.length) return null;
+  const cut = Math.max(0, items.length - MAX_NODES);
+  if (cut) items.length = MAX_NODES;
   const roots = [];
   const stack = [];
   for (const it of items) {
@@ -89,16 +94,22 @@ export function parseMindmap(text) {
     stack.push(it);
   }
   const center = roots[0];
-  center.children.push(...roots.slice(1));
+  for (const r of roots.slice(1)) center.children.push(r);
+  if (cut) center.cut = cut;
   return center;
 }
 
 // ------------------------------------------------------------------ helpers
 
-const translate = (strokes, dx, dy) => strokes.map((s) => tag(s.map((v, i) => (i % 3 === 0 ? v + dx : i % 3 === 1 ? v + dy : v)), s.color));
-const tag = (s, color) => {
-  if (color) s.color = color;
+const translate = (strokes, dx, dy) => strokes.map((s) => tag(s.map((v, i) => (i % 3 === 0 ? v + dx : i % 3 === 1 ? v + dy : v)), s));
+/** Farbe und Beispielschrift-Kennzeichen (layout.js) an den neuen Strich weitergeben. */
+const tag = (s, from) => {
+  if (from.color) s.color = from.color;
+  if (from.ghost) s.ghost = true;
   return s;
+};
+const pushAll = (to, list) => {
+  for (const s of list) to.push(s); // push(...list) sprengt bei sehr vielen Strichen den Aufrufstapel
 };
 const paint = (strokes, color) => {
   if (color) strokes.forEach((s) => (s.color = color));
@@ -114,14 +125,24 @@ function transformAll(strokes, f) {
       out[i + 1] = y;
       out[i + 2] = s[i + 2];
     }
-    return tag(out, s.color);
+    return tag(out, s);
   });
 }
 
 /** Writes labels with the user's handwriting and collects missing glyphs. */
 function makeWriter(font, base) {
   let n = 0;
-  const missing = new Set();
+  const missing = new Set(), sampled = new Set(), substituted = new Set();
+  const widths = base.widths || new Map(); // Wort → Breite je mm Schriftgröße, gilt für alle Durchgänge
+  /** Breite eines Worts oder einer Zelle in einer Zeile; dieselbe Stelle wird nur einmal gesetzt. */
+  function width(w, cap, spacing) {
+    if (w.styles || w.atoms?.length) return raw(w, cap, 1e6, 'left', spacing).w;
+    n++;
+    let k = widths.get(w.text);
+    if (k === undefined) widths.set(w.text, (k = raw(w, cap, 1e6, 'left', spacing).w / cap));
+    return k * cap;
+  }
+  const lineWidth = (text, cap) => width(prepare(text), cap, cap * 1.55);
   /**
    * Text block with its top-left at (0,0), wrapped to maxWidth.
    * @returns {{ strokes, w, h, x0, x1 }} x0/x1 = real ink extent, h = layout height
@@ -134,7 +155,7 @@ function makeWriter(font, base) {
       .filter((w) => w[0].length > 3 || prep.atoms.length)
       .map((w) => ({ text: w[0], styles: prep.styles && prep.styles.slice(w.index, w.index + w[0].length), atoms: prep.atoms }));
     if (words.length) {
-      const longest = Math.max(...words.map((w) => raw(w, cap, 1e6, 'left', spacing).w));
+      const longest = words.reduce((a, w) => Math.max(a, width(w, cap, spacing)), 0);
       maxWidth = Math.max(maxWidth, longest + cap * 0.4);
     }
     const out = raw(prep, cap, maxWidth, align, spacing);
@@ -146,6 +167,7 @@ function makeWriter(font, base) {
       styles,
       atoms,
       symbols: true,
+      fallback: base.fallback,
       page: { w: maxWidth, h: 1e9 },
       geo: { spacing, left: 0, right: maxWidth, bottom: 1e12, firstBaseline: cap },
       capHeight: cap,
@@ -159,6 +181,8 @@ function makeWriter(font, base) {
       cursive: base.cursive,
     });
     res.missing.forEach((c) => missing.add(c));
+    res.sampled.forEach((c) => sampled.add(c));
+    res.substituted.forEach((c) => substituted.add(c));
     const strokes = res.pages.flatMap((p) => p.strokes);
     const bb = bbox(strokes);
     const lines = text ? Math.max(1, res.lines) : 0;
@@ -170,8 +194,11 @@ function makeWriter(font, base) {
       w: bb ? bb.x1 - bb.x0 : 0,
     };
   }
-  return { block, missing };
+  return { block, lineWidth, found: { missing, sampled, substituted } };
 }
+
+// länger als jede Linie auf einem A4-Blatt; bei riesigen Mindmaps (vor dem Verkleinern viele Meter hoch) wüchse der Aufwand sonst quadratisch
+const MAX_PTS = 480;
 
 /** Hand-drawn polyline: resampled with a soft, smooth wobble. */
 export function handPath(pts, rng, m, step = 1.2) {
@@ -185,7 +212,7 @@ export function handPath(pts, rng, m, step = 1.2) {
   if (!total) return [pts[0][0], pts[0][1], 0.5];
   const amp = (0.12 + 0.35 * m) * Math.min(1, total / 25);
   const l1 = 18 + rng() * 30, l2 = 7 + rng() * 9, p1 = rng() * 6.28, p2 = rng() * 6.28;
-  const count = Math.max(2, Math.ceil(total / step));
+  const count = Math.max(2, Math.min(MAX_PTS, Math.ceil(total / step)));
   const out = [];
   let si = 0, acc = 0;
   for (let k = 0; k <= count; k++) {
@@ -253,7 +280,10 @@ const opts = (o) => ({
   wordSpacing: o.wordSpacing ?? 1,
   seed: o.seed || 1,
   cursive: !!o.cursive,
+  fallback: o.fallback,
+  widths: o.widths,
 });
+const nothing = () => ({ missing: new Set(), sampled: new Set(), substituted: new Set() });
 
 // ------------------------------------------------------------------ timeline
 
@@ -276,12 +306,13 @@ export function layoutTimeline(data, font, o) {
   const fn = dir === 'waagerecht' ? timelineHorizontal : timelineVertical;
   // Shrink the writing until it fits (horizontal) / stays readable (vertical).
   let cap = o.cap;
+  o = { ...o, widths: new Map() };
   for (let i = 0; i < 14; i++) {
     const res = fn(title, events, font, { ...o, cap });
-    if (res.fits || cap < 1.6) return { pages: res.pages, missing: res.missing, shrunk: cap < o.cap * 0.95 };
+    if (res.fits || cap < 1.6) return { pages: res.pages, missing: res.missing, sampled: res.sampled, substituted: res.substituted, shrunk: cap < o.cap * 0.95 };
     cap *= 0.9;
   }
-  return { pages: [], missing: new Set(), shrunk: true };
+  return { pages: [], ...nothing(), shrunk: true };
 }
 
 function timelineBox(o) {
@@ -292,7 +323,7 @@ function timelineBox(o) {
 function writeTitle(title, W, box, cap, color, rng, m, strokes) {
   if (!title) return box.top;
   const t = W.block(title, cap * 1.45, box.right - box.left);
-  strokes.push(...translate(t.strokes, box.left, box.top));
+  pushAll(strokes, translate(t.strokes, box.left, box.top));
   const uy = box.top + t.h + 1.2;
   strokes.push(paint([handPath([[box.left, uy], [box.left + Math.max(20, t.x1 + 2), uy]], rng, m)], color)[0]);
   return uy + cap * 1.6;
@@ -345,12 +376,12 @@ function timelineVertical(title, events, font, o) {
     // date: right-aligned against the axis (block was laid out in [0, dateMax])
     strokes.push(...paint(translate(d.strokes, axisX - cap * 1.1 - d.maxWidth, y), color));
     strokes.push(...paint(handDot(axisX, y + dateCap * 0.55, cap * 0.28, rng), color));
-    strokes.push(...translate(t.strokes, textX, y + (dateCap - textCap))); // same baseline as the date
+    pushAll(strokes, translate(t.strokes, textX, y + (dateCap - textCap))); // same baseline as the date
     lastBottom = y + rowH;
     y += rowH + gap;
   });
   if (events.length) closeAxis(lastBottom, true);
-  return { pages, missing: W.missing, fits: true };
+  return { pages, ...W.found, fits: true };
 }
 
 function timelineHorizontal(title, events, font, o) {
@@ -404,9 +435,9 @@ function timelineHorizontal(title, events, font, o) {
     const ty = s < 0 ? axisY - pad - zone - pad - t.h : axisY + pad + zone + pad;
     const stemEnd = s < 0 ? ty + t.h + cap * 0.1 : ty - cap * 0.35;
     strokes.push(paint([handPath([[x, axisY + s * cap * 0.45], [x, stemEnd]], rng, m * 0.5)], color)[0]);
-    strokes.push(...translate(t.strokes, x - t.maxWidth / 2, ty));
+    pushAll(strokes, translate(t.strokes, x - t.maxWidth / 2, ty));
   });
-  return { pages: [{ strokes }], missing: W.missing, fits };
+  return { pages: [{ strokes }], ...W.found, fits };
 }
 
 // ------------------------------------------------------------------ mind map
@@ -417,7 +448,8 @@ function timelineHorizontal(title, events, font, o) {
  * @returns {{ pages: { strokes }[], missing: Set<string>, shrunk: boolean }}
  */
 export function layoutMindmap(root, font, o) {
-  if (!root) return { pages: [{ strokes: [] }], missing: new Set(), shrunk: false };
+  if (!root) return { pages: [{ strokes: [] }], ...nothing(), shrunk: false };
+  o = { ...o, widths: new Map() };
   // Narrower labels make the map taller and slimmer. Try a few widths and keep the
   // one that allows the biggest writing on this page (portrait pages profit most).
   const pick = (oneSided) => {
@@ -441,7 +473,7 @@ export function layoutMindmap(root, font, o) {
     if (r.scale < best.scale * 0.99) break;
     best = r;
   }
-  return { pages: best.pages, missing: best.missing, shrunk: best.scale < 0.95 };
+  return { cut: root.cut || 0, pages: best.pages, missing: best.missing, sampled: best.sampled, substituted: best.substituted, shrunk: best.scale < 0.95 };
 }
 
 function mindmapOnce(root, font, o, wf, oneSided, vg) {
@@ -522,7 +554,7 @@ function mindmapOnce(root, font, o, wf, oneSided, vg) {
   placeSide(left, -1);
 
   // ---- draw
-  strokes.push(...translate(root.text.strokes, -root.text.maxWidth / 2, -root.text.h / 2 + root.cap * 0.1));
+  pushAll(strokes, translate(root.text.strokes, -root.text.maxWidth / 2, -root.text.h / 2 + root.cap * 0.1));
   strokes.push(handEllipse(0, 0, rx, ry, rng, m));
   const connect = (from, node) => {
     const to = [node.xNear, node.yLine];
@@ -534,7 +566,7 @@ function mindmapOnce(root, font, o, wf, oneSided, vg) {
     connect(from, node);
     strokes.push(paint([handPath([[node.xNear, node.yLine], [node.xFar, node.yLine]], rng, m * 0.5)], node.color)[0]);
     const tx = node.side > 0 ? node.xNear + node.cap * 0.35 : node.xNear - node.cap * 0.35 - node.text.maxWidth;
-    strokes.push(...translate(node.text.strokes, tx, node.yLine - node.cap * 0.2 - node.text.h));
+    pushAll(strokes, translate(node.text.strokes, tx, node.yLine - node.cap * 0.2 - node.text.h));
     for (const c of node.children) draw(c, [node.xFar, node.yLine]);
   };
   for (const c of branches) {
@@ -553,7 +585,7 @@ function mindmapOnce(root, font, o, wf, oneSided, vg) {
   const ox = bb ? mg + (aw - bb.w * sc) / 2 - bb.x0 * sc : 0;
   const oy = bb ? mg - bb.y0 * sc : 0;
   const placed = transformAll(strokes, (x, y) => [x * sc + ox, y * sc + oy]);
-  return { pages: [{ strokes: placed }], missing: W.missing, scale: sc, wf, oneSided };
+  return { pages: [{ strokes: placed }], ...W.found, scale: sc, wf, oneSided };
 }
 
 function setColor(node, color) {
@@ -601,12 +633,13 @@ export function parseTable(text) {
 export function layoutTable(data, font, o) {
   const title = o.title != null && o.title.trim() ? label(o.title) : data.title;
   let cap = o.cap;
+  o = { ...o, widths: new Map() };
   for (let i = 0; i < 12; i++) {
     const res = tableOnce(title, data.rows, font, { ...o, cap });
-    if (res.fits || cap < 1.8) return { pages: res.pages, missing: res.missing, shrunk: cap < o.cap * 0.95 };
+    if (res.fits || cap < 1.8) return { pages: res.pages, missing: res.missing, sampled: res.sampled, substituted: res.substituted, shrunk: cap < o.cap * 0.95 };
     cap *= 0.9;
   }
-  return { pages: [], missing: new Set(), shrunk: true };
+  return { pages: [], ...nothing(), shrunk: true };
 }
 
 function tableOnce(title, rows, font, o) {
@@ -621,7 +654,7 @@ function tableOnce(title, rows, font, o) {
   const pages = [{ strokes: [] }];
   let strokes = pages[0].strokes;
   let y = writeTitle(title, W, box, cap, o.colorful ? PALETTE[0] : null, rng, m, strokes);
-  if (!rows.length) return { pages, missing: W.missing, fits: true };
+  if (!rows.length) return { pages, ...W.found, fits: true };
 
   const cols = rows[0].length;
   const header = o.header !== false && rows.length > 1;
@@ -633,9 +666,8 @@ function tableOnce(title, rows, font, o) {
   rows.forEach((row, r) =>
     row.forEach((cell, c) => {
       if (!cell) return;
-      const one = W.block(cell, capOf(r), 1e6);
-      nat[c] = Math.max(nat[c], one.w + 2 * padX + cap * 0.3);
-      const longest = Math.max(0, ...cell.split(/\s+/).map((w) => W.block(w, capOf(r), 1e6).w));
+      nat[c] = Math.max(nat[c], W.lineWidth(cell, capOf(r)) + 2 * padX + cap * 0.3);
+      const longest = Math.max(0, ...cell.split(/\s+/).map((w) => W.lineWidth(w, capOf(r))));
       min[c] = Math.max(min[c], longest + 2 * padX + cap * 0.3);
     }),
   );
@@ -647,7 +679,7 @@ function tableOnce(title, rows, font, o) {
     const extra = sumNat - sumMin || 1;
     widths = min.map((w, c) => w + ((cw - sumMin) * (nat[c] - min[c])) / extra);
   }
-  if (!widths) return { pages, missing: W.missing, fits: false };
+  if (!widths) return { pages, ...W.found, fits: false };
   const xs = [box.left];
   widths.forEach((w) => xs.push(xs[xs.length - 1] + w));
 
@@ -657,7 +689,7 @@ function tableOnce(title, rows, font, o) {
     return { cells, h: Math.max(capOf(r) * 1.45, ...cells.map((b) => b.h)) + 2 * padY };
   });
   // a single row taller than a page cannot be split: shrink instead
-  if (laid.some((l) => l.h > box.bottom - box.top - cap * 4)) return { pages, missing: W.missing, fits: false };
+  if (laid.some((l) => l.h > box.bottom - box.top - cap * 4)) return { pages, ...W.found, fits: false };
 
   let top = y; // top line of the table on this page
   const hLine = (yy, color, mm = m) => strokes.push(paint([handPath([[xs[0], yy], [xs[cols], yy]], rng, mm * 0.6)], color)[0]);
@@ -684,5 +716,5 @@ function tableOnce(title, rows, font, o) {
     drawRow(l, r);
   });
   vLines(top, y);
-  return { pages, missing: W.missing, fits: true };
+  return { pages, ...W.found, fits: true };
 }
