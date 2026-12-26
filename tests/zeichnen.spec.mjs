@@ -122,7 +122,7 @@ await Promise.all([
     assert.equal(seen.join(''), 'DasitmenHdchrf');
     await p.waitForSelector('#test-dialog[open]');
     await p.click('#test-dialog [data-more]');
-    assert.equal(await cur(p), 'b');
+    assert.equal(await cur(p), 'u', 'danach das Häufigste zuerst');
     return p;
   }),
 ]);
