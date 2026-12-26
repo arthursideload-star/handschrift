@@ -19,7 +19,7 @@ const BASE = 'https://deinehandschrift.com/';
 const WWW = 'https://www.deinehandschrift.com/';
 const SHOTS = join(root, 'tests/screenshots');
 const fakeSrc = await readFile(join(root, 'tests/fake-supabase.js'), 'utf8');
-const realSw = await readFile(join(here, 'fixtures/sw-v87.js'), 'utf8');
+const realSw = await readFile(join(root, 'tests/fixtures/sw-v87.js'), 'utf8');
 
 // ------------------------------------------------------------------ Server mit eigenem Zertifikat, sw.js je nach Test
 const dir = await mkdtemp(join(tmpdir(), 'handschrift-tls-'));
