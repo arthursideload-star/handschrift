@@ -76,7 +76,7 @@ async function drawCell(p) {
     const x = r.x + (r.width * (i + 0.4)) / n;
     await p.mouse.move(x, r.y + r.height * 0.45);
     await p.mouse.down();
-    await p.mouse.move(x + 20, r.y + r.height * 0.6, { steps: 4 });
+    await p.mouse.move(x + 20, r.y + r.height * 0.6 + 6 * i, { steps: 4 }); // jede etwas anders, Punktgleiches legt die App zusammen
     await p.mouse.up();
   }
   await p.click('#pad-save');
