@@ -95,6 +95,8 @@ export class BotRun {
     // gate:{…} lässt das Login-Gate stehen (frisches Profil ohne Sitzung) und konfiguriert das Fake-Supabase.
     if (gate) await installGateFake(this.context, gate, local);
     else await signedIn(this.context, email, { tour });
+    // Rückfrage bei fehlenden Zeichen vor dem Export: Die Bots haben sich schon entschieden (geprüft in tests/export.spec.mjs)
+    await this.context.addInitScript(() => { try { localStorage.setItem('handschrift.luecken', 'sample'); } catch (_) { /* about:blank */ } });
     this.page = await this.context.newPage();
     this.attach(this.page);
     if (goto) await this.page.goto(new URL(url, this.base).href, { waitUntil: 'load' });
@@ -266,6 +268,8 @@ export class BotRun {
   async ready() {
     const p = this.page;
     await p.waitForFunction(() => document.querySelector('.tab.active') && document.getElementById('app-version')?.textContent, null, { timeout: 15000 });
+    // Handy: Einstellungen sind unter der Vorschau eingeklappt
+    await p.evaluate(() => document.querySelectorAll('.set-toggle[aria-expanded="false"]').forEach((b) => b.click()));
     await sleep(150);
   }
 
@@ -273,7 +277,7 @@ export class BotRun {
     await this.page.locator('.zc-x').first().click({ timeout: 300 }).catch(() => {}); // Zacks Sprechblase kann den Link verdecken
     const p = this.page;
     const sel = `[data-tab="${name}"]`;
-    const card = p.locator('#fb-card .fb-x'); // Rückfrage nach dem Export wegtippen
+    const card = p.locator('.fb-card .fb-x'); // Rückfrage nach dem Export wegtippen
     if (await card.isVisible()) await this.tapLocator(card);
     const active = () => p.evaluate((n) => !!document.getElementById('tab-' + n)?.classList.contains('active'), name);
     // Tabelle, Mindmap und Zeitstrahl sind Formen unter „Schreiben“; „Schreiben“ öffnet zuerst die letzte Form

@@ -1090,7 +1090,7 @@ async function settleGaps(res) {
 async function inkFor(computeFn) {
   if (!Object.keys(state.font.glyphs).length) throw new Error('Leg zuerst unter „Meine Schrift“ deine Buchstaben an.');
   let res = computeFn();
-  if (!res.text.trim()) throw new Error((res.raw || '').trim() ? 'In deinem Text stehen nur Emojis. Die kann ich nicht von Hand schreiben, gib bitte noch ein paar Wörter ein.' : 'Gib zuerst einen Text ein.');
+  if (!res.text.trim()) throw new Error(res.left?.omitted?.length ? 'In deinem Text stehen nur Emojis. Die kann ich nicht von Hand schreiben, gib bitte noch ein paar Wörter ein.' : 'Gib zuerst einen Text ein.');
   if (res.missing.size && !sampleGlyphs() && (await loadSample())) res = computeFn();
   if (!someInk(res.pages)) throw new Error('Die Zeichen in deinem Text kennt die App nicht. Es gibt noch nichts zu exportieren.');
   const settled = await settleGaps(res);

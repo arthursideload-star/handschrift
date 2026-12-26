@@ -722,7 +722,7 @@ export function initCompanion() {
     clearTimeout(missT);
     if (st.typing) { missT = setTimeout(checkMissing, 1200); return; }
     const state = missingEl && !missingEl.hidden && activeTab() === 'write' ? missingEl.dataset.state : '';
-    const key = state === 'chars' ? 'chars:' + missingEl.dataset.chars : state === 'nofont' || state === 'nocursive' ? state : '';
+    const key = state === 'chars' ? missingEl.dataset.chars && 'chars:' + missingEl.dataset.chars : state === 'nofont' || state === 'nocursive' ? state : '';
     if (key === st.missingKey) return;
     st.missingKey = key;
     if (!key) return;

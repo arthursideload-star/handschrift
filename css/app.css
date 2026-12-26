@@ -404,7 +404,7 @@ body:has(> .fb-card) .zc, body:has(.done-zack) .zc { visibility: hidden; } /* Za
 .chat-steps li { margin: 6px 0; }
 .inv-card { min-height: 60px; display: grid; place-items: center; }
 .inv-card img { display: block; width: 100%; border-radius: 8px; box-shadow: 0 1px 3px rgba(0, 0, 0, .12), 0 8px 26px rgba(40, 35, 20, .12); }
-@media (max-width: 700px) { .fb-card { right: 12px; bottom: calc(12px + var(--nav-h) + env(safe-area-inset-bottom)); } }
+@media (max-width: 700px) { .fb-card { right: 12px; max-height: calc(100dvh - var(--nav-h) - var(--dock-h) - 90px); bottom: calc(10px + var(--nav-h) + var(--dock-h) + env(safe-area-inset-bottom)); } }
 
 /* ------------------------------------------------------------ Tour (Rundgang, js/tour.js) */
 .tour { position: fixed; inset: 0; z-index: 100; }

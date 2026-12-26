@@ -126,7 +126,7 @@ await check('Ohne Striche: deutsche Meldung statt leerer Datei', async () => {
   const p = await open();
   let downloads = 0;
   p.on('download', () => downloads++);
-  for (const [value, msg] of [['', /Gib zuerst einen Text ein/], ['😀🎉', /nur Emojis/], ['漢字', /kennt die App nicht/]]) {
+  for (const [value, msg] of [['', /Gib zuerst einen Text ein/], ['漢字', /kennt die App nicht/], [' \n\u00a0\u200b\n ', /Gib zuerst einen Text ein/], ['😀🎉', /nur Emojis/], ['漢字', /kennt die App nicht/]]) {
     await text(p, value);
     await p.click('#export-pdf');
     await p.waitForFunction((re) => new RegExp(re).test(document.getElementById('toast').textContent), msg.source);
@@ -136,7 +136,7 @@ await check('Ohne Striche: deutsche Meldung statt leerer Datei', async () => {
   await q.click('#export-png');
   await q.waitForFunction(() => /deine Buchstaben an/.test(document.getElementById('toast').textContent));
   await q.context().close();
-  await p.waitForTimeout(500);
+  await p.waitForTimeout(1600); // Zack sieht nach, was fehlt: Unbekanntes (漢字) kann man nicht zeichnen, dazu sagt er nichts
   assert.equal(downloads, 0);
   assert.equal(await card(p).count(), 0);
   return p;
