@@ -26,6 +26,7 @@ async function listControls(page, tab) {
       return els.map((e, i) => {
         const r = e.getBoundingClientRect();
         const text = (e.textContent || e.getAttribute('title') || e.getAttribute('aria-label') || e.placeholder || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+        e.dataset.botNr = i; // genau dieses Element anklicken: Die Nummer zählt ohne die ausgelassenen (SKIP)
         return { i, tag: e.tagName.toLowerCase(), type: e.type || '', id: e.id || '', text, hidden: e.hidden || r.width === 0 };
       });
     },
@@ -42,13 +43,12 @@ async function exerciseTab(run, tab) {
     if (c.type === 'file') continue;
     const label = `${c.tag}${c.type && c.type !== 'submit' ? `[${c.type}]` : ''}${c.id ? '#' + c.id : ''} „${c.text}“`;
     const m = run.mark();
-    const loc = p.locator(`#tab-${tab}`).locator(CONTROL_SEL).filter({ hasNot: p.locator(SKIP) }).nth(c.i);
     // Ansicht könnte durch einen Klick gewechselt haben (z. B. „GoodNotes radierbar“ springt zum Reiter GoodNotes)
     const active = await p.evaluate(() => document.querySelector('.tab.active')?.id);
     if (active !== `tab-${tab}`) await run.tab(tab);
     try {
-      const el = p.locator(`#tab-${tab}`).locator(CONTROL_SEL).nth(c.i);
-      if (!(await el.isVisible())) continue;
+      const el = p.locator(`#tab-${tab} [data-bot-nr="${c.i}"]`);
+      if (!(await el.isVisible()) || !(await el.isEnabled())) continue; // deaktiviert = absichtlich nicht antippbar
       if (c.tag === 'select') {
         const vals = await el.evaluate((s) => [...s.options].filter((o) => !o.disabled).map((o) => o.value));
         for (const v of vals.slice(0, 14)) await el.selectOption(v, { timeout: 3000 });
@@ -77,12 +77,12 @@ async function exerciseTab(run, tab) {
     } catch (e) {
       const msg = String(e.message).split('\n')[0];
       // Verdeckt/nicht klickbar wird von Playwright als Timeout gemeldet
-      const pos = await p.evaluate(({ tab, sel, i }) => {
-        const el = document.querySelector('#tab-' + tab)?.querySelectorAll(sel)[i];
+      const pos = await p.evaluate(({ tab, i }) => {
+        const el = document.querySelector(`#tab-${tab} [data-bot-nr="${i}"]`);
         if (!el) return null;
         const r = el.getBoundingClientRect();
         return { right: Math.round(r.right), left: Math.round(r.left), vw: document.documentElement.clientWidth, vh: innerHeight, top: Math.round(r.top) };
-      }, { tab, sel: CONTROL_SEL, i: c.i }).catch(() => null);
+      }, { tab, i: c.i }).catch(() => null);
       if (pos && (pos.right > pos.vw + 2 || pos.left < -2)) {
         run.issue({
           key: `unreachable:${run.deviceKey}:${c.id || c.text}`,
@@ -206,7 +206,7 @@ export default async function run(run) {
   }, { shot: true });
 
   // Die App meldet Eingabefehler (leerer Text, keine Schrift) per console.error + Meldung – das ist hier erwartet.
-  run.ignoreErrors = /Leg zuerst unter|Gib zuerst einen Text/;
+  run.ignoreErrors = /Leg zuerst unter|Gib zuerst einen Text|Lade zuerst ein Arbeitsblatt/;
   await run.step('App starten (frisches Profil)', async () => {
     await run.open();
     await run.ready();
@@ -223,13 +223,16 @@ export default async function run(run) {
     const info = await run.page.evaluate(() => {
       const tb = document.querySelector('.topbar').getBoundingClientRect();
       const tabs = document.querySelector('.tabs');
-      return { topbarH: Math.round(tb.height), vh: innerHeight, tabsScrollW: tabs.scrollWidth, tabsClientW: tabs.clientWidth, tabsOverflowX: getComputedStyle(tabs).overflowX, vw: innerWidth };
+      // Die Knöpfe selbst zählen, nicht scrollWidth: Der Kringel um den aktiven Reiter ragt absichtlich ein paar Pixel hinaus
+      const box = tabs.getBoundingClientRect();
+      const outside = [...tabs.querySelectorAll('button')].map((b) => b.getBoundingClientRect()).filter((r) => r.width && (r.left < box.left - 2 || r.right > box.right + 2)).length;
+      return { topbarH: Math.round(tb.height), vh: innerHeight, outside, tabsClientW: tabs.clientWidth, tabsOverflowX: getComputedStyle(tabs).overflowX, vw: innerWidth };
     });
     if (info.topbarH > info.vh * 0.3) {
       run.issue({ key: `topbar-tall:${run.deviceKey}`, sev: 'P2', title: `Kopfzeile ist sehr hoch (${info.topbarH}px von ${info.vh}px) – bleibt wegen position:sticky immer sichtbar (${run.device.label})`, evidence: JSON.stringify(info), repro: [`Viewport ${info.vw}×${info.vh}`, 'Seite öffnen, nach unten scrollen – die Kopfzeile bleibt oben stehen und verdeckt Platz'], where: 'css/app.css:.topbar (position: sticky)' });
     }
-    if (info.tabsScrollW > info.tabsClientW + 2 && !/auto|scroll/.test(info.tabsOverflowX)) {
-      throw new Error(`Reiterleiste läuft über (${info.tabsScrollW}px in ${info.tabsClientW}px) und ist nicht scrollbar`);
+    if (info.outside && !/auto|scroll/.test(info.tabsOverflowX)) {
+      throw new Error(`Reiterleiste läuft über (${info.outside} Reiter außerhalb der ${info.tabsClientW}px) und ist nicht scrollbar`);
     }
   });
 
@@ -270,20 +273,17 @@ export default async function run(run) {
   });
 
   await run.step('Export ohne Schrift: verständliche Meldung statt Absturz', async () => {
-    const seen = [];
     const dl0 = run.downloads.length;
-    for (const [tab, sel] of [['write', '#export-png'], ['write', '#export-pdf'], ['write', '#export-cut']]) {
-      await run.tab(tab);
+    // auch GoodNotes: Die eingebaute Vorlage ist immer da, es fehlt nur die Schrift
+    for (const sel of ['#export-png', '#export-pdf', '#export-cut', '#export-gn']) {
+      await run.tab('write');
+      await run.page.evaluate(() => document.getElementById('toast')?.classList.remove('show')); // nicht die alte Meldung lesen
       await run.page.locator(sel).click();
-      const t = await run.waitToast(/./, 2500).catch(() => null);
-      seen.push(`${sel}: ${t || 'KEINE Meldung'}`);
-      if (!t) throw new Error(`Export ohne Schrift zeigt keine Meldung (${sel})`);
+      const t = await run.waitToast(/Leg zuerst/, 4000).catch(() => null);
+      expect(t, `Export ohne Schrift zeigt keine passende Meldung (${sel})`);
     }
+    await sleep(500);
     expect(run.downloads.length === dl0, `Export ohne Schrift hat ${run.downloads.length - dl0} Datei(en) erzeugt`);
-    await run.page.locator('#export-gn').click();
-    await sleep(300);
-    const active = await run.page.evaluate(() => document.querySelector('.tab.active')?.id);
-    expect(active === 'tab-gn', 'GoodNotes-Export ohne Vorlage springt nicht zum Reiter GoodNotes');
   });
 
   await run.step('Einstellungen bleiben nach Neuladen erhalten', async () => {
