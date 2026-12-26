@@ -16,6 +16,7 @@ const SHELL = [
   './datenschutz.html',
   './agb.html',
   './kontakt.html',
+  './en/contact.html',
   './manifest.webmanifest',
   './templates/standard.goodnotes',
   './icon.svg',
