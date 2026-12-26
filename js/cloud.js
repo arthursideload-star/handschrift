@@ -53,7 +53,8 @@ async function markDirty(localKey) {
 //   'ready'        – Supabase client loaded
 //   'unavailable'  – Supabase JS could not be loaded (offline / CDN down), retries later
 //   'auth'         – { event, user } after every auth change (user null = signed out)
-export function initCloud(onEvent) {
+//   later: Supabase nicht gleich laden (neue Besucher), sondern erst beim ersten connect()
+export function initCloud(onEvent, { later = false } = {}) {
   if (onEvent) listener = onEvent;
   buildUi();
   // Every local change to font/settings/template marks it for upload.
@@ -61,7 +62,7 @@ export function initCloud(onEvent) {
     if (!(key in KEYS)) return;
     markDirty(key).then(() => user && schedulePush());
   });
-  connect();
+  if (!later) connect();
   window.addEventListener('online', () => (sb ? user && schedulePush(0) : connect()));
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && user) refreshFromCloud();

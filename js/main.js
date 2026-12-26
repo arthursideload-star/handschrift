@@ -1,7 +1,8 @@
 import * as store from './store.js';
 import { ALL_CHARS, EXTRA_CHARS } from './charset.js';
 import { prepareText } from './mathtext.js';
-import { detectForm, readLink, FORM_NAMES } from './formen.js';
+import { detectForm, FORM_NAMES } from './formen.js';
+import { LINK_KEY, CHAT_KEY } from './link.js';
 import { PAPERS, PAPER_COLORS, PAGE_SIZES, LEGACY_PAPERS, DEFAULT_MARGIN, paperGeometry, paperOps } from './paper.js';
 import { layoutText } from './layout.js';
 import { layoutNotes } from './notes-layout.js';
@@ -16,13 +17,14 @@ import {
   TEMPLATE_KINDS, TEMPLATE_LIMIT_BYTES, normalizeStored, toStored, totalBytes, detectKind, suggestName, pickTemplate, fixDefault,
 } from './templates.js';
 import { createEditor } from './editor.js';
-import { startAuthGate } from './auth-gate.js';
 import { cleanFont } from './fontcheck.js';
 import { initBoard } from './board-ui.js';
 import { initWorksheet, renderWorksheet } from './worksheet-ui.js';
-import { startLang, t } from './sprache.js';
+import { t } from './sprache.js';
 import './nachher.js'; // Rückfrage nach dem Export, Freunde einladen, Seiten zählen
 import './tour.js'; // first-visit tour, starts on 'handschrift:authed'
+import './sheet-ui.js';
+import './theme-ui.js';
 // Zack, das Maskottchen (schwebender Begleiter). Dynamisch geladen: fällt er aus, läuft die App trotzdem.
 import('./zack-companion.js').then((m) => m.initCompanion()).catch((err) => console.warn('Zack konnte nicht starten', err));
 import('./zack-friends.js').then((m) => m.initFriends()).catch((err) => console.warn('Karo und Gummi konnten nicht starten', err));
@@ -169,7 +171,8 @@ async function loadStored() {
   await Promise.all([loadTemplates(storedTemplates), loadBuiltinTemplate()]);
 }
 
-async function init() {
+/** Einmal nach dem Anmelden, aufgerufen von js/auth-gate.js. */
+export async function init() {
   try {
     await loadStored();
   } catch (err) {
@@ -361,34 +364,8 @@ function syncForms() {
 }
 
 // ------------------------------------------------------------------ Text aus einem Link (#text=…&form=…)
-// Schon vor der Anmeldung gesichert: Wer den Link ohne Konto öffnet, hat seinen Text nach dem Anmelden noch da –
-// auch wenn Google oder eine Bestätigungs-Mail die Seite zwischendurch neu lädt.
-// Der gespeicherte Text des Nutzers wird erst in takeIncoming() ersetzt und lässt sich dort zurückholen.
-const LINK_KEY = 'handschrift.link'; // { text, form }
-const LINK_MAX = 20000;
-const CHAT_KEY = 'handschrift.verbinden'; // von der Anleitung (?verbinden): nach dem Anmelden den Dialog öffnen
-function captureLink() {
-  const params = new URLSearchParams(location.search);
-  if (params.has('verbinden')) {
-    sessionStorage.setItem(CHAT_KEY, '1');
-    params.delete('verbinden');
-    history.replaceState(null, '', location.pathname + (params.size ? `?${params}` : '') + location.hash);
-  }
-  const link = readLink(location.hash, location.search);
-  if (link) link.text = link.text.replace(/^!\[[^\]]*\]\(bild:\d+\)$\n?/gm, ''); // Bilder gibt es nur im Chat
-  if (!link) return;
-  try {
-    localStorage.setItem(LINK_KEY, JSON.stringify({ text: link.text.slice(0, LINK_MAX), form: link.form }));
-  } catch (_) {
-    return; // kein Speicher: Adresse stehen lassen
-  }
-  // Text aus der Adresse nehmen, alles andere (?lang=en …) bleibt
-  const q = new URLSearchParams(location.search);
-  q.delete('text');
-  q.delete('form');
-  history.replaceState(null, '', location.pathname + (q.size ?? [...q].length ? `?${q}` : ''));
-}
-
+// Gesichert wird er schon vor der Anmeldung (js/link.js). Der gespeicherte Text des Nutzers wird erst in takeIncoming()
+// ersetzt und lässt sich dort zurückholen.
 const readJson = (storage, key) => {
   try {
     return JSON.parse(storage.getItem(key));
@@ -1431,30 +1408,6 @@ document.addEventListener('handschrift:data-replaced', async () => {
   state.editor.refresh();
   render();
 });
-
-// Login first: init() only runs once someone is signed in (js/auth-gate.js, which also
-// starts the cloud sync). Afterwards the event 'handschrift:authed' fires on document.
-captureLink();
-startLang().then(() => startAuthGate(init));
-
-if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  // A new version took over (e.g. the old cache-first worker was replaced): reload once
-  // so the page shows the new version right away instead of on the next visit.
-  const hadController = !!navigator.serviceWorker.controller;
-  let reloaded = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || reloaded) return;
-    reloaded = true;
-    location.reload();
-  });
-  navigator.serviceWorker
-    .register('sw.js', { updateViaCache: 'none' })
-    .then((reg) => {
-      reg.update().catch(() => {});
-      document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && reg.update().catch(() => {}));
-    })
-    .catch((err) => console.warn('Offline-Modus nicht verfügbar', err));
-}
 
 // Font replaced from outside the editor (e.g. GoodNotes Schreibblatt import in sheet-ui.js).
 window.addEventListener('font-changed', (e) => {

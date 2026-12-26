@@ -7,7 +7,7 @@
 //  - Andere Seiten (Themen, Impressum …): zuerst Netz, nach 3 Sekunden der Speicher, falls die Seite dort liegt.
 // VERSION muss zu APP_VERSION in js/main.js passen. Vor dem Veröffentlichen: node scripts/sw-stand.mjs (setzt STAND).
 const VERSION = 'v87';
-const STAND = '90e21b3872';
+const STAND = '2b70b7fd5f';
 const CACHE = `handschrift-${VERSION}-${STAND}`; // (bis v87 hieß er nur „handschrift-v87“)
 const WARTEN_MS = 3000;
 const SHELL = [
@@ -20,6 +20,7 @@ const SHELL = [
   './css/seiten.css',
   './css/zack.css',
   './css/fonts/caveat-700.woff2',
+  './css/fonts/caveat-titel.woff2',
   './impressum.html',
   './datenschutz.html',
   './agb.html',
@@ -29,8 +30,15 @@ const SHELL = [
   './icon.svg',
   './icon-180.png',
   './icon-512.png',
+  './img/beispiele/start.svg',
+  './img/beispiele/start-en.svg',
+  './js/boot.js',
   './js/main.js',
   './js/auth-gate.js',
+  './js/startseite.js',
+  './js/inapp.js',
+  './js/link.js',
+  './js/neue-version.js',
   './js/charset.js',
   './js/blatt-api.js',
   './js/board-api.js',

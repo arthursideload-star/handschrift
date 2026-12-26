@@ -1,14 +1,17 @@
 // Zack vor der Anmeldung: auf der Startseite steht er auf dem Beispielblatt und wirft Sprüche, auf der Anmeldekarte
 // sieht er zu und reagiert auf das Formular (Passwort → schaut weg, Fehler → denkt nach, Mail verschickt → zeigt aufs Postfach).
-// Wird von js/auth-gate.js nachgeladen; fehlt das Modul oder wirft es, bleibt die Anmeldung unverändert.
+// Wird von js/startseite.js im Leerlauf nachgeladen; bis dahin steht er als Bild da (index.html). Fehlt das Modul oder wirft es, bleibt die Anmeldung unverändert.
 // Plätze im Markup: [data-zack-hero] (Startseite), [data-zack-gate] (Karte). Texte: T.gate in js/zack-texts.js.
 import { mountZack } from './zack.js';
 import { T, next } from './zack-texts.js';
+import { hasLanding } from './startseite.js';
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Baut aus einem leeren Platz eine kleine Figur mit Sprechblase (gleiches Aussehen wie der Begleiter in der App). */
 function makeSlot(slot, { decor = false } = {}) {
+  // Auf der Startseite dieselbe Haltung wie das Bild, das vorher dort stand: So merkt man vom Wechsel nichts
+  const calm = decor ? { face: 'hero', trail: true } : { face: 'smirk', trail: false };
   slot.innerHTML = `
     <div class="zc-bubble" hidden>
       <button type="button" class="zc-x" aria-label="${T.gate.close}">×</button>
@@ -19,7 +22,7 @@ function makeSlot(slot, { decor = false } = {}) {
   const text = slot.querySelector('.zc-text');
   const btn = slot.querySelector('.zc-btn');
   if (decor) btn.tabIndex = -1; // Platz liegt in einem aria-hidden-Bereich: nur für Maus und Finger
-  const z = mountZack(btn, { pose: 'hero', face: 'smirk', trail: false, mirror: true, track: true, bob: !reduced() });
+  const z = mountZack(btn, { pose: 'hero', ...calm, mirror: !decor, track: true, bob: !reduced() });
   let hideT = 0;
   let settleT = 0;
   let holdUntil = 0;
@@ -30,13 +33,13 @@ function makeSlot(slot, { decor = false } = {}) {
       clearTimeout(settleT);
       z.setPose(pose, { face, trail: pose === 'dash' });
       holdUntil = ms ? Date.now() + ms : 0;
-      if (ms) settleT = setTimeout(() => z.setPose('hero', { face: 'smirk', trail: false }), ms);
+      if (ms) settleT = setTimeout(() => z.setPose('hero', calm), ms);
     },
     held: () => Date.now() < holdUntil,
     /** Ruhehaltung, außer eine Reaktion (Fehler, Postfach) läuft noch. */
     rest() {
       if (Date.now() < holdUntil) return;
-      z.setPose('hero', { face: 'smirk', trail: false });
+      z.setPose('hero', calm);
     },
     say(msg, ms = 5200) {
       clearTimeout(hideT);
@@ -76,10 +79,10 @@ function mountLandingFriends(root) {
 export function mountGateZack(root) {
   const heroSlot = root.querySelector('[data-zack-hero]');
   const cardSlot = root.querySelector('[data-zack-gate]');
-  mountLandingFriends(root);
 
   // ---- Startseite: steht auf dem Blatt, plaudert beim Antippen
-  if (heroSlot) {
+  if (heroSlot && hasLanding()) {
+    mountLandingFriends(root);
     const hero = makeSlot(heroSlot, { decor: true });
     hero.onClick(() => {
       hero.mood('winken', null, 2400);
