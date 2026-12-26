@@ -162,13 +162,27 @@ export function pointAngle(box, mirrored, tx, ty) {
 
 // ------------------------------------------------------------------ Prüfen und Wählen
 const CONTROL = 'button, a, input, select, textarea, summary, label, [role="button"], [tabindex]:not([tabindex="-1"]), #pad, .tabs, .topbar, dialog, .tour';
+// Auf dem Handy ist wenig Platz: dort steht Zack auch nicht auf Texten, Karten und der Export-Leiste
+const TEXT = ', p, h1, h2, h3, h4, .notice, .export, .ctl-text, .ctl-set, .preview-bar, .fb-card, .gn-card, .site-footer';
 /** Steht an dieser Stelle etwas Bedienbares (Knopf, Feld, …)? Dann soll Zack nicht davor stehen. */
-export function blocked(box, skip) {
-  for (const fy of [0.18, 0.46, 0.78]) {
-    for (const fx of [0.22, 0.5, 0.78]) {
+export function blocked(box, skip, head = false) {
+  const sel = head ? CONTROL + TEXT : CONTROL;
+  for (const fy of head ? [0.05, 0.25, 0.5, 0.75, 0.98] : [0.18, 0.46, 0.78]) {
+    for (const fx of head ? [0.1, 0.35, 0.65, 0.9] : [0.22, 0.5, 0.78]) {
       const x = box.x + box.S * fx, y = box.y + box.S * fy;
       if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
       if (fy * box.S > box.S - box.clip) continue; // abgeschnittener Teil zählt nicht
+      const top = document.elementsFromPoint(x, y).find((el) => !skip?.contains(el) && !el.closest('.zd'));
+      if (top?.closest(sel)) return true;
+    }
+  }
+  return false;
+}
+
+/** Liegt das Rechteck über etwas Bedienbarem? (Raster aus Punkten, für die Sprechblase am Handy) */
+export function coversControl(r, skip) {
+  for (let y = r.top + 6; y < r.bottom; y += 14) {
+    for (let x = r.left + 6; x < r.right; x += 24) {
       const top = document.elementsFromPoint(x, y).find((el) => !skip?.contains(el) && !el.closest('.zd'));
       if (top?.closest(CONTROL)) return true;
     }
@@ -181,10 +195,12 @@ export function layoutEnv(skip) {
   // Auf dem Handy liegt das Menü unten: Zack steht darauf statt davor
   const nav = document.querySelector('.tabs')?.getBoundingClientRect();
   const vh = nav && nav.height && nav.bottom >= innerHeight - 1 && nav.top > innerHeight / 2 ? Math.round(nav.top) : innerHeight;
+  const dock = document.querySelector('main > .tab.active .export');
+  const onDock = dock && getComputedStyle(dock).position === 'fixed' ? Math.round(dock.getBoundingClientRect().top) : 0;
   const { S, head } = figureSize(vw, vh);
   const topbar = document.querySelector('.topbar')?.getBoundingClientRect();
   return {
-    vw, vh, S, head, skip,
+    vw, vh: onDock > 0 ? Math.min(vh, onDock) : vh, S, head, skip,
     top: topbar && topbar.bottom > 0 ? topbar.bottom : 0,
     rect(sel) {
       const el = document.querySelector(sel);
@@ -208,7 +224,7 @@ export function resolveSpot(id, spot, env, { force = false, ignoreBlocked = fals
   if (spot.kind === 'stand' && !force) {
     if (box.x < 2 || box.x + S > env.vw - 2 || box.y < env.top - 4 || box.y + S > env.vh + 6) return null;
   }
-  if (!force && !ignoreBlocked && blocked(box, env.skip)) return null;
+  if (!force && !ignoreBlocked && blocked(box, env.skip, env.head)) return null;
   return { id, spot, box, S, head };
 }
 export function resolve(id, env, opts) {
@@ -229,11 +245,16 @@ export function nearSpots(r, env) {
   ];
 }
 
-/** Erster passender Platz aus der Liste; zuletzt immer die Ecke unten rechts. */
+/** Erster passender Platz aus der Liste; zuletzt die Ecke unten rechts. Auf dem Handy null, wenn nichts frei ist (dann bleibt er weg). */
 export function pick(ids, env) {
   for (const id of ids) {
     const r = resolve(id, env);
     if (r) return r;
   }
-  return resolve('br', env, { force: true });
+  if (!env.head) return resolve('br', env, { force: true });
+  for (const id of GENERIC) {
+    const r = resolve(id, env);
+    if (r) return r;
+  }
+  return null;
 }

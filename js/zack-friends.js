@@ -151,7 +151,7 @@ function cameoLater(who, text, opts, delay = 1200, tries = 12) {
 
 function listen() {
   document.addEventListener('handschrift:exported', (e) => {
-    if (e.detail?.kind === 'goodnotes') cameoLater('gummi', next(lines('gummi', 'exported')), { key: 'export' }, 3800);
+    if (!e.detail?.card && e.detail?.kind === 'goodnotes') cameoLater('gummi', next(lines('gummi', 'exported')), { key: 'export' }, 3800); // bei echten Exporten reicht die Ergebniskarte
   });
   document.addEventListener('handschrift:toast', (e) => {
     if (e.detail?.kind === 'error') cameoLater('gummi', next(lines('gummi', 'error')), { key: 'error' }, 2200);

@@ -18,7 +18,7 @@ export function applyTransform(strokes, bb, t) {
   const { dx, dy, sx, sy } = norm(t);
   if (isIdentity(t)) return strokes;
   return strokes.map((s) =>
-    s.map((v, i) => (i % 3 === 0 ? bb.x0 + (v - bb.x0) * sx + dx : i % 3 === 1 ? bb.y0 + (v - bb.y0) * sy + dy : v)),
+    Object.assign(s.map((v, i) => (i % 3 === 0 ? bb.x0 + (v - bb.x0) * sx + dx : i % 3 === 1 ? bb.y0 + (v - bb.y0) * sy + dy : v)), s.ghost && { ghost: true }),
   );
 }
 
