@@ -71,7 +71,7 @@ test('Kopf-Skript: Angemeldete und Mail-Links sehen keine Startseite, neue Besuc
   const run = (url, store = {}) => {
     const u = new URL(url, 'https://x.de/');
     const cls = new Set();
-    vm.runInNewContext(code, {
+    vm.runInNewContext(code, { // unser eigenes Skript aus index.html; vm trennt hier nur die Variablen, es ist kein Schutz
       location: { hash: u.hash, search: u.search }, localStorage: store === null ? undefined : { getItem: (k) => store[k] ?? null },
       document: { documentElement: { classList: { add: (c) => cls.add(c) } }, head: { appendChild() {} }, createElement: () => ({}) },
     });

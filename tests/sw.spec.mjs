@@ -288,10 +288,13 @@ test('Umstieg von v87 mit SKIP_WAITING, danach offline', async () => {
     // Eine offene App bittet die neue Version selbst zu übernehmen (js/neue-version.js), der Rest passiert dann von allein
     await until('v88 geladen', async () => { const s = await st(); return s.waiting || s.caches.includes('handschrift-v88-test-v88'); });
     await app();
+    await p.js('window.__steht = 1');
     const t = Date.now();
     await q.js("navigator.serviceWorker.getRegistration('/').then((r)=>r.waiting?.postMessage({type:'SKIP_WAITING'}))");
     await until('v88 übernimmt', async () => { const s = await st(); return !s.waiting && s.active === 'activated' && s.caches === 'handschrift-v88-test-v88'; }, 90_000);
     step(`  Wechsel nach ${Date.now() - t} ms`);
+    await wait(1500);
+    assert.equal(await p.js("window.__steht === 1 && !document.getElementById('update-bar')"), true, 'die offene Seite ist schon die neue Version: kein Neuladen, keine Leiste');
     ctl.mode = 'down';
     await app();
     assert.equal(await p.js('window.__passt'), 'v88');

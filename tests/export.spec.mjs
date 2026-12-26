@@ -194,7 +194,7 @@ await check('Handy: Export immer über dem Menü, Einstellungen eingeklappt, Zac
     const r = await at();
     assert.equal(r.hit, 'export-gn');
     assert.ok(r.bottom <= r.nav);
-    const covers = await p.evaluate(() => {
+    const cover = () => p.evaluate(() => {
       const z = document.querySelector('#zack');
       if (!z || z.classList.contains('zc-away') || !z.getClientRects().length) return '';
       const boxes = ['.zc-btn', '.zc-bubble'].map((q) => z.querySelector(q).getBoundingClientRect()).filter((a) => a.width);
@@ -203,7 +203,13 @@ await check('Handy: Export immer über dem Menü, Einstellungen eingeklappt, Zac
         return s.width && getComputedStyle(b).visibility === 'visible' && boxes.some((a) => Math.min(a.right, s.right) - Math.max(a.left, s.left) > 22 && Math.min(a.bottom, s.bottom) - Math.max(a.top, s.top) > 22);
       }).map((b) => b.id || b.textContent).join();
     });
-    assert.equal(covers, '', `Zack steht vor: ${covers}`);
+    // Nach dem Scrollen weicht Zack nach gut einer halben Sekunde aus (auf langsamen Rechnern später) und bleibt dann frei stehen
+    for (const end = Date.now() + 4000; (await cover()) && Date.now() < end; ) await p.waitForTimeout(100);
+    for (let i = 0; i < 4; i++) {
+      const covers = await cover();
+      assert.equal(covers, '', `Zack steht vor: ${covers}`);
+      await p.waitForTimeout(150);
+    }
   }
   assert.equal(await p.locator('#set-paper').isVisible(), false);
   await p.locator('#tab-write .set-toggle').click();

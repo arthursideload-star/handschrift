@@ -172,8 +172,10 @@ test('Umstieg vom Worker bis v87 (ohne Warten, erst Netz): frische Seite, also w
   await active(page);
   sw = waiting(88);
   await page.reload();
-  await until('neue Version aktiv', async () => (await cacheNames(page)).includes('handschrift-v88-abc') && (await cacheNames(page)).length === 1);
-  await page.waitForTimeout(800);
+  // Nicht auf die Übernahme warten: Playwright beobachtet jeden Worker, und ein beobachteter v87 gibt manchmal nie auf. Dass die
+  // neue Version ohne Beobachter übernimmt (und die Seite dabei stehen bleibt), prüft tests/sw.spec.mjs
+  await until('neue Version geladen', async () => (await cacheNames(page)).includes('handschrift-v88-abc'), 20_000);
+  await page.waitForTimeout(5000);
   assert.equal(await starts(page), 2);
   assert.equal(await page.locator('#update-bar').count(), 0);
 });
