@@ -102,7 +102,7 @@ Nur auf der **Webseite und in der App**, **nie in TikToks**. Sie sind Zubehör, 
 
 | Ort | Wer | Wie |
 |---|---|---|
-| Startseite, über der Galerie „Was du damit machen kannst“ | Karo | schaut hinter den Kacheln hervor, Antippen = Spruch (nur ab 761 px Breite) |
+| Startseite, über der Galerie „Das kommt raus“ | Karo | schaut hinter den Kacheln hervor, Antippen = Spruch (nur ab 761 px Breite) |
 | Startseite, über den Schritten „So geht’s“ | Gummi | schaut hinter den Karten hervor (breit über der dritten, „radierbar“; nur ab 761 px Breite) |
 | App, Reiter Arbeitsblatt, solange noch kein Blatt geladen ist | Karo | steht rechts unter der Ablagefläche, verschwindet mit dem ersten Blatt |
 | App, Reiter GoodNotes | Gummi | steht unter der rechten Karte |
@@ -129,7 +129,7 @@ Zack ist Dekoration und Hilfe, nie Pflicht: Lädt ein Modul nicht, läuft die Ap
 | Plätze | Wo Zack steht, rechnet `js/zack-places.js` aus dem aktuellen Layout aus (Fußpunkt, Blickrichtung, Spähen am Rand, Größe, Sprechblasen-Seite). **Welcher Bereich welche Plätze hat, steht dort in `PLACES`** (Stammplätze `home`, Streifzug-Orte `roam`), die Plätze selbst in `SPOTS` | `js/zack-places.js` |
 | Zeigen | Handgezeichnete Markierungen (Kringel, Rahmen, Unterstreichen), Spur beim Rennen | `js/zack-doodle.js` |
 | „Zack schreibt den Text“ | Beim Einfügen eines längeren Textes (ab ca. 40 Zeichen) zeichnet Zack die erste Seite der Vorschau Strich für Strich nach; am Ende zeichnet die App die Seite ganz normal, das Ergebnis ist also unverändert | `js/zack-writes.js` |
-| Startseite (Vorschau-Blatt) und Anmeldekarte | steht auf dem Blatt und plaudert beim Antippen; auf der Karte schaut er beim Passwort weg („Ich guck nicht.“), denkt bei Fehlern nach, zeigt aufs Postfach | `js/zack-gate.js` |
+| Startseite (Vorschau-Blatt) und Anmeldekarte | steht auf der Karte mit dem Blatt (erst als Bild `zack-hero.svg`, im Leerlauf lebendig) und plaudert beim Antippen; auf der Karte schaut er beim Passwort weg („Ich guck nicht.“), denkt bei Fehlern nach, zeigt aufs Postfach | `js/zack-gate.js` |
 | Rundgang | Auf breiten Bildschirmen steht Zack ganz neben der Karte und zeigt auf das Ziel des Schritts (rennt zwischen den Schritten); auf schmalen sitzt sein Kopf mit Spruch in der Karte. Pro Schritt Gesicht und Spruch (`zack: { face, say }` in `STEPS`); der Begleiter taucht währenddessen weg | `js/tour.js` |
 | 404 | `zack-staunen.svg` mit Spruch, links unter dem Blatt Gummi („War ich nicht.“) | `404.html` |
 | Karo und Gummi | feste Plätze (Startseite, Arbeitsblatt, GoodNotes) und seltene Kurzauftritte neben Zack, siehe „Nebenfiguren“; jedes Element mit `data-friend="karo\|gummi"` wird zur Figur | `js/zack-friends.js`, Plätze in `index.html` und `js/zack-gate.js`, Aussehen in `css/zack.css` |

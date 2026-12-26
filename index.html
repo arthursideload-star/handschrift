@@ -2,9 +2,28 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
+  <script>
+    // Vor dem ersten Zeichnen: Wer hier schon angemeldet war (auch offline), aus einer Mail oder von Google kommt oder auf den Code
+    // wartet, soll die Startseite nicht aufblitzen sehen. Dasselbe fragt js/auth-gate.js (hasSession, codePending).
+    (function (html) {
+      var url = location.hash + location.search;
+      function mark(name, on) { if (on) html.classList.add(name); }
+      function read(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+      var form = null;
+      try { form = JSON.parse(read('handschrift.mail')); } catch (e) {}
+      mark('kein-start', read('handschrift.lastUser') || read('handschrift.auth') || /[#?&](access_token|error|error_code|error_description)=/.test(url)
+        || (form && form.code && Date.now() - form.code.at < 36e5));
+      // Angemeldet: die App gleich mitladen, sonst findet der Browser ihre Dateien erst nach und nach. Fehlt hier eine, kommt sie nur etwas später.
+      if (read('handschrift.auth')) ('main charset mathtext paper layout notes-layout diagrams render anim geom pdf goodnotes gn-paper editor fontcheck board-ui worksheet-ui nachher tour sheet-ui theme-ui board-doc symbols zack-writes zip board-image board-api board-ocr local-ocr worksheet pdfimport blatt-api ws-transform sheet ws-scan ocr vendor/supabase').split(' ').forEach(function (name) {
+        document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'modulepreload', href: 'js/' + name + '.js' }));
+      });
+      mark('eingeladen', /[?&]von=\w/.test(location.search) || read('handschrift.von'));
+      mark('uebersetzt', /[?&]lang=en/.test(location.search) || (read('handschrift.lang') === 'en' && !/[?&]lang=de/.test(location.search)));
+    })(document.documentElement);
+  </script>
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>Handschrift: Text in deine eigene Handschrift umwandeln</title>
-  <meta name="description" content="Getippten Text in deine eigene Handschrift umwandeln – als Bild, PDF oder radierbar für GoodNotes. Läuft komplett im Browser.">
+  <title>Text in eigene Handschrift umwandeln – kostenlos | Handschrift</title>
+  <meta name="description" content="Tippen oder aus ChatGPT einfügen: Dein Text steht in deiner eigenen Handschrift da. Als PDF, Bild oder radierbar für GoodNotes. Kostenlos im Browser.">
   <meta name="theme-color" content="#f4f2ec">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -27,13 +46,122 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="preload" href="css/fonts/caveat-titel.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/auth.css">
   <link rel="stylesheet" href="css/zack.css">
   <script src="js/theme.js"></script>
   <link rel="stylesheet" href="css/demo.css">
+  <noscript><style>.gate-center, .demo-paste { display: none; }</style></noscript>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebSite", "@id": "https://deinehandschrift.com/#website", "url": "https://deinehandschrift.com/", "name": "Handschrift", "alternateName": ["deinehandschrift", "deinehandschrift.com"], "inLanguage": "de", "publisher": {"@id": "https://deinehandschrift.com/#organisation"}}, {"@type": "Organization", "@id": "https://deinehandschrift.com/#organisation", "name": "Handschrift", "url": "https://deinehandschrift.com/", "logo": "https://deinehandschrift.com/icon-512.png", "email": "kontakt@deinehandschrift.com"}, {"@type": "WebApplication", "name": "Handschrift", "url": "https://deinehandschrift.com/", "description": "Tippen oder aus ChatGPT einfügen: Dein Text steht in deiner eigenen Handschrift da. Als PDF, Bild oder radierbar für GoodNotes. Kostenlos im Browser.", "applicationCategory": "EducationalApplication", "operatingSystem": "Web", "browserRequirements": "JavaScript", "inLanguage": ["de", "en"], "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "publisher": {"@id": "https://deinehandschrift.com/#organisation"}}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Kostet das etwas?", "acceptedAnswer": {"@type": "Answer", "text": "Nein. Es gibt kein Abo, kein Wasserzeichen und derzeit kein Seitenlimit. Für deine eigene Schrift und den Export brauchst du nur ein kostenloses Konto."}}, {"@type": "Question", "name": "Ist das Blatt oben schon meine Schrift?", "acceptedAnswer": {"@type": "Answer", "text": "Nein, das ist eine Beispielschrift zum Ausprobieren. Deine eigene entsteht, sobald du deine Buchstaben gezeichnet hast. Zum Testen reichen 14, das dauert etwa drei Minuten."}}, {"@type": "Question", "name": "Brauche ich ein iPad oder einen Stift?", "acceptedAnswer": {"@type": "Answer", "text": "Nein. Handschrift läuft im Browser auf iPad, Handy und Computer. Du zeichnest mit Stift, Finger oder Maus. Mit dem Stift sieht es meist natürlicher aus."}}, {"@type": "Question", "name": "Kann ich die Seite in GoodNotes radieren?", "acceptedAnswer": {"@type": "Answer", "text": "Ja. Die GoodNotes-Datei besteht aus echten Stiftstrichen, die du radieren und ergänzen kannst. Bei PDF und Bild geht das nicht."}}, {"@type": "Question", "name": "Bekomme ich eine Schriftdatei für Word?", "acceptedAnswer": {"@type": "Answer", "text": "Nein. Du bekommst fertig geschriebene Seiten, keine Schriftart als TTF-Datei. Dafür fällt jeder Buchstabe ein bisschen anders aus, wie von Hand."}}, {"@type": "Question", "name": "Was passiert mit meinen Texten?", "acceptedAnswer": {"@type": "Answer", "text": "Sie bleiben auf deinem Gerät. Gespeichert werden dein Konto (E-Mail), deine Buchstaben und Einstellungen und eine einfache Statistik. Nur wenn du ein Foto ausdrücklich von der KI lesen lässt oder in ChatGPT oder Claude schreibst, sind andere Dienste beteiligt."}}]}]}</script>
 </head>
 <body class="auth-locked">
+  <!-- Startseite und Anmeldekarte (css/auth.css, js/startseite.js, js/auth-gate.js). Steht fertig hier, damit sie sofort und auch
+       ohne JavaScript zu lesen ist. Angemeldet blendet css/auth.css alles mit data-lp aus. Die Fragen stehen auch im JSON-LD oben. -->
+  <div id="auth-gate" class="gate" data-view="loading">
+    <div class="lp" data-lp role="main">
+      <nav class="lp-nav" aria-label="Startseite">
+        <span class="gate-brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 23c4-1 6-7 9-11s6-6 8-4-2 6-5 8-6 4-3 5 6-3 9-3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Handschrift</span>
+        <a href="./en/" class="lp-navlink lp-lang" data-lang-switch translate="no" lang="en" hreflang="en">English</a>
+        <a href="#konto" class="lp-navlink" data-act="lp-login">Anmelden</a>
+      </nav>
+
+      <div class="lp-hero">
+        <div class="lp-hero-text">
+          <p class="lp-einladung">Du wurdest eingeladen. Schön, dass du da bist!</p>
+          <h1>Dein Text. <br>In deiner <em>Handschrift.</em></h1>
+          <p class="lp-lead">Eintippen oder aus ChatGPT einfügen.</p>
+          <ul class="lp-trust"><li>Kein Abo</li><li>Schrift auf jedem Gerät</li><li>Geht auch offline</li></ul>
+        </div>
+        <div class="lp-hero-visual">
+          <div id="lp-demo" class="demo lp-demo">
+            <figure class="demo-sheet"><img src="img/beispiele/start.svg" alt="Beispielschrift: Der Herbst ist meine liebste Jahreszeit. Die Blätter werden bunt." width="768" height="480" fetchpriority="high"><figcaption>Beispielschrift</figcaption></figure>
+            <div class="demo-side">
+              <div class="demo-feld">
+                <textarea id="lp-text" class="demo-text" rows="1" maxlength="20000" spellcheck="false" aria-label="Dein Text" placeholder="Dein Text …"></textarea>
+                <button type="button" class="demo-paste" data-act="lp-paste">Einfügen</button>
+              </div>
+              <p class="demo-hint" role="status" hidden></p>
+              <p class="demo-more" role="status" hidden></p>
+              <div class="demo-tools"></div>
+              <a href="#konto" class="btn primary demo-cta" data-act="lp-signup">Jetzt mit meiner Schrift</a>
+              <p class="demo-note">Kostenlos · 14 Buchstaben zeichnen · 3 Minuten</p>
+            </div>
+          </div>
+          <div class="zg zg-hero" data-zack-hero><img src="img/maskottchen/zack-hero.svg" alt="" width="240" height="240"></div>
+        </div>
+      </div>
+
+      <section class="lp-section" aria-labelledby="lp-steps-title">
+        <h2 id="lp-steps-title">So geht’s</h2>
+        <ol class="lp-steps">
+          <li><b>14 Buchstaben zeichnen</b><span>Mit Stift, Finger oder Maus, etwa drei Minuten. Gefällt dir deine Schrift, zeichnest du den Rest.</span></li>
+          <li><b>Text einfügen</b><span>Lernzettel, Mindmap, Tabelle oder Arbeitsblatt. Eintippen oder aus ChatGPT kopieren.</span></li>
+          <li><b>In GoodNotes öffnen</b><span>Jeder Strich ist radierbar. Oder du nimmst PDF oder Bild.</span></li>
+        </ol>
+      </section>
+
+      <section class="lp-section" aria-labelledby="lp-gal-title">
+        <h2 id="lp-gal-title">Das kommt raus</h2>
+        <div class="lp-gallery">
+          <figure class="lp-tile"><div class="lp-img"><img src="img/beispiele/text.svg" alt="Beispiel: Lernzettel in Handschrift" width="888" height="396" loading="lazy"></div><figcaption><b>Lernzettel schreiben</b><span>Aus deinen Notizen oder aus ChatGPT, auf liniertem, kariertem oder gepunktetem Papier.</span></figcaption></figure>
+          <figure class="lp-tile"><div class="lp-img"><img src="img/beispiele/arbeitsblatt.svg" alt="Beispiel: ausgefülltes Arbeitsblatt in Handschrift" width="888" height="480" loading="lazy"></div><figcaption><b>Arbeitsblatt ausfüllen</b><span>PDF oder Foto laden, Lösung einfügen. Jede Antwort landet in ihrem Feld.</span></figcaption></figure>
+          <figure class="lp-tile"><div class="lp-img"><img src="img/beispiele/mindmap.svg" alt="Beispiel: Mindmap in Handschrift" width="1260" height="888" loading="lazy"></div><figcaption><b>Mindmap</b><span>Stichpunkte untereinander, eingerückt = Unterpunkt. Äste auf Wunsch bunt.</span></figcaption></figure>
+          <figure class="lp-tile"><div class="lp-img"><img src="img/beispiele/zeitstrahl.svg" alt="Beispiel: Zeitstrahl in Handschrift" width="1260" height="456" loading="lazy"></div><figcaption><b>Zeitstrahl</b><span>Eine Zeile pro Ereignis, z. B. „1789: Sturm auf die Bastille“.</span></figcaption></figure>
+          <figure class="lp-tile"><div class="lp-img"><img src="img/beispiele/tabelle.svg" alt="Beispiel: Tabelle in Handschrift" width="960" height="516" loading="lazy"></div><figcaption><b>Tabelle</b><span>Markdown-Tabellen aus ChatGPT gehen direkt – Kopfzeile wird unterstrichen.</span></figcaption></figure>
+        </div>
+      </section>
+
+      <section class="lp-section lp-faq" aria-labelledby="lp-faq-title">
+        <h2 id="lp-faq-title">Häufige Fragen</h2>
+        <details><summary>Kostet das etwas?</summary><p>Nein. Es gibt kein Abo, kein Wasserzeichen und derzeit kein Seitenlimit. Für deine eigene Schrift und den Export brauchst du nur ein kostenloses Konto.</p></details>
+        <details><summary>Ist das Blatt oben schon meine Schrift?</summary><p>Nein, das ist eine Beispielschrift zum Ausprobieren. Deine eigene entsteht, sobald du deine Buchstaben gezeichnet hast. Zum Testen reichen 14, das dauert etwa drei Minuten.</p></details>
+        <details><summary>Brauche ich ein iPad oder einen Stift?</summary><p>Nein. Handschrift läuft im Browser auf iPad, Handy und Computer. Du zeichnest mit Stift, Finger oder Maus. Mit dem Stift sieht es meist natürlicher aus.</p></details>
+        <details><summary>Kann ich die Seite in GoodNotes radieren?</summary><p>Ja. Die GoodNotes-Datei besteht aus echten Stiftstrichen, die du radieren und ergänzen kannst. Bei PDF und Bild geht das nicht.</p></details>
+        <details><summary>Bekomme ich eine Schriftdatei für Word?</summary><p>Nein. Du bekommst fertig geschriebene Seiten, keine Schriftart als TTF-Datei. Dafür fällt jeder Buchstabe ein bisschen anders aus, wie von Hand.</p></details>
+        <details><summary>Was passiert mit meinen Texten?</summary><p>Sie bleiben auf deinem Gerät. Gespeichert werden dein Konto (E-Mail), deine Buchstaben und Einstellungen und eine einfache Statistik. Nur wenn du ein Foto ausdrücklich von der KI lesen lässt oder in ChatGPT oder Claude schreibst, sind andere Dienste beteiligt.</p></details>
+      </section>
+
+      <nav class="lp-section lp-links" aria-labelledby="lp-links-title">
+        <h2 id="lp-links-title">Mehr dazu</h2>
+        <ul>
+          <li><a href="./lernzettel">Lernzettel</a></li>
+          <li><a href="./chatgpt">ChatGPT in Handschrift</a></li>
+          <li><a href="./goodnotes">Radierbar in GoodNotes</a></li>
+          <li><a href="./mathe">Brüche und Formeln</a></li>
+          <li><a href="./arbeitsblatt">Arbeitsblatt ausfüllen</a></li>
+          <li><a href="./mindmap">Mindmap und Zeitstrahl</a></li>
+          <li><a href="./eigene-handschrift">Eigene Handschrift anlegen</a></li>
+        </ul>
+      </nav>
+    </div>
+
+    <div class="gate-card" id="konto" role="region" aria-label="Anmelden oder Konto erstellen">
+      <section class="gate-intro">
+        <div class="gate-brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 23c4-1 6-7 9-11s6-6 8-4-2 6-5 8-6 4-3 5 6-3 9-3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Handschrift</div>
+        <p class="gate-claim">Dein Text – in deiner eigenen Handschrift.</p>
+        <ol class="gate-points">
+          <li>Deine Buchstaben zeichnen, 14 reichen zum Testen</li>
+          <li>Text eintippen oder aus ChatGPT einfügen</li>
+          <li>Als Bild, PDF oder radierbar in GoodNotes</li>
+        </ol>
+        <div class="gate-show" aria-hidden="true"><img src="img/beispiele/text.svg" alt="" class="on" loading="lazy"><img src="img/beispiele/arbeitsblatt.svg" alt="" loading="lazy"><img src="img/beispiele/mindmap.svg" alt="" loading="lazy"><img src="img/beispiele/zeitstrahl.svg" alt="" loading="lazy"><img src="img/beispiele/tabelle.svg" alt="" loading="lazy"></div>
+        <p class="gate-why">Mit deinem Konto ist deine Schrift auf jedem Gerät da – du zeichnest sie nur einmal.</p>
+        <div class="zg zg-card" data-zack-gate></div>
+      </section>
+      <section class="gate-main" data-view="loading" aria-live="polite">
+        <div class="gate-center"><span class="gate-spinner" aria-hidden="true"></span><p class="muted" id="gate-title">Einen Moment …</p></div>
+        <noscript><p>Zum Zeichnen und Anmelden braucht dein Browser JavaScript.</p></noscript>
+      </section>
+    </div>
+
+    <div class="lp-foot" data-lp role="contentinfo">
+      <p>Deine Texte bleiben auf deinem Gerät. Gespeichert werden dein Konto (E-Mail), deine Buchstaben und Einstellungen und eine einfache Statistik.</p>
+      <p class="lp-legal"><a href="./impressum.html" target="_blank" rel="noopener">Impressum</a><a href="./datenschutz.html" target="_blank" rel="noopener">Datenschutz</a><a href="./agb.html" target="_blank" rel="noopener">AGB</a><a href="./kontakt.html" target="_blank" rel="noopener">Kontakt</a></p>
+      <a href="./en/" class="lp-foot-lang" data-lang-switch translate="no" lang="en" hreflang="en">English</a>
+    </div>
+  </div>
+
   <header class="topbar">
     <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 23c4-1 6-7 9-11s6-6 8-4-2 6-5 8-6 4-3 5 6-3 9-3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Handschrift<span id="app-version" class="app-version"></span></div>
     <nav class="tabs" aria-label="Bereiche">
@@ -536,9 +664,6 @@
   <script>
     document.getElementById('share-link-example').textContent = location.origin + location.pathname + '#text=Dein%20Text';
   </script>
-  <script type="module" src="js/main.js"></script>
-  <script type="module" src="js/sheet-ui.js"></script>
-  <script type="module" src="js/anim.js"></script>
-  <script type="module" src="js/theme-ui.js"></script>
+  <script type="module" src="js/boot.js"></script>
 </body>
 </html>

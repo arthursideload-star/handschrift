@@ -1,8 +1,9 @@
 // Login gate: the app is only usable when signed in.
 //
-// main.js calls startAuthGate(init). Until someone is signed in, a full-screen
-// welcome screen (Weiter mit Google / Anmelden / Konto erstellen) is shown, header + main are hidden
-// and `inert`, and the app is NOT initialised (no tabs, no editor).
+// js/boot.js calls startAuthGate(loadApp). Until someone is signed in, the landing page and the card
+// (Weiter mit Google / Anmelden / Konto erstellen) are shown, header, main + footer are hidden and
+// `inert`, and the app (js/main.js) is not even loaded. The landing page itself is static HTML in
+// index.html, js/startseite.js brings it to life.
 //
 // Hook for other modules (e.g. the first-visit tutorial):
 //   document.addEventListener('handschrift:authed', (e) => …)
@@ -17,14 +18,21 @@
 import * as cloud from './cloud.js';
 import * as store from './store.js';
 import { toast } from './util.js';
+import { currentApp, copyText } from './inapp.js';
+import { hasLanding, startLanding, endLanding, keepText, pasteText } from './startseite.js';
 
 const LAST_USER_KEY = 'handschrift.lastUser'; // { id, email } of the last signed-in user (offline entry)
 const GOOGLE_KEY = 'handschrift.google'; // sessionStorage: „gerade zu Google geschickt“ (Zeitpunkt), überlebt den Seitenwechsel
 const GOOGLE_TTL = 10 * 60 * 1000; // ms, so lange gilt der Merker (Kontoauswahl, Passwort, Zwei-Faktor bei Google …)
+const FORM_KEY = 'handschrift.mail'; // localStorage: { email, tab, at, code: { at, resendAt } | null }, übersteht Neuladen
+const FORM_TTL = 60 * 60 * 1000; // ms, danach ist sie vergessen (gleicher Wert im Skript in index.html)
 const CODE_LENGTH = 6; // must match "Email OTP Length" in the Supabase dashboard
 const PW_MIN = 8;
 const RESEND_COOLDOWN = 60; // s
 const START_TIMEOUT = 6000; // ms until a returning user gets in offline when Supabase does not load
+// Stimmt nur, solange der Trigger auto_confirm_user neue Konten sofort bestätigt (README, „E-Mail-Bestätigung“).
+// Beim Umstellen auf Bestätigungs-Mails hier „Kostenlos. Danach bestätigst du kurz deine E-Mail.“ eintragen.
+const SIGNUP_NOTE = 'Kostenlos. Du kannst sofort loslegen.';
 const SYNC_WAIT = 12000; // ms to wait for the first sync after a fresh login
 
 const st = {
@@ -39,15 +47,18 @@ const st = {
   recovery: false, // reset-password link: show "Neues Passwort"
   fromLink: '', // 'signup' when the page was opened from the confirmation link
   fromGoogle: false, // the page was opened by the redirect back from Google
-  googleOn: false, // der Server hat gemeldet: Google ist als Anmeldeweg eingeschaltet
+  googleOn: null, // meldet der Server: Ist Google als Anmeldeweg eingeschaltet? (null = noch nicht gefragt)
   googleAsked: false,
   linkError: '',
   resendAt: 0,
+  codeAt: 0, // seit wann auf den Code aus der Mail gewartet wird
   localGlyphs: 0,
 };
 
 let root = null;
-let initApp = null;
+let loadApp = null; // → Modul mit init() (js/main.js)
+let opening = null; // die App wird gerade geladen: { offline }
+const app = currentApp(); // eingebetteter Browser (TikTok …) oder null
 let tick = 0;
 
 const $ = (sel) => root.querySelector(sel);
@@ -55,15 +66,29 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 // ------------------------------------------------------------------ start
-export function startAuthGate(init) {
-  initApp = init;
+/** War auf diesem Gerät schon jemand angemeldet, oder bringt die Adresse eine Anmeldung mit? (auch offline) */
+export function hasSession() {
+  try {
+    if (localStorage.getItem(cloud.AUTH_STORAGE_KEY) || lastUser()) return true;
+  } catch (_) {
+    /* kein Speicher */
+  }
+  return /[#&]access_token=/.test(location.hash);
+}
+
+export function startAuthGate(load) {
+  loadApp = load;
+  root = document.getElementById('auth-gate');
+  // Ohne Sitzung steht das Formular sofort da; Supabase lädt erst, wenn jemand die Karte benutzt, oder im Leerlauf.
+  const fresh = !hasSession() && !hasLinkError();
   readUrl();
-  mount();
+  restoreForm();
+  if (!hasLanding()) setCardRole();
   lock();
-  render('loading');
+  render(fresh ? startView() : 'loading');
   countLocalGlyphs();
   if (st.recovery) cloud.holdSync(true);
-  cloud.initCloud(onCloudEvent);
+  cloud.initCloud(onCloudEvent, { later: fresh });
   setTimeout(() => {
     if (!st.unlocked && st.view === 'loading') onSlowStart();
   }, START_TIMEOUT);
@@ -74,7 +99,54 @@ export function startAuthGate(init) {
   window.addEventListener('pageshow', (e) => {
     if (e.persisted && !st.unlocked && st.view === 'auth') render('auth');
   });
+  if (fresh) root.querySelector('#konto').addEventListener('focusin', useCard, { once: true });
+  startLanding({ idle: () => fresh && prepareCard() });
+  if (hasLanding()) {
+    if (location.hash === '#konto') {
+      showCard('signup');
+      // Der Browser springt beim Laden selbst noch zum Anker und nimmt dabei den Fokus weg
+      if (document.readyState !== 'complete') window.addEventListener('load', () => setTimeout(() => root.querySelector('#gate-email')?.focus({ preventScroll: true })), { once: true });
+    }
+    window.addEventListener('hashchange', () => location.hash === '#konto' && !st.unlocked && showCard('signup'));
+  }
 }
+
+const hasLinkError = () => /[#?&]error(_code|_description)?=/.test(location.hash + location.search);
+
+function prepareCard() {
+  cloud.connect();
+  checkGoogle();
+}
+// Jemand meldet sich gleich an: die App schon mal holen
+function useCard() {
+  prepareCard();
+  loadApp().catch(() => {});
+}
+
+// Angefangene Anmeldung übersteht ein Neuladen: iPhone und iPad schließen Tab oder App gern, während man in der Mail den Code holt.
+// Das Passwort wird nie gespeichert.
+function saveForm() {
+  try {
+    localStorage.setItem(FORM_KEY, JSON.stringify({ email: st.email, tab: st.tab, at: Date.now(), code: st.view === 'check' ? { at: st.codeAt, resendAt: st.resendAt } : null }));
+  } catch (_) {
+    /* privater Modus */
+  }
+}
+function restoreForm() {
+  try {
+    const f = JSON.parse(localStorage.getItem(FORM_KEY));
+    if (!f || st.linkError) return;
+    if (!(Date.now() - f.at < FORM_TTL)) return localStorage.removeItem(FORM_KEY);
+    st.email = f.email || '';
+    if (f.tab === 'login') st.tab = 'login';
+    if (f.code) Object.assign(st, { codeAt: f.code.at, resendAt: f.code.resendAt });
+  } catch (_) {
+    /* nichts gemerkt */
+  }
+}
+const codePending = () => !!st.email && Date.now() - st.codeAt < FORM_TTL;
+/** Ansicht ohne Sitzung: Wartet noch ein Code aus der Mail, dann das Feld dafür, sonst das Formular. */
+const startView = () => (codePending() ? 'check' : 'auth');
 
 // Der Merker wird bei jedem Seitenstart gelesen und gelöscht: nur der Start direkt nach dem Google-Besuch zählt.
 function takeGoogleMark() {
@@ -138,7 +210,7 @@ function onCloudEvent(type, payload) {
   if (type === 'unavailable') {
     if (st.unlocked) return;
     if (lastUser()) unlock({ offline: true });
-    else render('offline');
+    else if (st.view !== 'check') render('offline'); // wer auf den Code wartet, behält das Feld
     return;
   }
   if (type === 'ready') {
@@ -202,10 +274,11 @@ async function handleAuth(event, user) {
 
 // ------------------------------------------------------------------ lock / unlock
 function appParts() {
-  return [document.querySelector('body > header'), document.querySelector('body > main')].filter(Boolean);
+  return [...document.querySelectorAll('body > header, body > main, body > footer')];
 }
 
 function lock() {
+  opening = null;
   st.unlocked = false;
   document.body.classList.add('auth-locked');
   document.body.dataset.auth = 'locked';
@@ -216,12 +289,35 @@ function lock() {
 
 async function unlock({ offline }) {
   if (st.unlocked) return;
+  if (opening) { // lädt schon; eine echte Anmeldung sticht „offline“
+    opening.offline &&= offline;
+    return;
+  }
+  const run = (opening = { offline });
+  let main = null;
+  try {
+    main = await loadApp();
+  } catch (err) {
+    console.error('App nicht geladen', err);
+  }
+  if (opening !== run) return; // inzwischen abgemeldet
+  opening = null;
+  if (!main) return render('appfail');
+  offline = run.offline;
   st.unlocked = true;
   st.offline = offline;
   st.interactive = false;
   st.password = '';
   clearInterval(tick);
+  try {
+    localStorage.removeItem(FORM_KEY);
+  } catch (_) {
+    /* nichts zu löschen */
+  }
+  if (location.hash === '#konto') history.replaceState(null, '', location.pathname + location.search);
   root.hidden = true;
+  endLanding();
+  setCardRole();
   document.body.classList.remove('auth-locked');
   document.body.dataset.auth = 'unlocked';
   appParts().forEach((n) => (n.inert = false));
@@ -230,16 +326,20 @@ async function unlock({ offline }) {
   if (initial) {
     st.initDone = true;
     try {
-      await initApp?.();
+      await main.init();
     } catch (err) {
       console.error(err);
     }
   }
   const u = cloud.getUser() || lastUser();
+  markStarted();
   document.dispatchEvent(
     new CustomEvent('handschrift:authed', { detail: { user: u ? { id: u.id, email: u.email || '', createdAt: u.created_at || null } : null, offline, initial } }),
   );
 }
+
+// Zeichen für das Notfall-Skript in index.html („Laden hat nicht geklappt“): Die Seite ist bedienbar.
+const markStarted = () => (document.documentElement.dataset.start = 'ok');
 
 function showBanner() {
   let b = document.getElementById('offline-banner');
@@ -262,189 +362,26 @@ function hideBanner() {
 }
 
 // ------------------------------------------------------------------ UI
-// Beispielbilder (img/beispiele, erzeugt mit scripts/beispiele.mjs) – Startseite und linke Kartenseite.
-const EXAMPLES = [
-  { src: 'img/beispiele/text.svg', title: 'Hausaufgabe abschreiben', text: 'Text eintippen oder aus ChatGPT einfügen – auf liniertem, kariertem oder gepunktetem Papier.' },
-  { src: 'img/beispiele/mindmap.svg', title: 'Mindmap', text: 'Stichpunkte untereinander, eingerückt = Unterpunkt. Äste auf Wunsch bunt.' },
-  { src: 'img/beispiele/zeitstrahl.svg', title: 'Zeitstrahl', text: 'Eine Zeile pro Ereignis, z. B. „1789: Sturm auf die Bastille“.' },
-  { src: 'img/beispiele/tabelle.svg', title: 'Tabelle', text: 'Markdown-Tabellen aus ChatGPT gehen direkt – Kopfzeile wird unterstrichen.' },
-  { src: 'img/beispiele/arbeitsblatt.svg', title: 'Arbeitsblatt ausfüllen', text: 'PDF oder Foto laden, Lösung einfügen. Jede Antwort landet in ihrem Feld.' },
-];
-const PEN_ICON = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 23c4-1 6-7 9-11s6-6 8-4-2 6-5 8-6 4-3 5 6-3 9-3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-
-// Startseite nur für neue Besucher: wer schon einmal angemeldet war oder über einen Link aus einer Mail
-// kommt, sieht direkt die Anmeldung (wie bisher).
-function wantsLanding() {
-  if (st.recovery || st.fromLink || st.linkError || /access_token|error_code/.test(location.hash + location.search)) return false;
-  try {
-    return !lastUser() && !localStorage.getItem(cloud.AUTH_STORAGE_KEY);
-  } catch (_) {
-    return false;
-  }
+// Ohne Startseite davor (wiederkommen, Abmelden) steht die Karte allein da und ist ein Dialog.
+function setCardRole() {
+  const card = root.querySelector('#konto');
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-modal', 'true');
+  card.setAttribute('aria-labelledby', 'gate-title');
+  card.removeAttribute('aria-label');
 }
 
-// Über einen Einladungslink gekommen (?von=…, siehe js/nachher.js)
-const invited = () => {
-  try {
-    return !!localStorage.getItem('handschrift.von');
-  } catch (_) {
-    return false;
-  }
-};
-
-// Demo auf der Startseite (js/demo.js). Kam jemand mit einem fertigen Text aus einem Link, steht der schon drin.
-function startDemo() {
-  const el = root.querySelector('#lp-demo');
-  if (!el) return;
-  import('./demo.js')
-    .then((m) => {
-      let link = null;
-      try {
-        link = JSON.parse(localStorage.getItem('handschrift.link'));
-      } catch (_) {
-        /* kein Link */
-      }
-      m.mountDemo(el, {
-        lang: document.documentElement.lang,
-        text: link?.text || undefined,
-        onStart: (text, changed) => {
-          // unverändert: Beispielsatz nicht übernehmen, ein langer Text aus einem Link bleibt ganz gespeichert (die Demo zeigt nur den Anfang)
-          if (changed && text.trim()) localStorage.setItem('handschrift.link', JSON.stringify({ text, form: link?.form || null }));
-          goToCard('signup');
-        },
-      });
-    })
-    .catch((err) => console.warn('Demo konnte nicht starten', err));
-}
-
-function landingHtml() {
-  return `
-    <div class="lp" data-lp>
-      <nav class="lp-nav" aria-label="Startseite">
-        <span class="gate-brand">${PEN_ICON}Handschrift</span>
-        <span class="lp-sp"></span>
-        <a href="#" class="lp-navlink lp-lang" data-lang-switch translate="no">English</a>
-        <button type="button" class="link lp-navlink" data-act="lp-login">Anmelden</button>
-        <button type="button" class="btn primary lp-navcta" data-act="lp-signup">Kostenlos starten</button>
-      </nav>
-
-      <header class="lp-hero">
-        <div class="lp-hero-text">
-          <p class="lp-badge">${invited() ? 'Du wurdest eingeladen. Schön, dass du da bist!' : '<span class="lp-dot" aria-hidden="true"></span>Kostenlos · im Browser · für iPad &amp; GoodNotes'}</p>
-          <h1>Dein Text.<br><em>In deiner Handschrift.</em></h1>
-          <p class="lp-lead">Tipp deinen Text ein oder füg ihn aus ChatGPT ein. Die App schreibt ihn mit deinen eigenen Buchstaben: als Bild, PDF oder radierbar in GoodNotes.</p>
-          <div class="lp-cta">
-            <button type="button" class="btn primary lp-big" data-act="lp-try">Ohne Konto ausprobieren</button>
-            <button type="button" class="btn lp-big lp-ghost" data-act="lp-signup">Kostenlos loslegen</button>
-          </div>
-          <ul class="lp-trust"><li>Kein Abo</li><li>Schrift auf jedem iPad</li><li>Geht auch offline</li></ul>
-        </div>
-        <div class="lp-hero-visual">
-          <div class="lp-sheet-wrap">
-            <div id="lp-demo" class="demo lp-demo"></div>
-            <div class="zg zg-hero" data-zack-hero></div>
-          </div>
-        </div>
-      </header>
-
-      <section class="lp-section" aria-labelledby="lp-gal-title">
-        <h2 id="lp-gal-title">Was du damit machen kannst</h2>
-        <p class="lp-sub">Alles mit deinen eigenen Buchstaben – Linien, Pfeile und Kästen sehen aus wie von Hand gezeichnet.</p>
-        <div class="lp-gallery">
-          ${EXAMPLES.map((x, i) => `<figure class="lp-tile" style="--i:${i}"><div class="lp-img"><img src="${x.src}" alt="Beispiel: ${esc(x.title)} in Handschrift" loading="lazy"></div><figcaption><b>${esc(x.title)}</b><span>${esc(x.text)}</span></figcaption></figure>`).join('')}
-        </div>
-      </section>
-
-      <section class="lp-section lp-steps-wrap" aria-labelledby="lp-steps-title">
-        <h2 id="lp-steps-title">So geht's</h2>
-        <ol class="lp-steps">
-          <li><b>Buchstaben zeichnen</b><span>Zum Testen reichen 14 Buchstaben, etwa drei Minuten. Gefällt dir deine Schrift, zeichnest du den Rest.</span></li>
-          <li><b>Text einfügen</b><span>Eintippen oder aus ChatGPT kopieren. Papier, Stift und Unordentlichkeit einstellen.</span></li>
-          <li><b>Exportieren</b><span>Als Bild, PDF oder radierbare GoodNotes-Datei – auf dem iPad direkt „In GoodNotes öffnen“.</span></li>
-        </ol>
-      </section>
-
-      <nav class="lp-section lp-links" aria-label="Mehr über Handschrift">
-        <h2>Mehr dazu</h2>
-        <p><a href="./lernzettel.html">Lernzettel</a><a href="./chatgpt.html">ChatGPT in Handschrift</a><a href="./goodnotes.html">Radierbar in GoodNotes</a><a href="./mathe.html">Brüche und Formeln</a><a href="./arbeitsblatt.html">Arbeitsblatt ausfüllen</a><a href="./mindmap.html">Mindmap und Zeitstrahl</a><a href="./eigene-handschrift.html">Eigene Handschrift anlegen</a></p>
-      </nav>
-    </div>`;
-}
-
-function mount() {
-  root = document.createElement('div');
-  root.id = 'auth-gate';
-  root.className = 'gate';
-  const landing = wantsLanding();
-  root.classList.toggle('lp-on', landing);
-  root.innerHTML = `${landing ? landingHtml() : ''}
-    <div class="gate-card" id="konto" ${landing ? 'role="region" aria-label="Anmelden oder Konto erstellen"' : 'role="dialog" aria-modal="true" aria-labelledby="gate-title"'}>
-      <section class="gate-intro" aria-hidden="false">
-        <div class="gate-brand">
-          <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 23c4-1 6-7 9-11s6-6 8-4-2 6-5 8-6 4-3 5 6-3 9-3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          Handschrift
-        </div>
-        <p class="gate-claim">Dein Text – in deiner eigenen Handschrift.</p>
-        <svg class="gate-sample" viewBox="0 0 300 110" aria-hidden="true">
-          <g stroke="#cfd8e6" stroke-width="1"><line x1="0" y1="34" x2="300" y2="34"/><line x1="0" y1="64" x2="300" y2="64"/><line x1="0" y1="94" x2="300" y2="94"/></g>
-          <path class="gate-ink" style="--i:0" pathLength="1" d="M14.0 32 c1.6 -11.9 10.1 -17.0 5.8 0 s3.2 5.9 5.8 0 c1.4 -6.3 8.9 -9.0 5.1 0 s2.8 3.1 5.1 0 c1.3 -11.9 8.1 -17.0 4.7 0 s2.6 5.9 4.7 0 c1.5 -7.0 9.4 -10.0 5.4 0 s3.0 3.5 5.4 0 c1.2 -5.6 7.9 -8.0 4.6 0 s2.5 2.8 4.6 0"/>
-          <path class="gate-ink" style="--i:1" pathLength="1" d="M78.3 32 c1.2 -5.6 7.9 -8.0 4.5 0 s2.5 2.8 4.5 0 c1.5 -7.0 9.3 -10.0 5.4 0 s2.9 3.5 5.4 0 c1.6 -7.0 10.3 -10.0 6.0 0 s3.3 3.5 6.0 0"/>
-          <path class="gate-ink" style="--i:2" pathLength="1" d="M123.2 32 c1.2 -6.3 7.6 -9.0 4.4 0 s2.4 3.1 4.4 0 c1.2 -6.3 7.8 -9.0 4.5 0 s2.5 3.1 4.5 0 c1.6 -5.6 10.1 -8.0 5.9 0 s3.2 2.8 5.9 0 c1.6 -10.5 9.8 -15.0 5.7 0 s3.1 5.2 5.7 0 c1.4 -6.3 8.9 -9.0 5.1 0 s2.8 3.1 5.1 0 c1.4 -5.6 9.1 -8.0 5.3 0 s2.9 2.8 5.3 0"/>
-          <path class="gate-ink" style="--i:3" pathLength="1" d="M197.9 32 c1.2 -6.3 7.6 -9.0 4.4 0 s2.4 3.1 4.4 0 c1.4 -5.6 8.9 -8.0 5.2 0 s2.8 2.8 5.2 0 c1.4 -6.3 8.8 -9.0 5.1 0 s2.8 3.1 5.1 0 c1.5 -10.5 9.6 -15.0 5.6 0 s3.0 5.2 5.6 0 c1.5 -5.6 9.8 -8.0 5.7 0 s3.1 2.8 5.7 0"/>
-          <path class="gate-ink" style="--i:4" pathLength="1" d="M262.6 32 c1.2 -6.3 7.8 -9.0 4.5 0 s2.5 3.1 4.5 0 c1.4 -5.6 8.7 -8.0 5.1 0 s2.8 2.8 5.1 0"/>
-          <path class="gate-ink" style="--i:5" pathLength="1" d="M14.0 62 c1.2 -5.6 7.8 -8.0 4.5 0 s2.5 2.8 4.5 0 c1.6 -5.6 10.0 -8.0 5.8 0 s3.2 2.8 5.8 0 c1.3 -5.6 8.2 -8.0 4.8 0 s2.6 2.8 4.8 0 c1.4 -7.0 8.9 -10.0 5.2 0 s2.8 3.5 5.2 0 c1.4 -6.3 8.8 -9.0 5.1 0 s2.8 3.1 5.1 0"/>
-          <path class="gate-ink" style="--i:6" pathLength="1" d="M77.7 62 c1.4 -5.6 8.6 -8.0 5.0 0 s2.7 2.8 5.0 0 c1.3 -7.0 8.5 -10.0 4.9 0 s2.7 3.5 4.9 0 c1.5 -6.3 9.8 -9.0 5.7 0 s3.1 3.1 5.7 0 c1.3 -6.3 8.0 -9.0 4.6 0 s2.5 3.1 4.6 0"/>
-          <path class="gate-ink" style="--i:7" pathLength="1" d="M131.0 62 c1.2 -11.9 7.8 -17.0 4.5 0 s2.5 5.9 4.5 0 c1.3 -6.3 8.1 -9.0 4.7 0 s2.6 3.1 4.7 0"/>
-          <path class="gate-ink" style="--i:8" pathLength="1" d="M162.4 62 c1.4 -7.0 9.1 -10.0 5.2 0 s2.9 3.5 5.2 0 c1.4 -7.0 8.8 -10.0 5.1 0 s2.8 3.5 5.1 0 c1.3 -7.0 7.9 -10.0 4.6 0 s2.5 3.5 4.6 0 c1.6 -5.6 10.4 -8.0 6.0 0 s3.3 2.8 6.0 0 c1.3 -5.6 8.4 -8.0 4.8 0 s2.6 2.8 4.8 0"/>
-          <path class="gate-ink" style="--i:9" pathLength="1" d="M227.0 62 c1.3 -7.0 8.2 -10.0 4.7 0 s2.6 3.5 4.7 0 c1.6 -6.3 10.4 -9.0 6.0 0 s3.3 3.1 6.0 0"/>
-          <path class="gate-ink" style="--i:10" pathLength="1" d="M14.0 92 c1.6 -6.3 10.4 -9.0 6.0 0 s3.3 3.1 6.0 0 c1.4 -5.6 8.9 -8.0 5.1 0 s2.8 2.8 5.1 0"/>
-          <path class="gate-ink" style="--i:11" pathLength="1" d="M49.3 92 c1.3 -5.6 8.5 -8.0 4.9 0 s2.7 2.8 4.9 0 c1.4 -6.3 8.7 -9.0 5.0 0 s2.7 3.1 5.0 0 c1.2 -6.3 7.9 -9.0 4.5 0 s2.5 3.1 4.5 0 c1.2 -10.5 7.6 -15.0 4.4 0 s2.4 5.2 4.4 0 c1.4 -11.9 8.7 -17.0 5.0 0 s2.7 5.9 5.0 0 c1.3 -11.9 8.0 -17.0 4.6 0 s2.5 5.9 4.6 0"/>
-          <path class="gate-ink" style="--i:12" pathLength="1" d="M119.5 92 c1.3 -7.0 8.0 -10.0 4.6 0 s2.5 3.5 4.6 0 c1.3 -7.0 8.1 -10.0 4.7 0 s2.6 3.5 4.7 0 c1.3 -6.3 8.5 -9.0 4.9 0 s2.7 3.1 4.9 0 c1.6 -6.3 9.9 -9.0 5.7 0 s3.1 3.1 5.7 0 c1.5 -7.0 9.7 -10.0 5.6 0 s3.1 3.5 5.6 0 c1.5 -6.3 9.7 -9.0 5.6 0 s3.1 3.1 5.6 0"/>
-        </svg>
-        <ol class="gate-points">
-          <li>Deine Buchstaben zeichnen, 14 reichen zum Testen</li>
-          <li>Text eintippen oder aus ChatGPT einfügen</li>
-          <li>Als Bild, PDF oder radierbar in GoodNotes</li>
-        </ol>
-        <div class="gate-show" aria-hidden="true">${EXAMPLES.map((x, i) => `<img src="${x.src}" alt="" class="${i ? '' : 'on'}" loading="lazy">`).join('')}</div>
-        <p class="gate-why">Mit deinem Konto ist deine Schrift auf jedem iPad da – du zeichnest sie nur einmal.</p>
-        <div class="zg zg-card" data-zack-gate></div>
-      </section>
-      <section class="gate-main" aria-live="polite"></section>
-    </div>
-    ${landing ? `<footer class="lp-foot" data-lp><span>© Handschrift</span><span>Deine Texte bleiben auf deinem Gerät – gespeichert werden nur deine Buchstaben, Einstellungen und eine einfache Statistik (zuletzt online, Anzahl Exporte und Seiten).</span><span class="lp-legal"><a href="./impressum.html" target="_blank" rel="noopener">Impressum</a> · <a href="./datenschutz.html" target="_blank" rel="noopener">Datenschutz</a> · <a href="./agb.html" target="_blank" rel="noopener">AGB</a> · <a href="./kontakt.html" target="_blank" rel="noopener">Kontakt</a></span></footer>` : ''}`;
-  document.body.append(root);
-  startShow();
-  if (landing) import('./anim.js').then((m) => m.flyInTiles(root)).catch(() => {});
-  if (landing) startDemo();
-  // Zack ist Dekoration: lädt er nicht, bleibt die Anmeldung wie sie ist.
-  import('./zack-gate.js').then((m) => m.mountGateZack(root)).catch((err) => console.warn('Zack (Anmeldung) konnte nicht starten', err));
-}
-
-// Beispiele auf der linken Kartenseite wechseln langsam durch (nicht bei „Bewegung reduzieren“).
-function startShow() {
-  const imgs = [...root.querySelectorAll('.gate-show img')];
-  if (imgs.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  let i = 0;
-  setInterval(() => {
-    if (root.hidden || document.hidden) return;
-    imgs[i].classList.remove('on');
-    i = (i + 1) % imgs.length;
-    imgs[i].classList.add('on');
-  }, 3800);
-}
-
-// Knöpfe der Startseite: zur Karte scrollen, passenden Reiter öffnen.
-function goToCard(tab) {
+// Knöpfe der Startseite und Adresse #konto: zur Karte springen, passenden Reiter öffnen.
+function showCard(tab) {
+  useCard();
   if (st.view === 'auth' && st.tab !== tab) switchTab(tab);
   else st.tab = tab;
   const card = root.querySelector('#konto');
-  const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  card.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'center' });
+  card.scrollIntoView({ block: 'start' });
   card.classList.remove('lp-ping');
   void card.offsetWidth;
   card.classList.add('lp-ping');
-  setTimeout(() => root.querySelector('#gate-email')?.focus({ preventScroll: true }), smooth ? 450 : 0);
+  root.querySelector('#gate-email, #gate-code')?.focus({ preventScroll: true });
 }
 
 const EYE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path class="eye-off" d="M4 4l16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
@@ -454,11 +391,12 @@ const GOOGLE_G = `<svg class="gate-google-g" viewBox="0 0 48 48" aria-hidden="tr
 
 // Google-Knopf für beide Reiter: Google legt bei der ersten Anmeldung automatisch ein Konto an, deshalb steht die
 // Zustimmung (wie beim Häkchen unter „Konto erstellen“) als Satz darunter.
-// Der Block ist erst sichtbar, wenn der Server meldet, dass Google eingeschaltet ist (cloud.googleEnabled, siehe render):
+// Der Block ist erst sichtbar, wenn der Server meldet, dass Google eingeschaltet ist (cloud.googleEnabled, siehe checkGoogle):
 // ein Knopf ohne eingerichtetes Google würde auf eine Supabase-Fehlerseite führen.
 function googleBlock() {
+  if (app !== null) return inAppBlock();
   return `
-    <div class="gate-google-wrap" data-google${st.googleOn ? '' : ' hidden'}>
+    <div class="gate-google-wrap${st.googleOn == null ? ' gate-wait' : ''}" data-google${st.googleOn === false ? ' hidden' : ''}>
       <button type="button" class="gate-google" data-act="google">${GOOGLE_G}<span>Weiter mit Google</span></button>
       <p class="gate-msg" data-msg-google role="alert"></p>
       <p class="gate-google-note">Mit Google weiterzumachen heißt: Ich habe die <a href="./agb.html" target="_blank" rel="noopener">AGB</a> und die <a href="./datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a> gelesen und stimme den AGB zu. Bin ich unter 18, sind meine Eltern oder Sorgeberechtigten einverstanden.</p>
@@ -466,15 +404,29 @@ function googleBlock() {
     </div>`;
 }
 
+// In TikTok, Instagram und Co. lehnt Google die Anmeldung ab: statt des Knopfs der Weg in den richtigen Browser.
+function inAppBlock() {
+  return `
+    <div class="gate-inapp">
+      <p><b>${app ? `Du bist gerade in ${app}.` : 'Du bist gerade in einer anderen App.'}</b> <span>Im richtigen Browser klappt alles, auch Google und das Speichern: Tipp auf ⋯ und dann auf „Im Browser öffnen“.</span></p>
+      <button type="button" class="btn" data-act="copy-link">Link kopieren</button>
+      <p class="gate-msg" data-msg-copy role="status"></p>
+      <div class="gate-or" role="separator"><span>oder hier mit E-Mail</span></div>
+    </div>`;
+}
+
 // Fragt (einmal) den Server, ob Google an ist, und blendet den Block dann ein – ohne das Formular neu aufzubauen
 // (sonst wäre schon Getipptes weg).
 function checkGoogle() {
-  if (st.googleAsked) return;
+  if (st.googleAsked || app !== null) return;
   st.googleAsked = true;
   cloud.googleEnabled().then((on) => {
     st.googleOn = on;
     if (!on) st.googleAsked = false; // Netz weg o. Ä.: beim nächsten Aufbau der Ansicht nochmal fragen
-    root.querySelectorAll('[data-google]').forEach((n) => (n.hidden = !on));
+    root.querySelectorAll('[data-google]').forEach((n) => {
+      n.hidden = !on;
+      n.classList.remove('gate-wait');
+    });
   });
 }
 
@@ -515,6 +467,13 @@ const views = {
       </div>`;
   },
 
+  appfail: () => `
+      <div class="gate-center">
+        <h2 id="gate-title">Das Laden hat nicht geklappt</h2>
+        <p>Du bist angemeldet, aber die App ist nicht ganz angekommen. Prüf dein WLAN und lade die Seite neu.</p>
+        <button type="button" class="btn primary gate-submit" data-act="reload">Neu laden</button>
+      </div>`,
+
   auth: () => {
     const login = st.tab === 'login';
     return `
@@ -524,7 +483,7 @@ const views = {
       </div>
       <form class="gate-form" id="gate-panel" role="tabpanel" aria-labelledby="gate-tab-${st.tab}" data-form="${st.tab}" novalidate>
         <h2 id="gate-title">${login ? 'Willkommen zurück!' : 'Leg dein Konto an'}</h2>
-        <p class="muted small">${login ? 'Melde dich mit deiner E-Mail und deinem Passwort an.' : 'Kostenlos. Du bekommst eine Mail, um deine Adresse zu bestätigen.'}</p>
+        <p class="muted small">${login ? 'Melde dich mit deiner E-Mail und deinem Passwort an.' : SIGNUP_NOTE}</p>
         ${st.linkError ? `<p class="gate-notice" data-kind="warn">${esc(st.linkError)}</p>` : ''}
         ${googleBlock()}
         ${emailField(st.email)}
@@ -556,7 +515,7 @@ const views = {
       <p class="gate-msg" data-msg role="alert"></p>
       <button type="submit" class="btn primary gate-submit">Bestätigen</button>
     </form>
-    ${st.password ? `<button type="button" class="btn gate-continue" data-act="continue">Schon bestätigt? Weiter</button>` : ''}
+    ${st.password ? `<button type="button" class="btn gate-continue" data-act="continue">Schon bestätigt? Weiter</button>` : `<button type="button" class="btn gate-continue" data-act="back">Schon bestätigt? Anmelden</button>`}
     <div class="gate-links">
       <button type="button" class="link" data-act="resend">Mail erneut senden</button>
       <button type="button" class="link" data-act="other">Andere E-Mail verwenden</button>
@@ -586,7 +545,11 @@ const views = {
 };
 
 function render(view, { msg = '', kind = 'error', notice = '', focus = false } = {}) {
+  if (view === 'check' && st.view !== 'check' && !codePending()) st.codeAt = Date.now();
+  if (view === 'auth') st.codeAt = 0;
   st.view = view;
+  if (view === 'auth' || view === 'check') saveForm();
+  if (view !== 'loading') markStarted();
   clearInterval(tick);
   const main = root.querySelector('.gate-main');
   main.innerHTML = views[view]();
@@ -597,7 +560,7 @@ function render(view, { msg = '', kind = 'error', notice = '', focus = false } =
   if (view === 'auth') {
     renderLocalNote();
     updateNetNote();
-    checkGoogle();
+    if (cloud.isConnected()) checkGoogle();
   }
   if (view === 'check') startResendTicker();
   if (focus) {
@@ -684,6 +647,7 @@ function invalid(input, text) {
 document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('#auth-gate [data-act]');
   if (!b || b.disabled) return;
+  if (b.tagName === 'A') e.preventDefault(); // Links auf #konto: gehen auch ohne JavaScript
   actions[b.dataset.act]?.(b);
 });
 
@@ -699,6 +663,10 @@ document.addEventListener('input', (e) => {
   const t = e.target;
   if (!t.closest || !t.closest('#auth-gate')) return;
   t.removeAttribute('aria-invalid');
+  if (t.id === 'gate-email' && st.view === 'auth') {
+    st.email = t.value.trim();
+    saveForm();
+  }
   if (t.id === 'gate-code') {
     const digits = t.value.replace(/\D/g, '');
     if (digits !== t.value) t.value = digits;
@@ -726,15 +694,31 @@ function switchTab(tab, focusTab = false) {
 
 const actions = {
   tab: (b) => switchTab(b.dataset.tab),
-  'lp-signup': () => goToCard('signup'),
-  'lp-login': () => goToCard('login'),
-  'lp-try': () => {
-    const ta = root.querySelector('#lp-demo textarea');
-    if (!ta) return goToCard('signup'); // Demo nicht geladen
-    const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-    root.querySelector('#lp-demo').scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'nearest' });
-    ta.focus({ preventScroll: true });
-    ta.select();
+  'lp-signup': () => {
+    keepText();
+    showCard('signup');
+  },
+  'lp-login': () => showCard('login'),
+  'lp-paste': pasteText,
+  reload: () => location.reload(),
+
+  // Link für den richtigen Browser: Einladung und schon getippter Text gehen mit
+  'copy-link': async (b) => {
+    keepText();
+    const url = new URL(location.pathname, location.href);
+    let link = null;
+    try {
+      const von = localStorage.getItem('handschrift.von');
+      if (von) url.searchParams.set('von', von);
+      link = JSON.parse(localStorage.getItem('handschrift.link'));
+    } catch (_) {
+      /* dann nur die Adresse */
+    }
+    url.hash = link?.text ? `text=${encodeURIComponent(link.text)}` : 'konto';
+    const ok = await copyText(url.href);
+    const m = b.parentElement.querySelector('[data-msg-copy]');
+    m.dataset.kind = ok ? 'ok' : 'error';
+    m.textContent = ok ? 'Kopiert. Öffne Safari oder Chrome und füg den Link oben ein.' : `Kopieren geht hier nicht. Tipp in Safari oder Chrome ${location.host} ein.`;
   },
 
   'toggle-pw': (b) => {
@@ -774,6 +758,7 @@ const actions = {
     const done = busy(null);
     b.textContent = 'Wird gesendet …';
     try {
+      await cloud.connect();
       await cloud.resendSignup(st.email);
       st.resendAt = Date.now() + RESEND_COOLDOWN * 1000;
       say('Neue Mail ist unterwegs – schau auch im Spam-Ordner nach.', 'ok');
@@ -804,6 +789,7 @@ const actions = {
       /* ohne sessionStorage klappt es trotzdem – nur das Warten auf den Abgleich nach der Rückkehr fällt weg */
     }
     try {
+      await cloud.connect();
       await cloud.signInWithGoogle();
       // Normalfall: der Browser wechselt jetzt zu Google, der Knopf bleibt solange gesperrt. Bleibt die Seite doch
       // stehen, wird er nach ein paar Sekunden wieder frei.
@@ -823,6 +809,7 @@ const actions = {
     const done = busy(null);
     st.interactive = true;
     try {
+      await cloud.connect();
       await cloud.signIn(st.email, st.password);
       if (!st.unlocked) render('syncing');
     } catch (err) {
@@ -849,6 +836,7 @@ const submits = {
     say('');
     st.interactive = true;
     try {
+      await cloud.connect();
       await cloud.signIn(email, pw);
       if (!st.unlocked) render('syncing');
     } catch (err) {
@@ -876,6 +864,7 @@ const submits = {
     say('');
     st.interactive = true;
     try {
+      await cloud.connect();
       const r = await cloud.signUp(email, pw);
       if (r.exists) {
         st.interactive = false;
@@ -913,6 +902,7 @@ const submits = {
     say('');
     st.interactive = true;
     try {
+      await cloud.connect();
       await cloud.verifySignupCode(st.email, token);
       if (!st.unlocked) render('syncing');
     } catch (err) {
@@ -929,6 +919,7 @@ const submits = {
     st.email = email;
     const done = busy(form, 'Wird gesendet …');
     try {
+      await cloud.connect();
       await cloud.sendPasswordReset(email);
       done();
       say('Mail ist unterwegs! Öffne den Link darin – am besten auf diesem Gerät.', 'ok');

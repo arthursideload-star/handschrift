@@ -100,6 +100,8 @@ Meldeweg für Lücken: `SECURITY.md` bzw. `/.well-known/security.txt`. Was dahin
 - `js/layout.js` – Text → Glyphen mit Zufallsvariation (Variante, Größe, Drehung, Grundlinie, Wackeln, Zeilendrift, Zeilenanfang, Wort-Höhe). Zu klein gezeichnete Großbuchstaben/Ziffern werden an der eigenen x-Höhe gemessen und vergrößert. Schreibschrift: Aus- und Einstiegspunkt jedes Buchstabens werden erkannt (Hauptstrich, untere Zone) und mit einer weichen Kurve verbunden.
 - `js/mathtext.js` – bereitet eingefügten Text auf: Markdown und LaTeX weg, Brüche/Wurzeln als eigene Bausteine, hoch/tief/unterstrichen. `js/formen.js` – erkennt die passende Form und liest Links. `js/doc-import.js` – Word, PDF und Textdateien lesen.
 - `js/diagrams.js` – Zeitstrahl, Mindmap und Tabelle: Eingabe parsen, Beschriftung mit `layoutText`, handgezeichnete Linien/Ellipsen/Pfeile, automatisch auf die Seite eingepasst.
+- `js/boot.js` – Einstieg der Seite (einziges Modul in `index.html`): sichert Links (`js/link.js`: `#text=`, `?von=`, `?verbinden`), stellt die Sprache ein und startet die Anmeldung. Abgemeldet lädt er nur Startseite und Karte; `js/main.js` kommt per `import()`, sobald jemand die Karte benutzt oder schon angemeldet ist, der Service Worker (`js/neue-version.js`) erst nach dem Anmelden.
+- `js/startseite.js`, `css/auth.css` – die Startseite. Ihr Inhalt steht fertig in `index.html` (auch ohne JavaScript lesbar), das Beispielblatt `img/beispiele/start.svg` kommt aus `scripts/beispiele.mjs`. Das kleine Skript im `<head>` setzt `kein-start` auf `<html>`, wenn schon jemand angemeldet war. Fragen und Antworten stehen zweimal da: sichtbar und im JSON-LD (ein Test vergleicht sie). `js/inapp.js` erkennt eingebettete Browser (TikTok, Instagram …), dort gibt es statt Google eine Anleitung.
 - `js/auth-gate.js` – Login-Pflicht: Vollbild-Willkommensseite (Weiter mit Google / Anmelden / Konto erstellen / „Check deine E-Mails“ mit Code / Passwort vergessen / Neues Passwort). Die App (`init()` in `main.js`) startet erst nach dem Anmelden. Wer schon einmal angemeldet war, kommt offline mit den lokalen Daten rein. Danach feuert `document` das Event `handschrift:authed` (`detail: { user, offline, initial }`); wer später lädt, prüft `document.body.dataset.auth === 'unlocked'`.
 - `js/zack.js`, `js/zack-companion.js`, `js/zack-places.js`, `js/zack-doodle.js`, `js/zack-writes.js`, `js/zack-gate.js`, `js/zack-friends.js` (die Nebenfiguren Karo und Gummi), `js/zack-texts.js`, `js/zack-rig.js` – das Maskottchen Zack (Begleiter mit Sprechblase, der je Bereich an anderen Plätzen steht, umherstreift, auf Dinge zeigt, müde wird und eingefügte Texte schreibt; Figuren auf Startseite, Anmeldung und im Rundgang; Aussehen, Regeln und Ausschalten in `MASKOTTCHEN.md`). `zack-rig.js` wird von `scripts/maskottchen/zack.py` erzeugt.
 - `js/cloud.js` – Supabase: Anmelde-Funktionen, deutsche Fehlermeldungen, Abgleich von Schrift, Einstellungen und GoodNotes-Vorlage (eine Zeile pro Konto, Row Level Security).
@@ -130,6 +132,8 @@ Tests für Zack: `node tests/zack.test.mjs` (in `npm test` enthalten) und `node 
 
 Tests für Text-Links, Demo, Zurückholen und Rückfrage: `node tests/links.spec.mjs` (Playwright, Port 4297).
 
+Tests für die Startseite: `node tests/startseite.spec.mjs` (Playwright, Port 4341).
+
 Tests für den Login: `node tests/auth.spec.mjs` (Playwright, Supabase wird durch `tests/fake-supabase.js` ersetzt – kein Netz nötig; Screenshots in `tests/screenshots/`).
 
 ### „Weiter mit Google“ einrichten (nur im Dashboard möglich)
@@ -149,7 +153,7 @@ Ablauf im Code: `signInWithOAuth({ provider: 'google', options: { redirectTo: Ap
 
 ### Supabase-Einstellungen für echte Bestätigungs-Mails
 
-Solange in der Datenbank der Trigger `private.auto_confirm_user` aktiv ist (siehe `supabase/schema.sql`), werden neue Konten sofort bestätigt; die App kommt damit klar („Schon bestätigt? Weiter“). Bevor der Trigger entfernt wird:
+Solange in der Datenbank der Trigger `private.auto_confirm_user` aktiv ist (siehe `supabase/schema.sql`), werden neue Konten sofort bestätigt; die App kommt damit klar („Schon bestätigt? Weiter“). Bevor der Trigger entfernt wird, in `js/auth-gate.js` den Satz `SIGNUP_NOTE` („Kostenlos. Du kannst sofort loslegen.“) anpassen und:
 
 1. **Authentication → SMTP Settings**: eigenen SMTP-Versand einrichten (z. B. Resend, Postmark, Brevo; Absender-Domain mit SPF/DKIM).
 2. **Authentication → Email Templates → Confirm signup**: Code einbauen, z. B. `Dein Code: {{ .Token }}` (Link `{{ .ConfirmationURL }}` kann bleiben). Länge des Codes = 6 (**Authentication → Providers → Email → Email OTP Length**, passt zu `CODE_LENGTH` in `js/auth-gate.js`).

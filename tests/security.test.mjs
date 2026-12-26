@@ -45,7 +45,9 @@ test('Seiten: keine Inline-Event-Handler, keine fremden Skripte ohne Integrität
 });
 
 test('Inline-Skripte bekommen einen Hash, kontakt.html hat keine', () => {
-  assert.equal(inlineScriptHashes(read('index.html')).length, 1);
+  const inline = (read('index.html').match(/<script(?![^>]*\bsrc=)/g) || []).length; // Kopf-Skript, JSON-LD, Beispiel-Link …
+  assert.ok(inline >= 3);
+  assert.equal(inlineScriptHashes(read('index.html')).length, inline);
   assert.equal(inlineScriptHashes(read('404.html')).length, 2);
   assert.equal(inlineScriptHashes(read('kontakt.html')).length, 0);
   assert.equal(inlineScriptHashes('<script src="a.js"></script><script> </script>').length, 0);

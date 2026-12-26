@@ -232,30 +232,6 @@ document.addEventListener('handschrift:glyph-saved', (e) => {
   anim(cell, [{ transform: 'scale(1)' }, { transform: 'scale(1.45)' }, { transform: 'scale(1)' }], { duration: 400, delay: 620, fill: 'none' });
 });
 
-// ---------------------------------------------------------------- 9 · Startseite: Blätter segeln herein
-export function flyInTiles(root) {
-  const tiles = [...root.querySelectorAll('.lp-tile, .lp-steps li')];
-  if (!tiles.length || reduced.matches || !('IntersectionObserver' in window)) return;
-  let n = 0;
-  let reset = 0;
-  const io = new IntersectionObserver((entries) => {
-    for (const en of entries) {
-      if (!en.isIntersecting) continue;
-      io.unobserve(en.target);
-      const rot = (n % 2 ? 1 : -1) * (5 + (n % 3) * 3);
-      en.target.classList.remove('anim-wait');
-      anim(en.target, [
-        { transform: `translate(${-rot * 6}px, -110px) rotate(${rot * 3}deg)`, opacity: 0 },
-        { transform: `translate(0, 8px) rotate(${-rot / 4}deg)`, opacity: 1, offset: 0.75 },
-        { transform: 'none', opacity: 1 },
-      ], { duration: 750, delay: (n++ % 4) * 130, easing: 'ease-out', fill: 'backwards' });
-      clearTimeout(reset);
-      reset = setTimeout(() => { n = 0; }, 300);
-    }
-  }, { threshold: 0.15 });
-  tiles.forEach((t) => { t.classList.add('anim-wait'); io.observe(t); });
-}
-
 // ---------------------------------------------------------------- 10 · Tintenklecks auf großen Knöpfen
 document.addEventListener('click', (e) => {
   const b = e.target.closest?.('.btn.primary, .gate-submit');

@@ -10,6 +10,7 @@ import { paperGeometry, paperOps } from './paper.js';
 import { renderPage } from './render.js';
 import { toast } from './util.js';
 import { t, lang } from './sprache.js';
+import { VON, inviteCode } from './link.js';
 
 const read = (k, d = null) => {
   try {
@@ -26,22 +27,10 @@ const write = (k, v) => {
   }
 };
 
-// ------------------------------------------------------------------ Einladung: Code aus ?von=… merken und einlösen
-const VON = 'handschrift.von';
-export const inviteCode = (search) => /^[a-z0-9]{4,12}$/i.exec(new URLSearchParams(search).get('von') || '')?.[0].toLowerCase() || null;
+// ------------------------------------------------------------------ Einladung: den Code (?von=…, gemerkt in js/link.js) einlösen
+export { inviteCode };
 
 if (typeof location !== 'undefined') {
-  const code = inviteCode(location.search);
-  if (code) {
-    try {
-      localStorage.setItem(VON, code);
-    } catch (_) {
-      /* privater Modus */
-    }
-    const url = new URL(location.href);
-    url.searchParams.delete('von');
-    history.replaceState(null, '', url.pathname + url.search + url.hash);
-  }
   document.addEventListener('handschrift:authed', redeem);
   document.addEventListener('handschrift:exported', (e) => {
     if (e.detail?.written === false) return; // leeres Schreibblatt, Test-Dateien

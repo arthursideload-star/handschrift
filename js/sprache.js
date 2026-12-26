@@ -38,7 +38,8 @@ function text(node) {
 
 function attrs(el) {
   if (el.closest('[translate="no"]')) return;
-  const page = el.tagName === 'A' && PAGES[el.getAttribute('href')];
+  const href = el.tagName === 'A' && el.getAttribute('href');
+  const page = href && (PAGES[href] || PAGES[`${href}.html`]);
   if (page) el.setAttribute('href', page);
   for (const a of ATTRS) {
     const v = el.getAttribute(a);
@@ -89,7 +90,11 @@ export async function startLang() {
   const ask = window.confirm.bind(window);
   window.confirm = (msg) => ask(t(msg));
   tree(document.body);
-  const switchLabel = () => document.querySelectorAll('[data-lang-switch]').forEach((a) => a.textContent !== 'Deutsch' && (a.textContent = 'Deutsch'));
+  const switchLabel = () => document.querySelectorAll('[data-lang-switch]').forEach((a) => {
+    if (a.textContent === 'Deutsch') return;
+    a.textContent = 'Deutsch';
+    a.lang = 'de';
+  });
   switchLabel();
   new MutationObserver((list) => {
     for (const r of list) {
