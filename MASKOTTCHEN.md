@@ -107,7 +107,7 @@ Nur auf der **Webseite und in der App**, **nie in TikToks**. Sie sind Zubehör, 
 | App, Reiter Arbeitsblatt, solange noch kein Blatt geladen ist | Karo | steht rechts unter der Ablagefläche, verschwindet mit dem ersten Blatt |
 | App, Reiter GoodNotes | Gummi | steht unter der rechten Karte |
 | 404 | Gummi | „War ich nicht.“ – steht links unter dem Blatt, Zack rechts |
-| App, selten | beide | **Kurzauftritt neben Zack** (`cameo()`): Gummi nach einem GoodNotes-Export und bei einem Fehler, Karo beim Wechsel auf kariertes Papier; je Figur und Anlass höchstens einmal pro Sitzung, mindestens 60 s Pause dazwischen, nie wenn Zack schläft, läuft, späht oder nur als Kopf zu sehen ist. Steht die Figur gerade sichtbar an ihrem festen Platz, spricht sie dort statt doppelt aufzutauchen. |
+| App, selten | beide | **Kurzauftritt neben Zack** (`cameo()`): Gummi bei einem Fehler (nach einem Export jubelt nur Zacks Kopf auf der Ergebniskarte), Karo beim Wechsel auf kariertes Papier; je Figur und Anlass höchstens einmal pro Sitzung, mindestens 60 s Pause dazwischen, nie wenn Zack schläft, läuft, späht oder nur als Kopf zu sehen ist. Steht die Figur gerade sichtbar an ihrem festen Platz, spricht sie dort statt doppelt aufzutauchen. |
 
 Beide sind immer kleiner als Zack (Kurzauftritt: 74 % seiner Größe), sagen nur auf Antippen etwas, und mit „Zack ausblenden“ sind sie in der App mit weg (`html.zack-off`). Kurzauftritte warten, bis Zacks Sprechblase zu ist, damit sich die Blasen nicht überdecken.
 
@@ -126,6 +126,7 @@ Zack ist Dekoration und Hilfe, nie Pflicht: Lädt ein Modul nicht, läuft die Ap
 | Wo | Was | Datei |
 |---|---|---|
 | App (immer da, wenn angemeldet) | Begleiter: steht je Bereich an einem anderen Platz, streift ab und zu umher, späht manchmal über Kanten, blinzelt, schaut dem Zeiger nach, Sprechblase beim Antippen (zeigt dabei auf das, was der Tipp meint), reagiert auf Tippen, Einfügen, fehlende Buchstaben, Export, Fehler, Bereichswechsel, Schrift-Fortschritt, Leerlauf (gähnt, schläft), ohne Schrift in „Meine Schrift“ (müde), fünfmal schnell antippen (kitzelt), schreibt eingefügte Texte Strich für Strich | `js/zack-companion.js` |
+| Handy | Steht nur auf freien Flächen, nie vor Knöpfen, Texten oder der Export-Leiste; ist nichts frei, bleibt er weg. Sprechblasen, die Bedienung verdecken würden, kommen dort nur auf Antippen | `js/zack-places.js` |
 | Plätze | Wo Zack steht, rechnet `js/zack-places.js` aus dem aktuellen Layout aus (Fußpunkt, Blickrichtung, Spähen am Rand, Größe, Sprechblasen-Seite). **Welcher Bereich welche Plätze hat, steht dort in `PLACES`** (Stammplätze `home`, Streifzug-Orte `roam`), die Plätze selbst in `SPOTS` | `js/zack-places.js` |
 | Zeigen | Handgezeichnete Markierungen (Kringel, Rahmen, Unterstreichen), Spur beim Rennen | `js/zack-doodle.js` |
 | „Zack schreibt den Text“ | Beim Einfügen eines längeren Textes (ab ca. 40 Zeichen) zeichnet Zack die erste Seite der Vorschau Strich für Strich nach; am Ende zeichnet die App die Seite ganz normal, das Ergebnis ist also unverändert | `js/zack-writes.js` |

@@ -47,16 +47,24 @@ export const COMPOSE = {
 
 // ×, · und ÷: als einfache Zeichen, außer die Formelzeichen dürfen bleiben (math)
 const CALC = [
+  [/(\d?)([½⅓⅔¼¾⅕⅙⅛⅜⅝⅞])/g, (_, d, f) => `${d ? `${d} ` : ''}${f.normalize('NFKC').replace('\u2044', '/')}`],
   [/×/g, 'x'],
   [/·|⋅/g, '*'],
   [/÷/g, ':'],
 ];
+// Doppelbuchstaben und Ligaturen (stehen oft in Texten aus PDFs) schreibt man als zwei Buchstaben
+const LETTERS = { æ: 'ae', œ: 'oe', Æ: 'Ae', Œ: 'Oe', ﬀ: 'ff', ﬁ: 'fi', ﬂ: 'fl', ﬃ: 'ffi', ﬄ: 'ffl', ﬅ: 'st', ﬆ: 'st' };
 const REPLACE = [
   [/\r\n?/g, '\n'],
   [/[“”„‟«»″]/g, '"'],
   [/[‘’‚‛′´`]/g, "'"],
   [/[–—−‐‑]/g, '-'],
-  [/…/g, '...'],
+  [/[…⋯]/g, '...'],
+  [/[‹›]/g, "'"],
+  [/[⁄∕]/g, '/'],
+  [/∗/g, '*'],
+  [/[æœÆŒﬀ-ﬆ]/g, (c) => LETTERS[c]],
+  [/ẞ/g, 'ß'],
   [/[  -​  　\t]/g, ' '],
 ];
 
@@ -75,7 +83,7 @@ export function stripMarkdown(s) {
       l = l.replace(/`+([^`]*)`+/g, '$1');
       l = l.replace(/!?\[([^\]]{1,300})\]\([^)]{0,2000}\)/g, '$1'); // links
       l = l.replace(/\\[()[\]]/g, ''); // \( \) \[ \]
-      l = l.replace(/\$+/g, '');
+      l = l.replace(/\$\$/g, '').replace(/\$(\S(?:[^$]*\S)?)\$/g, '$1'); // $Formel$; „5 $“ bleibt stehen
       l = l.replace(/\\cdot/g, '*').replace(/\\times/g, 'x').replace(/\\div/g, ':');
       l = l.replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, '($1)/($2)');
       l = l.replace(/\\sqrt\{([^{}]*)\}/g, 'Wurzel($1)');
@@ -93,7 +101,7 @@ function cutSpaces(l) {
 }
 
 export function normalizeText(text, { stripMd = true, math = false } = {}) {
-  let s = text || '';
+  let s = String(text || '').normalize('NFC'); // „a“ + Punkte aus der Zwischenablage (Mac, PDF) → „ä“
   for (const [re, rep] of math ? REPLACE : [...REPLACE, ...CALC]) s = s.replace(re, rep);
   if (stripMd) s = stripMarkdown(s);
   return s.split('\n').map((l) => (l.endsWith(' ') ? cutSpaces(l) : l)).join('\n').trim();
@@ -107,6 +115,12 @@ const CHAR_MAP = new Map([
   ...[...'‘’‚‛′´`'].map((c) => [c, "'"]),
   ...[...'–—−‐‑'].map((c) => [c, '-']),
   ['…', '...'],
+  ['⋯', '...'],
+  ...[...'‹›'].map((c) => [c, "'"]),
+  ...[...'⁄∕'].map((c) => [c, '/']),
+  ['∗', '*'],
+  ['ẞ', 'ß'],
+  ...Object.entries(LETTERS),
   ...[...'            ​  　\t'].map((c) => [c, ' ']),
 ]);
 export function normalizeChar(ch) {

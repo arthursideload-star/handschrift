@@ -189,9 +189,10 @@
 
     <!-- ============================== SCHREIBEN -->
     <section id="tab-write" class="tab">
+      <h1 class="vh">Text schreiben</h1>
       <div class="write-layout">
         <aside class="panel controls">
-          <div class="field">
+          <div class="ctl-text field">
             <label for="text">Dein Text</label>
             <textarea id="text" rows="8" placeholder="Text hier eintippen oder aus ChatGPT einfügen …">Hallo! Das hier ist meine eigene Handschrift.</textarea>
             <div id="suggest" class="suggest" role="status" hidden></div>
@@ -205,6 +206,8 @@
             <p id="notes-help" class="muted small hint" hidden><code># Überschrift</code> · <code>- Stichpunkt</code> · <code>&gt; Merksatz</code> · <code>$$ Formel $$</code> · <code>\frac{1}{2}</code>, <code>\sqrt{x}</code> · <code>| Tabelle |</code> · <code>x_1</code>, <code>x^2</code> · <code>__unterstrichen__</code> · <code>[?Wort?]</code> unsicher</p>
           </div>
 
+          <div class="ctl-set">
+          <button type="button" class="set-toggle" aria-expanded="false">Einstellungen</button>
           <div class="field">
             <label for="set-paper">Papier</label>
             <select id="set-paper"></select>
@@ -212,28 +215,28 @@
           </div>
           <div class="field">
             <span class="label">Schriftart</span>
-            <div class="segmented" data-script>
+            <div class="segmented" data-script role="group" aria-label="Schriftart">
               <button type="button" data-v="print">Druckschrift</button>
               <button type="button" data-v="cursive">Schreibschrift</button>
             </div>
           </div>
           <div class="field">
             <span class="label">Tinte</span>
-            <div class="swatches" id="set-ink"></div>
+            <div class="swatches" id="set-ink" role="group" aria-label="Tinte"></div>
           </div>
 
           <details>
             <summary>Papier genauer</summary>
             <div class="field">
               <span class="label">Papierfarbe</span>
-              <div class="swatches" id="set-paper-color"></div>
+              <div class="swatches" id="set-paper-color" role="group" aria-label="Papierfarbe"></div>
             </div>
             <div class="field">
               <label for="set-format">Papierformat</label>
               <select id="set-format"></select>
             </div>
             <div class="field">
-              <div class="segmented" id="set-orient">
+              <div class="segmented" id="set-orient" role="group" aria-label="Seite">
                 <button type="button" data-v="hoch">Hochformat</button>
                 <button type="button" data-v="quer">Querformat</button>
               </div>
@@ -246,7 +249,7 @@
           <details>
             <summary>Stift</summary>
             <div class="field">
-              <div class="segmented" id="set-pen">
+              <div class="segmented" id="set-pen" role="group" aria-label="Stift">
                 <button type="button" data-v="ballpoint">Kugelschreiber</button>
                 <button type="button" data-v="fountain">Füller</button>
               </div>
@@ -266,11 +269,12 @@
             <div class="field range"><label for="set-letter">Buchstabenabstand <output></output></label><input type="range" id="set-letter" min="20" max="250" step="5"></div>
             <div class="field range"><label for="set-word">Wortabstand <output></output></label><input type="range" id="set-word" min="40" max="250" step="5"></div>
           </details>
+          </div>
         </aside>
 
         <div class="preview-col">
           <div class="preview-bar">
-            <span class="pv-info"><span id="page-info" class="muted"></span><button type="button" id="reroll" class="link small" title="Schreibt alles nochmal, jeder Buchstabe fällt etwas anders aus">Neu würfeln</button></span>
+            <span class="pv-info"><span id="page-info" class="muted"></span><button type="button" id="reroll" class="link small" title="Schreibt alles nochmal, jeder Buchstabe fällt etwas anders aus">Neu würfeln</button><button type="button" class="link small" data-share-text title="Schickt deinen Text als Link">An Freunde schicken</button></span>
             <div class="export">
               <span class="gn-export">
                 <select class="gn-pick" data-gn-pick="write" aria-label="GoodNotes-Vorlage für den Export" title="Welche GoodNotes-Vorlage?" hidden></select>
@@ -292,8 +296,10 @@
 
     <!-- ============================== ARBEITSBLATT -->
     <section id="tab-worksheet" class="tab">
+      <h1 class="vh">Arbeitsblatt ausfüllen</h1>
       <div class="write-layout">
         <aside class="panel controls">
+          <div class="ctl-text">
           <div class="field">
             <span class="label">1 · Arbeitsblatt</span>
             <div class="row wrap">
@@ -315,11 +321,14 @@
               <button type="button" id="ws-clear" class="btn small ghost">Leeren</button>
             </div>
           </div>
+          </div>
+          <div class="ctl-set">
+          <button type="button" class="set-toggle" aria-expanded="false">Einstellungen</button>
           <details open>
             <summary>Aussehen</summary>
             <div class="field">
               <span class="label">Schriftart</span>
-              <div class="segmented" data-script>
+              <div class="segmented" data-script role="group" aria-label="Schriftart">
                 <button type="button" data-v="print">Druckschrift</button>
                 <button type="button" data-v="cursive">Schreibschrift</button>
               </div>
@@ -329,19 +338,22 @@
             <button type="button" id="ws-reroll" class="btn small ghost wide">🎲 Neu würfeln</button>
           </details>
           <p class="muted small">Stift, Tinte und Unordentlichkeit gelten wie unter „Schreiben“ eingestellt.</p>
+          </div>
         </aside>
 
         <div class="preview-col">
           <div class="preview-bar">
             <span id="ws-page-info" class="muted"></span>
-            <div class="export">
+            <span class="ws-tools">
               <button type="button" id="ws-move" class="btn" aria-pressed="false" title="Antworten sofort ziehen, ohne sie vorher anzutippen (sonst: erst antippen, dann ziehen)">✋ Verschieben</button>
               <button type="button" id="ws-reset-pos" class="btn ghost" title="Alle Korrekturen an den Antworten zurücksetzen">Zurücksetzen</button>
+            </span>
+            <div class="export">
+              <button type="button" id="ws-export-gn" class="btn primary big" title="Als GoodNotes-Datei, das Blatt ist der Hintergrund, jeder Strich radierbar">In GoodNotes öffnen <small>radierbar</small></button>
               <span class="export-more">
                 <button type="button" id="ws-export-pdf" class="btn">PDF</button>
                 <button type="button" id="ws-export-png" class="btn">Bild</button>
               </span>
-              <button type="button" id="ws-export-gn" class="btn primary big" title="Als GoodNotes-Datei, das Blatt ist der Hintergrund, jeder Strich radierbar">In GoodNotes öffnen <small>radierbar</small></button>
             </div>
           </div>
           <div id="ws-sel-bar" class="sel-bar" hidden role="toolbar" aria-label="Ausgewählte Antwort korrigieren">
@@ -366,8 +378,10 @@
 
     <!-- ============================== ZEITSTRAHL -->
     <section id="tab-timeline" class="tab">
+      <h1 class="vh">Zeitstrahl</h1>
       <div class="write-layout">
         <aside class="panel controls">
+          <div class="ctl-text">
           <div class="field">
             <label for="timeline-title">Überschrift (optional)</label>
             <input type="text" id="timeline-title" class="input" placeholder="z. B. Französische Revolution">
@@ -382,26 +396,29 @@
               <button type="button" class="btn small ghost" data-example>Beispiel</button>
             </div>
           </div>
+          </div>
+          <div class="ctl-set">
+          <button type="button" class="set-toggle" aria-expanded="false">Einstellungen</button>
           <details open>
             <summary>Aufbau</summary>
             <div class="field">
               <span class="label">Schriftart</span>
-              <div class="segmented" data-script>
+              <div class="segmented" data-script role="group" aria-label="Schriftart">
                 <button type="button" data-v="print">Druckschrift</button>
                 <button type="button" data-v="cursive">Schreibschrift</button>
               </div>
             </div>
             <div class="field">
               <span class="label">Richtung</span>
-              <div class="segmented" id="timeline-dir">
-                <button type="button" data-v="auto">Automatisch</button>
+              <div class="segmented" id="timeline-dir" role="group" aria-label="Richtung">
+                <button type="button" data-v="auto" title="Automatisch: je nach Seite und Zahl der Ereignisse">Auto</button>
                 <button type="button" data-v="waagerecht">Waagerecht</button>
                 <button type="button" data-v="senkrecht">Senkrecht</button>
               </div>
             </div>
             <div class="field">
               <span class="label">Seite</span>
-              <div class="segmented" id="timeline-orient">
+              <div class="segmented" id="timeline-orient" role="group" aria-label="Seite">
                 <button type="button" data-v="hoch">Hochformat</button>
                 <button type="button" data-v="quer">Querformat</button>
               </div>
@@ -414,11 +431,12 @@
             <label class="check small"><input type="checkbox" id="timeline-color"> Bunt (farbige Daten und Punkte)</label>
           </details>
           <p class="muted small">Tinte, Stift, Papierformat und Unordentlichkeit gelten wie unter „Text“ eingestellt.</p>
+          </div>
         </aside>
 
         <div class="preview-col">
           <div class="preview-bar">
-            <span class="pv-info"><span class="muted page-info"></span><button type="button" class="link small reroll" data-reroll title="Schreibt alles nochmal, jeder Buchstabe fällt etwas anders aus">Neu würfeln</button></span>
+            <span class="pv-info"><span class="muted page-info"></span><button type="button" class="link small reroll" data-reroll title="Schreibt alles nochmal, jeder Buchstabe fällt etwas anders aus">Neu würfeln</button><button type="button" class="link small" data-share-text title="Schickt deinen Text als Link">An Freunde schicken</button></span>
             <div class="export">
               <span class="gn-export">
                 <select class="gn-pick" data-gn-pick="timeline" aria-label="GoodNotes-Vorlage für den Export" title="Welche GoodNotes-Vorlage?" hidden></select>
@@ -439,8 +457,10 @@
 
     <!-- ============================== MINDMAP -->
     <section id="tab-mindmap" class="tab">
+      <h1 class="vh">Mindmap</h1>
       <div class="write-layout">
         <aside class="panel controls">
+          <div class="ctl-text">
           <div class="field">
             <label for="mindmap-text">Stichpunkte – eingerückt = Unterpunkt</label>
             <textarea id="mindmap-text" rows="12" placeholder="Thema&#10;- Erster Ast&#10;  - Unterpunkt&#10;- Zweiter Ast"></textarea>
@@ -451,11 +471,14 @@
               <button type="button" class="btn small ghost" data-example>Beispiel</button>
             </div>
           </div>
+          </div>
+          <div class="ctl-set">
+          <button type="button" class="set-toggle" aria-expanded="false">Einstellungen</button>
           <details open>
             <summary>Aufbau</summary>
             <div class="field">
               <span class="label">Schriftart</span>
-              <div class="segmented" data-script>
+              <div class="segmented" data-script role="group" aria-label="Schriftart">
                 <button type="button" data-v="print">Druckschrift</button>
                 <button type="button" data-v="cursive">Schreibschrift</button>
               </div>
@@ -463,7 +486,7 @@
 
             <div class="field">
               <span class="label">Seite</span>
-              <div class="segmented" id="mindmap-orient">
+              <div class="segmented" id="mindmap-orient" role="group" aria-label="Seite">
                 <button type="button" data-v="hoch">Hochformat</button>
                 <button type="button" data-v="quer">Querformat</button>
               </div>
@@ -476,11 +499,12 @@
             <label class="check small"><input type="checkbox" id="mindmap-color"> Bunt (farbige Äste)</label>
           </details>
           <p class="muted small">Tinte, Stift, Papierformat und Unordentlichkeit gelten wie unter „Text“ eingestellt.</p>
+          </div>
         </aside>
 
         <div class="preview-col">
           <div class="preview-bar">
-            <span class="pv-info"><span class="muted page-info"></span><button type="button" class="link small reroll" data-reroll title="Schreibt alles nochmal, jeder Buchstabe fällt etwas anders aus">Neu würfeln</button></span>
+            <span class="pv-info"><span class="muted page-info"></span><button type="button" class="link small reroll" data-reroll title="Schreibt alles nochmal, jeder Buchstabe fällt etwas anders aus">Neu würfeln</button><button type="button" class="link small" data-share-text title="Schickt deinen Text als Link">An Freunde schicken</button></span>
             <div class="export">
               <span class="gn-export">
                 <select class="gn-pick" data-gn-pick="mindmap" aria-label="GoodNotes-Vorlage für den Export" title="Welche GoodNotes-Vorlage?" hidden></select>
@@ -501,8 +525,10 @@
 
     <!-- ============================== TABELLE -->
     <section id="tab-table" class="tab">
+      <h1 class="vh">Tabelle</h1>
       <div class="write-layout">
         <aside class="panel controls">
+          <div class="ctl-text">
           <div class="field">
             <label for="table-title">Überschrift (optional)</label>
             <input type="text" id="table-title" class="input" placeholder="z. B. Vergleich der Planeten">
@@ -517,11 +543,14 @@
               <button type="button" class="btn small ghost" data-example>Beispiel</button>
             </div>
           </div>
+          </div>
+          <div class="ctl-set">
+          <button type="button" class="set-toggle" aria-expanded="false">Einstellungen</button>
           <details open>
             <summary>Aufbau</summary>
             <div class="field">
               <span class="label">Schriftart</span>
-              <div class="segmented" data-script>
+              <div class="segmented" data-script role="group" aria-label="Schriftart">
                 <button type="button" data-v="print">Druckschrift</button>
                 <button type="button" data-v="cursive">Schreibschrift</button>
               </div>
@@ -530,7 +559,7 @@
 
             <div class="field">
               <span class="label">Seite</span>
-              <div class="segmented" id="table-orient">
+              <div class="segmented" id="table-orient" role="group" aria-label="Seite">
                 <button type="button" data-v="hoch">Hochformat</button>
                 <button type="button" data-v="quer">Querformat</button>
               </div>
@@ -543,11 +572,12 @@
             <label class="check small"><input type="checkbox" id="table-color"> Bunt (farbige Kopfzeile und Überschrift)</label>
           </details>
           <p class="muted small">Tinte, Stift, Papierformat und Unordentlichkeit gelten wie unter „Text“ eingestellt.</p>
+          </div>
         </aside>
 
         <div class="preview-col">
           <div class="preview-bar">
-            <span class="pv-info"><span class="muted page-info"></span><button type="button" class="link small reroll" data-reroll title="Schreibt alles nochmal, jeder Buchstabe fällt etwas anders aus">Neu würfeln</button></span>
+            <span class="pv-info"><span class="muted page-info"></span><button type="button" class="link small reroll" data-reroll title="Schreibt alles nochmal, jeder Buchstabe fällt etwas anders aus">Neu würfeln</button><button type="button" class="link small" data-share-text title="Schickt deinen Text als Link">An Freunde schicken</button></span>
             <div class="export">
               <span class="gn-export">
                 <select class="gn-pick" data-gn-pick="table" aria-label="GoodNotes-Vorlage für den Export" title="Welche GoodNotes-Vorlage?" hidden></select>
@@ -568,6 +598,7 @@
 
     <!-- ============================== MEINE SCHRIFT -->
     <section id="tab-font" class="tab">
+      <h1 class="vh">Meine Schrift</h1>
       <div class="font-layout">
         <div class="editor">
           <div class="segmented font-mode" id="font-mode" role="group" aria-label="Welche Schrift zeichnest du?">
@@ -619,6 +650,7 @@
 
     <!-- ============================== GOODNOTES -->
     <section id="tab-gn" class="tab">
+      <h1 class="vh">GoodNotes-Vorlagen</h1>
       <div class="gn-layout">
         <div class="panel">
           <button type="button" class="link small back" data-gn-back>‹ Zurück zum Schreiben</button>
@@ -649,7 +681,7 @@
           <h3>So importierst du</h3>
           <p>Auf dem iPad öffnet „In GoodNotes öffnen“ das Teilen-Menü → <b>GoodNotes</b> wählen. Oder Datei speichern und in GoodNotes über <b>Neu → Importieren</b> öffnen (nicht über „Seite hinzufügen“).</p>
           <p class="small"><b>Tipp:</b> Willst du die Schrift in eine Seite einfügen, die du schon hast, nimm „Nur Schrift“. Das ist ein durchsichtiges Bild ohne Papier, genau auf die Schrift zugeschnitten. In GoodNotes einfügen und an die Stelle schieben, wo du es brauchst.</p>
-          <p class="muted small">Pro Seite entsteht eine Datei. Der GoodNotes-Export ist neu und experimentell – wenn GoodNotes eine Datei ablehnt, nimm vorerst PDF oder Bild.</p>
+          <p class="muted small">Pro Seite entsteht eine Datei. Öffnet GoodNotes eine Datei einmal nicht, nimm PDF oder Bild.</p>
           <h3>Direkt aus ChatGPT</h3>
           <p class="small">Jeder Link der Form <code id="share-link-example"></code> öffnet die App mit dem Text schon eingefügt. Der Text bleibt dabei auf deinem Gerät (er steht hinter dem #).</p>
         </div>

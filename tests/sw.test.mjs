@@ -25,6 +25,7 @@ function graph(start, seen = new Set()) {
 
 test('SHELL enthält jedes Modul und jeden Stil, den App und /datei laden', () => {
   const shell = new Set(shellFiles());
+  assert.equal(shell.size, shellFiles().length - 1, 'Eine Datei steht doppelt in SHELL'); // nur index.html darf zweimal vorkommen (./ und ./index.html)
   for (const page of ['index.html', 'datei.html']) {
     // Bilder mit loading="lazy" sind die Beispiele weiter unten auf der abgemeldeten Startseite: Die App startet ohne sie
     const html = read(page).replace(/<img\b[^>]*\bloading="lazy"[^>]*>/g, '');

@@ -12,6 +12,7 @@ import { aiToMarkup, findUnsure, resolveUnsure, acceptAllUnsure, markupToHtml, m
 import { readBoard } from './board-ocr.js';
 import { LOCAL_OCR_MB, localOcrSupported, localOcrCached, preloadLocalOcr } from './local-ocr.js';
 import { getAccessToken } from './cloud.js';
+import { setOn } from './util.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -94,7 +95,7 @@ const HTML = `
           <button type="button" data-v="layout" class="on">Gliederung</button>
           <button type="button" data-v="edit">Text bearbeiten</button>
         </div>
-        <div class="bd-preview" data-preview></div>
+        <div class="bd-preview" data-preview translate="no"></div>
         <div data-editor hidden>
           <textarea class="bd-markup" data-markup rows="14" spellcheck="false" aria-label="Erkannter Text mit Gliederung"></textarea>
           <details class="bd-help small"><summary>So funktioniert die Gliederung</summary>
@@ -346,7 +347,7 @@ export function initBoard(o) {
     st.method = m === 'ai' && st.aiOk ? 'ai' : 'device';
     if (!dlg) return;
     qa('[data-method] button').forEach((b) => {
-      b.classList.toggle('on', b.dataset.v === st.method);
+      setOn(b, b.dataset.v === st.method);
       if (b.dataset.v === 'ai') {
         b.disabled = !st.aiOk;
         b.title = st.aiOk ? '' : 'Auf diesem Server nicht eingerichtet';
@@ -594,7 +595,7 @@ export function initBoard(o) {
   }
 
   function setView(v) {
-    qa('[data-view] button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+    qa('[data-view] button').forEach((b) => setOn(b, b.dataset.v === v));
     q('[data-preview]').hidden = v !== 'layout';
     q('[data-editor]').hidden = v !== 'edit';
     if (v === 'layout') q('[data-preview]').innerHTML = markupToHtml(st.markup);

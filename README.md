@@ -31,7 +31,7 @@ Das Menü hat drei Punkte: **Schreiben** (mit den Formen Text, Notizen, Tabelle,
 
 **Animationen** (`js/anim.js`): Begrüßung („Hallo!“ beim neuen Konto, sonst „Willkommen zurück!“ beim Wiederkommen), schnelles Live-Schreiben nach Einfügen und „Neu würfeln“, Kringel am aktiven Reiter, großer Papierflieger und Haken nach dem Export, wackelnde Schrift unter dem Finger, Buchstabe fliegt ins Kästchen, segelnde Blätter auf der Startseite, Tintenklecks auf großen Knöpfen. Bei „Bewegung reduzieren“ läuft nichts davon.
 
-**Rundgang:** Beim ersten Besuch zeigt ein kurzer, überspringbarer Rundgang (`js/tour.js`, Schritte als Daten-Array `STEPS`) die wichtigsten Stellen. Er merkt sich das Ende in `localStorage` (`handschrift.tourDone`); über „Rundgang starten“ in der Fußzeile lässt er sich wiederholen. Start per `maybeStartTour()` (bei Login-Fenster erst nach dem Ereignis `handschrift:authed`).
+**Rundgang:** Beim ersten Besuch zeigt ein kurzer, überspringbarer Rundgang (`js/tour.js`, Schritte als Daten-Array `STEPS`) zwei Karten, dann geht es ans Zeichnen. Die übrigen Karten kommen, wenn man „Schreiben“ und „Arbeitsblatt“ zum ersten Mal öffnet (`handschrift.tourRest`). Er merkt sich das Ende in `localStorage` (`handschrift.tourDone`); über „Rundgang starten“ in der Fußzeile lässt er sich wiederholen. Start per `maybeStartTour()` (bei Login-Fenster erst nach dem Ereignis `handschrift:authed`).
 
 Link mit vorausgefülltem Text: `…/#text=Dein%20Text` (der Text bleibt hinter dem `#` und wird nicht an einen Server geschickt), wahlweise mit Form: `…/#text=…&form=notizen` (`text`, `notizen`, `tabelle`, `mindmap`, `zeitstrahl`).
 
@@ -130,6 +130,10 @@ Arbeitsblatt, Foto-Erkennung und Download im Browser: `node tests/worksheet.e2e.
 **Echte Tafelfotos** (`tests/tafel-real/`): 18 frei lizenzierte Fotos von Wikimedia Commons (grüne, schwarze, graue Tafeln; Schreib- und Druckschrift, Formeln, Matrizen, Skizzen, farbige Kreide, Licht-/Schattenprobleme, schräg und aus der Ferne; Autor, Lizenz, Quelle und Prüfsumme je Bild in `sources.json`) mit Referenzabschriften von Hand (`refs/`). `node tests/tafel-real/fetch.mjs` lädt die Bilder (nicht im Repository), `node tests/tafel-real/run.mjs --engine app [--quad auto]` schickt sie durch genau den Weg der App und bewertet: Zeichen- und Wortfehler (CER/WER, Zuordnung unabhängig von der Reihenfolge), fehlende, erfundene und falsche Wörter (markiert/unmarkiert), Spalten vermengt, Reihenfolge. `--engine tesseract` misst den alten Weg, `--engine paddle --det/--rec/--input/--side/--detopts` Varianten. Ergebnisse: `tests/tafel-real/results/*.json` (mit der erkannten Ausgabe – `rescore.mjs` bewertet sie nach einer Korrektur der Referenzen neu, ohne neue Erkennung; `report.mjs` erzeugt die Tabellen), Übersicht mit Vorher/Nachher je Foto: `tests/tafel-real/ERGEBNIS.md`.
 
 Tests für Zack: `node tests/zack.test.mjs` (in `npm test` enthalten) und `node tests/zack.spec.mjs` (Playwright, Browser, Port 4298).
+
+**Fehlende Zeichen:** Akzente, Umlaute und Hochzahlen baut `js/ersatz.js` aus eigenen Zeichen. Was dann noch fehlt, steht in der Vorschau blass in der Beispielschrift; vor dem Export fragt `js/ausgabe.js`, ob ergänzt, gezeichnet oder eine Lücke gelassen wird (nie still, Wahl merkbar in `handschrift.luecken`). Der Chat-Export nutzt die Beispielschrift dafür nicht.
+
+Tests für den Weg vom Zeichnen zur Datei (fehlende Zeichen, Ergebniskarte, Handy-Leiste, Etappen): `node tests/export.spec.mjs` (Playwright, Port 4294).
 
 Tests für Text-Links, Demo, Zurückholen und Rückfrage: `node tests/links.spec.mjs` (Playwright, Port 4297).
 

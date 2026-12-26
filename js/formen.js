@@ -75,3 +75,17 @@ export function readLink(hash = '', search = '') {
   }
   return text == null ? null : { text, form };
 }
+
+// ------------------------------------------------------------------ Text als Link verschicken
+const NAME_OF_FORM = { text: 'text', notes: 'notizen', table: 'tabelle', mindmap: 'mindmap', timeline: 'zeitstrahl' };
+/** Längere Texte passen nicht zuverlässig in einen Link: Viele Messenger schneiden Adressen ab etwa 4.000 Zeichen ab. */
+export const LINK_LIMIT = 2000;
+const URL_LIMIT = 4000;
+/** Adresse mit Text und Form, die readLink wieder liest; null, wenn der Text zu lang ist. */
+export function shareLink(base, text, form) {
+  const t = String(text).trim();
+  if (t.length > LINK_LIMIT) return null;
+  // Klammern und Satzzeichen am Ende verschlucken manche Messenger, deshalb steht die Form immer dahinter
+  const url = `${base}#text=${encodeURIComponent(t).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}&form=${NAME_OF_FORM[form] || 'text'}`;
+  return url.length > URL_LIMIT ? null : url;
+}

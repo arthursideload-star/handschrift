@@ -38,7 +38,20 @@ export function groupByColor(strokes, fallback) {
   return groups;
 }
 
+const GHOST = 0.34; // Deckkraft der Beispielschrift in der Vorschau (fehlende Zeichen, js/layout.js: fallback)
+
 export function drawStrokes(ctx, strokes, pen, scale) {
+  if (strokes.some((s) => s.ghost)) {
+    ctx.save();
+    ctx.globalAlpha *= GHOST;
+    drawColors(ctx, strokes.filter((s) => s.ghost), pen, scale);
+    ctx.restore();
+    strokes = strokes.filter((s) => !s.ghost);
+  }
+  drawColors(ctx, strokes, pen, scale);
+}
+
+function drawColors(ctx, strokes, pen, scale) {
   for (const [color, list] of groupByColor(strokes, pen.color)) drawInk(ctx, list, { ...pen, color }, scale);
 }
 

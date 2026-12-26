@@ -6,7 +6,11 @@
 // und gerade kein Login-Fenster ([data-auth-gate]) sichtbar ist. Nach dem Login startet ihn das
 // Ereignis 'handschrift:authed'. startTour() spielt ihn immer ab (Link „Rundgang starten“).
 
+// Beim ersten Besuch kommen nur zwei Karten (first: true), dann geht es ans Zeichnen. Der Rest erscheint, wenn man den
+// Bereich zum ersten Mal öffnet (REST merkt sich, welche noch offen sind). Wer überspringt, hat Ruhe.
+
 const KEY = 'handschrift.tourDone';
+const REST = 'handschrift.tourRest';
 
 /**
  * selector: Element, das hervorgehoben wird (leer = Karte mittig, ohne Hervorhebung)
@@ -18,12 +22,14 @@ const KEY = 'handschrift.tourDone';
 export const STEPS = [
   {
     title: 'Willkommen bei Handschrift ✍️',
-    zack: { face: 'offen', say: 'Ich zeig dir alles. Dauert eine Minute.', pose: 'winken' },
-    text: 'Hier wird getippter Text zu deiner eigenen Handschrift. Der Rundgang dauert eine Minute – du kannst ihn jederzeit überspringen.',
+    zack: { face: 'offen', say: 'Ich zeig dir, wie es losgeht.', pose: 'winken' },
+    first: true,
+    text: 'Hier wird getippter Text zu deiner eigenen Handschrift. Erst zeichnest du ein paar Buchstaben, dann schreibt die App damit. Überspringen geht jederzeit.',
   },
   {
     selector: '#font-mode',
     tab: 'font',
+    first: true,
     title: 'Meine Schrift',
     zack: { face: 'konzentriert', say: 'Erst die Buchstaben. Ich guck zu.' },
     text: 'Fang mit dem Schnelltest an: 14 Buchstaben, jeder dreimal. Danach siehst du deine Schrift schon auf Papier. Den Rest zeichnest du, wann du willst. Die App merkt sich, wo du warst.',
@@ -66,6 +72,19 @@ export const STEPS = [
   },
 ];
 
+/** Das Zeichenfeld ganz ins Bild holen: Damit geht es nach dem Rundgang los. */
+function padInView() {
+  requestAnimationFrame(() => {
+    const pad = document.querySelector('#pad');
+    if (!pad || !visible(pad)) return;
+    const top = document.querySelector('.topbar')?.getBoundingClientRect().bottom || 0;
+    const nav = document.querySelector('.tabs')?.getBoundingClientRect();
+    const bottom = nav && nav.top > innerHeight / 2 ? nav.top : innerHeight;
+    const r = pad.getBoundingClientRect();
+    if (r.top < top + 8 || r.bottom > bottom - 8) scrollBy({ top: Math.min(r.top - top - 12, Math.max(r.bottom - bottom + 80, r.top - top - 90)), behavior: 'instant' });
+  });
+}
+
 let active = null; // laufender Rundgang (verhindert Doppelstart)
 
 const done = () => {
@@ -86,17 +105,37 @@ const raf2 = () => new Promise((r) => requestAnimationFrame(() => requestAnimati
 export function maybeStartTour() {
   if (active || done() || gateVisible()) return;
   setTimeout(() => {
-    if (!active && !done() && !gateVisible()) startTour();
+    if (!active && !done() && !gateVisible()) startTour({ part: 'first' });
   }, 700);
 }
 
 // Login-Gate (anderer Zweig) meldet sich hiermit, sobald die App freigeschaltet ist.
 document.addEventListener('handschrift:authed', () => maybeStartTour());
 
-/** Spielt den Rundgang immer ab (auch wenn er schon gesehen wurde). */
-export function startTour() {
+const rest = () => {
+  try { return (localStorage.getItem(REST) || '').split(',').filter(Boolean); } catch (_) { return []; }
+};
+const setRest = (list) => {
+  try { list.length ? localStorage.setItem(REST, list.join(',')) : localStorage.removeItem(REST); } catch (_) { /* privater Modus */ }
+};
+
+/** Bereich zum ersten Mal offen: seine Karten zeigen (nicht, solange ein Dialog oder Rundgang offen ist). */
+function onArea() {
+  const name = document.querySelector('main > .tab.active')?.id.replace('tab-', '');
+  if (!name || !rest().includes(name)) return;
+  setTimeout(() => {
+    if (active || gateVisible() || document.querySelector('dialog[open]') || !rest().includes(name)) return;
+    if (document.querySelector('main > .tab.active')?.id === `tab-${name}`) startTour({ part: name });
+  }, 500);
+}
+const areas = new MutationObserver(onArea);
+document.querySelectorAll('main > .tab').forEach((x) => areas.observe(x, { attributes: true, attributeFilter: ['class'] }));
+
+/** Spielt den Rundgang ab (auch wenn er schon gesehen wurde). part: 'first' = erster Besuch, 'write'/'worksheet' = nur dieser Bereich. */
+export function startTour({ part = '' } = {}) {
   if (active) return;
-  const steps = STEPS.filter((s) => !s.selector || s.center || document.querySelector(s.selector));
+  const mine = (s) => (!part ? true : part === 'first' ? s.first : s.tab === part);
+  const steps = STEPS.filter((s) => mine(s) && (!s.selector || s.center || document.querySelector(s.selector)));
   if (!steps.length) return;
 
   const opener = document.activeElement;
@@ -222,7 +261,7 @@ export function startTour() {
     zk = mountZack(q('.tour-zack'), { head: true, track: true, bob: !reduce });
     zf = mountZack(fig, { pose: 'zeigen', trail: false, track: false, bob: !reduce });
     q('.tour-zack-row').hidden = false;
-    applyZack(steps[i]);
+    applyZack(steps[Math.max(i, 0)]);
     place();
   }).catch(() => { /* ohne Zack geht der Rundgang normal weiter */ });
   document.dispatchEvent(new CustomEvent('handschrift:tour', { detail: { open: true } }));
@@ -285,25 +324,27 @@ export function startTour() {
       break;
     }
     if (idx < 0) return show(0, 1);
-    if (idx >= steps.length) return finish();
+    if (idx >= steps.length) return finish(false);
     i = idx;
     const s = steps[i];
     if (target) target.scrollIntoView({ block: 'center', inline: 'nearest' });
-    elCount.textContent = `${i + 1}/${steps.length}`;
+    elCount.textContent = steps.length > 1 ? `${i + 1}/${steps.length}` : '';
     elTitle.textContent = s.title;
     elText.textContent = s.text;
     applyZack(s);
-    elDots.innerHTML = steps.map((_, k) => `<span class="${k === i ? 'on' : ''}"></span>`).join('');
+    elDots.innerHTML = steps.length < 2 ? '' : steps.map((_, k) => `<span class="${k === i ? 'on' : ''}"></span>`).join('');
     btnBack.hidden = i === 0;
-    btnNext.textContent = i === steps.length - 1 ? s.last || 'Fertig' : 'Weiter';
+    btnNext.textContent = i === steps.length - 1 ? s.last || (part === 'first' ? 'Los geht’s' : 'Fertig') : 'Weiter';
     card.setAttribute('aria-label', `Rundgang, Schritt ${i + 1} von ${steps.length}`);
     await raf2();
     place(true);
     btnNext.focus({ preventScroll: true });
   }
 
-  function finish() {
+  function finish(skipped = false) {
     markDone();
+    if (part === 'first') setRest(skipped ? [] : ['write', 'worksheet']);
+    else setRest(part && !skipped ? rest().filter((x) => x !== part) : []);
     token++;
     window.removeEventListener('resize', reflow);
     window.removeEventListener('scroll', reflow, true);
@@ -314,14 +355,17 @@ export function startTour() {
     root.remove();
     active = null;
     document.dispatchEvent(new CustomEvent('handschrift:tour', { detail: { open: false, zackMet: !!zk } }));
-    if (startTab && document.querySelector('.tab.active')?.id !== `tab-${startTab}`) {
-      document.querySelector(`[data-tab="${startTab}"]`)?.click();
+    // Nach dem ersten Mal geht es immer zum Zeichnen, sonst dorthin zurück, wo man war
+    const back = part === 'first' && document.querySelector('#pad') ? 'font' : startTab;
+    if (back && document.querySelector('main > .tab.active')?.id !== `tab-${back}`) {
+      document.querySelector(`[data-tab="${back}"]`)?.click();
     }
     if (opener && opener.isConnected) opener.focus({ preventScroll: true });
+    if (back === 'font') padInView();
   }
 
   function onKey(e) {
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(); }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(true); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); show(i + 1, 1); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); if (i > 0) show(i - 1, -1); }
     else if (e.key === 'Tab') {
@@ -340,7 +384,7 @@ export function startTour() {
 
   btnNext.onclick = () => show(i + 1, 1);
   btnBack.onclick = () => show(i - 1, -1);
-  btnSkip.onclick = finish;
+  btnSkip.onclick = () => finish(true);
   window.addEventListener('resize', reflow);
   window.addEventListener('scroll', reflow, true);
   document.addEventListener('keydown', onKey, true);

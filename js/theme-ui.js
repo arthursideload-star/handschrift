@@ -129,7 +129,7 @@ function render() {
   renderSaved(s);
 }
 
-function open(yes) {
+function open(yes, focus = false) {
   if (yes && !panel) build();
   if (!panel) return;
   panel.hidden = !yes;
@@ -140,10 +140,21 @@ function open(yes) {
   panel.style.top = `${Math.max(8, r.bottom + 8)}px`;
   panel.style.right = `${Math.max(8, Math.min(document.documentElement.clientWidth - r.right, document.documentElement.clientWidth - panel.offsetWidth - 8))}px`;
   panel.style.maxHeight = `${window.innerHeight - r.bottom - 16}px`;
+  if (focus) (panel.querySelector('[data-mode].on') || panel.querySelector('button')).focus({ preventScroll: true });
+}
+
+// Tastatur: Das Menü steht im Dokument ganz hinten. Tab am Ende (oder rückwärts am Anfang) führt zurück zum Farbknopf.
+function tabOut(e) {
+  if (e.key !== 'Tab' || !panel || panel.hidden) return;
+  const all = [...panel.querySelectorAll('button:not(:disabled), input')].filter((x) => x.offsetParent !== null);
+  const at = document.activeElement;
+  if (at === btn && !e.shiftKey) (e.preventDefault(), all[0].focus());
+  else if (panel.contains(at) && ((e.shiftKey && at === all[0]) || (!e.shiftKey && at === all[all.length - 1]))) (e.preventDefault(), open(false), btn.focus());
 }
 
 if (theme && btn) {
-  btn.addEventListener('click', () => open(!panel || panel.hidden));
+  btn.addEventListener('click', () => open(!panel || panel.hidden, true));
+  document.addEventListener('keydown', tabOut);
   document.addEventListener('pointerdown', (e) => { if (panel && !panel.hidden && !panel.contains(e.target) && !btn.contains(e.target)) open(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && panel && !panel.hidden) { open(false); btn.focus(); } });
   window.addEventListener('resize', () => { if (panel && !panel.hidden) open(true); });

@@ -15,6 +15,7 @@ const clean = (strokes) => {
 };
 import { COMPOSE, PAIRS } from './charset.js';
 import { symbolStrokes } from './symbols.js';
+import { composeStrokes, scriptOf } from './ersatz.js';
 import { atomAt } from './mathtext.js';
 
 // Inline-Stile je UTF-16-Einheit von `text` (o.styles), Bits wie in js/board-doc.js
@@ -23,6 +24,12 @@ const SCRIPT = 0.62; // Größe hoch-/tiefgestellter Zeichen
 const SUP_RAISE = 0.46, SUB_DROP = 0.2; // in Großbuchstabenhöhen
 
 const DEG = Math.PI / 180;
+
+/** Striche aus der Beispielschrift (o.fallback) tragen `ghost`; das bleibt beim Verschieben und Strecken erhalten. */
+const keep = (out, s) => {
+  if (s.ghost) out.ghost = true;
+  return out;
+};
 
 // ---- letter heights
 // Capitals, digits and ascender letters must stand clearly taller than "a, c, e, …".
@@ -57,7 +64,7 @@ export function tallFix(ch, strokes, xh) {
   return Math.min(2.2, (xh * TARGET_TALL) / h);
 }
 
-const LETTER = /^[A-Za-zÄÖÜäöüß]+$/; // einzelne Buchstaben und gezeichnete Paare („ch“)
+const LETTER = /^[A-Za-zÀ-ÖØ-öø-ž]+$/; // einzelne Buchstaben und gezeichnete Paare („ch“)
 
 // ---- Schreibschrift: where a letter is left (exit) and entered (entry)
 const strokeLen = (s) => {
@@ -137,11 +144,14 @@ const scaleStrokes = (strokes, f) => (f === 1 ? strokes : strokes.map((st) => st
  *                         cursive?: true → Schreibschrift: font.cursive.glyphs, letters joined,
  *                         styles?: Uint8Array je UTF-16-Einheit von text (SUP/SUB/UNDER/STRIKE, s. board-doc.js),
  *                         symbols?: true → fehlende Formelzeichen (→ × ≈ π …) aus eigenen Glyphen/Ersatzformen,
+ *                         fallback?: Glyphen der Beispielschrift für fehlende Zeichen (nur wenn ausdrücklich gewünscht):
+ *                                    ihre Striche tragen `ghost: true`, das Zeichen steht weiter in `missing`,
  *                         atoms?: Brüche, Wurzeln … zu den Platzhaltern im Text (s. mathtext.js),
  *                         display?: true → Brüche groß setzen (Formel in eigener Zeile) }
- * @returns {{ pages: { strokes: number[][] }[], missing: Set<string>, lines: number,
+ * @returns {{ pages: { strokes: number[][] }[], missing: Set<string>, sampled: Set<string>, lines: number,
  *             rows: { y, x0, x1, page, strokes, up?, down? }[], substituted: Set<string>, placed: number }}
  *          rows[].up/down = zusätzliche Schreiblinien, die eine hohe Formel über/unter ihrer Zeile braucht
+ *          missing = Zeichen, die in der Schrift fehlen; sampled = davon mit der Beispielschrift gesetzt
  *          substituted = Zeichen in Ersatzform (nicht ganz aus eigenen Glyphen), placed = gesetzte Zeichen
  */
 export function layoutText(text, font, o) {
@@ -150,6 +160,8 @@ export function layoutText(text, font, o) {
   const cap = o.capHeight;
   const missing = new Set();
   const substituted = new Set();
+  const sampled = new Set();
+  const sample = o.fallback || null;
   let placed = 0;
   const styles = o.styles && o.styles.length >= text.length ? o.styles : null;
   const lastVariant = new Map(); // Zeichen → je Variante, wann sie zuletzt dran war
@@ -160,6 +172,8 @@ export function layoutText(text, font, o) {
   const cursive = !!o.cursive;
   const glyphs = cursive ? (font.cursive && font.cursive.glyphs) || {} : font.glyphs;
   const xh = xHeightOf(Object.keys(glyphs).some((c) => SMALL.includes(c)) ? glyphs : font.glyphs);
+  // Beispielschrift auf die Größe der eigenen Kleinbuchstaben bringen
+  const sampleScale = sample ? Math.min(1.3, Math.max(0.75, xh / xHeightOf(sample))) : 1;
   // how strongly line starts and word heights vary: 1 at the default messiness (35 %)
   const vary = Math.min(1.8, m / 0.35) * (o.indentJitter ?? 1);
 
@@ -246,19 +260,40 @@ export function layoutText(text, font, o) {
         return [...b, ...moved];
       }
     }
+    const own = (c) => {
+      const l = glyphs[c] && glyphs[c].length ? glyphs[c] : font.glyphs[c];
+      return l && l.length ? clean(pickVariant(c, l).s) : null;
+    };
+    // é, ñ, ç, ø, $ … aus dem eigenen Buchstaben und einem eigenen Strich
+    const built = composeStrokes(ch, (c) => {
+      const st = own(c);
+      return st && scaleStrokes(st, tallFix(c, st, xh));
+    });
+    if (built) return built;
+    // fehlt in der eigenen Schrift: Beispielschrift, gekennzeichnet
+    const borrowed = sample && fromSample(ch);
+    if (borrowed && sample[ch]) return borrowed;
     if (o.symbols) {
       // Formelzeichen aus den eigenen Glyphen zusammensetzen (→ aus „-“ und „>“ …), sonst Ersatzform
-      const own = (c) => {
-        const l = glyphs[c] && glyphs[c].length ? glyphs[c] : font.glyphs[c];
-        return l && l.length ? clean(pickVariant(c, l).s) : null;
-      };
       const r = symbolStrokes(ch, own);
       if (r) {
         if (!r.own) substituted.add(ch);
         return r.strokes;
       }
     }
-    return null;
+    return borrowed || null;
+  }
+
+  /** Striche der Beispielschrift, mit `ghost` gekennzeichnet; é, Ä … auch dort aus Buchstabe und Akzent. */
+  function fromSample(ch) {
+    const get = (c) => (sample[c] && sample[c].length ? clean(sample[c][Math.floor(rng() * sample[c].length)].s) : null);
+    const st = get(ch) || composeStrokes(ch, get);
+    if (!st) return null;
+    missing.add(ch);
+    sampled.add(ch);
+    const out = st.map((s) => s.map((v, i) => (i % 3 === 2 ? v : v * sampleScale)));
+    out.ghost = true;
+    return out;
   }
 
   /** st = Inline-Stil: SUP/SUB → kleiner und höher/tiefer gesetzt */
@@ -294,6 +329,7 @@ export function layoutText(text, font, o) {
         out[i + 1] = lift ? ry * s + lift : ry * s;
         out[i + 2] = st[i + 2];
       }
+      if (raw.ghost) out.ghost = true;
       return out;
     });
     const bb = bbox(strokes);
@@ -358,7 +394,7 @@ export function layoutText(text, font, o) {
     for (let ci = 0; ci < chars.length; ci++) {
       let ch = chars[ci];
       const at = k;
-      const style = styles ? styles[k] : 0;
+      let style = styles ? styles[k] : 0;
       const pair = pairs.length ? pairAt(chars, ci, styles, k) : null;
       if (pair) {
         ch = pair;
@@ -366,6 +402,8 @@ export function layoutText(text, font, o) {
       }
       k += ch.length;
       const deco = styles && ctx === main ? track(style) : null;
+      const script = glyphs[ch] ? null : scriptOf(ch); // ² ³ ₂ aus der eigenen Ziffer, kleiner und höher/tiefer
+      if (script) (ch = script.ch), (style |= script.style);
       const atom = atomAt(ch, atoms);
       let g = atom ? makeAtom(atom, style, ctx, at) : makeGlyph(ch, style, size);
       if (g && ctx.parens.has(at)) g = stretch(g, ctx.parens.get(at));
@@ -381,7 +419,7 @@ export function layoutText(text, font, o) {
         continue;
       }
       // Wechsel normal ↔ hoch/tief: nicht verbinden, etwas enger setzen
-      if (prev && styles && (prev.style & (SUP | SUB)) !== (style & (SUP | SUB))) prev = null;
+      if (prev && (prev.style & (SUP | SUB)) !== (style & (SUP | SUB))) prev = null;
       const gap = items.length ? letterGap() * size * (style & (SUP | SUB) ? 0.6 : 1) + (atom || (items[items.length - 1].atom && !(style & (SUP | SUB))) ? cap * 0.1 * size : 0) : 0;
       let shift = x + gap - g.x0;
       let join = null;
@@ -392,6 +430,7 @@ export function layoutText(text, font, o) {
         const a = { ...prev.g.exit, x: ex };
         const b = { ...g.entry, x: g.entry.x + shift };
         if (Math.hypot(b.x - a.x, b.y - a.y) > cap * 0.02) join = joinStroke(a, b);
+        if (join && (g.strokes[0]?.ghost || prev.g.strokes[0]?.ghost)) join.ghost = true;
       }
       const it = { g, shift, join, style, deco, atom: !!atom, lift: g.lift || 0 };
       items.push(it);
@@ -404,7 +443,7 @@ export function layoutText(text, font, o) {
   // ---- Brüche, Wurzeln, Vektorpfeile (Platzhalter im Text, s. mathtext.js)
   const shiftGlyph = (g, dy, dx = 0) => ({
     ...g,
-    strokes: g.strokes.map((s) => s.map((v, i) => (i % 3 === 0 ? v + dx : i % 3 === 1 ? v + dy : v))),
+    strokes: g.strokes.map((s) => keep(s.map((v, i) => (i % 3 === 0 ? v + dx : i % 3 === 1 ? v + dy : v)), s)),
     x0: g.x0 + dx, x1: g.x1 + dx, y0: g.y0 + dy, y1: g.y1 + dy, exit: null, entry: null,
   });
   /** Klammer so hoch ziehen, dass sie ihren Inhalt umschließt. */
@@ -412,7 +451,7 @@ export function layoutText(text, font, o) {
     const h = g.y1 - g.y0 || 1;
     if (y1 - y0 <= h) return g;
     const f = (y1 - y0) / h;
-    return { ...g, strokes: g.strokes.map((s) => s.map((v, i) => (i % 3 === 1 ? y0 + (v - g.y0) * f : v))), y0, y1 };
+    return { ...g, strokes: g.strokes.map((s) => keep(s.map((v, i) => (i % 3 === 1 ? y0 + (v - g.y0) * f : v)), s)), y0, y1 };
   }
   /** Von Hand gezogener Linienzug mit echten Ecken (dicht genug, damit die Kurven sie nicht verrunden). */
   function handPoly(pts) {
@@ -466,8 +505,8 @@ export function layoutText(text, font, o) {
       first = false;
       for (const it of w.items) {
         const dx = x + it.shift;
-        for (const s of it.join ? [it.join] : []) strokes.push(s.map((v, i) => (i % 3 ? v : v + x)));
-        for (const s of it.g.strokes) strokes.push(s.map((v, i) => (i % 3 ? v : v + dx)));
+        for (const s of it.join ? [it.join] : []) strokes.push(keep(s.map((v, i) => (i % 3 ? v : v + x)), s));
+        for (const s of it.g.strokes) strokes.push(keep(s.map((v, i) => (i % 3 ? v : v + dx)), s));
         x0 = Math.min(x0, dx + it.g.x0);
         x1 = Math.max(x1, dx + it.g.x1);
         y0 = Math.min(y0, it.g.y0);
@@ -526,7 +565,7 @@ export function layoutText(text, font, o) {
     const room = o.geo.right - o.geo.left;
     if (ctx === main && !slots && g.x1 - g.x0 > room) {
       const f = room / (g.x1 - g.x0);
-      g = { strokes: g.strokes.map((s) => s.map((v, i) => (i % 3 === 2 ? v : v * f))), x0: g.x0 * f, x1: g.x1 * f, y0: g.y0 * f, y1: g.y1 * f };
+      g = { strokes: g.strokes.map((s) => keep(s.map((v, i) => (i % 3 === 2 ? v : v * f)), s)), x0: g.x0 * f, x1: g.x1 * f, y0: g.y0 * f, y1: g.y1 * f };
     }
     const lift = (style & SUP ? -SUP_RAISE * cap : style & SUB ? SUB_DROP * cap : 0) * ctx.size;
     return lift ? shiftGlyph(g, lift) : g;
@@ -614,6 +653,7 @@ export function layoutText(text, font, o) {
           out[i + 1] = st[i + 1] + it.dy + by + slope * rel + waveAmp * Math.sin((rel / waveLen) * 6.283 + phase);
           out[i + 2] = st[i + 2];
         }
+        keep(out, st);
         page.strokes.push(out);
         row.strokes.push(out);
       }
@@ -681,5 +721,5 @@ export function layoutText(text, font, o) {
     flushLine();
   });
 
-  return { pages, missing, lines: lineCount, rows, substituted, placed };
+  return { pages, missing, sampled, lines: lineCount, rows, substituted, placed };
 }
