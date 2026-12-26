@@ -15,7 +15,11 @@ export async function signedIn(context, email = 'test@example.com', opts = {}) {
       // about:blank / data: frames have no localStorage – nothing to seed there
       window.__FAKE = window.__FAKE || {};
       // Die Einstellungen sind in der App eingeklappt; Tests bedienen sie direkt
-      document.addEventListener('handschrift:authed', () => document.querySelectorAll('.controls details').forEach((d) => (d.open = true)));
+      document.addEventListener('handschrift:authed', () => {
+        document.querySelectorAll('.controls details').forEach((d) => (d.open = true));
+        // erst jetzt ist init() fertig (data-auth="unlocked" steht schon vorher da) – darauf warten die Tests
+        document.documentElement.dataset.appReady = '1';
+      });
       if (!tour) localStorage.setItem('handschrift.tourDone', '1');
       if (!greet) {
         sessionStorage.setItem('handschrift.visit', '1');

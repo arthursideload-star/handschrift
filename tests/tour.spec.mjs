@@ -1,13 +1,12 @@
 // Test des Rundgangs: node tests/tour.spec.mjs  (startet den Dev-Server selbst auf Port 4299)
 import { createRequire } from 'node:module';
-import { spawn } from 'node:child_process';
+import { startServer } from './server.mjs';
 import { signedIn } from './login-helper.mjs';
 import assert from 'node:assert/strict';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
-const PORT = 4299, URL = `http://localhost:${PORT}/`;
-const srv = spawn('node', ['scripts/dev-server.mjs', String(PORT)], { stdio: 'ignore' });
-await new Promise((r) => setTimeout(r, 800));
+const PORT = Number(process.env.PORT || 4299), URL = `http://localhost:${PORT}/`;
+const srv = await startServer(PORT);
 const browser = await chromium.launch();
 const errors = [];
 const shots = 'tests/shots';

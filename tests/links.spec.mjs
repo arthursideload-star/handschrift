@@ -1,26 +1,25 @@
 // Browser-Test: Text-Links, Demo, Zurückholen, Zeichen nachzeichnen, Rückfrage, Englisch.
 //   node tests/links.spec.mjs   (startet den Dev-Server selbst auf Port 4297, braucht Playwright, kein echtes Konto)
 import { createRequire } from 'node:module';
-import { spawn } from 'node:child_process';
+import { startServer } from './server.mjs';
 import assert from 'node:assert/strict';
 import { signedIn } from './login-helper.mjs';
 import { buildFont } from './bots/lib/glyphs.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
-const PORT = 4297, BASE = `http://localhost:${PORT}/`;
-const srv = spawn('node', ['scripts/dev-server.mjs', String(PORT)], { stdio: 'ignore' });
-await new Promise((r) => setTimeout(r, 800));
+const PORT = Number(process.env.PORT || 4297), BASE = `http://localhost:${PORT}/`;
+const srv = await startServer(PORT);
 const browser = await chromium.launch();
 const full = buildFont({ variants: 1 });
 let failed = 0;
 
 const link = (text, form) => `#text=${encodeURIComponent(text)}${form ? `&form=${form}` : ''}`;
-const ready = (p) => p.waitForFunction(() => document.body.dataset.auth === 'unlocked');
+const ready = (p) => p.waitForFunction(() => document.documentElement.dataset.appReady === '1');
 async function open({ url = '', user = true, stored = {}, font = full, init } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1200, height: 850 }, locale: 'de-DE' });
   if (user) await signedIn(ctx);
   const p = await ctx.newPage();
-  p.setDefaultTimeout(8000);
+  p.setDefaultTimeout(20000); // nur eine Obergrenze: alle Schritte warten auf Zustände
   p.errors = [];
   p.on('pageerror', (e) => p.errors.push(e.message));
   await p.goto(`${BASE}impressum.html`);
@@ -31,7 +30,7 @@ async function open({ url = '', user = true, stored = {}, font = full, init } = 
   if (init) await ctx.addInitScript(init);
   await p.goto(BASE + url);
   if (user) await ready(p);
-  await p.waitForTimeout(400);
+  else await p.waitForSelector(url.startsWith('en/') ? '.demo-text' : '#lp-demo textarea'); // Demo ist aufgebaut
   return p;
 }
 async function check(name, fn) {
@@ -75,7 +74,6 @@ await Promise.all([
     await signedIn(p.context());
     await p.goto(BASE);
     await ready(p);
-    await p.waitForTimeout(300);
     assert.equal(await active(p), 'tab-font'); // noch keine Schrift
     await p.click('.tabs [data-tab="write"]');
     assert.equal(await active(p), 'tab-table');
@@ -123,7 +121,6 @@ await Promise.all([
     assert.notEqual(await p.evaluate(async () => (await (await import('/js/store.js')).get('settings'))?.writeMode), 'notes');
     await p.reload();
     await ready(p);
-    await p.waitForTimeout(300);
     assert.equal(await notes(), 'true');
     return p;
   }),

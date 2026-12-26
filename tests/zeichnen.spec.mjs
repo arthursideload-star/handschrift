@@ -1,16 +1,15 @@
 // Browser-Test: Schrift anlegen. Schnelltest, drei Felder, von selbst weiter, Rückgängig, Einzeln.
 //   node tests/zeichnen.spec.mjs   (startet den Dev-Server selbst auf Port 4295)
 import { createRequire } from 'node:module';
-import { spawn } from 'node:child_process';
+import { startServer } from './server.mjs';
 import assert from 'node:assert/strict';
 import { signedIn } from './login-helper.mjs';
 import { glyphPolys } from './bots/lib/glyphs.mjs';
 import { drawPolys, padGeometry } from './bots/lib/draw.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
-const PORT = 4295, BASE = `http://localhost:${PORT}/`;
-const srv = spawn('node', ['scripts/dev-server.mjs', String(PORT)], { stdio: 'ignore' });
-await new Promise((r) => setTimeout(r, 800));
+const PORT = Number(process.env.PORT || 4295), BASE = `http://localhost:${PORT}/`;
+const srv = await startServer(PORT);
 const browser = await chromium.launch();
 let failed = 0;
 async function open(size = { width: 1200, height: 900 }) {
