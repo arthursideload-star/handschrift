@@ -6,7 +6,7 @@
   var K = ['bg', 'panel', 'line', 'ink', 'muted', 'accent'];
   function pal(s) { var a = s.split(' '), o = {}; K.forEach(function (k, i) { o[k] = '#' + a[i]; }); return o; }
   var THEMES = [
-    ['std', 'Standard', 'f4f2ec fffefb e4e0d6 1d2433 6b7280 2b4acb', '121214 1c1c1f 2e2e33 ececea a1a1aa 8ea2ff'],
+    ['std', 'Standard', 'f4f2ec fffefb e4e0d6 1d2433 5f6673 2b4acb', '121214 1c1c1f 2e2e33 ececea a1a1aa 8ea2ff'],
     ['klar', 'Klar', 'f2f2f7 ffffff e5e5ea 1c1c1e 636366 0066cc', '000000 1c1c1e 38383a ffffff aeaeb2 3d9bff'],
     ['notiz', 'Notizbuch', 'f7f7f5 ffffff e9e9e7 37352f 6b6a66 1f6fbf', '191919 222222 333333 e6e6e6 9b9b9b 4a9ee8'],
     ['nacht', 'Nachtblau', 'f6f8fa ffffff d1d9e0 1f2328 59636e 0969da', '0d1117 161b22 30363d e6edf3 8b949e 4493f8'],

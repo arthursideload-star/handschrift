@@ -2,7 +2,7 @@
   --bg: #f4f2ec;
   --panel: #fffefb;
   --ink: #1d2433;
-  --muted: #6b7280;
+  --muted: #5f6673;
   --line: #e4e0d6;
   --accent: #2b4acb;
   --accent-ink: #fff;
@@ -375,7 +375,7 @@ code { background: var(--hover, #efece4); padding: 2px 5px; border-radius: 5px; 
 .site-footer { text-align: center; padding: 0 20px 28px; font-size: 13px; color: var(--muted); }
 .site-footer a { white-space: nowrap; }
 .site-footer a { color: var(--accent); }
-.site-footer .legal-links { display: block; margin-top: 6px; font-size: 11px; opacity: 0.7; }
+.site-footer .legal-links { display: block; margin-top: 6px; font-size: 12px; }
 .site-footer .legal-links a { color: var(--muted); }
 
 /* ------------------------------------------------------------ Arbeitsblatt */
@@ -630,12 +630,11 @@ mark.unsure { background: var(--mark, #ffe08a); border-radius: 3px; padding: 0 1
 .anim-glyph svg { width: 100%; height: 100%; overflow: visible; }
 .anim-glyph polyline { fill: none; stroke: #2b4acb; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
 .anim-drop { z-index: 300; border-radius: 50%; }
-.anim-wait { opacity: 0; }
 .has-kringel .tabs button { position: relative; }
 .has-kringel .tabs button.active { background: transparent; box-shadow: none; color: var(--accent); }
 .kringel { position: absolute; inset: -1px -3px; pointer-events: none; }
 .kringel svg { width: 100%; height: 100%; overflow: visible; }
 .kringel path { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 1 1; animation: kringel .45s ease-out both; }
 @keyframes kringel { from { stroke-dashoffset: 1.01; } to { stroke-dashoffset: 0; } }
-@media (prefers-reduced-motion: reduce) { .kringel path { animation: none; } .anim-wait { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .kringel path { animation: none; } }
 @media print { .anim-over, .anim-glyph, .anim-drop, .anim-shape { display: none; } }
