@@ -7,7 +7,8 @@
   "main": "dist/worker.js",
   "compatibility_date": "2026-11-28",
   "compatibility_flags": ["nodejs_compat"],
-  // Ohne "assets": die Modelle der Foto-Erkennung lädt die Testseite aus den öffentlichen Quellen
+  // Dieselben statischen Dateien wie die echte Seite (wrangler.jsonc). „noindex“ für test.* steht in dist/static/_headers.
+  "assets": { "directory": "./dist/static", "html_handling": "none", "not_found_handling": "none" },
   "ratelimits": [{ "name": "CONTACT_LIMIT", "namespace_id": "2001", "simple": { "limit": 5, "period": 60 } },
     { "name": "TAFEL_LIMIT", "namespace_id": "2002", "simple": { "limit": 30, "period": 60 } },
     { "name": "MCP_LIMIT", "namespace_id": "2003", "simple": { "limit": 300, "period": 60 } }],
