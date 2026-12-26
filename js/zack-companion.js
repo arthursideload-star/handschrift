@@ -12,7 +12,7 @@
 import { mountZack } from './zack.js';
 import { RIG } from './zack-rig.js';
 import { T, next, tipText } from './zack-texts.js';
-import { PLACES, GENERIC, FOOT, layoutEnv, resolve, resolveSpot, pick, nearSpots, placeBubble, pointAngle } from './zack-places.js';
+import { figureSize, PLACES, GENERIC, FOOT, layoutEnv, resolve, resolveSpot, pick, nearSpots, placeBubble, pointAngle } from './zack-places.js';
 import { trail, mark, clearMarks } from './zack-doodle.js';
 import { prepareWrite, writeMs } from './zack-writes.js';
 
@@ -236,7 +236,17 @@ export function initCompanion() {
     const env = layoutEnv(root);
     const res = pick((PLACES[st.tab] || PLACES.write).home, env);
     pl.homed = true;
-    if (!pl.cur || instant || st.away.size) { stopMoving(); arrive(res); return Promise.resolve(true); }
+    st.away.delete('platz');
+    if (!res) { // Handy: nirgends frei, also bleibt er weg, bis wieder Platz ist
+      stopMoving();
+      hide();
+      st.away.add('platz');
+      updateAway();
+      return Promise.resolve(false);
+    }
+    const back = root.classList.contains('zc-away');
+    updateAway();
+    if (!pl.cur || back || instant || st.away.size) { stopMoving(); arrive(res); return Promise.resolve(true); }
     if (res.id === pl.cur.id && !pl.moving) {
       applyBox(res);
       placeBubbleNow();
@@ -277,6 +287,7 @@ export function initCompanion() {
 
   /** Layout hat sich geändert (Fenstergröße, Scrollen, Inhalt): Platz neu ausrechnen, passt er nicht mehr, geht er heim. */
   function relayout(kind) {
+    if (st.away.has('platz')) { if (kind !== 'scroll' && !st.off) goHome({ instant: true }); return; }
     if (!pl.cur || pl.moving || pl.writing || st.off || root.hidden) return;
     if (pl.visit) { pl.visit.refresh?.(); return; }
     if (kind === 'scroll' && !pl.cur.spot.anchored) return;
@@ -287,7 +298,7 @@ export function initCompanion() {
     placeBubbleNow();
     if (kind !== 'scroll' && pl.homed && bubble.hidden && !st.typing) { // Stammplatz inzwischen verfügbar (Inhalt ist fertig gezeichnet)?
       const want = pick((PLACES[st.tab] || PLACES.write).home, env);
-      if (want.id !== pl.cur.id) scheduleHome(500);
+      if (want?.id !== pl.cur.id) scheduleHome(500);
     }
   }
   const laterRelayout = (kind) => {
@@ -295,7 +306,13 @@ export function initCompanion() {
     relayT = requestAnimationFrame(() => relayout(kind));
   };
   addEventListener('resize', () => laterRelayout('resize'));
-  addEventListener('scroll', () => laterRelayout('scroll'), { passive: true, capture: true });
+  let restT = 0;
+  addEventListener('scroll', () => {
+    laterRelayout('scroll');
+    if (!pl.head && !st.away.has('platz')) return;
+    clearTimeout(restT); // Handy: nach dem Scrollen neu prüfen, ob er jetzt vor etwas steht
+    restT = setTimeout(() => laterRelayout('resize'), 160);
+  }, { passive: true, capture: true });
   if (typeof ResizeObserver === 'function') {
     let roT = 0;
     new ResizeObserver(() => { clearTimeout(roT); roT = setTimeout(() => laterRelayout('resize'), 250); }).observe(document.body);
@@ -439,6 +456,7 @@ export function initCompanion() {
   async function writeFlow(detail) {
     const { res, canvas } = detail;
     if (st.off || !st.authed || st.away.size || reduced() || pl.moving || pl.writing || document.hidden || st.asleep) return;
+    if (figureSize(innerWidth, innerHeight).head) return; // Handy: kein Platz neben der Schrift, js/anim.js schreibt allein
     const r = canvas?.getBoundingClientRect();
     if (!r || r.bottom < 80 || r.top > innerHeight - 80) return; // Seite nicht im Bild
     const w = prepareWrite(canvas, res); // leert die Seite sofort (noch im selben Zug wie das Zeichnen: kein Flackern)
@@ -484,7 +502,7 @@ export function initCompanion() {
     pl.moving = false;
     // Fertig: Hüpfer, zurück zum Platz davor
     const env = layoutEnv(root);
-    const back = (prev && resolve(prev.id, env)) || pick((PLACES[st.tab] || PLACES.write).home, env);
+    const back = (prev && resolve(prev.id, env)) || pick((PLACES[st.tab] || PLACES.write).home, env) || pl.cur;
     if (completed) { // kurz freuen, dann zurück
       const tk = pl.token;
       mood('cheer', 900);
@@ -721,7 +739,7 @@ export function initCompanion() {
 
   // ---------------------------------------------------------------- Export fertig, Fehler
   document.addEventListener('handschrift:exported', (e) => {
-    if (st.off) return;
+    if (st.off || e.detail?.card) return; // auf der Ergebniskarte (js/nachher.js) jubelt Zack selbst: eine Rückmeldung reicht
     const kind = e.detail?.kind;
     mood(kind === 'goodnotes' ? 'cool' : 'cheer', 3600);
     confetti();
