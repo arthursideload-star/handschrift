@@ -61,12 +61,15 @@ async function readCapped(body, max = MAX_BYTES) {
 
 // ------------------------------------------------------------------ Bilder aus dem Chat
 
+// Azure-Namen kann jeder anlegen, deshalb nur das bekannte Konto von OpenAI, kein Muster wie „oai…“
+const HOSTS = ['chatgpt.com', 'files.openai.com', 'oaidalleapiprodscus.blob.core.windows.net'];
+
 /** Nur Dateispeicher von OpenAI: Der Server holt nie beliebige Adressen ab. */
 export function chatFileAllowed(url) {
   try {
     const u = new URL(url);
     const h = u.hostname;
-    return u.protocol === 'https:' && !u.port && !u.username && (h === 'chatgpt.com' || h.endsWith('.oaiusercontent.com') || h === 'files.openai.com' || /^oai[a-z0-9]{0,40}\.blob\.core\.windows\.net$/.test(h));
+    return u.protocol === 'https:' && !u.port && !u.username && (HOSTS.includes(h) || h.endsWith('.oaiusercontent.com'));
   } catch {
     return false;
   }
@@ -79,17 +82,28 @@ export async function storeImage(env, u8) {
   return id;
 }
 
-/** Datei von ChatGPT holen und kurz ablegen. → src | null */
-export async function takeChatFile(env, file, doFetch = fetch) {
-  if (!env.CHAT || !chatFileAllowed(file?.download_url)) return null;
+/** Datei von ChatGPT holen. Weiterleitungen nur, wenn auch das Ziel erlaubt ist (vor dem Abruf geprüft). → Uint8Array | null */
+async function loadChatFile(address, doFetch) {
+  let url = address;
   try {
-    const r = await doFetch(file.download_url, { signal: AbortSignal.timeout(12_000) });
-    if (!r.ok || (r.url && !chatFileAllowed(r.url))) return null;
-    return await storeImage(env, await readCapped(r.body));
+    for (let hop = 0; hop < 4; hop++) {
+      if (!chatFileAllowed(url)) return null;
+      const r = await doFetch(url, { signal: AbortSignal.timeout(12_000), redirect: 'manual' });
+      if (r.url && !chatFileAllowed(r.url)) return null;
+      const to = r.status >= 300 && r.status < 400 && r.headers.get('location');
+      if (!to) return r.ok ? await readCapped(r.body) : null;
+      url = new URL(to, url).href;
+    }
+    return null;
   } catch (err) {
     console.error('chat-bilder: Datei nicht geladen', err?.name || 'unbekannt');
     return null;
   }
+}
+
+/** Datei von ChatGPT holen und kurz ablegen (nur mit persönlicher Adresse aufrufen). → src | null */
+export async function takeChatFile(env, file, doFetch = fetch) {
+  return env.CHAT ? storeImage(env, await loadChatFile(file?.download_url, doFetch)) : null;
 }
 
 // ------------------------------------------------------------------ Suche bei Wikimedia Commons
@@ -212,9 +226,10 @@ const MARK = /^[ \t]*!\[([^\]\n]{0,200})\]\(([^)\n]*)\)[ \t]*$/gm;
 
 /**
  * Bildzeilen im Text auflösen. files = Bilder, die ChatGPT mitgeschickt hat.
+ * store: false → Bilder aus dem Chat nicht ablegen, nur ihre file_id nennen (die Ansicht holt sie selbst)
  * → { text, images: { [n]: { list: [{ src, credit? }], file?: file_id } }, missing: number }
  */
-export async function resolveImages(env, text, files = [], doFetch = fetch) {
+export async function resolveImages(env, text, files = [], doFetch = fetch, { store = true } = {}) {
   const jobs = [];
   const used = new Set();
   let out = text.replace(MARK, (_, caption, target) => {
@@ -240,14 +255,16 @@ export async function resolveImages(env, text, files = [], doFetch = fetch) {
   const lang = isGerman(text) ? 'de' : 'en';
   const found = await Promise.all(jobs.map(async (j) => {
     if (j.query !== undefined) return { list: await searchImages(j.query, doFetch, lang) };
+    const file = typeof j.file.file_id === 'string' ? { file: j.file.file_id.slice(0, 200) } : {};
+    if (!store) return { list: [], ...file };
     const src = await takeChatFile(env, j.file, doFetch);
-    return { list: src ? [{ src }] : [], ...(typeof j.file.file_id === 'string' ? { file: j.file.file_id.slice(0, 200) } : {}) };
+    return { list: src ? [{ src }] : [], ...file };
   }));
   const images = {};
   let missing = 0;
   found.forEach((x, i) => {
     if (x.list.length || x.file) images[i + 1] = x;
-    if (x.list.length) return;
+    if (x.list.length || (x.file && !store)) return;
     missing++;
     if (!x.file) out = out.replace(new RegExp(`^!\\[[^\\]\\n]*\\]\\(bild:${i + 1}\\)\\n?`, 'm'), '');
   });
@@ -272,7 +289,10 @@ export async function readImage(env, src, doFetch = fetch) {
     } catch {
       return null;
     }
-    if (!THUMB.test(url) || new URL(url).href.includes('/../')) return null;
+    // Erst vereinfachen, dann prüfen: „…/thumb/../../anderes“ würde sonst aus dem erlaubten Ordner herausführen
+    if (!THUMB.test(url)) return null;
+    url = new URL(url).href;
+    if (!THUMB.test(url)) return null;
     const r = await wiki(url, { headers: { 'user-agent': AGENT }, signal: AbortSignal.timeout(12_000), cf: keep(604800) }, doFetch);
     if (r.ok) u8 = await readCapped(r.body);
   }
@@ -305,11 +325,16 @@ export async function handleChatBild(req, env = {}, doFetch = fetch) {
   }
 }
 
-/** Werkzeug „picture“ für die Ansicht, falls sie unsere Adresse nicht direkt laden darf */
-export async function pictureTool(args, env, doFetch = fetch) {
+const inline = (u8) => {
+  const type = u8 && u8.length < 4e6 && sniff(u8);
+  return type ? { type, data: b64(u8) } : null;
+};
+
+/** Werkzeug „picture“ für die Ansicht, falls sie unsere Adresse nicht direkt laden darf. store: Bild aus dem Chat ablegen? */
+export async function pictureTool(args, env, doFetch = fetch, { store = false } = {}) {
   if (typeof args.src === 'string') {
     const got = await readImage(env, args.src, doFetch);
-    return got && got.u8.length < 4e6 ? { type: got.type, data: b64(got.u8) } : null;
+    return got && inline(got.u8);
   }
   if (typeof args.data === 'string' && args.data.length < 1_000_000 && (await readTicket(env, args.ticket))) {
     try {
@@ -320,6 +345,8 @@ export async function pictureTool(args, env, doFetch = fetch) {
     }
   }
   if (typeof args.download_url === 'string') {
+    // Ohne persönliche Adresse geht das Bild nur durch (direkt an die Ansicht), gespeichert wird nichts
+    if (!store) return inline(await loadChatFile(args.download_url, doFetch));
     const src = await takeChatFile(env, args, doFetch);
     return src && { src };
   }

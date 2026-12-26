@@ -1,11 +1,13 @@
 // Sicherheits-Regeln, die nicht stillschweigend verloren gehen sollen. Run: node tests/security.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { buildCsp, secure, SECURITY_HEADERS } from '../scripts/security-headers.mjs';
 import { inlineScriptHashes } from '../scripts/csp-hash.mjs';
+import { LIBS, LIB_CDN } from '../scripts/libs.mjs';
 import { sameSite, handleDownload } from '../scripts/download-handler.mjs';
 import { inflateLimited, readZip } from '../js/zip.js';
 import { cleanFont, cleanGlyphs, LIMITS } from '../js/fontcheck.js';
@@ -45,7 +47,7 @@ test('Seiten: keine Inline-Event-Handler, keine fremden Skripte ohne Integrität
 });
 
 test('Inline-Skripte bekommen einen Hash, kontakt.html hat keine', () => {
-  assert.equal(inlineScriptHashes(read('index.html')).length, 1);
+  assert.equal(inlineScriptHashes(read('index.html')).length, 2); // Beispiel-Link und Startprüfung
   assert.equal(inlineScriptHashes(read('404.html')).length, 2);
   assert.equal(inlineScriptHashes(read('kontakt.html')).length, 0);
   assert.equal(inlineScriptHashes('<script src="a.js"></script><script> </script>').length, 0);
@@ -56,10 +58,22 @@ test('Fremdcode: Supabase-Client selbst gehostet; pdf.js und Tesseract nur mit I
   for (const f of jsFiles) assert.doesNotMatch(read(f), /cdn\.jsdelivr\.net\/npm\/@supabase/, `${f}: Supabase-Client vom CDN`);
   assert.match(read('js/cloud.js'), /\.\/vendor\/supabase\.js/);
   const pdf = read('js/pdfimport.js');
+  // zuerst die eigene Adresse (/lib/), jsDelivr nur als Ersatz (GitHub Pages)
+  assert.match(pdf, /PDF_BASES = \[new URL\(`\.\.\/lib\//);
   assert.match(pdf, /s\.integrity = PDF_SRI\.lib/);
   assert.match(pdf, /integrity: PDF_SRI\.worker/);
   assert.match(pdf, /isEvalSupported: false/);
-  assert.match(read('js/ocr.js'), /loadScript\(OCR_URLS\.lib, OCR_SRI\.lib\)/);
+  const ocr = read('js/ocr.js');
+  assert.match(ocr, /OWN = new URL\(`\.\.\/lib\//);
+  assert.equal([...ocr.matchAll(/loadScript\(/g)].length, 1 + [...ocr.matchAll(/loadScript\(OCR_URLS\[\d\]\.lib, OCR_SRI\.lib\)/g)].length, 'jeder Aufruf mit Prüfsumme');
+  // Versionen und Prüfsummen an allen Stellen gleich
+  for (const f of LIBS) {
+    const [, pkg, version] = /^(@?[^@]+)@([\d.]+)\//.exec(f.npm);
+    assert.ok((pkg === 'pdfjs-dist' ? pdf : ocr).includes(version), `${pkg} ${version}`);
+    assert.ok(buildCsp().includes(`${LIB_CDN}${pkg}@${version}/`), `${pkg} ${version} in der CSP`);
+    const file = join(ROOT, 'lib', f.file);
+    if (existsSync(file) && f.file.endsWith('pdf.min.js')) assert.ok(pdf.includes(createHash('sha384').update(readFileSync(file)).digest('base64')));
+  }
   assert.match(read('sw.js'), /\.\/js\/vendor\/supabase\.js/);
 });
 

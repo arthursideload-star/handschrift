@@ -7,40 +7,58 @@
 // Quellen: jsDelivr (npm-Paket onnxruntime-web, feste Version) und Hugging Face (offizielle PaddlePaddle-Modelle,
 // fester Commit). Lizenzen: ONNX Runtime MIT, PP-OCRv6 Apache-2.0 – Hinweise in models/LIZENZEN.txt.
 // Fehlt models/, lädt die App dieselben Dateien direkt aus diesen Quellen (gleiche Prüfsummen).
+// Dazu pdf.js und Tesseract nach lib/ (scripts/libs.mjs), damit die Seite kein Skript mehr von jsDelivr braucht.
+// Kommt Node nicht durch einen Proxy, übernimmt curl.
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LOCAL_OCR } from '../js/local-ocr.js';
+import { LIBS, LIB_CDN, LIB_LICENSES } from './libs.mjs';
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 const OUT = join(ROOT, 'models');
 const UA = 'handschrift-modelle/1.0 (download script)';
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 
-const files = [LOCAL_OCR.ort, LOCAL_OCR.wasm, LOCAL_OCR.det, LOCAL_OCR.rec];
-mkdirSync(OUT, { recursive: true });
+const files = [
+  ...[LOCAL_OCR.ort, LOCAL_OCR.wasm, LOCAL_OCR.det, LOCAL_OCR.rec].map((f) => ({ ...f, target: join(OUT, f.urls.find((u) => u.startsWith('/models/')).slice('/models/'.length)), urls: f.urls.filter((u) => /^https:/.test(u)) })),
+  ...LIBS.map((f) => ({ ...f, name: f.file, target: join(ROOT, 'lib', f.file), urls: [LIB_CDN + f.npm] })),
+];
+
+async function download(url) {
+  try {
+    const res = await fetch(url, { headers: { 'user-agent': UA }, redirect: 'follow' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return Buffer.from(await res.arrayBuffer());
+  } catch (err) {
+    try {
+      return execFileSync('curl', ['-sSfL', '--retry', '2', '-A', UA, url], { maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
+    } catch {
+      throw err; // auch curl kam nicht durch: den ersten Fehler melden
+    }
+  }
+}
+
 let failed = 0;
 for (const f of files) {
-  const local = f.urls.find((u) => u.startsWith('/models/'));
-  const target = join(OUT, local.slice('/models/'.length));
-  if (existsSync(target)) {
-    const b = readFileSync(target);
+  mkdirSync(dirname(f.target), { recursive: true });
+  if (existsSync(f.target)) {
+    const b = readFileSync(f.target);
     if (b.length === f.bytes && sha(b) === f.sha256) {
       console.log(`✓ ${f.name} (vorhanden)`);
       continue;
     }
   }
   let ok = false;
-  for (const url of f.urls.filter((u) => /^https:/.test(u))) {
+  for (const url of f.urls) {
     try {
       process.stdout.write(`↓ ${f.name} (${(f.bytes / 1e6).toFixed(1)} MB) … `);
-      const res = await fetch(url, { headers: { 'user-agent': UA }, redirect: 'follow' });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const b = Buffer.from(await res.arrayBuffer());
+      const b = await download(url);
       if (b.length !== f.bytes) throw new Error(`Größe ${b.length} statt ${f.bytes}`);
       if (sha(b) !== f.sha256) throw new Error('Prüfsumme stimmt nicht');
-      writeFileSync(target, b);
+      writeFileSync(f.target, b);
       console.log('ok');
       ok = true;
       break;
@@ -50,6 +68,7 @@ for (const f of files) {
   }
   if (!ok) failed++;
 }
+writeFileSync(join(ROOT, 'lib', 'LIZENZEN.txt'), LIB_LICENSES);
 writeFileSync(
   join(OUT, 'LIZENZEN.txt'),
   `Erkennung auf dem Gerät – Dateien in diesem Ordner
@@ -68,4 +87,4 @@ if (failed) {
   console.error(`${failed} Datei(en) fehlen – die App lädt sie dann aus den öffentlichen Quellen.`);
   process.exit(1);
 }
-console.log(`Fertig: ${OUT} (${(files.reduce((a, f) => a + f.bytes, 0) / 1e6).toFixed(0)} MB)`);
+console.log(`Fertig: models/ und lib/ (${(files.reduce((a, f) => a + f.bytes, 0) / 1e6).toFixed(0)} MB)`);

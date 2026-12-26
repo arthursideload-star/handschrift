@@ -26,3 +26,6 @@ tests/tafel-real/img/
 
 # Modelle der Erkennung auf dem Gerät (scripts/fetch-models.mjs) – werden als statische Dateien ausgeliefert, nicht ins Repository
 models/
+
+# pdf.js und Tesseract (scripts/libs.mjs), ebenfalls von scripts/fetch-models.mjs geladen
+/lib/

@@ -1,16 +1,22 @@
 // Foto → Text: Texterkennung (Tesseract.js) direkt im Browser. Es wird nichts hochgeladen,
-// nur die Programmteile und das deutsche Sprachpaket kommen einmalig vom CDN.
+// nur die Programmteile und das deutsche Sprachpaket werden einmalig geladen: von der eigenen Adresse
+// (/lib/…, scripts/libs.mjs), sonst (GitHub Pages, lokal) vom CDN.
 // Die Bibliotheken werden erst beim ersten Foto geladen (kein Gewicht für den Start der App).
 
 const TESS_VERSION = '5.1.1';
 const CORE_VERSION = '5.1.0';
 const CDN = 'https://cdn.jsdelivr.net/npm';
-export const OCR_URLS = {
-  lib: `${CDN}/tesseract.js@${TESS_VERSION}/dist/tesseract.min.js`,
-  worker: `${CDN}/tesseract.js@${TESS_VERSION}/dist/worker.min.js`,
-  core: `${CDN}/tesseract.js-core@${CORE_VERSION}`,
-  lang: `${CDN}/@tesseract.js-data/deu@1.0.0/4.0.0_best_int`,
-};
+const OWN = new URL(`../lib/tesseract-${TESS_VERSION}`, import.meta.url).href;
+/** Nacheinander versucht: eigene Adresse, dann CDN. */
+export const OCR_URLS = [
+  { lib: `${OWN}/tesseract.min.js`, worker: `${OWN}/worker.min.js`, core: `${OWN}/core`, lang: OWN },
+  {
+    lib: `${CDN}/tesseract.js@${TESS_VERSION}/dist/tesseract.min.js`,
+    worker: `${CDN}/tesseract.js@${TESS_VERSION}/dist/worker.min.js`,
+    core: `${CDN}/tesseract.js-core@${CORE_VERSION}`,
+    lang: `${CDN}/@tesseract.js-data/deu@1.0.0/4.0.0_best_int`,
+  },
+];
 
 // Subresource Integrity für das Skript, das im Seiten-Kontext läuft (sha384 der versionierten npm-Datei).
 // Worker, WASM-Kern und Sprachpaket lädt Tesseract.js selbst; sie laufen nur in einem Web Worker (ohne Zugriff auf
@@ -18,6 +24,7 @@ export const OCR_URLS = {
 export const OCR_SRI = { lib: 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F' };
 
 let libPromise = null;
+let source = OCR_URLS[1]; // woher die Bibliothek kam
 let workerPromise = null;
 let progressCb = null;
 
@@ -33,22 +40,32 @@ function loadScript(src, integrity) {
     s.async = true;
     s.dataset.ocr = src;
     s.onload = resolve;
-    s.onerror = () => reject(new Error('Die Texterkennung konnte nicht geladen werden. Prüf deine Internetverbindung.'));
+    s.onerror = () => (s.remove(), reject(new Error('Die Texterkennung konnte nicht geladen werden. Prüf deine Internetverbindung.')));
     document.head.appendChild(s);
   });
+}
+
+/** Bibliothek laden → Adressen, von denen auch Worker, Kern und Sprachpaket kommen */
+async function loadLib() {
+  if (window.Tesseract) return source; // schon da (zweiter Versuch)
+  try {
+    await loadScript(OCR_URLS[0].lib, OCR_SRI.lib);
+    return (source = OCR_URLS[0]);
+  } catch (_) {
+    await loadScript(OCR_URLS[1].lib, OCR_SRI.lib);
+    return (source = OCR_URLS[1]);
+  }
 }
 
 async function getWorker() {
   if (!workerPromise) {
     workerPromise = (async () => {
-      if (!window.Tesseract) {
-        libPromise ||= loadScript(OCR_URLS.lib, OCR_SRI.lib);
-        await libPromise;
-      }
+      libPromise ||= loadLib();
+      const urls = await libPromise;
       return window.Tesseract.createWorker('deu', 1, {
-        workerPath: OCR_URLS.worker,
-        corePath: OCR_URLS.core,
-        langPath: OCR_URLS.lang,
+        workerPath: urls.worker,
+        corePath: urls.core,
+        langPath: urls.lang,
         logger: (m) => progressCb && progressCb(m),
       });
     })().catch((err) => {

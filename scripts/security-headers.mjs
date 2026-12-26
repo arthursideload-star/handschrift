@@ -3,8 +3,9 @@
 // Reine Funktionen ohne Node-Module: Diese Datei wird in den Worker gebündelt.
 //
 // Warum so:
-//  - Content-Security-Policy (CSP): Skripte dürfen nur von der eigenen Domain, von jsDelivr (pdf.js/Tesseract, dort
-//    zusätzlich per Integritäts-Hash gesichert) und als genau bekannte Inline-Skripte (Hash) laufen – ein eingeschleustes
+//  - Content-Security-Policy (CSP): Skripte dürfen nur von der eigenen Domain und als genau bekannte Inline-Skripte
+//    (Hash) laufen (pdf.js und Tesseract liegen unter /lib/, scripts/libs.mjs; nur wenn sie beim Bauen fehlen, sind
+//    genau diese Pakete bei jsDelivr erlaubt, nie der ganze Host) – ein eingeschleustes
 //    <script> oder onclick=… wird vom Browser nicht ausgeführt. Das ist die wichtigste Schutzschicht gegen XSS.
 //    style-src erlaubt 'unsafe-inline', weil die App an einigen Stellen style="…" in Vorlagen nutzt (Stile können
 //    keinen Code ausführen).
@@ -15,22 +16,31 @@
 
 export const SUPABASE_ORIGIN = 'https://bzoqgzvnoxiygxulncjp.supabase.co';
 
+// Ausweichquellen, falls /lib/ bzw. /models/ beim Bauen fehlen: nur genau diese Pakete und Versionen
+// (Pfade mit „/“ am Ende gelten für alles darunter; js/pdfimport.js, js/ocr.js, js/local-ocr.js).
+const JSD = 'https://cdn.jsdelivr.net/npm/';
+const LIB_SCRIPTS = [`${JSD}pdfjs-dist@3.11.174/build/`, `${JSD}tesseract.js@5.1.1/dist/`, `${JSD}tesseract.js-core@5.1.0/`];
+const LIB_DATA = [`${JSD}pdfjs-dist@3.11.174/build/`, `${JSD}@tesseract.js-data/deu@1.0.0/`];
+// Hugging Face leitet Modell-Downloads auf wechselnde Hosts um
+const MODEL_DATA = [`${JSD}onnxruntime-web@1.31.1/dist/`, 'https://huggingface.co', 'https://*.huggingface.co', 'https://*.hf.co'];
+
 /**
  * Content-Security-Policy als Text.
- * @param {{ scriptHashes?: string[], upgrade?: boolean }} opt  scriptHashes: ['sha256-…'] für Inline-Skripte;
- *   upgrade: `upgrade-insecure-requests` (nur auf der echten Seite, nicht auf http://localhost)
+ * @param {{ scriptHashes?: string[], upgrade?: boolean, ownLibs?: boolean, ownModels?: boolean }} opt
+ *   scriptHashes: ['sha256-…'] für Inline-Skripte;
+ *   upgrade: `upgrade-insecure-requests` (nur auf der echten Seite, nicht auf http://localhost);
+ *   ownLibs/ownModels: /lib/ bzw. /models/ liegen auf der eigenen Seite → keine Ausweichquellen erlauben
  */
-export function buildCsp({ scriptHashes = [], upgrade = true } = {}) {
+export function buildCsp({ scriptHashes = [], upgrade = true, ownLibs = false, ownModels = false } = {}) {
   const hashes = scriptHashes.map((h) => `'${h}'`);
   const d = [
     ["default-src", "'self'"],
     // 'wasm-unsafe-eval': WebAssembly der Erkennung auf dem Gerät (ONNX Runtime) und Tesseract; blob: für deren Worker
-    ['script-src', "'self'", "'wasm-unsafe-eval'", 'blob:', 'https://cdn.jsdelivr.net', ...hashes],
+    ['script-src', "'self'", "'wasm-unsafe-eval'", 'blob:', ...(ownLibs ? [] : LIB_SCRIPTS), ...hashes],
     ['style-src', "'self'", "'unsafe-inline'"],
     ['img-src', "'self'", 'data:', 'blob:'],
     ['font-src', "'self'", 'data:'],
-    // Hugging Face leitet Modell-Downloads auf wechselnde Hosts um (nur Ausweichquelle, wenn /models/ fehlt)
-    ['connect-src', "'self'", SUPABASE_ORIGIN, 'https://cdn.jsdelivr.net', 'https://huggingface.co', 'https://*.huggingface.co', 'https://*.hf.co', 'data:', 'blob:'],
+    ['connect-src', "'self'", SUPABASE_ORIGIN, ...(ownLibs ? [] : LIB_DATA), ...(ownModels ? [] : MODEL_DATA), 'data:', 'blob:'],
     ['worker-src', "'self'", 'blob:'],
     ['media-src', "'self'", 'blob:', 'data:'],
     ['manifest-src', "'self'"],

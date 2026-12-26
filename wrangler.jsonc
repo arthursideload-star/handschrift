@@ -8,10 +8,11 @@
   "compatibility_date": "2026-11-28",
   // Foto → Handschrift (/api/tafel): Anthropic-SDK; Schlüssel als Secret: npx wrangler secret put ANTHROPIC_API_KEY
   "compatibility_flags": ["nodejs_compat"],
-  // Erkennung auf dem Gerät: Laufzeit und Modelle als statische Dateien unter /models/ (scripts/build-worker.mjs füllt
-  // dist/static aus models/; node scripts/fetch-models.mjs lädt sie). Statische Dateien kosten bei Cloudflare nichts
-  // und rufen den Worker nicht auf; alle anderen Pfade gehen wie bisher an den Worker.
-  "assets": { "directory": "./dist/static" },
+  // CSS, JS, Bilder, Schriften, Vorlagen, /lib/ und /models/ als statische Dateien (scripts/statik.mjs, dist/static).
+  // Sie sind bei Cloudflare kostenlos und rufen den Worker nicht auf (Gratis-Tarif: 100.000 Worker-Anfragen am Tag).
+  // Alles, was dort nicht liegt (HTML-Seiten, /api, /mcp, unbekannte Adressen), geht an den Worker: deshalb
+  // not_found_handling „none“, kein html_handling und nie „run_worker_first“.
+  "assets": { "directory": "./dist/static", "html_handling": "none", "not_found_handling": "none" },
   // Kontaktformular (/api/kontakt, scripts/kontakt-handler.mjs): Mail über Cloudflare an eine bestätigte Adresse des Kontos.
   // Die Zieladresse steht nicht hier (öffentliches Repository), sondern als Secret: npx wrangler secret put CONTACT_TO
   "send_email": [{ "name": "EMAIL" }],

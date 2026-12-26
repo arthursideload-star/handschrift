@@ -6,9 +6,12 @@
 // um die Seite auszuliefern; an Supabase geht nur „Seite X wurde aufgerufen“.
 //
 // Gezählt wird nur, was jemand im Browser als Seite öffnet:
-//   - nur GET und nur Seiten (Startseite/App „/“ und die Fehlerseite „404“), nicht Bilder, Skripte, die Zentrale selbst
+//   - nur GET und nur Seiten (Startseite/App „/“, die Fehlerseite „404“, die Themenseiten), nicht Bilder, Skripte, die Zentrale selbst
 //   - keine Bots, Link-Vorschauen (WhatsApp, iMessage …), Monitoring-Dienste und Programme ohne Browser
+//   - keine Fehlerseiten durch Programme, die nach Lücken suchen (/.env, /wp-login.php …)
 //   - kein Vorladen (Prefetch/Prerender) und nicht das Vorab-Speichern durch den Service Worker (sw.js)
+// Themenseiten (/goodnotes, /en/ …) und Kampagnen-Kürzel (?k=…) zählt eine zweite Funktion (supabase/seitenaufrufe-v2.sql).
+// Solange es sie in Supabase nicht gibt, laufen „/“ und „404“ unverändert weiter; der Rest wird einfach nicht gezählt.
 // Lässt der Service Worker eine Seite neu aus dem Netz holen (sw.js: fetch(req, …)), zählt das wie ein Aufruf.
 
 export const SB_URL = 'https://bzoqgzvnoxiygxulncjp.supabase.co';
@@ -16,6 +19,8 @@ export const SB_KEY = 'sb_publishable__nme3P2nKV-ap1K1LQ-Ciw_7oDqcDYp'; // öffe
 
 /** Seiten, die gezählt werden (muss zu supabase/seitenaufrufe.sql passen). */
 export const PAGES = ['/', '404'];
+/** Themenseiten: welche es gibt, weiß der Worker (scripts/build-worker.mjs), welche gezählt werden, die Liste in seitenaufrufe-v2.sql. */
+const THEMA = /^\/(?!dashboard)[a-z0-9-]+$|^\/en\/[a-z0-9-]*$/;
 
 // Bekannte Bots, Vorschau-Dienste und Programme. Echte Browser (auch die In-App-Browser von TikTok, Instagram …)
 // enthalten keines dieser Wörter.
@@ -38,31 +43,63 @@ export function isPageView(req) {
   return accept.includes('text/html');
 }
 
-let offUntil = 0; // fehlt die Funktion in Supabase noch (404), eine Weile nicht mehr fragen
+/** Sucht hier ein Programm nach Lücken? Dann ist die Fehlerseite kein Besuch. (Pfad schon dekodiert) */
+export function isScan(path) {
+  const p = String(path).toLowerCase();
+  return (
+    p.includes('//') || // „//cms/wp-includes/…“
+    /(^|\/)\.(?!well-known\/)/.test(p) || // .env, .git/config, .aws/…
+    /\.(?!html?$)[a-z0-9~_-]{1,12}$/.test(p) || // Dateien (.php, .json, .js.map …): keine Seite, die jemand eintippt
+    /(^|\/)(?:wp-|wp\b|wordpress|phpmyadmin|pma\b|admin(?:er)?\b|administrator\b|cgi-bin|xmlrpc|graphql|graphiql|actuator|swagger|api-docs|telescope|_profiler|_ignition|server-status|vendor\b|owa\b|autodiscover|boaform|hnap1|solr\b|jenkins|manager\b|rest\/v\d|v\d\/)/.test(p)
+  );
+}
 
-/**
- * Zählt einen Seitenaufruf, falls `req` einer ist. Läuft nach der Antwort weiter (ctx.waitUntil), die Seite wartet nicht.
- * @param {Request} req
- * @param {{ waitUntil?: (p: Promise<unknown>) => void } | undefined} ctx  Worker-Kontext
- * @param {string} page  '/' oder '404'
- * @returns {boolean} ob gezählt wird
- */
-export function countPageView(req, ctx, page, { fetchImpl = fetch, now = Date.now } = {}) {
-  if (!PAGES.includes(page) || !isPageView(req) || now() < offUntil) return false;
-  const done = fetchImpl(`${SB_URL}/rest/v1/rpc/log_page_view`, {
+/** Kampagnen-Kürzel aus dem Link (…/?k=tiktok-1) → Kürzel | null. Es sagt, welcher Link geklickt wurde, nie, von wem. */
+export function campaign(search) {
+  const k = new URLSearchParams(search || '').get('k');
+  return k && /^[a-z0-9][a-z0-9-]{0,23}$/i.test(k) ? k.toLowerCase() : null;
+}
+
+// fehlt eine Funktion in Supabase noch (404), eine Weile nicht mehr fragen – je Funktion getrennt
+const offUntil = { log_page_view: 0, log_seite: 0 };
+
+function send(ctx, fn, body, { fetchImpl, now }) {
+  if (now() < offUntil[fn]) return false;
+  const done = fetchImpl(`${SB_URL}/rest/v1/rpc/${fn}`, {
     method: 'POST',
     headers: { apikey: SB_KEY, 'content-type': 'application/json' },
-    body: JSON.stringify({ p: page }),
+    body: JSON.stringify(body),
   })
     .then((r) => {
-      if (r.status === 404) offUntil = now() + 10 * 60_000;
+      if (r.status === 404) offUntil[fn] = now() + 10 * 60_000;
     })
     .catch(() => {}); // Zählen darf die Seite nie stören
   if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(done);
   return true;
 }
 
+/**
+ * Zählt einen Seitenaufruf, falls `req` einer ist. Läuft nach der Antwort weiter (ctx.waitUntil), die Seite wartet nicht.
+ * @param {Request} req
+ * @param {{ waitUntil?: (p: Promise<unknown>) => void } | undefined} ctx  Worker-Kontext
+ * @param {string} page  '/', '404' oder der Pfad einer Themenseite ('/goodnotes', '/en/', …)
+ * @param {{ search?: string }} [opt]  search: Abfrageteil der Adresse (nur das Kürzel ?k=… wird benutzt)
+ * @returns {boolean} ob gezählt wird
+ */
+export function countPageView(req, ctx, page, { search = '', fetchImpl = fetch, now = Date.now } = {}) {
+  if (!isPageView(req)) return false;
+  const opt = { fetchImpl, now };
+  const k = page === '404' ? null : campaign(search);
+  if (PAGES.includes(page)) {
+    const ok = send(ctx, 'log_page_view', { p: page }, opt);
+    if (k) send(ctx, 'log_seite', { p: null, k }, opt); // Startseite zählt oben; hier nur das Kürzel
+    return ok;
+  }
+  if (!THEMA.test(page)) return false;
+  return send(ctx, 'log_seite', { p: page, k }, opt);
+}
+
 /** Nur für Tests: Sperre nach 404 zurücksetzen. */
 export function _resetPageViews() {
-  offUntil = 0;
+  for (const fn of Object.keys(offUntil)) offUntil[fn] = 0;
 }

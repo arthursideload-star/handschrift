@@ -3,7 +3,8 @@
 -- eine Erkennung für auth.uid() und sagt, ob heute noch eine frei ist. Die Zähltabelle liegt im Schema
 -- "private" und ist über die API weder lesbar noch änderbar; gespeichert werden nur Nutzer-ID, Tag, Anzahl
 -- (keine Bilder, keine Texte). Einspielen: im Supabase-SQL-Editor ausführen (Migrationen "handschrift_tafel" und
--- "handschrift_tafel_rls"; beides ist im Dezember 2026 in der echten Datenbank eingespielt worden).
+-- "handschrift_tafel_rls"; beides ist im Dezember 2026 in der echten Datenbank eingespielt worden). Ist das schon
+-- geschehen, reicht für die neuen Grenzen supabase/tafel-limit.sql (gleiche Funktion wie unten).
 
 create schema if not exists private;
 revoke all on schema private from anon, authenticated;
@@ -19,7 +20,7 @@ revoke all on private.tafel_usage from anon, authenticated;
 -- (die Funktion unten läuft als Eigentümer und ist davon nicht betroffen)
 alter table private.tafel_usage enable row level security;
 
-create or replace function public.tafel_take(p_limit integer default 30)
+create or replace function public.tafel_take(p_limit integer default 10)
 returns json
 language plpgsql
 security definer
@@ -27,10 +28,14 @@ set search_path = ''
 as $$
 declare
   uid uuid := auth.uid();
-  lim integer := greatest(1, least(coalesce(p_limit, 30), 500));
-  -- Gesamtgrenze für ALLE Konten zusammen pro Tag. Konten sind gratis (und lassen sich per Skript anlegen), das
-  -- Limit je Konto allein schützt also nicht vor Kostenmissbrauch. Bei Bedarf anpassen (Kosten je Foto: siehe README).
-  global_cap constant integer := 500;
+  -- Grenze je Konto und Tag. Sie steht HIER und nicht im Aufruf: Jedes angemeldete Konto kann diese Funktion direkt über
+  -- die API aufrufen und dabei p_limit frei wählen. p_limit kann die Grenze nur senken, nie anheben (es bleibt, damit
+  -- der Server vor und nach dem Einspielen gleich funktioniert).
+  max_per_user constant integer := 10;
+  -- Grenze für ALLE Konten zusammen pro Tag. Konten sind gratis (und lassen sich per Skript anlegen), das Limit je Konto
+  -- allein schützt also nicht vor Kosten: 50 Fotos sind geschätzt 3 bis 11 $ am Tag (Kosten je Foto: siehe README).
+  global_cap constant integer := 50;
+  lim integer := greatest(1, least(coalesce(p_limit, max_per_user), max_per_user));
   n integer;
 begin
   if uid is null then

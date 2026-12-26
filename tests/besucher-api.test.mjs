@@ -3,8 +3,7 @@
 //   node --test tests/besucher-api.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { bauen } from './worker-bauen.mjs';
 import { handleBesucher, pick, _resetBesucher, TTL_MS } from '../scripts/besucher-api.mjs';
 import { SB_URL, SB_KEY } from '../scripts/pageviews.mjs';
 
@@ -80,9 +79,7 @@ test('Fehlerfälle: nicht eingerichtet, Störung, kaputte Antwort, Netz weg, fal
 });
 
 test('Worker leitet /api/besucher weiter und zählt es nicht als Seitenaufruf', async () => {
-  const root = fileURLToPath(new URL('..', import.meta.url));
-  execFileSync(process.execPath, ['scripts/build-worker.mjs'], { cwd: root, stdio: 'ignore' });
-  const worker = (await import(new URL('../dist/worker.js', import.meta.url).href + '?t=' + Date.now())).default;
+  const { worker } = await bauen();
   const urls = [];
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (url) => { urls.push(String(url)); return new Response(JSON.stringify(ROW), { status: 200 }); };
