@@ -44,59 +44,55 @@ export function debounce(fn, ms) {
   };
 }
 
-// Offer files to the user: on iPad use the share sheet (→ "In GoodNotes öffnen"),
-// otherwise trigger normal downloads.
-// `pages`: Anzahl Seiten, wenn eine Datei mehrere enthält (PDF).
-/** pages: Seiten in den Dateien · written: false = nichts Geschriebenes (leeres Schreibblatt, Test-Dateien) */
-export async function deliverFiles(files, { pages = files.length, written = true } = {}) {
-  const result = await offerFiles(files);
-  // Für die Statistik (js/cloud.js → public.log_export): nur die Art, kein Inhalt, kein Dateiname.
-  if (result !== 'aborted') {
-    const ext = (files[0]?.name.match(/\.([a-z]+)$/i) || [])[1]?.toLowerCase();
-    const kind = ext === 'png' ? 'png' : ext === 'pdf' ? 'pdf' : ext === 'goodnotes' ? 'goodnotes' : null;
-    if (kind) document.dispatchEvent(new CustomEvent('handschrift:exported', { detail: { kind, files: files.length, pages, written } }));
+// Dateien übergeben: auf iPad, iPhone und Android über das Teilen-Menü (→ „In GoodNotes öffnen“), sonst als Download.
+// Was dabei herauskam, zeigt danach EINE Karte (js/nachher.js hört auf 'handschrift:delivery'), keine Meldungen nebenher.
+
+/** Teilen-Menü nur, wo man mit dem Finger tippt: am Computer führt es in eine Sackgasse, dort ist ein Download richtig. */
+export const canShareFiles = (files) => {
+  if (!navigator.share || !navigator.canShare) return false;
+  const touch = matchMedia('(pointer: coarse)').matches || (/Mac|iPad|iPhone/.test(navigator.platform || '') && navigator.maxTouchPoints > 1); // iPad mit Maus oder Trackpad
+  return touch && navigator.canShare({ files });
+};
+
+const KINDS = { png: 'png', pdf: 'pdf', goodnotes: 'goodnotes' };
+/**
+ * Ergebnis melden. Gezählt (js/cloud.js → public.log_export, nur die Art, kein Inhalt, kein Dateiname) wird nur, was wirklich
+ * gesichert ist: weder ein abgebrochenes Teilen-Menü noch eine Datei, die noch auf den Fingertipp wartet.
+ */
+function report(how, files, o) {
+  const ext = (files[0]?.name.match(/\.([a-z]+)$/i) || [])[1]?.toLowerCase();
+  const detail = { kind: KINDS[ext] || null, files: files.length, pages: o.pages ?? files.length, written: o.written !== false, card: true };
+  const saved = how === 'shared' || how === 'downloaded';
+  document.dispatchEvent(new CustomEvent('handschrift:delivery', { detail: { ...detail, how, ext, notes: o.notes || [], list: files, again: (mode) => handOver(files, o, mode) } }));
+  if (saved && detail.kind && !o.counted) {
+    o.counted = true; // „Nochmal laden“ ist kein neuer Export
+    document.dispatchEvent(new CustomEvent('handschrift:exported', { detail }));
   }
-  return result;
+  return how;
 }
 
-async function offerFiles(files) {
-  if (navigator.canShare && navigator.share) {
+async function handOver(files, o, mode) {
+  if (mode !== 'download' && canShareFiles(files)) {
     try {
-      if (navigator.canShare({ files })) {
-        await navigator.share({ files });
-        return 'shared';
-      }
+      await navigator.share({ files });
+      return report('shared', files, o);
     } catch (err) {
-      if (err && err.name === 'AbortError') return 'aborted';
-      // iPad/iPhone: building the file took too long, the tap "expired" and Safari
-      // refuses the share sheet. Offer a button – a fresh tap is allowed to share.
-      if (err && err.name === 'NotAllowedError') return shareOnTap(files);
+      if (err?.name === 'AbortError') return report('aborted', files, o);
+      // iPad/iPhone: hat das Erstellen zu lange gedauert, gilt das Tippen nicht mehr. Ein neuer Tipp auf der Karte darf teilen.
+      if (err?.name === 'NotAllowedError') return report('tap', files, o);
     }
   }
-  return downloadFiles(files);
+  await downloadFiles(files);
+  return report('downloaded', files, o);
 }
 
-function shareOnTap(files) {
-  document.getElementById('share-ready')?.remove();
-  const btn = document.createElement('button');
-  btn.id = 'share-ready';
-  btn.type = 'button';
-  btn.textContent = files.length > 1 ? `📤 ${files.length} Dateien sichern / teilen` : `📤 ${files[0].name} sichern / teilen`;
-  btn.style.cssText =
-    'position:fixed;left:50%;bottom:calc(24px + var(--nav-h, 0px));transform:translateX(-50%);z-index:9999;padding:14px 22px;border:0;border-radius:14px;background:#0a84ff;color:#fff;font:600 16px system-ui;box-shadow:0 6px 24px rgba(0,0,0,.25)';
-  document.body.appendChild(btn);
-  return new Promise((resolve) => {
-    btn.onclick = async () => {
-      btn.remove();
-      try {
-        await navigator.share({ files });
-        resolve('shared');
-      } catch (err) {
-        resolve(err && err.name === 'AbortError' ? 'aborted' : downloadFiles(files));
-      }
-    };
-  });
-}
+/**
+ * @param {File[]} files
+ * @param {{ pages?: number, written?: boolean, notes?: string[] }} [o]  pages: Seiten in den Dateien ·
+ *   written: false = nichts Geschriebenes (leeres Schreibblatt, Test-Dateien) · notes: Hinweise für die Ergebniskarte
+ * @returns {Promise<'shared'|'downloaded'|'aborted'|'tap'>}
+ */
+export const deliverFiles = (files, o = {}) => handOver(files, { ...o });
 
 // Normal blob download (works in desktop browsers, but some in-app browsers and Safari
 // versions drop the file name or extension of blob downloads).
@@ -197,45 +193,6 @@ export async function downloadFiles(files) {
     }
     await new Promise((r) => setTimeout(r, 350));
   }
-  showResultBar(files);
-  return 'downloaded';
-}
-
-// After a download (no share sheet): a bar that stays, so the file can be fetched or shared again.
-function showResultBar(files) {
-  document.getElementById('result-bar')?.remove();
-  const bar = document.createElement('div');
-  bar.id = 'result-bar';
-  bar.setAttribute('role', 'status');
-  bar.style.cssText =
-    'position:fixed;left:50%;bottom:calc(20px + var(--nav-h, 0px));transform:translateX(-50%);z-index:9998;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px);padding:12px 16px;border-radius:14px;background:#1d2433;color:#fff;font:500 14px system-ui;box-shadow:0 8px 30px rgba(0,0,0,.3);pointer-events:none';
-  const label = document.createElement('span');
-  label.textContent = files.length > 1 ? `${files.length} Dateien erstellt.` : `${files[0].name} erstellt.`;
-  bar.appendChild(label);
-  const mk = (text, fn) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = text;
-    b.style.cssText = 'padding:8px 12px;border:0;border-radius:9px;background:#fff;color:#1d2433;font:600 14px system-ui;cursor:pointer;pointer-events:auto';
-    b.onclick = fn;
-    bar.appendChild(b);
-  };
-  mk('Nochmal laden', () => downloadFiles(files));
-  if (navigator.canShare && navigator.share && navigator.canShare({ files })) {
-    mk('Teilen', async () => {
-      try {
-        await navigator.share({ files });
-      } catch (_) {}
-    });
-  }
-  mk('Schließen', () => bar.remove());
-  document.body.appendChild(bar);
-  const away = (e) => e.target.closest && e.target.closest('[data-tab]') && bar.remove(); // Reiterwechsel räumt auf
-  document.addEventListener('click', away, true);
-  setTimeout(() => {
-    bar.isConnected && bar.remove();
-    document.removeEventListener('click', away, true);
-  }, 25000);
 }
 
 export function toast(msg, kind = 'info', ms = 3800) {
@@ -247,4 +204,29 @@ export function toast(msg, kind = 'info', ms = 3800) {
   document.dispatchEvent(new CustomEvent('handschrift:toast', { detail: { msg, kind } })); // z. B. für Zack (js/zack-companion.js)
   clearTimeout(toast._t);
   toast._t = setTimeout(() => el.classList.remove('show'), ms);
+}
+
+/**
+ * Dialog mit beschrifteter Überschrift. html ist fester Text der App; Text des Nutzers nur über textContent einsetzen.
+ * @returns {HTMLDialogElement} schon geöffnet; beim Schließen verschwindet er ganz
+ */
+export function makeDialog(id, title, html) {
+  document.getElementById(id)?.close();
+  document.getElementById(id)?.remove();
+  const dlg = document.createElement('dialog');
+  dlg.id = id;
+  dlg.className = 'cloud-dialog';
+  dlg.setAttribute('aria-labelledby', `${id}-title`);
+  dlg.innerHTML = `<div class="cloud-form"><h2 id="${id}-title">${title}</h2>${html}</div>`;
+  dlg.querySelectorAll('[data-close]').forEach((b) => (b.onclick = () => dlg.close()));
+  dlg.addEventListener('close', () => dlg.remove());
+  document.body.append(dlg);
+  dlg.showModal();
+  return dlg;
+}
+
+/** Knopf in einer Auswahl an- oder ausschalten: sichtbar (Klasse) und für Vorlese-Programme (aria-pressed). */
+export function setOn(b, on) {
+  b.classList.toggle('on', on);
+  b.setAttribute('aria-pressed', String(!!on));
 }

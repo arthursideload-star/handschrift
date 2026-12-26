@@ -202,7 +202,7 @@ async function clickZack(p) {
   await ctx.close();
 }
 
-// 4b) Echter Export: PDF-Knopf → Download → Zack freut sich
+// 4b) Echter Export: PDF-Knopf → Download → Zack freut sich auf der Ergebniskarte (statt daneben noch eine Sprechblase zu zeigen)
 {
   const [ctx, p] = await open();
   await p.click('[data-tab="write"]');
@@ -211,10 +211,10 @@ async function clickZack(p) {
   await hide(p);
   const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.click('#export-pdf')]);
   assert.match(dl.suggestedFilename(), /\.pdf$/);
-  await waitBubble(p, 5000);
-  const b = await bubble(p);
-  assert.equal(b.title, 'ZACK!');
-  assert.equal(b.text, T.exported.pdf);
+  await p.waitForSelector('#fb-card .fb-zack');
+  assert.equal(await p.locator('#fb-card h3').textContent(), 'Dein PDF ist fertig.');
+  await p.waitForTimeout(800);
+  assert.equal(await bubble(p), null, 'eine Karte reicht');
   await ctx.close();
 }
 
