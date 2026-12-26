@@ -761,7 +761,7 @@ for (let i = 0; i < 100; i++) {
   if (await fetch(BASE).then((r) => r.ok, () => false)) break;
   await new Promise((r) => setTimeout(r, 100));
 }
-browser = await chromium.launch();
+browser = await chromium.launch({ proxy: { server: 'http://127.0.0.1:9', bypass: 'localhost' } }); // toter Proxy: nichts kann nach draußen
 let failed = 0;
 const only = process.argv[2] || '';
 for (const t of tests.filter((x) => x.name.includes(only))) {
