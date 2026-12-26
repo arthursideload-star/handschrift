@@ -198,7 +198,7 @@ await test('App lädt nach dem Anmelden nicht: Hinweis mit „Neu laden“ statt
   await p.getByText('Das Laden hat nicht geklappt').waitFor();
   await p.context().unroute(/\/js\/editor\.js/);
   await p.getByRole('button', { name: 'Neu laden' }).click();
-  await p.waitForFunction(() => document.body.dataset.auth === 'unlocked');
+  await p.waitForFunction(() => document.body?.dataset.auth === 'unlocked');
   await p.context().close();
 });
 

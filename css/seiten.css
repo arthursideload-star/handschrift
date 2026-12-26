@@ -13,8 +13,8 @@ a { color: var(--accent); }
 .skip { position: absolute; left: -10000px; }
 .skip:focus { left: 12px; top: 8px; z-index: 2; background: var(--panel); padding: 8px 12px; }
 
-.top nav, main, footer p { max-width: 1040px; margin: 0 auto; padding: 14px 20px 0; font-size: 13.5px; color: var(--muted); }
-footer nav { max-width: 1040px; margin: 0 auto; padding-left: 20px; padding-right: 20px; }
+footer p { max-width: 1040px; margin: 0 auto; padding: 14px 20px 0; font-size: 13.5px; color: var(--muted); }
+.top nav, main, footer nav { max-width: 1040px; margin: 0 auto; padding-left: 20px; padding-right: 20px; }
 .top nav { display: flex; align-items: center; gap: 14px; padding-top: 12px; padding-bottom: 12px; }
 .brand { margin-right: auto; font-weight: 700; color: var(--ink); text-decoration: none; padding: 8px 0; }
 .lang { font-size: 15px; padding: 8px 0; }

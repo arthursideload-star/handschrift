@@ -34,7 +34,7 @@ jobs:
   browser:
     name: Browser-Tests (Auswahl)
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -51,7 +51,7 @@ jobs:
         # alle laufen lassen, auch wenn einer scheitert – am Ende zählt, ob einer rot war
         run: |
           rot=""
-          for name in auth links tour kontakt zeichnen zack; do
+          for name in auth abgleich anmeldung-echt startseite version export links tour kontakt zeichnen zack; do
             echo "::group::$name"
             node tests/$name.spec.mjs || rot="$rot $name"
             echo "::endgroup::"
