@@ -4,7 +4,7 @@
 
 export const T = {
   // Erstes Mal nach der Anmeldung (einmal pro Gerät)
-  intro: 'Hi, ich bin Zack. Ich turne hier ein bisschen rum. Tipp mich an, wenn du was wissen willst.',
+  intro: 'Hi, ich bin Zack. Tipp mich an, wenn du was wissen willst.',
   back: 'Da bin ich wieder.',
 
   // Tipps beim Antippen, je Bereich der Reihe nach. Der erste Tipp kommt auch beim ersten Besuch des Bereichs.
@@ -16,7 +16,7 @@ export const T = {
       { t: '„Neu würfeln“ schreibt alles noch mal. Jedes Mal ein bisschen anders.', at: '#reroll' },
       { t: 'Text aus ChatGPT? Einfügen. Die Sternchen nehme ich raus.', at: '#paste' },
       { t: 'GoodNotes-Knopf: jeder Strich einzeln radierbar. Gummi wird neidisch.', at: '#export-gn' },
-      { t: 'Foto von Tafel oder Heft? Nimm den Knopf „Foto“. Du prüfst, dann schreib ich’s ab.', at: '#photo-btn' },
+      { t: 'Foto von Tafel oder Heft? Knopf „Foto“, du prüfst, ich schreib’s ab.', at: '#photo-btn' },
     ],
     worksheet: [
       { t: 'Blatt laden, Lösung einfügen. Jede Antwort landet im richtigen Feld.', at: '#ws-drop' },
@@ -26,7 +26,7 @@ export const T = {
     ],
     timeline: [
       { t: 'Eine Zeile pro Ereignis. Datum, Doppelpunkt, Ereignis.', at: '#timeline-text' },
-      'Waagerecht oder senkrecht? Such ich mir aus. Oder du.',
+      'Waagerecht oder senkrecht? Such ich mir aus, oder du.',
       'Bunt an: Daten und Punkte in Farbe.',
     ],
     mindmap: [

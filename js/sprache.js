@@ -7,9 +7,14 @@ const SKIP = 'textarea, script, style, canvas, code, .char, .chip, #cur-char, [t
 
 // Themenseiten, die es auch auf Englisch gibt (scripts/seiten-inhalt.mjs)
 const PAGES = {
-  './lernzettel.html': './en/study-notes.html', './chatgpt.html': './en/chatgpt.html', './goodnotes.html': './en/goodnotes.html',
-  './mathe.html': './en/math.html', './arbeitsblatt.html': './en/worksheet.html', './mindmap.html': './en/study-notes.html', './eigene-handschrift.html': './en/',
+  lernzettel: 'study-notes', chatgpt: 'chatgpt', goodnotes: 'goodnotes', mathe: 'math', arbeitsblatt: 'worksheet', mindmap: 'study-notes',
+  'eigene-handschrift': 'handwriting-font', 'handschrift-generator': '', kontakt: 'contact',
 };
+/** './chatgpt#prompt' oder './chatgpt.html' → './en/chatgpt#prompt'; ohne englische Fassung unverändert (null) */
+export function pageInEnglish(href) {
+  const m = /^\.\/([a-z-]+)(?:\.html)?([?#].*)?$/.exec(href || '');
+  return m && Object.hasOwn(PAGES, m[1]) ? `./en/${PAGES[m[1]]}${m[2] || ''}` : null;
+}
 
 let dict = null;
 let patterns = [];
@@ -38,7 +43,7 @@ function text(node) {
 
 function attrs(el) {
   if (el.closest('[translate="no"]')) return;
-  const page = el.tagName === 'A' && PAGES[el.getAttribute('href')];
+  const page = el.tagName === 'A' && pageInEnglish(el.getAttribute('href'));
   if (page) el.setAttribute('href', page);
   for (const a of ATTRS) {
     const v = el.getAttribute(a);

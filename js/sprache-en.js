@@ -26,7 +26,7 @@ export const DICT = {
   'AGB': 'Terms (German)',
   'Datenschutzerklärung': 'privacy policy (German)',
   'Kontakt': 'Contact',
-  'ChatGPT verbinden': 'Connect ChatGPT',
+  'ChatGPT verbinden': 'Connect to ChatGPT',
 
   // ------------------------------------------------------------ Formen
   'Was möchtest du schreiben?': 'What would you like to write?',
@@ -766,24 +766,24 @@ export const DICT = {
   'Los geht’s': 'Let’s go',
 
   // ------------------------------------------------------------ Zack (zack-texts.js)
-  'Hi, ich bin Zack. Ich turne hier ein bisschen rum. Tipp mich an, wenn du was wissen willst.': 'Hi, I’m Zack. I hang around here. Tap me if you want to know something.',
+  'Hi, ich bin Zack. Tipp mich an, wenn du was wissen willst.': 'Hi, I’m Zack. Tap me if you want to know something.',
   'Da bin ich wieder.': 'I’m back.',
   'Tipp einen Text ein. Ich mach Handschrift draus.': 'Type some text. I’ll turn it into handwriting.',
   'Mehr Unordentlichkeit sieht echter aus. Probier’s.': 'More messiness looks more real. Try it.',
   '„Neu würfeln“ schreibt alles noch mal. Jedes Mal ein bisschen anders.': '“Shuffle” writes it all again. A bit different every time.',
   'Text aus ChatGPT? Einfügen. Die Sternchen nehme ich raus.': 'Text from ChatGPT? Paste it. I take out the asterisks.',
   'GoodNotes-Knopf: jeder Strich einzeln radierbar. Gummi wird neidisch.': 'GoodNotes button: every stroke erasable on its own. Gummi gets jealous.',
-  'Foto von Tafel oder Heft? Nimm den Knopf „Foto“. Du prüfst, dann schreib ich’s ab.': 'Photo of a board or notebook? Use the Photo button. You check, I copy it out.',
+  'Foto von Tafel oder Heft? Knopf „Foto“, du prüfst, ich schreib’s ab.': 'Photo of a board or notebook? Use the Photo button. You check, I copy it out.',
   'Blatt laden, Lösung einfügen. Jede Antwort landet im richtigen Feld.': 'Load the sheet, paste the answers. Each one lands in the right field.',
   'Sitzt eine Antwort schief? Antippen, ziehen, fertig.': 'An answer sits crooked? Tap, drag, done.',
   'Foto vom Blatt: gerade von oben, gutes Licht. Mehr brauch ich nicht.': 'Photo of the sheet: straight from above, good light. That’s all I need.',
   'Vor jeder Antwort die Nummer: 1., 2., 3a). Sonst muss ich raten.': 'Put the number before each answer: 1., 2., 3a). Otherwise I have to guess.',
   'Eine Zeile pro Ereignis. Datum, Doppelpunkt, Ereignis.': 'One line per event. Date, colon, event.',
-  'Waagerecht oder senkrecht? Such ich mir aus. Oder du.': 'Horizontal or vertical? I’ll pick. Or you do.',
-  'Bunt an: Daten und Punkte in Farbe.': 'Colourful on: dates and dots in colour.',
+  'Waagerecht oder senkrecht? Such ich mir aus, oder du.': 'Horizontal or vertical? I’ll pick. Or you do.',
+  'Bunt an: Daten und Punkte in Farbe.': 'Colour on: dates and dots in colour.',
   'Erste Zeile ist die Mitte. Darunter jeder Ast mit einem Strich.': 'The first line is the middle. Below it, each branch with a dash.',
   'Eingerückt heißt Unterpunkt.': 'Indented means sub-point.',
-  'Bunt an, und jeder Ast kriegt seine Farbe.': 'Colourful on, and every branch gets its colour.',
+  'Bunt an, und jeder Ast kriegt seine Farbe.': 'Colour on, and every branch gets its own colour.',
   'Zellen mit | trennen. Tabellen aus ChatGPT gehen direkt.': 'Separate cells with |. Tables from ChatGPT work as they are.',
   'Die erste Zeile ist die Kopfzeile. Die unterstreiche ich doppelt.': 'The first line is the header. I underline it twice.',
   'Dreimal nebeneinander, kurz absetzen, weiter. Speichern mach ich.': 'Three times side by side, pause, next. I do the saving.',
@@ -795,7 +795,7 @@ export const DICT = {
   'Geht eine Datei nicht auf? Die Test-Dateien helfen beim Suchen.': 'A file won’t open? The test files help find out why.',
   'Erst deine Schrift. 14 Buchstaben, dann siehst du sie schon.': 'Your handwriting first. 14 letters and you can see it.',
   'Schreibschrift fehlt noch. Bis dahin nehme ich die Druckschrift.': 'Cursive is still missing. Until then I use print.',
-  'Oha. So viel Text? Läuft.': 'Whoa. That much text? Sure.',
+  'Oha. So viel Text? Läuft.': 'Whoa, that’s a lot of text. On it.',
   'Das ist viel. Zack, kein Problem.': 'That’s a lot. Zack, no problem.',
   'Sternchen und Rauten? Räume ich weg.': 'Asterisks and hashes? I’ll tidy them away.',
   'Sternchen im Text? Schalt links „ChatGPT-Formatierung entfernen“ an.': 'Asterisks in your text? Switch on “Remove ChatGPT formatting” on the left.',
@@ -872,7 +872,7 @@ export const DICT = {
   'Wie viele Felder?': 'How many boxes?',
   'Drei Felder': 'Three boxes',
   'Einzeln': 'One at a time',
-  'Von selbst weiter, wenn ich kurz absetze': 'Continue by itself when I pause',
+  'Von selbst weiter, wenn du kurz absetzt': 'Continue by itself when you pause',
   'Weiter ›': 'Next ›',
   'Dieses Feld leeren': 'Clear this box',
   'Freiwillig': 'Optional',
@@ -912,6 +912,10 @@ export const DICT = {
   'Tipp auf „Eigenen Connector hinzufügen“.': 'Tap “Add custom connector”.',
   'Füg die Adresse ein und speichere.': 'Paste the address and save.',
   'Das geht auch im kostenlosen Tarif, dort mit einer eigenen Verbindung.': 'This also works on the free plan, with one custom connection.',
+
+  // texte (v88)
+  'Farben und Dunkelmodus': 'Colours and dark mode',
+  'Das ist meine Handschrift': 'This is my handwriting',
 };
 
 // ---------------------------------------------------------------- Zusammengesetzte Texte
@@ -1098,6 +1102,9 @@ export const PATTERNS = [
   [/^Mir fehlen noch: (.*)\. Zeichne sie, dann klappt’s\.$/, 'I’m still missing: $1. Draw them and we’re good.'],
   [/^Mir fehlen noch (\d+) Zeichen, zum Beispiel (.*)\. Zeichne sie, dann klappt’s\.$/, 'I’m still missing $1 characters, for example $2. Draw them and we’re good.'],
   [/^ZACK! (.*)$/, (s) => `ZACK! ${tr(s)}`],
+
+  // texte (v88)
+  [/^Beispiel: (.+) in Handschrift$/, (s) => `Example: ${tr(s)} in handwriting`],
 
   // Mehrere Teile mit „·“ (Kopfzeilen, Vorlagen-Infos, Zusammenfassungen) – steht am Ende
   [/^([^·]*·.*)$/, (s) => s.split('·').map((p) => (p.trim() ? tr(p.trim()) : '')).join(' · ').trim()],
