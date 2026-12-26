@@ -7,12 +7,16 @@ const DB_NAME = 'handschrift';
 const STORE = 'kv';
 let opening = null;
 
+const OPEN_MS = 10_000; // Safari antwortet manchmal gar nicht; danach hilft nur Neuladen
+
 function open() {
   if (opening) return opening;
   const mine = new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, 1);
+    const timer = setTimeout(() => reject(new DOMException('Der Speicher antwortet nicht', 'TimeoutError')), OPEN_MS);
     req.onupgradeneeded = () => req.result.createObjectStore(STORE);
     req.onsuccess = () => {
+      clearTimeout(timer);
       const d = req.result;
       // Safari schließt die Verbindung manchmal von sich aus (App im Hintergrund, Speicher knapp): beim nächsten Mal neu öffnen
       const forget = () => opening === mine && (opening = null);
@@ -20,7 +24,7 @@ function open() {
       d.onversionchange = () => (d.close(), forget());
       resolve(d);
     };
-    req.onerror = () => reject(req.error);
+    req.onerror = () => (clearTimeout(timer), reject(req.error));
   });
   opening = mine;
   mine.catch(() => opening === mine && (opening = null));
@@ -43,10 +47,10 @@ const copy = (v) => {
 };
 
 const fullListeners = new Set();
-/** Meldet, wenn der Gerätespeicher voll ist (Inhalt liegt dann nur noch im Arbeitsspeicher) */
+/** fn(keys): Diese Werte liegen nur noch im Arbeitsspeicher, weil der Gerätespeicher voll oder gesperrt (isMemoryOnly) ist */
 export const onFull = (fn) => fullListeners.add(fn);
 
-const isFull = (err) => err?.name === 'QuotaExceededError';
+export const isFull = (err) => err?.name === 'QuotaExceededError';
 // Verbindung weg, nicht der Inhalt falsch: neu öffnen und noch einmal. (Eine abgebrochene Transaktion hat nichts geschrieben.)
 const isBroken = (err) => ['InvalidStateError', 'UnknownError', 'AbortError', 'TransactionInactiveError'].includes(err?.name);
 
@@ -56,6 +60,7 @@ async function withDb(work) {
     try {
       d = await open();
     } catch (err) {
+      if (err?.name === 'TimeoutError') throw err; // nicht „gesperrt“: Dort liegen vielleicht Daten, also nicht so tun, als wäre alles leer
       if (attempt < 1) {
         await new Promise((r) => setTimeout(r, 150));
         continue;
@@ -149,15 +154,16 @@ if (channel) channel.onmessage = (e) => Array.isArray(e.data?.keys) && otherTabs
 /**
  * Lesen, ändern, schreiben in einem Zug. fn bekommt { Schlüssel: Wert } und gibt zurück, was geschrieben wird
  * (null/undefined = löschen). fn darf mehrmals laufen und muss jedes Mal vom übergebenen Stand ausgehen.
+ * strict: Ist der Speicher voll, den Fehler werfen, statt im Arbeitsspeicher weiterzumachen.
  * → das Geschriebene
  */
-export async function change(keys, fn, { quiet = false } = {}) {
+export async function change(keys, fn, { quiet = false, strict = false } = {}) {
   let patch;
   if (!memoryOnly) {
     try {
       patch = await withDb((d) => changeTx(d, keys, fn));
     } catch (err) {
-      if (!memoryOnly && !isFull(err)) throw err;
+      if (!memoryOnly && (strict || !isFull(err))) throw err;
     }
   }
   if (!patch) {
@@ -165,7 +171,7 @@ export async function change(keys, fn, { quiet = false } = {}) {
     const now = await read(keys);
     patch = fn(now) || {};
     for (const [k, v] of Object.entries(patch)) memory.set(k, v == null ? undefined : copy(v));
-    if (!memoryOnly && Object.keys(patch).length) fullListeners.forEach((l) => l(Object.keys(patch)));
+    if (Object.keys(patch).length) fullListeners.forEach((l) => l(Object.keys(patch)));
   }
   const changed = Object.keys(patch);
   if (changed.length) channel?.postMessage({ keys: changed });

@@ -85,3 +85,27 @@ export function handleSeite(req, ctx, { pages, baseCsp, count = countPageView })
   }
   return secure(new Response(req.method === 'HEAD' ? null : page.b, { headers }), page.c);
 }
+
+const bytes = new Map();
+function decode(f) {
+  let u = bytes.get(f);
+  if (!u) bytes.set(f, (u = Uint8Array.from(atob(f.b), (c) => c.charCodeAt(0))));
+  return u;
+}
+
+/**
+ * CSS, JS, Bilder … aus dem Worker selbst (nur im Bau mit --im-worker, sonst liefert Cloudflare sie als statische Dateien aus).
+ * files: { '/css/app.css': { b: base64, e: ETag, h: Header }, … } → Response | null (gibt es hier nicht)
+ */
+export function handleDatei(req, files) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return null;
+  const path = new URL(req.url).pathname;
+  const f = Object.hasOwn(files, path) && files[path];
+  if (!f) return null;
+  const headers = { ...f.h, etag: `W/"${f.e}"` };
+  if (etagMatches(req.headers.get('if-none-match'), f.e)) {
+    delete headers['content-type'];
+    return new Response(null, { status: 304, headers });
+  }
+  return new Response(req.method === 'HEAD' ? null : decode(f), { headers });
+}

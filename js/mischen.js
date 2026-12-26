@@ -157,5 +157,5 @@ export function fromColumn(key, value, at) {
   const content = key === 'gnTemplate' ? templatesFromColumn(value) || (stammOf(value) ? NO_TEMPLATES : null) : value;
   return content && { ...content, stamm: stammOf(value) || `alt ${at}` };
 }
-/** Hat eine alte App diese Spalte geschrieben? */
+/** Hat eine alte App (bis v87) das geschrieben? Gilt für die Spalte in der Cloud und für den Wert auf dem Gerät. */
 export const isOld = (key, value) => value != null && key !== 'settings' && !stammOf(value);

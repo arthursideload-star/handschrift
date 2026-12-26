@@ -53,6 +53,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // `onEvent(type, payload)` tells the login gate what happens:
 //   'ready'        – Supabase client loaded
 //   'unavailable'  – Supabase JS could not be loaded (offline / CDN down), retries later
+//   'speicher'     – the device storage could not be read, nobody was let in
 //   'auth'         – { event, user } after every auth change (user null = signed out)
 //   later: Supabase nicht gleich laden (neue Besucher), sondern erst beim ersten connect()
 export function initCloud(onEvent, { later = false } = {}) {
@@ -182,7 +183,8 @@ async function onAuth(event, session) {
     } catch (err) {
       // Ohne geklärten Besitzer nichts anzeigen und nichts hochladen
       console.error('Daten auf dem Gerät nicht lesbar', err);
-      toast('Der Speicher auf diesem Gerät antwortet nicht. Lade die Seite neu.', 'error', 15000);
+      toast(store.isFull(err) ? 'Der Speicher auf diesem Gerät ist voll. Mach Platz frei und lade die Seite neu.' : 'Der Speicher auf diesem Gerät antwortet nicht. Lade die Seite neu.', 'error', 15000);
+      listener('speicher', err);
       return;
     } finally {
       viaGoogle = false;
@@ -491,9 +493,12 @@ async function runSync() {
   clearTimeout(retryTimer);
   let news = false;
   for (let i = 0; i < TRIES && mine(); i++) {
-    const before = await store.getAll([META, BASE]);
+    const before = await store.getAll([META, BASE, 'font', 'gnTemplate']);
     const known = before[BASE]?.userId === me ? before[BASE] : null;
-    const cloud = await readCloud(me, known);
+    // Hat ein alter Tab (bis v87) zuletzt gespeichert, dann seine ganze Schrift ohne das, was hier inzwischen dazukam. Was darin
+    // fehlt, wurde nicht gelöscht: ohne gemeinsamen Stand mischen, dafür den ganzen Stand der Cloud holen.
+    const oldTab = (v) => ['font', 'gnTemplate'].some((k) => isOld(k, v[k]));
+    const cloud = await readCloud(me, known && !oldTab(before) ? known : null);
     if (!mine()) return false;
     if (!cloud.same && !cloud.row && !cloud.missing) throw new Error('Keine gültige Anmeldung beim Abgleich');
     if (cloud.missing && (known?.at || (before[META]?.userId === me && before[META].lastSyncedAt))) {
@@ -509,8 +514,10 @@ async function runSync() {
       if (ownerOf(v[META]) !== me) return {}; // inzwischen gehört das Gerät einem anderen Konto
       const base = v[BASE]?.userId === me ? v[BASE] : null;
       if ((base?.at || null) !== (known?.at || null)) return (plan = 'nochmal'), {}; // ein anderer Tab hat gerade abgeglichen
+      if (cloud.same && oldTab(v)) return (plan = 'nochmal'), {}; // ein alter Tab hat gerade gespeichert
       const patch = {};
       const local = {};
+      const changed = [];
       let stand = base;
       if (cloud.row) {
         const at = cloud.row.updated_at;
@@ -518,17 +525,21 @@ async function runSync() {
         for (const k of KEYS) {
           const theirs = fromColumn(k, cloud.row[COLUMNS[k]], at);
           // Ohne gemeinsamen Stand (erstes Mal, Gerät von vor v88) gelten bei den Einstellungen die der Cloud, außer hier wurde etwas geändert
-          local[k] = merge(k, base?.[k] ?? null, v[k] ?? null, theirs, { mineWins: !!base || !!v[META].dirty?.[k] });
-          if (local[k] != null && !same(k, local[k], v[k])) patch[k] = stamp(k, local[k], v[k]);
+          const dirty = !!v[META].dirty?.[k]; // gesetzt von v87
+          // Hier vor dem ersten Abgleich geändert (offline): Nur diese Felder gewinnen gegen die Cloud
+          const vorher = k === 'settings' && !base && !dirty ? v[META].vorher || null : null;
+          local[k] = merge(k, isOld(k, v[k]) ? null : base?.[k] ?? vorher, v[k] ?? null, theirs, { mineWins: !!base || dirty || !!vorher });
+          if (local[k] != null && !same(k, local[k], v[k])) changed.push(k);
+          if (changed.includes(k) || isOld(k, v[k])) patch[k] = stamp(k, local[k], v[k]);
           stand[k] = remember(k, theirs);
         }
         patch[BASE] = stand;
-        patch[META] = { ...v[META], userId: me, lastSyncedAt: stand.at, dirty: {} };
+        patch[META] = { ...v[META], userId: me, lastSyncedAt: stand.at, dirty: {}, vorher: undefined };
       } else for (const k of KEYS) local[k] = v[k] ?? null;
       const upload = KEYS.filter((k) => (stand ? !same(k, local[k], stand[k]) : !isEmpty(k, local[k])));
       // Was eine alte App geschrieben hat, beim ersten Hochladen gleich mit dem Stamm versehen (js/mischen.js)
       if (upload.length) upload.push(...(stand?.alt || []).filter((k) => !upload.includes(k)));
-      plan = { local, stand, at: stand?.at || null, upload, changed: KEYS.filter((k) => k in patch), first: !base };
+      plan = { local, stand, at: stand?.at || null, upload, changed, first: !base };
       return patch;
     }, { quiet: true });
     if (plan === 'nochmal') continue;
@@ -555,7 +566,7 @@ async function runSync() {
         if (ownerOf(v[META]) !== me || (base?.at || null) !== plan.at) return {}; // ein anderer Tab ist schon weiter
         const stand = { font: null, settings: null, gnTemplate: null, ...base, userId: me, at, alt: (base?.alt || []).filter((k) => !(COLUMNS[k] in payload)) };
         for (const k of KEYS) if (COLUMNS[k] in payload) stand[k] = remember(k, { ...plan.local[k], stamm: payload[COLUMNS[k]]?.stamm });
-        return { [BASE]: stand, [META]: { ...newMeta(v[META]), userId: me, lastSyncedAt: at, dirty: {} } };
+        return { [BASE]: stand, [META]: { ...newMeta(v[META]), userId: me, lastSyncedAt: at, dirty: {}, vorher: undefined } };
       }, { quiet: true });
       if (!open[BASE]) continue;
     }

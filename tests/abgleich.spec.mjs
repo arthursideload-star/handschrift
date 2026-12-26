@@ -23,7 +23,7 @@ let browser;
 let open = [];
 
 /** Ein Gerät. db: gemeinsame Tabelle { user_id: Zeile } · login: gleich angemeldet · v87: nichts Neues auf dem Gerät */
-async function device(db, { login = 'mia', local = {}, fake = {}, idb = null, viewport, lang } = {}) {
+async function device(db, { login = 'mia', local = {}, fake = {}, idb = null, viewport, lang, init } = {}) {
   const context = await browser.newContext({ viewport: viewport || { width: 1024, height: 768 }, reducedMotion: 'reduce' });
   open.push(context);
   await context.exposeFunction('__fakeDb', (req) => runDb(db, req));
@@ -42,6 +42,7 @@ async function device(db, { login = 'mia', local = {}, fake = {}, idb = null, vi
   }, { email, local, fake, users: USERS, lang });
   await context.route(CDN, (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: fakeSrc }));
   await context.route(/\/auth\/v1\/settings/, (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"external":{"google":true}}' }));
+  if (init) await context.addInitScript(init);
   const page = await context.newPage();
   const d = { context, page, errors: [], chat: [] };
   page.on('pageerror', (e) => d.errors.push(e.message));
@@ -71,7 +72,7 @@ async function device(db, { login = 'mia', local = {}, fake = {}, idb = null, vi
     }), idb);
   }
   await page.goto(BASE);
-  if (login) await ready(page);
+  if (login && !init) await ready(page);
   return d;
 }
 const ready = (page) => page.waitForFunction(() => document.body.dataset.auth === 'unlocked' && document.getElementById('app-version').textContent !== '', null, { timeout: 15000 });
@@ -411,12 +412,66 @@ test('Frage nach dem Besitzer mit Escape geschlossen: nichts hochgeladen, nichts
   await cloudShows(db, 'a1');
 });
 
-test('Vor dem Update abgemeldet, aber dieses Konto war zuletzt hier: keine Frage', async () => {
+test('Vor dem Update abgemeldet: Der Gruß-Merker eines Kontos beweist nichts, es wird gefragt', async () => {
   const db = {};
   const d = await device(db, { login: null, idb: old, local: { 'handschrift.hallo': 'u-mia@example.com' } });
   await d.page.locator('[data-act="lp-login"]').click();
   await login(d, 'mia');
+  await press(d, 'owner-dialog', 'Ja, das ist von mir');
+  await cloudShows(db, 'a1');
+});
+
+// ------------------------------------------------------------------ Funde vor der Veröffentlichung von v88
+test('Offener Tab von v87 speichert seine Schrift ohne das Neue: Das Neue bleibt überall', async () => {
+  const db = {};
+  const d = await device(db);
+  await draw(d, 'a', 1);
+  await draw(d, 'ä', 2);
+  await sync(d);
+  await cloudShows(db, 'a1 ä2');
+  // So schreibt v87: die ganze Schrift, ohne Kennung, ohne die anderen Tabs zu benachrichtigen
+  await d.page.evaluate(async (f) => (await import('/js/store.js')).set('font', f, { quiet: true }), font({ a: [1], ö: [3] }));
+  await d.page.reload();
   await ready(d.page);
+  await cloudShows(db, 'a1 ä2 ö3');
+  assert.equal(show(await stored(d)), 'a1 ä2 ö3');
+  // Danach gelten Löschungen wieder
+  await erase(d, 'ö', 3);
+  await sync(d);
+  await cloudShows(db, 'a1 ä2');
+});
+
+test('Einstellung offline geändert, bevor je abgeglichen wurde: Sie gilt, der Rest kommt aus der Cloud', async () => {
+  const db = { 'u-mia@example.com': { user_id: 'u-mia@example.com', font: font({ a: [1] }), settings: { size: 1.3, penWidth: 0.6, penWidthV: 2 }, template: null, updated_at: '2026-12-20T10:00:00.000Z' } };
+  const d = await device(db, { fake: { db: 'offline' } });
+  await d.page.evaluate(() => {
+    const el = document.getElementById('set-size');
+    el.value = Math.min(Number(el.max), Number(el.value) + 2 * Number(el.step || 1));
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await until('gespeichert', async () => (await stored(d, 'settings')) != null);
+  const mine = await stored(d, 'settings');
+  await online(d);
+  await sync(d);
+  const now = await stored(d, 'settings');
+  assert.equal(now.size, mine.size);
+  assert.notEqual(now.size, 1.3);
+  assert.equal(now.penWidth, 0.6);
+});
+
+test('Gerätespeicher antwortet nie: nach einer Weile „Neu laden“ statt ewigem Ladekreis', async () => {
+  const d = await device({}, { init: () => { IDBFactory.prototype.open = () => ({}); } });
+  await d.page.getByText('Das Laden hat nicht geklappt').waitFor({ timeout: 25_000 });
+  assert.equal(await d.page.evaluate(() => document.body.dataset.auth), 'locked');
+});
+
+test('Gerätespeicher gesperrt: Die App geht, warnt aber beim Zeichnen, und alles kommt ins Konto', async () => {
+  const db = {};
+  const d = await device(db, { init: () => { IDBFactory.prototype.open = () => { throw new DOMException('gesperrt', 'SecurityError'); }; } });
+  await ready(d.page);
+  await draw(d, 'a', 1);
+  await d.page.getByText('kein Speichern zu').waitFor();
+  await sync(d);
   await cloudShows(db, 'a1');
 });
 

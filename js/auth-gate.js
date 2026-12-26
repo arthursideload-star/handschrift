@@ -242,6 +242,10 @@ function onCloudEvent(type, payload) {
     if (!st.unlocked && st.view === 'offline') render('loading');
     return;
   }
+  if (type === 'speicher') {
+    if (!st.unlocked) render('appfail');
+    return;
+  }
   if (type === 'auth') handleAuth(payload.event, payload.user);
 }
 
@@ -392,7 +396,7 @@ async function unlock({ offline }) {
       console.error(err);
       st.unlocked = false;
       toast('Der Speicher auf diesem Gerät antwortet nicht. Lade die Seite neu.', 'error', 15000);
-      return;
+      return render('appfail');
     }
   }
   st.offline = offline && !cloud.getUser();
@@ -419,6 +423,12 @@ async function unlock({ offline }) {
       await main.init();
     } catch (err) {
       console.error(err);
+      if (err?.speicher) {
+        // Schrift und Einstellungen nicht lesbar: nicht mit leeren Werten weitermachen, sie könnten die echten überschreiben
+        st.initDone = false;
+        lock();
+        return render('appfail');
+      }
     }
   }
   const u = cloud.getUser() || me;

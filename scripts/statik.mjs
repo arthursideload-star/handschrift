@@ -26,9 +26,9 @@ const DAY = 86400;
 const cache = (s) => ({ 'Cache-Control': s });
 const NO_INDEX = 'noindex, nofollow';
 
-/** Inhalt der Datei _headers. Alles bekommt dieselben Sicherheits-Header wie die Antworten des Workers. */
-export function headersFile(csp) {
-  const rules = {
+/** Regeln für die Datei _headers. Alles bekommt dieselben Sicherheits-Header wie die Antworten des Workers. */
+function headerRules(csp) {
+  return {
     // Kein Cache-Control: Cloudflare schickt dann „public, max-age=0, must-revalidate“. CSS und JS haben keine Version im
     // Namen; würde der Browser sie ohne Nachfrage benutzen, passten nach einem Update alte und neue Teile nicht zusammen.
     '/*': { ...SECURITY_HEADERS, 'content-security-policy': csp },
@@ -49,6 +49,22 @@ export function headersFile(csp) {
     // Testseite nicht in Suchmaschinen (dieselben Dateien wie auf der echten Seite, wrangler.test.jsonc)
     'https://test.deinehandschrift.com/*': { 'x-robots-tag': NO_INDEX },
   };
+}
+
+/** Dieselben Regeln für eine einzelne Datei ausgerechnet: { 'content-type': … }. Braucht der Bau mit --im-worker. */
+export function headersFor(path, csp) {
+  const out = {};
+  for (const [pattern, h] of Object.entries(headerRules(csp))) {
+    if (pattern.startsWith('https:') || !new RegExp(`^${pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replaceAll('*', '.*')}$`).test(path)) continue;
+    for (const [k, v] of Object.entries(h)) if (!k.startsWith('!')) out[k.toLowerCase()] = v;
+  }
+  return { 'content-type': TYPES[path.slice(path.lastIndexOf('.'))] || 'application/octet-stream', 'cache-control': 'public, max-age=0, must-revalidate', ...out };
+}
+const TYPES = { '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
+
+/** Inhalt der Datei _headers */
+export function headersFile(csp) {
+  const rules = headerRules(csp);
   const text = Object.entries(rules)
     .map(([pattern, h]) => `${pattern}\n${Object.entries(h).map(([k, v]) => (k.startsWith('!') ? `  ${k}` : `  ${k}: ${v}`)).join('\n')}\n`)
     .join('\n');

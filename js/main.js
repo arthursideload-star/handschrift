@@ -213,7 +213,9 @@ function readSettings(stored) {
 
 // Read font, settings and templates from the local store into `state`.
 async function loadStored() {
-  const { font, settings, gnTemplate } = await store.getAll(['font', 'settings', 'gnTemplate']);
+  const { font, settings, gnTemplate } = await store.getAll(['font', 'settings', 'gnTemplate']).catch((err) => {
+    throw Object.assign(new Error('Speicher nicht lesbar', { cause: err }), { speicher: true });
+  });
   const checked = cleanFont(font);
   if (checked.valid) state.font = checked.font;
   if (checked.dropped) console.warn(`Schrift: ${checked.dropped} beschädigte Varianten übersprungen`);
@@ -229,7 +231,8 @@ export async function init() {
   try {
     await loadStored();
   } catch (err) {
-    console.warn('Speicher nicht verfügbar', err);
+    if (err?.speicher) throw err; // js/auth-gate.js zeigt „Neu laden“
+    console.warn('Vorlagen nicht geladen', err);
   }
 
   $('app-version').textContent = `Version ${APP_VERSION}`;
@@ -384,6 +387,7 @@ export async function init() {
   renderTemplateList();
   render();
   store.requestPersistence();
+  takeStored(); // Kam während des Starts etwas aus der Cloud oder einem anderen Tab an?
 }
 
 function setFontMode(m) {
@@ -1691,9 +1695,11 @@ async function takeStored(keys = Object.keys(docs)) {
 document.addEventListener('handschrift:data-replaced', (e) => takeStored(e.detail?.keys));
 store.onOtherTab(takeStored);
 let fullToldAt = 0;
-store.onFull(() => {
-  if (Date.now() - fullToldAt < 60_000) return;
+store.onFull((keys) => {
+  const locked = store.isMemoryOnly();
+  if (!keys.some((k) => k in docs) || Date.now() - fullToldAt < (locked ? 5 * 60_000 : 60_000)) return;
   fullToldAt = Date.now();
+  if (locked) return toast('Dieser Browser lässt gerade kein Speichern zu (privater Modus?). Bleib online, dann kommt alles in dein Konto. Sonst ist es nach dem Neuladen weg.', 'error', 12000);
   toast('Der Speicher auf diesem Gerät ist voll. Bleib online, dann kommt alles in dein Konto. Mach danach Platz frei.', 'error', 9000);
 });
 

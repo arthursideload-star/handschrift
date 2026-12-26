@@ -50,7 +50,7 @@ function swap(v, from, id, texts) {
   const keep = { at: Date.now(), texte: { ...(old?.texte || {}), ...texts } };
   if (!safe) {
     for (const k of DATA) if (v[k] != null) keep[k] = v[k];
-    keep.meta = { lastSyncedAt: meta.lastSyncedAt, dirty: meta.dirty };
+    keep.meta = { lastSyncedAt: meta.lastSyncedAt, dirty: meta.dirty, ...(meta.vorher ? { vorher: meta.vorher } : {}) };
   }
   if (old) for (const k of KEYS) if (old[k] != null) keep[k] = stamp(k, merge(k, null, keep[k] ?? null, old[k]));
   if (!safe || old || hasTexts(texts)) patch[parked(from)] = keep;
@@ -76,11 +76,10 @@ async function applyTexts() {
   await store.change([META], (v) => (v[META] ? { [META]: { ...v[META], texte: undefined } } : {}), { quiet: true });
 }
 
-/** War dieses Konto hier zuletzt angemeldet? (Geräte, die vor v88 abgemeldet wurden, haben sonst keinen Hinweis) */
+/** War dieses Konto hier zuletzt angemeldet? Andere Merker (handschrift.hallo, handschrift.chat) taugen nicht: Sie bleiben stehen, wenn danach ein anderes Konto hier gezeichnet hat. */
 function seenHere(id) {
   try {
-    const json = (k) => JSON.parse(localStorage.getItem(k) || 'null');
-    return localStorage.getItem('handschrift.hallo') === id || json('handschrift.chat')?.user === id || json('handschrift.lastUser')?.id === id;
+    return JSON.parse(localStorage.getItem('handschrift.lastUser') || 'null')?.id === id;
   } catch (_) {
     return false;
   }
@@ -111,7 +110,7 @@ async function tryClaim(id, texts, known, answer) {
     const from = ownerOf(await store.get(META));
     const other = from && from !== id ? [parked(from)] : [];
     let result = null;
-    await store.change([META, ...DATA, parked(id), parked(UNKNOWN), ...other], (v) => {
+    const decide = (v) => {
       const meta = v[META];
       const owner = ownerOf(meta);
       if (owner !== from) return {}; // ein anderer Tab war schneller: noch einmal von vorn
@@ -138,7 +137,15 @@ async function tryClaim(id, texts, known, answer) {
       patch[parked(UNKNOWN)].nicht = [...(v[parked(UNKNOWN)]?.nicht || []), ...(answer === false ? [id] : [])];
       if (answer == null) patch[META].offen = true; // ohne Antwort geschlossen: beim nächsten Start noch einmal fragen
       return patch;
-    }, { quiet: true });
+    };
+    const keys = [META, ...DATA, parked(id), parked(UNKNOWN), ...other];
+    try {
+      await store.change(keys, decide, { quiet: true, strict: true });
+    } catch (err) {
+      // Voll: Die Daten eines anderen Kontos nur im Arbeitsspeicher wegzulegen hieße, sie zu verlieren
+      if (!store.isFull(err) || result?.switched) throw err;
+      await store.change(keys, decide, { quiet: true });
+    }
     if (result) return result;
   }
 }
@@ -165,10 +172,14 @@ async function offerUnknown(id, askOwner) {
 /** Alles von diesem Konto auf diesem Gerät löschen (Abmelden mit Löschen, Konto löschen). Danach die Seite neu laden. */
 export async function wipe(id) {
   if (!loaded || loaded === id) closed = true;
+  const texte = {};
+  // Die Kopie für den Chat ließ sich noch nicht löschen: Der Merker bleibt, bis es klappt (js/chat-verbinden.js)
+  const chat = readTexts()['handschrift.chat'];
+  if (/"weg":true/.test(chat || '')) texte['handschrift.chat'] = chat;
   await store.change([META, parked(id)], (v) => {
     const owner = ownerOf(v[META]);
     if (owner && owner !== id) return { [parked(id)]: null };
-    return { ...Object.fromEntries([...DATA, parked(id)].map((k) => [k, null])), [META]: { ...newMeta(), seq: (v[META]?.seq || 0) + 1, ownerId: null, texte: {}, leer: true } };
+    return { ...Object.fromEntries([...DATA, parked(id)].map((k) => [k, null])), [META]: { ...newMeta(), seq: (v[META]?.seq || 0) + 1, ownerId: null, texte, leer: true } };
   }, { quiet: true });
   await applyTexts();
   // Ganz leer wie ein neues Gerät: Wer sich als Nächstes anmeldet, wird nichts gefragt
@@ -193,14 +204,16 @@ async function saveShared(key, value, base, replace) {
   if (closed) return null;
   let result;
   const own = parked(loaded || UNKNOWN);
-  await store.change([key, META, own], (v) => {
+  await store.change([key, META, own, ...(key === 'settings' ? [BASE] : [])], (v) => {
     const owner = ownerOf(v[META]);
     // Auf dem Gerät ist inzwischen ein anderes Konto (Anmeldung in einem anderen Tab): nichts vermischen, für später weglegen
     const foreign = loaded && owner && owner !== loaded;
     const there = foreign ? v[own]?.[key] : v[key];
     result = stamp(key, replace ? merge(key, null, value, null) : merge(key, base, value, there ?? null), there);
     if (foreign) return { [own]: { at: Date.now(), ...(v[own] || {}), [key]: result } };
-    return { [key]: result, ...(loaded && !owner ? { [META]: { ...newMeta(v[META]), ownerId: loaded } } : {}) };
+    // Einstellungen geändert, bevor es einen gemeinsamen Stand mit der Cloud gibt: merken, wie sie vorher waren (js/cloud.js, runSync)
+    const vorher = key === 'settings' && loaded && !v[BASE] && !v[META]?.vorher && base ? { vorher: base } : null;
+    return { [key]: result, ...((loaded && !owner) || vorher ? { [META]: { ...newMeta(v[META]), ...(owner || !loaded ? {} : { ownerId: loaded }), ...vorher } } : {}) };
   });
   return result;
 }
@@ -245,7 +258,8 @@ export function sharedDoc(key, { read, write, prepare }) {
         if (closed || (loaded && owner && owner !== loaded)) return false; // hier liegt inzwischen ein anderes Konto
         const stored = v[key] ?? null;
         const was = base;
-        base = stored == null ? null : remember(key, stored);
+        // Noch nie etwas gespeichert: Bei den Einstellungen bleibt der Stand vom Start (die Standardwerte) der Vergleich
+        base = stored == null ? (key === 'settings' ? base : null) : remember(key, stored);
         if (stored == null || same(key, merge(key, was, read(), stored), read())) return false;
         await settle(was, stored);
         return true;

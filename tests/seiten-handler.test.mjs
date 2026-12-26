@@ -131,3 +131,21 @@ test('CSP: jsDelivr und Hugging Face nur, wenn die Dateien beim Bauen fehlten, u
   const built = readFileSync(join(STATIC, '_headers'), 'utf8');
   assert.equal(/jsdelivr\.net\/npm\/pdfjs/.test(built), !existsSync(join(ROOT, 'lib')));
 });
+
+test('--im-worker: CSS, JS und Bilder kommen aus dem Worker, mit denselben Headern, 304 und ohne /lib/', async () => {
+  const klein = await bauen('--im-worker');
+  assert.deepEqual(walk(join(klein.dir, 'static')).filter((f) => !f.startsWith('/models/')), ['/_headers']);
+  const hol = (path, headers = {}) => klein.worker.fetch(new Request(`https://deinehandschrift.com${path}`, { headers: { 'user-agent': 'curl/8', ...headers } }), {}, { waitUntil() {} });
+  const css = await hol('/css/app.css');
+  assert.equal(await css.text(), readFileSync(join(ROOT, 'css/app.css'), 'utf8'));
+  assert.equal(css.headers.get('content-type'), 'text/css; charset=utf-8');
+  assert.equal(css.headers.get('cache-control'), 'public, max-age=0, must-revalidate');
+  for (const k of [...Object.keys(SECURITY_HEADERS), 'content-security-policy']) assert.ok(css.headers.get(k), k);
+  assert.equal((await hol('/css/app.css', { 'if-none-match': css.headers.get('etag') })).status, 304);
+  assert.deepEqual(Buffer.from(await (await hol('/icon-180.png')).arrayBuffer()), readFileSync(join(ROOT, 'icon-180.png')));
+  assert.match((await hol('/css/fonts/caveat-700.woff2')).headers.get('cache-control'), /max-age=2592000/);
+  assert.equal((await hol('/dashboard/demo.js')).headers.get('referrer-policy'), 'no-referrer');
+  assert.equal((await hol('/lib/pdfjs-3.11.174/pdf.min.js')).status, 404);
+  assert.match((await hol('/')).headers.get('content-security-policy'), /cdn\.jsdelivr\.net\/npm\/pdfjs-dist/, 'dann muss jsDelivr erlaubt sein');
+  assert.equal((await hol('/constructor')).status, 404);
+});

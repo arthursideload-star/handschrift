@@ -1025,6 +1025,8 @@ export const DICT = {
   'Deine Buchstaben sind gelöscht. Die Kopie für ChatGPT und Claude löschen wir, sobald du wieder online bist.': 'Your letters are deleted. We will delete the copy for ChatGPT and Claude as soon as you are online again.',
   'Der Speicher auf diesem Gerät ist voll. Bleib online, dann kommt alles in dein Konto. Mach danach Platz frei.': 'The storage on this device is full. Stay online so everything gets into your account. Then free up some space.',
   'Neue Version – neu laden': 'New version, reload',
+  'Der Speicher auf diesem Gerät ist voll. Mach Platz frei und lade die Seite neu.': 'The storage on this device is full. Free up some space and reload the page.',
+  'Dieser Browser lässt gerade kein Speichern zu (privater Modus?). Bleib online, dann kommt alles in dein Konto. Sonst ist es nach dem Neuladen weg.': 'This browser does not allow saving right now (private mode?). Stay online so everything gets into your account. Otherwise it will be gone after reloading.',
 
   // Export (v88)
   'Farben und Dunkelmodus': 'Colours and dark mode',
