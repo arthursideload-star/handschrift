@@ -912,6 +912,7 @@ export const DICT = {
   'Das geht auch im kostenlosen Tarif, dort mit einer eigenen Verbindung.': 'This also works on the free plan, with one custom connection.',
 
   // Export (v88)
+  'Farben und Dunkelmodus': 'Colours and dark mode',
   'Text schreiben': 'Write text',
   'Tabelle schreiben': 'Write a table',
   'Mindmap schreiben': 'Write a mind map',

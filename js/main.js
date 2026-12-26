@@ -239,7 +239,12 @@ async function init() {
   });
   // Handy: Einstellungen stehen eingeklappt unter der Vorschau (css/app.css, .ctl-set)
   document.querySelectorAll('.set-toggle').forEach((b) => {
-    b.onclick = () => b.setAttribute('aria-expanded', String(b.parentElement.classList.toggle('open')));
+    b.onclick = () => {
+      const open = b.parentElement.classList.toggle('open');
+      b.setAttribute('aria-expanded', String(open));
+      const parts = b.parentElement.querySelectorAll('details');
+      if (open && parts.length === 1) parts[0].open = true; // nur ein Abschnitt: nicht zweimal aufklappen
+    };
   });
   document.addEventListener('click', (e) => {
     if (!e.target.closest?.('[data-share-text]')) return;
@@ -916,6 +921,7 @@ function showPages(wrap, res) {
     if (!c) {
       c = document.createElement('canvas');
       c.className = 'page';
+      c.width = c.height = 0; // leer, bis die Seite in die Nähe kommt
       c.setAttribute('role', 'img');
       c.dataset.i = i;
       wrap.append(c);
@@ -1067,7 +1073,9 @@ const someInk = (pages) => pages.some((p) => p.strokes.length);
 async function settleGaps(res) {
   if (res.missing.size && !sampleGlyphs()) await loadSample();
   const gaps = gapsOf(res);
+  const known = gapChoice();
   const choice = await askGaps(gaps);
+  if (gapChoice() !== known) scheduleRender(); // gemerkt: der Hinweis über der Vorschau nennt jetzt die Wahl
   if (choice === 'draw') drawMissing(gaps.draw.length ? gaps.draw : gaps.sampled);
   if (!choice || choice === 'draw') return null;
   const n = gaps.sampled.length;

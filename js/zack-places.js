@@ -167,13 +167,24 @@ const TEXT = ', p, h1, h2, h3, h4, .notice, .export, .ctl-text, .ctl-set, .previ
 /** Steht an dieser Stelle etwas Bedienbares (Knopf, Feld, …)? Dann soll Zack nicht davor stehen. */
 export function blocked(box, skip, head = false) {
   const sel = head ? CONTROL + TEXT : CONTROL;
-  for (const fy of [0.18, 0.46, 0.78]) {
-    for (const fx of [0.22, 0.5, 0.78]) {
+  for (const fy of head ? [0.05, 0.25, 0.5, 0.75, 0.98] : [0.18, 0.46, 0.78]) {
+    for (const fx of head ? [0.1, 0.35, 0.65, 0.9] : [0.22, 0.5, 0.78]) {
       const x = box.x + box.S * fx, y = box.y + box.S * fy;
       if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
       if (fy * box.S > box.S - box.clip) continue; // abgeschnittener Teil zählt nicht
       const top = document.elementsFromPoint(x, y).find((el) => !skip?.contains(el) && !el.closest('.zd'));
       if (top?.closest(sel)) return true;
+    }
+  }
+  return false;
+}
+
+/** Liegt das Rechteck über etwas Bedienbarem? (Raster aus Punkten, für die Sprechblase am Handy) */
+export function coversControl(r, skip) {
+  for (let y = r.top + 6; y < r.bottom; y += 14) {
+    for (let x = r.left + 6; x < r.right; x += 24) {
+      const top = document.elementsFromPoint(x, y).find((el) => !skip?.contains(el) && !el.closest('.zd'));
+      if (top?.closest(CONTROL)) return true;
     }
   }
   return false;

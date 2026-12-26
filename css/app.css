@@ -152,7 +152,7 @@ summary::-webkit-details-marker { display: none; }
 .pv-info .link { min-height: 40px; }
 .ws-tools { display: inline-flex; gap: 8px; flex-wrap: wrap; }
 .set-toggle { display: none; }
-.ctl-text > :first-child, .ctl-text > .field:first-child { margin-top: 0; }
+.controls > .ctl-text, .ctl-text > :first-child, .ctl-text > .field:first-child { margin-top: 0; }
 #tab-worksheet:has(#ws-drop:not([hidden])) .ws-tools { display: none; }
 .export { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .export-more { display: inline-flex; gap: 6px; }
@@ -193,16 +193,16 @@ summary::-webkit-details-marker { display: none; }
 .draw-steps { display: flex; gap: 6px; overflow-x: auto; margin: 14px 0 12px; padding-bottom: 2px; scrollbar-width: none; }
 .draw-step { display: flex; align-items: center; gap: 7px; flex: none; min-height: 40px; padding: 0 12px 0 7px; border: 1px solid var(--line); border-radius: 20px; background: var(--field, #fff); font: inherit; font-size: 13.5px; font-weight: 600; color: var(--muted); cursor: pointer; }
 .draw-step b { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%; background: var(--soft, #eeebe2); font-size: 12.5px; }
-.draw-step i { font-style: normal; font-weight: 500; font-variant-numeric: tabular-nums; opacity: .75; }
+.draw-step i { font-style: normal; font-weight: 500; font-variant-numeric: tabular-nums; opacity: .92; }
 .draw-step.on { border-color: var(--accent); color: var(--accent); background: var(--hover, #eef1fd); }
 .draw-step.on b { background: var(--accent); color: var(--accent-ink, #fff); }
-.draw-step.done b { background: var(--ok-bg, #d9efe0); color: var(--ok); }
+.draw-step.done b { background: var(--ok-bg, #d9efe0); color: color-mix(in srgb, var(--ok) 80%, var(--ink)); }
 .draw-test { background: var(--field, #fff); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 18px 12px; margin-bottom: 14px; }
 .draw-test p { margin: 0; }
 .draw-test-line { font-size: clamp(27px, 5.4vw, 46px); line-height: 1.15; color: #c9cdd6; font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; white-space: nowrap; margin-bottom: 6px !important; }
 .dt-word { display: inline-block; margin-right: .22em; }
 .draw-test-line svg { height: 1em; vertical-align: -.3em; overflow: visible; }
-.draw-test-line path { fill: none; stroke: #1f2f6b; stroke-width: .07; stroke-linecap: round; stroke-linejoin: round; }
+.draw-test-line path { fill: none; stroke: color-mix(in srgb, var(--accent) 55%, var(--ink)); stroke-width: .07; stroke-linecap: round; stroke-linejoin: round; }
 .dt-open.now { color: var(--accent); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .16em; }
 .draw-prefs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 12px; }
 .draw-prefs .segmented { margin: 0; }
@@ -382,7 +382,7 @@ code { background: var(--hover, #efece4); padding: 2px 5px; border-radius: 5px; 
 .fb-card p { margin: 4px 0 0; }
 .fb-card .btn { min-height: 44px; padding-inline: 14px; }
 .fb-card textarea { min-height: 80px; margin-top: 10px; }
-.fb-zack { float: left; width: 56px; height: 56px; margin: -4px 10px 0 -4px; }
+.fb-zack { float: left; width: 56px; height: 56px; margin: -4px 10px 8px -4px; }
 .fb-zack ~ .row { clear: left; }
 .fb-notes span { display: block; }
 .fb-x { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; border: 0; background: none; font-size: 22px; line-height: 1; color: var(--muted); cursor: pointer; border-radius: 8px; }
@@ -690,3 +690,17 @@ mark.unsure { background: var(--mark, #ffe08a); border-radius: 3px; padding: 0 1
 @keyframes kringel { from { stroke-dashoffset: 1.01; } to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) { .kringel path { animation: none; } .anim-wait { opacity: 1; } }
 @media print { .anim-over, .anim-glyph, .anim-drop, .anim-shape { display: none; } }
+
+/* ------------------------------------------------------------ Finger und Stift: Tippflächen mindestens 44 px hoch */
+@media (pointer: coarse) {
+  .btn.small, .account .btn, .segmented button, .forms button, .tabs button, .input, select, summary, .link.small, .notice .link, .pv-info .link,
+  .draw-step, .charset-grid .char, .sel-bar .btn, .theme-panel button, .theme-panel .segmented button, .theme-row input, #set-width-presets button, #gn-diag, .gn-card .btn, input[type="range"], main .check { min-height: 44px; }
+  .chip { min-width: 44px; height: 44px; }
+  .chips, .miss-row { row-gap: 6px; }
+  .site-footer a { padding: 13px 3px; }
+  .check { margin-top: 0; }
+  .check input[type="checkbox"] { width: 22px; height: 22px; flex: none; }
+  .zc-x::after { content: ""; position: absolute; inset: -11px; }
+  .swatch-custom { width: 32px; height: 32px; }
+  .tour-actions .btn { min-height: 44px; }
+}

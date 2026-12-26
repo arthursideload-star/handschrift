@@ -12,7 +12,7 @@
 import { mountZack } from './zack.js';
 import { RIG } from './zack-rig.js';
 import { T, next, tipText } from './zack-texts.js';
-import { figureSize, PLACES, GENERIC, FOOT, layoutEnv, resolve, resolveSpot, pick, nearSpots, placeBubble, pointAngle } from './zack-places.js';
+import { coversControl, figureSize, PLACES, GENERIC, FOOT, layoutEnv, resolve, resolveSpot, pick, nearSpots, placeBubble, pointAngle } from './zack-places.js';
 import { trail, mark, clearMarks } from './zack-doodle.js';
 import { prepareWrite, writeMs } from './zack-writes.js';
 
@@ -364,6 +364,7 @@ export function initCompanion() {
     offBtn.hidden = !click;
     bubble.hidden = false;
     placeBubbleNow();
+    if (pl.head && !click && coversControl(bubble.getBoundingClientRect(), root)) { hide(); return false; } // Handy: lieber still als vor den Knöpfen
     bubble.style.animation = 'none';
     void bubble.offsetWidth;
     bubble.style.animation = '';
