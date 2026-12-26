@@ -10,10 +10,10 @@
 import { SECURITY_HEADERS } from './security-headers.mjs';
 
 /** Einträge der Website (Dateien und Ordner im Projekt). HTML geht in den Worker, der Rest wird statisch. */
-export const SITE = ['index.html', '404.html', 'impressum.html', 'datenschutz.html', 'agb.html', 'kontakt.html', 'lernzettel.html', 'chatgpt.html', 'datei.html', 'goodnotes.html', 'mathe.html', 'arbeitsblatt.html', 'mindmap.html', 'eigene-handschrift.html', 'en', 'sitemap.xml', 'robots.txt', 'dashboard', 'css', 'js', 'img', 'templates', 'icon.svg', 'icon-180.png', 'icon-512.png', 'favicon.ico', 'manifest.webmanifest', 'sw.js', '.well-known'];
+export const SITE = ['index.html', '404.html', 'impressum.html', 'datenschutz.html', 'agb.html', 'kontakt.html', 'lernzettel.html', 'chatgpt.html', 'datei.html', 'goodnotes.html', 'mathe.html', 'arbeitsblatt.html', 'mindmap.html', 'eigene-handschrift.html', 'handschrift-generator.html', 'schreibschrift.html', 'abi-lernzettel.html', 'vergleich.html', 'wenn-schreiben-schwerfaellt.html', 'lehrkraefte.html', 'lizenzen.txt', 'en', 'sitemap.xml', 'robots.txt', 'dashboard', 'css', 'js', 'img', 'templates', 'icon.svg', 'icon-180.png', 'icon-512.png', 'favicon.ico', 'manifest.webmanifest', 'sw.js', '.well-known'];
 
 /** Keine Themenseiten (werden auf www nicht umgeleitet und nicht einzeln gezählt); jede andere HTML-Datei ist eine. */
-const APP_PAGES = ['/index.html', '/404.html', '/impressum.html', '/datenschutz.html', '/agb.html', '/kontakt.html', '/datei.html'];
+const APP_PAGES = ['/index.html', '/404.html', '/impressum.html', '/datenschutz.html', '/agb.html', '/kontakt.html', '/en/contact.html', '/datei.html'];
 export const isThema = (path) => !APP_PAGES.includes(path) && !path.startsWith('/dashboard/');
 
 /** Unter welchen Namen Geräte das Symbol sonst noch suchen (Rest: scripts/seiten-handler.mjs) */

@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PAGES } from '../scripts/seiten-inhalt.mjs';
-import { build, fileFor, ROOT, SITE } from '../scripts/seiten.mjs';
+import { build, fileFor, ROOT, SITE, START } from '../scripts/seiten.mjs';
+import { readLink } from '../js/formen.js';
 import { inlineScriptHashes } from '../scripts/csp-hash.mjs';
 
 const read = (f) => readFileSync(join(ROOT, f), 'utf8');
@@ -40,8 +41,10 @@ test('330 bis 600 Wörter, 3 bis 4 Fragen, keine Gedankenstriche', () => {
 });
 
 test('canonical und hreflang passen zueinander', () => {
-  const byUrl = new Map(html.map((x) => [SITE + x.p.path, x]));
-  for (const { p, h } of html) {
+  // Die Startseite gehört dazu: / und /en/ nennen sich gegenseitig (index.html ist von Hand geschrieben)
+  const all = [{ p: START, h: read('index.html') }, ...html];
+  const byUrl = new Map(all.map((x) => [SITE + x.p.path, x]));
+  for (const { p, h } of all) {
     const url = SITE + p.path;
     assert.equal(one(h, /<link rel="canonical" href="([^"]+)">/g), url);
     const alt = hreflangs(h);
@@ -94,8 +97,58 @@ test('ChatGPT-Seiten: Anker vorhanden', () => {
   }
 });
 
+test('Knöpfe führen direkt zur Kontokarte, Vorschaubild passt zur Sprache', () => {
+  for (const { p, h } of html) {
+    const btns = [...h.matchAll(/<a class="btn(?: small)?" href="([^"]+)">([^<]+)<\/a>/g)].filter((m) => !m[1].includes('#text='));
+    assert.equal(btns.length, 3, p.path);
+    for (const [, href, text] of btns) {
+      assert.equal(href, p.lang === 'de' ? './#konto' : '../?lang=en#konto', p.path);
+      assert.equal(text, p.lang === 'de' ? 'Jetzt mit meiner Schrift' : 'Use my own handwriting', p.path);
+    }
+    const img = one(h, /<meta property="og:image" content="https:\/\/deinehandschrift\.com\/([^"]+)">/g);
+    assert.equal(img, p.lang === 'de' ? 'img/vorschau.png' : 'img/vorschau-en.png');
+    assert.ok(existsSync(join(ROOT, img)), img);
+  }
+});
+
+test('Gliederungen (/abi-lernzettel) kommen in der App unverändert als Notizen an', () => {
+  const p = PAGES.find((x) => x.path === '/abi-lernzettel');
+  const want = p.sections.flatMap((s) => s.body).filter((b) => b.vorlage).map((b) => b.vorlage);
+  const got = [...read('abi-lernzettel.html').matchAll(/href="\.\/(#text=[^"]+)"/g)].map((m) => readLink(m[1].replaceAll('&amp;', '&')));
+  assert.deepEqual(got, want.map((v) => ({ text: v.text, form: 'notes' })));
+});
+
+test('jede Seite wird ausgeliefert (Worker und GitHub Pages)', () => {
+  // Die Liste SITE steht je nach Stand in build-worker.mjs oder in statik.mjs
+  const worker = read('scripts/build-worker.mjs') + (existsSync(join(ROOT, 'scripts/statik.mjs')) ? read('scripts/statik.mjs') : '');
+  const pages = read('.github/workflows/deploy.yml');
+  for (const f of [...PAGES.filter((p) => p.lang === 'de').map((p) => fileFor(p.path)), 'lizenzen.txt']) {
+    assert.ok(worker.includes(`'${f}'`), `build-worker.mjs: ${f}`);
+    assert.ok(pages.includes(` ${f} `), `deploy.yml: ${f}`);
+  }
+});
+
+test('Rechts- und Kontaktseiten: nur relative Adressen, Ziele vorhanden', () => {
+  for (const f of ['impressum.html', 'datenschutz.html', 'agb.html', 'kontakt.html', 'en/contact.html']) {
+    for (const [, ref] of read(f).matchAll(/(?:href|src)="(?!https:|mailto:)([^"]*)"/g)) {
+      assert.ok(!ref.startsWith('/'), `${f}: ${ref} muss relativ sein (github.io/handschrift/)`);
+      const [path, hash] = ref.split('#');
+      if (!path) { assert.ok(read(f).includes(`id="${hash}"`), `${f}: ${ref}`); continue; }
+      const clean = new URL(path, `http://x/${f}`).pathname;
+      const file = clean === '/' ? 'index.html' : /\.\w+$/.test(clean) ? clean : `${clean}.html`;
+      assert.ok(existsSync(join(ROOT, file)), `${f}: ${ref}`);
+    }
+  }
+});
+
+test('Altersgrenzen stehen auf beiden ChatGPT-Seiten', () => {
+  assert.match(read('chatgpt.html'), /ab 13 nutzen, unter 18 nur mit Erlaubnis[\s\S]*Claude ist[\s\S]*erst ab 18/);
+  assert.match(read('en/chatgpt.html'), /at least 13[\s\S]*under 18[\s\S]*18 and over/);
+});
+
 test('sitemap und robots', () => {
   const map = read('sitemap.xml');
+  assert.equal(map.match(/<lastmod>\d{4}-\d\d-\d\d<\/lastmod>/g).length, PAGES.length + 1);
   for (const path of ['/', ...PAGES.map((p) => p.path)]) assert.ok(map.includes(`<loc>${SITE}${path}</loc>`), path);
   const robots = read('robots.txt');
   for (const line of ['Disallow: /dashboard/', 'Disallow: /api/', `Sitemap: ${SITE}/sitemap.xml`]) assert.ok(robots.includes(line), line);

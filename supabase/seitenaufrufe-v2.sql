@@ -32,16 +32,23 @@ alter table private.zaehl_namen enable row level security;
 revoke all on private.zaehl_namen from public, anon, authenticated;
 
 insert into private.zaehl_namen (art, name) values
+  ('seite', '/abi-lernzettel'),
   ('seite', '/arbeitsblatt'),
   ('seite', '/chatgpt'),
   ('seite', '/eigene-handschrift'),
   ('seite', '/goodnotes'),
+  ('seite', '/handschrift-generator'),
+  ('seite', '/lehrkraefte'),
   ('seite', '/lernzettel'),
   ('seite', '/mathe'),
   ('seite', '/mindmap'),
+  ('seite', '/schreibschrift'),
+  ('seite', '/vergleich'),
+  ('seite', '/wenn-schreiben-schwerfaellt'),
   ('seite', '/en/'),
   ('seite', '/en/chatgpt'),
   ('seite', '/en/goodnotes'),
+  ('seite', '/en/handwriting-font'),
   ('seite', '/en/math'),
   ('seite', '/en/study-notes'),
   ('seite', '/en/worksheet')

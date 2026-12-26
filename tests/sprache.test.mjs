@@ -1,9 +1,9 @@
 // Englisches Wörterbuch (js/sprache-en.js): Form der Einträge, Zeilenstruktur der Beispiele und Stichproben.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { DICT, PATTERNS } from '../js/sprache-en.js';
-import { t } from '../js/sprache.js';
+import { pageInEnglish, t } from '../js/sprache.js';
 import { parseMindmap, parseTable, parseTimeline } from '../js/diagrams.js';
 
 const squash = (s) => s.replace(/\s+/g, ' ').trim();
@@ -61,6 +61,14 @@ test('Beispiele behalten Zeilen, Einrückung und Trennzeichen', () => {
   assert.notEqual(en(sample), sample);
 });
 
+test('Links auf Themenseiten: englische Fassung, mit und ohne .html', () => {
+  for (const [de, en] of [['./lernzettel', './en/study-notes'], ['./lernzettel.html', './en/study-notes'], ['./chatgpt#prompt', './en/chatgpt#prompt'],
+    ['./eigene-handschrift', './en/handwriting-font'], ['./kontakt.html?thema=konto', './en/contact?thema=konto'], ['./impressum.html', null], ['./', null], ['#', null]]) {
+    assert.equal(pageInEnglish(de), en, de);
+    if (en) assert.ok(existsSync(new URL(`../${en.replace(/[?#].*/, '')}.html`, import.meta.url)), en);
+  }
+});
+
 test('Stichproben', () => {
   assert.equal(t('Schreiben'), 'Schreiben'); // ohne ?lang=en bleibt alles deutsch
   const cases = {
@@ -78,6 +86,8 @@ test('Stichproben', () => {
     '210 × 297 mm · Papier: Linien 8,5 mm · Muster-Strich ✓': '210 × 297 mm · Paper: lines 8.5 mm · Sample stroke ✓',
     'Antwortfelder: 2× Linien, 1× Kasten': 'Answer fields: 2× lines, 1× box',
     'ZACK! Zack, PDF fertig.': 'ZACK! Zack, PDF done.',
+    'Farben und Dunkelmodus': 'Colours and dark mode',
+    'Beispiel: Tabelle in Handschrift': 'Example: table in handwriting',
     'Seite 2 von 3 … 40 %': 'Page 2 of 3 … 40%',
   };
   for (const [de, out] of Object.entries(cases)) assert.equal(en(de), out, de);

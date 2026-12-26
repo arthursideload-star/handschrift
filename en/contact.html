@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Contact – Handschrift</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#f4f2ec">
+  <link rel="icon" href="../icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icon-180.png">
+  <link rel="stylesheet" href="../css/legal.css">
+  <script src="../js/theme.js"></script>
+</head>
+<body>
+  <main class="legal">
+    <nav class="legal-nav" aria-label="Legal">
+      <a href="../?lang=en">← To the app</a>
+      <a href="../impressum.html">Legal notice (German)</a>
+      <a href="../datenschutz.html">Privacy (German)</a>
+      <a href="../agb.html">Terms (German)</a>
+      <a href="../en/contact" aria-current="page">Contact</a>
+      <a href="../kontakt.html" lang="de" hreflang="de">Deutsch</a>
+    </nav>
+    <article class="legal-card">
+      <h1>Contact</h1>
+      <p class="stand">Questions, bugs, privacy requests: write to us in English or German.</p>
+
+      <form id="kontakt-form" class="kontakt-form" novalidate>
+        <div class="field">
+          <label for="k-topic">What is it about?</label>
+          <select id="k-topic" name="topic">
+            <option value="frage">Question about the app</option>
+            <option value="fehler">Report a problem</option>
+            <option value="konto">Delete my account or ask about my data</option>
+            <option value="sonstiges">Something else</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="k-name">Name <span class="opt">(optional)</span></label>
+          <input id="k-name" name="name" type="text" maxlength="100" autocomplete="name">
+        </div>
+        <div class="field">
+          <label for="k-email">Your email address <span class="req">(needed so that we can reply)</span></label>
+          <input id="k-email" name="email" type="email" required maxlength="254" autocomplete="email" inputmode="email" aria-describedby="k-email-err">
+          <p class="field-err" id="k-email-err" role="alert" hidden></p>
+        </div>
+        <div class="field">
+          <label for="k-message">Your message <span class="req">(needed)</span></label>
+          <textarea id="k-message" name="message" required minlength="10" maxlength="4000" rows="7" aria-describedby="k-message-err k-count"></textarea>
+          <p class="field-count" id="k-count" aria-live="off"><span id="k-count-n">0</span> / 4000 characters</p>
+          <p class="field-err" id="k-message-err" role="alert" hidden></p>
+        </div>
+        <!-- Schutz vor Spam-Programmen ohne Drittanbieter: Menschen sehen dieses Feld nicht und lassen es leer -->
+        <div class="hp" aria-hidden="true">
+          <label for="k-website">Please leave empty</label>
+          <input id="k-website" name="website" type="text" tabindex="-1" autocomplete="off">
+        </div>
+
+        <p class="privacy-note">
+          <b>Privacy:</b> With “Send message” you send us your name (if you enter it), your email address, the topic and your message.
+          We only use them to reply. They are sent encrypted and forwarded to our mailbox as an email; nothing is stored on our site.
+          Details and your rights are in the <a href="../datenschutz.html#kontakt">privacy policy (German)</a>.
+        </p>
+
+        <div class="actions">
+          <button type="submit" id="k-send">Send message</button>
+        </div>
+        <p id="k-status" class="status" role="status" aria-live="polite" tabindex="-1" hidden></p>
+      </form>
+
+      <noscript><p class="status status-err">The form needs JavaScript. Otherwise please send an email to <a href="mailto:kontakt@deinehandschrift.com">kontakt@deinehandschrift.com</a>.</p></noscript>
+
+      <h2>Rather send an email?</h2>
+      <p>Write to <a href="mailto:kontakt@deinehandschrift.com">kontakt@deinehandschrift.com</a>. Our postal address is in the <a href="../impressum.html">legal notice (German)</a>.</p>
+    </article>
+  </main>
+  <script type="module" src="../js/kontakt.js"></script>
+</body>
+</html>

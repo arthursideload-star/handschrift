@@ -4,7 +4,7 @@
 // Browser) aller Nutzer lesen können. Jetzt liefert der eigene Server die Datei, und die Content-Security-Policy
 // (scripts/security-headers.mjs) erlaubt keinen Code von fremden Adressen mehr für den Client.
 //
-// Aktualisieren: Version unten ändern, `node scripts/vendor-supabase.mjs` ausführen, Datei prüfen, sw.js-Version erhöhen.
+// Aktualisieren: Version unten ändern, `node scripts/vendor-supabase.mjs` ausführen, Datei prüfen, Version in lizenzen.txt anpassen, sw.js-Version erhöhen.
 // Braucht Internet (npm-Registry) und kein Installieren im Projekt: alles passiert in einem Wegwerf-Ordner.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
@@ -21,7 +21,7 @@ try {
   writeFileSync(join(tmp, 'package.json'), '{"private":true}');
   run('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund', `@supabase/supabase-js@${VERSION}`, `esbuild@${ESBUILD}`]);
   run(join(tmp, 'node_modules/.bin/esbuild'), ['node_modules/@supabase/supabase-js/dist/index.mjs', '--bundle', '--format=esm', '--minify', '--target=es2020', '--platform=browser', '--legal-comments=none', '--outfile=bundle.js']);
-  const header = `/* @supabase/supabase-js ${VERSION} (MIT) – selbst gehostet statt vom CDN, damit ein manipuliertes CDN keine Sitzungen stehlen kann. Neu erzeugen: node scripts/vendor-supabase.mjs */\n`;
+  const header = `/* @supabase/supabase-js ${VERSION}, Copyright (c) 2020 Supabase, MIT (Lizenztext: /lizenzen.txt) – selbst gehostet statt vom CDN, damit ein manipuliertes CDN keine Sitzungen stehlen kann. Neu erzeugen: node scripts/vendor-supabase.mjs */\n`;
   writeFileSync(out, header + readFileSync(join(tmp, 'bundle.js'), 'utf8'));
   console.log('geschrieben:', out);
 } finally {
