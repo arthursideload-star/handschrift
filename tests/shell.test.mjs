@@ -55,6 +55,7 @@ function assets(page) {
   const out = [];
   for (const [tag] of html.matchAll(/<(?:script|img|source|link)\b[^>]*>/gi)) {
     if (/^<link/i.test(tag) && !/rel=["']?(?:stylesheet|modulepreload|preload|manifest|icon|apple-touch-icon)/i.test(tag)) continue;
+    if (/\bloading="lazy"/i.test(tag)) continue; // Beispielbilder weiter unten auf der abgemeldeten Startseite: die App startet ohne sie
     const ref = tag.match(/\s(?:src|href)\s*=\s*["']([^"']+)["']/i)?.[1];
     const rel = local(ref, page);
     if (rel) out.push(rel);
