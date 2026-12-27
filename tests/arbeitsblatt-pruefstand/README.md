@@ -8,6 +8,9 @@ Lücken? nichts über Gedrucktem?).
 node tests/arbeitsblatt-pruefstand/run.mjs --all  --font /tmp/ws-real/font.json --out /tmp/ps   # alle 125 Blätter
 node tests/arbeitsblatt-pruefstand/run.mjs --set3 --font … --out …                                # nur die 86 generierten
 node tests/arbeitsblatt-pruefstand/run.mjs --set4 --font … --out …                                # 79 Kontrollblätter (nicht zum Verbessern benutzt)
+node tests/arbeitsblatt-pruefstand/run.mjs --set5 --photo --seiten /tmp/s5                        # Kreuzworträtsel und Brüche; --set6 = Kontrollblätter dazu
+node tests/arbeitsblatt-pruefstand/run.mjs --set7 --photo --seiten /tmp/s7                        # Lücken mitten im Wort; --set8 = Kontrollblätter dazu (auch neue Themen)
+node tests/arbeitsblatt-pruefstand/nachrechnen.mjs /tmp/s5 [Name]                                # danach ohne Browser in Sekunden nachrechnen
 node tests/arbeitsblatt-pruefstand/run.mjs gen-zweiSpalten --set3 --dbg …                         # Filter + Debug-Ausgabe
 ```
 

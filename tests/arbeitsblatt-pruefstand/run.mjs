@@ -2,7 +2,8 @@
 // gedruckt (und auf Wunsch als schiefes, ungleich beleuchtetes Foto), durch die App-Logik geschickt und
 // automatisch bewertet: Antwort im richtigen Feld? Auf den Linien? Nichts über Gedrucktem?
 //
-//   node tests/arbeitsblatt-pruefstand/run.mjs [Name-Filter] [--all|--set2|--set3|--set4] [--photo|--only-photo] [--hard]
+//   node tests/arbeitsblatt-pruefstand/run.mjs [Name-Filter] [--all|--set2|--set3|--set4|--set5|--set6|--set7|--set8] [--photo|--only-photo] [--hard]
+//        [--seiten Ordner]  (legt die eingelesenen Seiten samt Soll ab: damit läuft die Zuordnung ohne Browser)
 //        [--font datei.json] [--cursive] [--size=1.4] [--mess=0.9] [--dbg] [--out ordner]
 //
 // Bibliotheken (pdf.js, Tesseract) wie bei tests/worksheet.e2e.mjs aus OCR_LIB (Standard /tmp/ocrlib/node_modules).
@@ -14,11 +15,15 @@ import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
+import { gzipSync } from 'node:zlib';
 import { SHEETS, CSS } from './sheets.mjs';
 import { KEYS } from './keys.mjs';
 import { SHEETS2 } from './sheets2.mjs';
 import { SHEETS3, SHEETS4 } from './sheets3.mjs';
+import { SHEETS5, SHEETS6 } from './sheets5.mjs';
+import { SHEETS7, SHEETS8 } from './sheets7.mjs';
 import { makeFont } from '../fixtures.mjs';
+import { score } from './wertung.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..', '..');
@@ -30,11 +35,13 @@ const argVal = (name) => {
   const i = args.indexOf(name);
   return i >= 0 ? args[i + 1] : null;
 };
-const filter = args.find((a, i) => !a.startsWith('--') && !['--font', '--out'].includes(args[i - 1]));
+const filter = args.find((a, i) => !a.startsWith('--') && !['--font', '--out', '--seiten'].includes(args[i - 1]));
 const PHOTO = args.includes('--photo');
 const NOPERSP = args.includes('--nopersp');
 const ONLYPHOTO = args.includes('--only-photo');
 const FONT = argVal('--font');
+const SEITEN = argVal('--seiten');
+if (SEITEN) mkdirSync(SEITEN, { recursive: true });
 const CURSIVE = args.includes('--cursive');
 if (!existsSync(join(NM, 'pdfjs-dist'))) {
   console.log('OCR_LIB nicht gefunden (npm i tesseract.js@5.1.1 tesseract.js-core@5.1.0 @tesseract.js-data/deu@1.0.0 pdfjs-dist@3.11.174)');
@@ -50,11 +57,13 @@ const harness = `<!doctype html><meta charset="utf-8"><body><script type="module
 import { loadWorksheet } from '/js/pdfimport.js';
 import * as W from '/js/worksheet.js';
 import { drawStrokes } from '/js/render.js';
-window.runBench = async (b64, name, type, raw, font, base) => {
+const bits = (m) => { if (!m) return null; const o = new Uint8Array(Math.ceil(m.data.length / 8)); for (let i = 0; i < m.data.length; i++) if (m.data[i]) o[i >> 3] |= 1 << (i & 7); let s = ''; for (const b of o) s += String.fromCharCode(b); return { w: m.w, h: m.h, bits: btoa(s) }; };
+window.runBench = async (b64, name, type, raw, font, base, ablegen) => {
   const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
   const file = new File([bytes], name, { type });
   const t0 = performance.now();
   const sheet = await loadWorksheet(file);
+  const seiten = ablegen ? JSON.stringify({ kind: sheet.kind, pages: sheet.pages.map((p) => ({ wPt: p.wPt, hPt: p.hPt, lines: p.lines, rules: p.rules, ocr: p.ocr, scan: p.scan && { ...p.scan, occ: bits(p.scan.occ), dark: bits(p.scan.dark) } })) }) : null;
   const analysis = W.analyzeSheet(sheet);
   const res = W.fillSheet(sheet, analysis, raw, { ...base, font });
   const ms = performance.now() - t0;
@@ -79,6 +88,7 @@ window.runBench = async (b64, name, type, raw, font, base) => {
   });
   return {
     ms,
+    seiten,
     regionsDbg: res.regions.map((rs) => rs.map((r) => ({ id: r.id, kind: r.kind, blanks: r.blanks && r.blanks.map((b) => [b.x0|0, b.x1|0, +b.y.toFixed(1), b.left, b.right, +b.room.toFixed(1)]), room: r.room, slots: r.slots && r.slots.length, checks: r.checks && r.checks.map((c) => [c.x0|0, c.y0|0, c.label]), cellsInfo: r.cells && { n: r.cells.flatMap((q) => q.cells).length, empty: r.cells.flatMap((q) => q.cells).filter((c) => c.empty).length, full: r.cells.flatMap((q) => q.cells).filter((c) => !c.empty).slice(0, 5).map((c) => [c.x0|0, c.y0|0, c.w|0, c.h|0, c.text]) } }))),
     hsegs: sheet.pages.map((p) => (p.scan ? p.scan.hsegs.map((s) => { const o = p.scan.occ, d = p.scan.dark; let n = 0, nd = 0, a = 0; for (let y = Math.floor(s.y + 2.5); y < s.y + 8; y++) for (let x = Math.floor(s.x0 + 2); x < s.x1 - 2; x++) { a++; n += o.data[y * o.w + x]; nd += d.data[y * d.w + x]; } return [s.x0|0, s.x1|0, +s.y.toFixed(1), +s.thick.toFixed(1), +s.above.toFixed(2), +s.below.toFixed(2), 'occ↓' + (n / a).toFixed(2), 'dark↓' + (nd / a).toFixed(2), 'tone' + (s.fillBelow ?? -1).toFixed(0)]; }) : [])),
     cells: sheet.pages.map((p) => (p.scan ? p.scan.cells.map((c) => [c.x0|0, c.y0|0, c.x1|0, c.y1|0]) : [])),
@@ -152,101 +162,6 @@ async function measure(page) {
     }
     return { fields, wlines, blanks, boxes, pics, text, nPages: pages.length };
   });
-}
-
-// ---- Bewertung
-function score(gt, out, keys) {
-  const res = [];
-  const pts = (l) => {
-    const p = [];
-    for (const s of l.strokes) for (let i = 0; i < s.length; i += 3) p.push([s[i], s[i + 1]]);
-    return p;
-  };
-  const inR = (p, r, pad = 0) => p[0] >= r.x0 - pad && p[0] <= r.x1 + pad && p[1] >= r.y0 - pad && p[1] <= r.y1 + pad;
-  const ids = [...new Set(gt.fields.map((f) => f.id))];
-  const layouts = out.layouts.map((l) => ({ ...l, pts: pts(l) }));
-  // Überlappung mit gedrucktem Text/Bildern (alle Antworten)
-  let overlapPts = 0, totalPts = 0;
-  for (const l of layouts) for (const p of l.pts) {
-    totalPts++;
-    const hit = gt.text.some((r) => r.page === l.page && inR(p, { x0: r.x0 + 0.4, y0: r.y0 + 0.6, x1: r.x1 - 0.4, y1: r.y1 - 0.6 })) || gt.pics.some((r) => r.page === l.page && inR(p, r, -0.3));
-    if (hit) overlapPts++;
-  }
-  for (const id of ids) {
-    const fr = gt.fields.filter((f) => f.id === id);
-    const isCloze = gt.blanks.some((b) => b.id === id);
-    const isCell = fr.some((f) => f.cell);
-    const key = keys && keys[id];
-    const row = { id, kind: isCloze ? 'lücke' : isCell ? 'tabelle' : gt.wlines.some((w) => w.id === id) ? 'linie' : fr.length && gt.pics.length ? 'frei' : 'frei/kasten', ok: true, why: [] };
-    // Layouts, deren Punkte überwiegend in diesem Feld liegen
-    const mine = layouts.filter((l) => {
-      const inside = l.pts.filter((p) => fr.some((r) => r.page === l.page && inR(p, r, 2))).length;
-      return l.pts.length && inside / l.pts.length > 0.5;
-    });
-    const all = mine.flatMap((l) => l.pts.map((p) => ({ p, page: l.page })));
-    if (!mine.length) {
-      row.ok = false;
-      row.why.push('keine Antwort im Feld');
-    } else {
-      const inside = all.filter(({ p, page }) => fr.some((r) => r.page === page && inR(p, r, 1.5))).length / all.length;
-      row.inside = Math.round(inside * 100);
-      if (inside < 0.97) (row.ok = false), row.why.push(`nur ${row.inside}% im Feld`);
-      const txt = mine.map((l) => l.text).join(' ');
-      if (key) {
-        const ks = Array.isArray(key) ? key : [key];
-        const miss = ks.filter((k) => !txt.toLowerCase().includes(k.toLowerCase()));
-        if (miss.length) (row.ok = false), row.why.push(`falscher Text (fehlt: ${miss.join(', ')})`);
-      }
-      const caps = mine.map((l) => l.cap).filter(Boolean);
-      if (caps.length) row.cap = +Math.min(...caps).toFixed(2);
-      // Linien: Grundlinien auf den Linien
-      const wl = gt.wlines.filter((w) => w.id === id);
-      if (wl.length && !isCloze) {
-        const rows = mine.flatMap((l) => (l.rows || []).map((r) => ({ ...r, page: l.page })));
-        let worst = 0, off = 0;
-        for (const r of rows) {
-          const d = Math.min(...wl.filter((w) => w.page === r.page).map((w) => Math.abs(w.y - r.y)));
-          worst = Math.max(worst, d);
-          if (d > 1.2) off++;
-        }
-        row.lineErr = +worst.toFixed(2);
-        row.rows = `${rows.length}/${wl.length}`;
-        if (off) (row.ok = false), row.why.push(`${off} Zeile(n) nicht auf einer Linie (max ${row.lineErr} mm)`);
-        const pitch = wl.length > 1 ? Math.abs(wl[1].y - wl[0].y) : 9;
-        if (row.cap && row.cap > pitch * 0.68) (row.ok = false), row.why.push(`zu groß für die Linien (${row.cap} mm bei ${pitch.toFixed(1)} mm)`);
-      }
-      if (row.cap && (row.cap < 2.4 || row.cap > 6)) (row.ok = false), row.why.push(`Schriftgröße ${row.cap} mm`);
-      if (mine.some((l) => l.overflow)) row.why.push('(Überlauf gemeldet)');
-    }
-    // Lücken: jede Lücke einzeln
-    if (isCloze) {
-      const bl = gt.blanks.filter((b) => b.id === id);
-      const fill = Array.isArray(key) ? key : [];
-      let good = 0;
-      bl.forEach((b, i) => {
-        const area = { x0: b.x0 - 3, x1: b.x1 + 3, y0: b.y - 8, y1: b.y + 2.5 };
-        const cand = layouts.flatMap((l) => (l.pieces ? l.pieces.map((pc) => ({ page: l.page, text: pc.text, pts: pts(pc) })) : [l]));
-        const here = cand.filter((l) => l.page === b.page && l.pts.length && l.pts.filter((p) => inR(p, area)).length / l.pts.length > 0.8);
-        if (here.length === 1 && (!fill[i] || here[0].text.toLowerCase().includes(fill[i].toLowerCase()))) good++;
-      });
-      row.blanks = `${good}/${bl.length}`;
-      if (good < bl.length) (row.ok = false), row.why.push(`Lücken richtig gefüllt: ${good}/${bl.length}`);
-    }
-    res.push(row);
-  }
-  // Ankreuzen
-  const want = gt.boxes.filter((b) => b.id);
-  if (gt.boxes.length) {
-    let good = 0, bad = 0;
-    for (const b of gt.boxes) {
-      const cand = layouts.flatMap((l) => (l.pieces ? l.pieces.map((pc) => ({ page: l.page, pts: pts(pc) })) : [l]));
-      const marked = cand.some((l) => l.page === b.page && l.pts.filter((p) => inR(p, b, 0.5)).length >= 6 && l.pts.every((p) => inR(p, b, 2.5)));
-      if (marked && b.id) good++;
-      if (marked && !b.id) bad++;
-    }
-    res.push({ id: 'X', kind: 'kreuz', ok: good === want.length && !bad, why: good === want.length && !bad ? [] : [`Kreuze richtig ${good}/${want.length}, falsch ${bad}`] });
-  }
-  return { rows: res, overlap: totalPts ? overlapPts / totalPts : 0 };
 }
 
 // ---- Foto-Variante: drehen, Licht, Rauschen, JPEG (im Browser)
@@ -335,7 +250,7 @@ try {
   await app.goto(`${BASE}__bench.html`);
   await app.waitForFunction(() => window.benchReady);
   if (NOPERSP) await app.evaluate(() => (window.__noPersp = true));
-  const LIST = args.includes('--set4') ? SHEETS4 : args.includes('--set3') ? SHEETS3 : args.includes('--set2') ? SHEETS2 : args.includes('--all') ? [...SHEETS, ...SHEETS2, ...SHEETS3] : SHEETS;
+  const LIST = args.includes('--set8') ? SHEETS8 : args.includes('--set7') ? SHEETS7 : args.includes('--set6') ? SHEETS6 : args.includes('--set5') ? SHEETS5 : args.includes('--set4') ? SHEETS4 : args.includes('--set3') ? SHEETS3 : args.includes('--set2') ? SHEETS2 : args.includes('--all') ? [...SHEETS, ...SHEETS2, ...SHEETS3] : SHEETS;
   for (const sh of LIST) {
     if (filter && !sh.name.includes(filter)) continue;
     if (TEIL && LIST.indexOf(sh) % TEIL[1] !== TEIL[0]) continue;
@@ -360,10 +275,11 @@ try {
       variants.push({ tag: 'foto', b64: await photoOf(app, png, angle, HARD), type: 'image/jpeg', file: `${sh.name}.jpg`, angle, hard: HARD });
     }
     for (const v of variants) {
-      const out = await app.evaluate(([b64, name, type, raw, font, base]) => window.runBench(b64, name, type, raw, font, base), [v.b64, v.file, v.type, sh.answer, font, base]);
+      const out = await app.evaluate(([b64, name, type, raw, font, base, s]) => window.runBench(b64, name, type, raw, font, base, s), [v.b64, v.file, v.type, sh.answer, font, base, !!SEITEN]);
       out.pngs.forEach((u, i) => writeFileSync(join(outDir, `${sh.name}-${v.tag}-${i + 1}.png`), Buffer.from(u.split(',')[1], 'base64')));
       let g = gt;
       if (v.tag === 'foto') g = photoGt(gt, out, v.angle, v.hard);
+      if (SEITEN) writeFileSync(join(SEITEN, `${sh.name}-${v.tag}.json.gz`), gzipSync(JSON.stringify({ name: sh.name, answer: sh.answer, keys: sh.keys || KEYS[sh.name], gt: g, ...JSON.parse(out.seiten) })));
       const sc = score(g, out, sh.keys || KEYS[sh.name]);
       if (sh.forbid) { const all = out.layouts.map((l) => l.text).join(' | '); const bad = sh.forbid.filter((f) => all.includes(f)); sc.rows.push({ id: 'T', kind: 'text', ok: !bad.length, why: bad.length ? [`unerwünschter Text: ${bad.join(', ')}`] : [] }); }
       const fails = sc.rows.filter((r) => !r.ok);

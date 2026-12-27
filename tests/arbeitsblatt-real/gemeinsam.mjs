@@ -42,7 +42,7 @@ export const toPhoto = async ([pngB64, hard]) => {
   return c.toDataURL('image/jpeg', 0.8).split(',')[1];
 };
 
-const map = (m) => {
+export const karte = (m) => {
   if (!m) return null;
   const b = Buffer.from(m.bits, 'base64'), data = new Uint8Array(m.w * m.h);
   for (let i = 0; i < data.length; i++) data[i] = (b[i >> 3] >> (i & 7)) & 1;
@@ -53,6 +53,6 @@ export function ladeSeiten(name, ordner = join(HERE, 'seiten')) {
   const f = join(ordner, `${name}.json.gz`);
   if (!existsSync(f)) return null;
   const s = JSON.parse(gunzipSync(readFileSync(f)));
-  for (const p of s.pages) if (p.scan) (p.scan.occ = map(p.scan.occ)), (p.scan.dark = map(p.scan.dark));
+  for (const p of s.pages) if (p.scan) (p.scan.occ = karte(p.scan.occ)), (p.scan.dark = karte(p.scan.dark));
   return s;
 }
