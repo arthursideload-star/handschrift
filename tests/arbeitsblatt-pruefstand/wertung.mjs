@@ -1,4 +1,7 @@
 // Bewertung eines Blatts gegen die Soll-Positionen aus dem HTML (von run.mjs und nachrechnen.mjs benutzt)
+// genau der verlangte Text – davor darf nur ein Rechenweg stehen („8/30 = 4/15“)
+const kurz = (s) => String(s).toLowerCase().replace(/\s+/g, ' ').trim();
+const stimmt = (text, soll) => kurz(text) === kurz(soll) || kurz(text).endsWith(`= ${kurz(soll)}`);
 export function score(gt, out, keys) {
   const res = [];
   const pts = (l) => {
@@ -71,7 +74,7 @@ export function score(gt, out, keys) {
         const area = { x0: b.x0 - 3, x1: b.x1 + 3, y0: b.y - 8, y1: b.y + 2.5 };
         const cand = layouts.flatMap((l) => (l.pieces ? l.pieces.map((pc) => ({ page: l.page, text: pc.text, pts: pts(pc) })) : [l]));
         const here = cand.filter((l) => l.page === b.page && l.pts.length && l.pts.filter((p) => inR(p, area)).length / l.pts.length > 0.8);
-        if (here.length === 1 && (!fill[i] || here[0].text.toLowerCase().includes(fill[i].toLowerCase()))) good++;
+        if (here.length === 1 && (!fill[i] || stimmt(here[0].text, fill[i]))) good++;
       });
       row.blanks = `${good}/${bl.length}`;
       if (good < bl.length) (row.ok = false), row.why.push(`Lücken richtig gefüllt: ${good}/${bl.length}`);

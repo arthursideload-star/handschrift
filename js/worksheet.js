@@ -3778,18 +3778,33 @@ export function lineTables(page) {
 function crosswords(sheet, raw) {
   const ans = crossAnswers(raw), out = [];
   if (ans.length < 3) return out;
-  sheet.pages.forEach((page, pi) => {
-    const all = (page.scan && page.scan.cross) || [];
-    for (const g of new Set(all.map((c) => c.grid))) {
-      const cells = all.filter((c) => c.grid === g).map((c) => ({ ...c, w: c.x1 - c.x0, h: c.y1 - c.y0, empty: true, table: true, text: '' }));
-      const labels = page.lines.flatMap((l) => (l.parts && l.parts.length ? l.parts : [{ str: l.text, x0: l.x0, x1: l.x1 }]).map((q) => ({ m: String(q.str).trim().match(/^\(?(\d{1,2}|[a-z])[).:]?$/i), x0: q.x0, x1: q.x1, y0: l.y0, y1: l.y1 }))).filter((q) => q.m).map((q) => ({ ...q, id: q.m[1].toLowerCase() }));
-      const r = solveCrossword(cells, ans.filter((a) => !out.some((o) => o.lines.includes(a.li))), labels);
-      if (!r) continue;
-      // klein gedruckte Nummer oben links im Kästchen: der Buchstabe rückt etwas nach unten rechts
-      for (const c of cells) c.num = occCount(page.scan.dark, c.x0 + 2.5, c.y0 + 2.5, c.x0 + 0.5 * c.w, c.y0 + 0.5 * c.h) > 2;
-      out.push({ page: pi, letters: r.letters, lines: [...r.words, ...r.open].map((a) => a.li), open: r.open.map((a) => a.w) });
-    }
-  });
+  const grids = sheet.pages.reduce((n, p) => n + new Set(((p.scan && p.scan.cross) || []).map((c) => c.grid)).size, 0);
+  // Mehrere Rätsel: Wörter des einen passen manchmal auch ins andere. Was beim ersten Durchgang offen bleibt, wird mit den übrigen Wörtern noch einmal versucht.
+  const done = new Set();
+  for (let n = 0, again = true; again && n < grids; n++) {
+    again = false;
+    sheet.pages.forEach((page, pi) => {
+      const all = (page.scan && page.scan.cross) || [];
+      for (const g of new Set(all.map((c) => c.grid))) {
+        if (done.has(`${pi}|${g}`)) continue;
+        const cells = all.filter((c) => c.grid === g).map((c) => ({ ...c, w: c.x1 - c.x0, h: c.y1 - c.y0, empty: true, table: true, text: '' }));
+        const labels = page.lines.flatMap((l) => (l.parts && l.parts.length ? l.parts : [{ str: l.text, x0: l.x0, x1: l.x1 }]).map((q) => ({ m: String(q.str).trim().match(/^\(?(\d{1,2}|[a-z])[).:]?$/i), x0: q.x0, x1: q.x1, y0: l.y0, y1: l.y1 }))).filter((q) => q.m).map((q) => ({ ...q, id: q.m[1].toLowerCase() }));
+        const r = solveCrossword(cells, ans.filter((a) => !out.some((o) => o.lines.includes(a.li))), labels, grids > 1);
+        if (!r) continue;
+        done.add(`${pi}|${g}`);
+        again = true;
+        // klein gedruckte Nummer oben links im Kästchen: der Buchstabe rückt etwas nach unten rechts
+        for (const c of cells) c.num = occCount(page.scan.dark, c.x0 + 2.5, c.y0 + 2.5, c.x0 + 0.5 * c.w, c.y0 + 0.5 * c.h) > 2;
+        out.push({ page: pi, letters: r.letters, lines: r.words.map((a) => a.li), open: [] });
+      }
+    });
+  }
+  // Was in keinem der Rätsel einen Platz fand, wird einmal gemeldet (nicht schon beim ersten: es kann zum nächsten gehören)
+  if (out.length) {
+    const last = out[out.length - 1], rest = ans.filter((a) => !out.some((o) => o.lines.includes(a.li)));
+    last.open = rest.map((a) => a.w);
+    last.lines = [...last.lines, ...rest.map((a) => a.li)];
+  }
   return out;
 }
 

@@ -94,10 +94,11 @@ function solveOn(cells, ans, labels) {
 
 /**
  * Wörter ins Gitter legen.
- * @param cells [{ x0, y0, x1, y1, col, row }], ans aus crossAnswers, labels gelesene Beschriftungen [{ id, x0, x1, y0, y1 }]
+ * @param cells [{ x0, y0, x1, y1, col, row }], ans aus crossAnswers, labels gelesene Beschriftungen [{ id, x0, x1, y0, y1 }], several = das Blatt hat mehrere Rätsel
+ *        (dann gehören viele Wörter zu einem anderen; es zählt nur, wie voll dieses Gitter wird)
  * @returns {{ letters: [{ cell, ch }], words: [{ id, w, li }], open: [{ id, w, li }] } | null} open = passt nicht oder nicht eindeutig
  */
-export function solveCrossword(cells, ans, labels = []) {
+export function solveCrossword(cells, ans, labels = [], several = false) {
   if (cells.length < 8 || ans.length < 3) return null;
   // Buchstaben als Beschriftung: „g)“ wird oft als „9)“ gelesen
   if (ans.every((a) => /[a-z]/.test(a.id))) labels = labels.map((q) => ({ ...q, id: { 9: 'g', 6: 'b', 1: 'i', 0: 'o' }[q.id] || q.id }));
@@ -115,7 +116,7 @@ export function solveCrossword(cells, ans, labels = []) {
   }
   const letters = new Map();
   for (const p of s.words) p.r.cells.forEach((c, i) => letters.set(c, p.f[i]));
-  if (s.words.length < 3 || s.words.length < 0.5 * ans.length || letters.size < 0.45 * cells.length) return null;
+  if (s.words.length < 3 || (!several && s.words.length < 0.5 * ans.length) || letters.size < 0.45 * cells.length) return null;
   const inn = new Set(s.words.map((p) => p.a));
   return { letters: [...letters].map(([cell, ch]) => ({ cell, ch })), words: s.words.map((p) => p.a), open: ans.filter((a) => !inn.has(a)) };
 }

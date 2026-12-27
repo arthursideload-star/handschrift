@@ -1,5 +1,6 @@
 // Zuordnung ohne Browser nachrechnen: Seiten aus „run.mjs … --seiten Ordner“ → Quote je Blatt.
-//   node tests/arbeitsblatt-pruefstand/nachrechnen.mjs Ordner [Name] [--zeig]
+//   node tests/arbeitsblatt-pruefstand/nachrechnen.mjs Ordner [Name] [--zeig] [--font datei.json] [--size=1] [--mess=0.35] [--cursive]
+// (Schrift und Schalter wie bei run.mjs angeben, wenn die Seiten damit eingelesen wurden)
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
@@ -8,8 +9,11 @@ import { karte } from '../arbeitsblatt-real/gemeinsam.mjs';
 import { makeFont } from '../fixtures.mjs';
 import { score } from './wertung.mjs';
 
-const [ordner, name] = process.argv.slice(2).filter((a) => !a.startsWith('--')), zeig = process.argv.includes('--zeig');
-const base = { size: 1, messiness: 0.35, slant: 0, letterSpacing: 1, wordSpacing: 1, seed: 1234, cursive: false, stripMd: true, font: makeFont() };
+const args = process.argv.slice(2), [ordner, name] = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--font'), zeig = args.includes('--zeig');
+const zahl = (k, d) => { const a = args.find((q) => q.startsWith(`--${k}=`)); return a ? +a.split('=')[1] : d; }, cursive = args.includes('--cursive');
+const font = args.includes('--font') ? JSON.parse(readFileSync(args[args.indexOf('--font') + 1], 'utf8')) : makeFont();
+if (cursive) font.cursive = { glyphs: font.glyphs };
+const base = { size: zahl('size', 1), messiness: zahl('mess', 0.35), slant: 0, letterSpacing: 1, wordSpacing: 1, seed: 1234, cursive, stripMd: true, font };
 const sum = {};
 for (const f of readdirSync(ordner).filter((q) => q.endsWith('.json.gz') && (!name || q.includes(name))).sort((a, b) => a.localeCompare(b, 'de', { numeric: true }))) {
   const s = JSON.parse(gunzipSync(readFileSync(join(ordner, f))));

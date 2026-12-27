@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { crossAnswers, solveCrossword } from '../js/ws-cross.js';
 import { findCrossword } from '../js/ws-scan.js';
+import { analyzeSheet, fillSheet, groupLines } from '../js/worksheet.js';
+import { makeFont } from './fixtures.mjs';
 
 /** '#' = Kästchen */
 const gitter = (rows, P = 20) => rows.flatMap((r, y) => [...r].flatMap((c, x) => (c === '#' ? [{ col: x, row: y, x0: x * P, x1: (x + 1) * P, y0: y * P, y1: (y + 1) * P }] : [])));
@@ -33,7 +35,7 @@ const ZWEI = ['####...####', '#.........#', '#.........#', '#.........#'];
 test('Nicht eindeutig: lieber offen lassen als raten – ein gelesener Buchstabe daneben entscheidet', () => {
   const ans = crossAnswers('a) Wolf\nb) Wild\nc) Wald\nd) Dorn'); // WOLF, WILD und WALD passen auf dieselben Plätze
   const r = solveCrossword(gitter(ZWEI), ans);
-  if (r) assert.ok(r.open.length > 0);
+  assert.ok(r === null || r.open.length > 0);
   const an = (id, x, y) => ({ id, x0: x, x1: x + 8, y0: y, y1: y + 10 });
   const s = solveCrossword(gitter(ZWEI), ans, [an('a', -12, 5), an('b', 6, -14), an('c', 126, 5), an('d', 206, -14)]);
   const at = lies(s);
@@ -87,4 +89,18 @@ test('Gitter im Bild: helles und dunkles Rätsel, blasse Linien, unterbrochene L
 test('Kein Kreuzworträtsel: volle Tabelle, Rechentabelle mit Zahlen in den Zellen', () => {
   assert.equal(findCrossword(...male(['#####', '#####', '#####', '#####'])).length, 0);
   assert.equal(findCrossword(...male(G, { voll: true })).length, 0);
+});
+
+test('Zwei Rätsel auf einem Blatt: jedes bekommt seine Wörter, gemeldet wird nur, was nirgends passt', () => {
+  const teil = (rows, dx, dy, grid) => gitter(rows).map((c) => ({ ...c, x0: c.x0 + dx, x1: c.x1 + dx, y0: c.y0 + dy, y1: c.y1 + dy, grid }));
+  // TIGER quer, IGEL ab dem I nach unten, ROSE ab dem R nach unten · dasselbe Muster mit anderen Längen
+  const A = teil(['#####', '.#..#', '.#..#', '.#..#'], 40, 100, 0), B = teil(['######', '#...#.', '#...#.', '#...#.', '#...#.'], 40, 400, 1);
+  const leer = () => ({ w: 595, h: 842, data: new Uint8Array(595 * 842) });
+  const sheet = { kind: 'pdf', name: 'x', pages: [{ wPt: 595, hPt: 842, rules: [], lines: groupLines([{ str: 'Kreuzworträtsel', x0: 40, x1: 140, y0: 40, y1: 52 }]), scan: { hsegs: [], vsegs: [], cells: [], cross: [...A, ...B], eq: [], occ: leer(), dark: leer() } }] };
+  const raw = 'a) Tiger\nb) Igel\nc) Rose\nd) Wasser\ne) Wolke\nf) Eimer\ng) Xylophon';
+  const res = fillSheet(sheet, analyzeSheet(sheet), raw, { font: makeFont(), size: 1, messiness: 0, slant: 0, letterSpacing: 1, wordSpacing: 1, seed: 1, stripMd: true });
+  const hinweis = res.notes.find((n) => /Kreuzwort/.test(n)) || '';
+  assert.match(hinweis, /Xylophon/);
+  assert.doesNotMatch(hinweis, /Wasser|Wolke|Eimer|Tiger|Igel|Rose/);
+  assert.equal(res.notes.filter((n) => /Kreuzwort/.test(n)).length, 1);
 });
