@@ -1,0 +1,21 @@
+[
+ {"t":"Er kommt.","p":0,"x":101,"y":110,"x1":152,"y1":122},
+ {"t":"Er wird kommen.","p":0,"x":367,"y":108,"x1":461,"y1":122},
+ {"t":"Er kam.","p":0,"x":112,"y":130,"x1":152,"y1":143},
+ {"t":"Er war gekommen.","p":0,"x":422,"y":130,"x1":521,"y1":148},
+ {"t":"Er ist gekommen.","p":0,"x":96,"y":151,"x1":195,"y1":169},
+ {"t":"Er wird gekommen sein.","p":0,"x":373,"y":150,"x1":511,"y1":169},
+ {"t":"Präsens","p":0,"x":268,"y":219,"x1":314,"y1":231},
+ {"t":"Präsens","p":0,"x":260,"y":241,"x1":300,"y1":252},
+ {"t":"Futur I","p":0,"x":301,"y":259,"x1":342,"y1":271},
+ {"t":"Präsens","p":0,"x":222,"y":278,"x1":265,"y1":289},
+ {"t":"Präteritum","p":0,"x":334,"y":296,"x1":396,"y1":309},
+ {"t":"Plusquamperfekt","p":0,"x":277,"y":316,"x1":369,"y1":333},
+ {"t":"Plusquamperfekt","p":0,"x":308,"y":335,"x1":398,"y1":352},
+ {"t":"Plusquamperfekt","p":0,"x":225,"y":353,"x1":318,"y1":371},
+ {"t":"Präteritum","p":0,"x":233,"y":372,"x1":294,"y1":385},
+ {"t":"Futur I","p":0,"x":294,"y":391,"x1":336,"y1":403},
+ {"t":"Wir verpassten den Zug, obschon wir uns sehr beeilt hatten","p":0,"x":43,"y":496,"x1":526,"y1":530},
+ {"t":"Das Haus brannte fast nieder, als die Feuerwehr eintraf","p":0,"x":43,"y":537,"x1":523,"y1":572},
+ {"t":"Er nahm das Werkzeug kaum in die Hand, da verletzte er sich schon damit","p":0,"x":43,"y":579,"x1":494,"y1":618}
+]

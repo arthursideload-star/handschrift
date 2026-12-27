@@ -4117,6 +4117,69 @@ function photoTasks(page, raw) {
   const put = byOrder(zone, known, L.length) || known.map((q) => [q.s, q.pi]);
   return [{ fills: put.map(([seg, pi]) => ({ seg, value: L[pi].v })), lines: put.map(([, pi]) => L[pi].i) }];
 }
+/**
+ * Foto: „a) 54 · 4 = ____   b) 80 · 4 = ____“, einzelne Buchstaben nicht gelesen. Genau so viele gleich lange Lücken wie
+ * Antworten a), b), c) …: die lesbaren Buchstaben zeigen, ob zeilen- oder spaltenweise gezählt wird.
+ */
+function photoLetters(page, raw) {
+  const ls = rawRows(raw), runs = [];
+  let run = null;
+  ls.forEach((l, i) => {
+    const m = l.replace(/\*\*/g, '').match(/^(?:aufgabe\s*\d+\s*[:.)]?\s*|(?:nr\.?\s*)?\d{1,2}\s*[.):]?\s*)?([a-z])\s*\)\s*(\S.{0,30})$/i);
+    if (!m) return void (l && (run = null));
+    const k = m[1].toLowerCase().charCodeAt(0) - 97;
+    if (k === 0) runs.push((run = []));
+    if (run && run.length === k) run.push({ i, v: m[2].trim() });
+    else run = null;
+  });
+  const segs = pageFields(page).segs.filter((s) => s.x1 - s.x0 >= 28 && s.x1 - s.x0 <= 170);
+  const marks = [];
+  for (const l of page.lines) {
+    const ch = charsOf(l);
+    ch.forEach((c, i) => { if (/[a-z]/.test(c.ch) && ch[i + 1] && ch[i + 1].ch === ')' && (!i || !/[\p{L}\p{N}]/u.test(ch[i - 1].ch) || c.x - ch[i - 1].x > 14)) marks.push({ k: c.ch.charCodeAt(0) - 97, x: c.x, y: l.y1 }); });
+  }
+  const found = [];
+  for (const L of runs) {
+    const n = L.length;
+    if (n < 3) continue;
+    for (const w0 of new Set(segs.map((s) => Math.round((s.x1 - s.x0) / 8)))) {
+      const zone = segs.filter((s) => Math.abs(s.x1 - s.x0 - w0 * 8) <= 8).sort((a, b) => a.y - b.y || a.x0 - b.x0), rows = [];
+      for (const s of zone) { const r = rows[rows.length - 1]; if (r && Math.abs(r[0].y - s.y) < 6) r.push(s); else rows.push([s]); }
+      for (const r of rows) r.sort((a, b) => a.x0 - b.x0);
+      for (let i = 0; i < rows.length; i++) for (let j = i, c = 0; j < rows.length; j++) {
+        if (j > i && rows[j][0].y - rows[j - 1][0].y > 75) break;
+        c += rows[j].length;
+        if (c < n) continue;
+        if (c > n) break;
+        const W = rows.slice(i, j + 1), all = W.flat(), y0 = W[0][0].y - 45, y1 = W[W.length - 1][0].y + 8;
+        // zu jedem Buchstaben die nächste Lücke rechts daneben oder darunter
+        const known = [];
+        let bad = false;
+        for (const q of marks) {
+          if (q.y < y0 || q.y > y1) continue;
+          const s = all.filter((o) => o.x1 > q.x + 10 && o.y > q.y - 8 && o.y < q.y + 45).sort((a, b) => Math.round((a.y - b.y) / 6) || a.x0 - b.x0)[0];
+          if (!s) continue;
+          if (q.k >= n || known.some((o) => o.s === s || o.k === q.k)) bad = true;
+          else known.push({ s, k: q.k });
+        }
+        if (bad || !known.length) continue;
+        const cols = [...all].sort((a, b) => (Math.abs(a.x0 - b.x0) > 40 ? a.x0 - b.x0 : a.y - b.y));
+        const fits = [all, cols].filter((o) => known.every((q) => o[q.k] === q.s));
+        if (!fits.length) continue; // passen beide Richtungen, gilt zeilenweise
+        if (!found.some((f) => f.L === L && f.o[0] === fits[0][0])) found.push({ L, o: fits[0], n: known.length });
+      }
+    }
+  }
+  const out = [];
+  for (const L of runs) {
+    const f = found.filter((q) => q.L === L);
+    if (f.length !== 1 || found.some((q) => q.L !== L && q.o.some((s) => f[0].o.includes(s)))) continue;
+    const eq = f[0].o.some((s) => /=\s*$/.test(leftText(page, s)));
+    const val = (v) => (eq ? v.replace(/^.*=\s*(?=\S)/, '') : v).replace(/(\S)\s+\([^()]*\)$/, '$1'); // Rechenweg in Klammern gehört nicht in die Lücke
+    out.push({ fills: f[0].o.map((seg, k) => ({ seg, value: val(L[k].v) })), lines: L.map((q) => q.i), single: true });
+  }
+  return out;
+}
 /** Foto: „Präsens: ______“ (Beschriftung ungenau gelesen) ↔ Zeile „Präsens: Er kommt.“ */
 function photoLabels(page, raw) {
   const L = [];
@@ -4270,10 +4333,12 @@ function contentMatch(sheet, analysis, raw) {
       if (got) for (let k = tables.length - 1; k >= 0; k--) if (tables[k].page === pi && tables[k].cells.some((c) => cells.includes(c))) tables.splice(k, 1);
       if (got) tables.push({ page: pi, cells, fills: got, lines: String(raw).replace(/\r/g, '').split('\n').map((l, i) => (eqTokens(normalizeText(l.replace(/^\s*(?:[-*•]|\(?\d{1,2}[.)])\s+/, ''), { stripMd: true })) ? i : -1)).filter((i) => i >= 0) });
     }
-    for (const q of [...photoTasks(page, raw), ...photoLabels(page, raw), ...photoColumns(page, raw)]) {
+    for (const q of [...photoLetters(page, raw), ...photoTasks(page, raw), ...photoLabels(page, raw), ...photoColumns(page, raw)]) {
       if (q.fills.some((f) => inTable.has(f.seg))) continue;
       const cells = q.fills.map(({ seg: s }) => ({ x0: s.x0, x1: s.x1, y0: s.y - 18, y1: s.y, w: s.x1 - s.x0, h: 18, empty: true, text: '', y: s.y, seg: s }));
-      tables.push({ page: pi, cells, fills: q.fills.map((f, i) => ({ cell: cells[i], value: f.value })), lines: q.lines });
+      // (a), b), c) bleiben einzelne Antworten – jede lässt sich für sich antippen und verschieben)
+      if (q.single) q.fills.forEach((f, i) => tables.push({ page: pi, cells: [cells[i]], fills: [{ cell: cells[i], value: f.value }], lines: [q.lines[i]] }));
+      else tables.push({ page: pi, cells, fills: q.fills.map((f, i) => ({ cell: cells[i], value: f.value })), lines: q.lines });
       q.fills.forEach((f) => inTable.add(f.seg));
     }
   });

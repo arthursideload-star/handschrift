@@ -151,7 +151,7 @@ try {
         g.save(); g.translate(W / 2, H / 2); g.rotate((hard ? -3 : 1.5) * Math.PI / 180); g.scale(0.94, 0.94); g.drawImage(img, -W / 2, -H / 2); g.restore();
         const gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, 'rgba(255,250,235,0)'); gr.addColorStop(1, 'rgba(40,30,20,0.3)');
         g.fillStyle = gr; g.fillRect(0, 0, W, H);
-        const d = g.getImageData(0, 0, W, H); for (let i = 0; i < d.data.length; i += 4) { const n = (Math.random() - 0.5) * 18; d.data[i] += n; d.data[i + 1] += n; d.data[i + 2] += n; } g.putImageData(d, 0, 0);
+        const d = g.getImageData(0, 0, W, H); let z = 1; const zufall = () => (z = (z * 48271) % 2147483647) / 2147483647; for (let i = 0; i < d.data.length; i += 4) { const n = (zufall() - 0.5) * 18; d.data[i] += n; d.data[i + 1] += n; d.data[i + 2] += n; } g.putImageData(d, 0, 0);
         return c.toDataURL('image/jpeg', 0.8).split(',')[1];
       }, [rawPng.toString('base64'), HARD]);
       type = 'image/jpeg'; file = `${sh.name}.jpg`;

@@ -182,7 +182,7 @@ export function estimateSkew(bin, w, h, { maxDeg = 6, paper = null } = {}) {
  * Waagerechte Striche (bin in Zeilenrichtung). Gibt Segmente in Pixeln zurück: { x0, x1, y, y0, y1, fill }.
  * maxGap überbrückt Punkte/Striche gepunkteter und gestrichelter Linien.
  */
-function scanRuns(bin, ctx, w, h, { minLen, maxGap, minFill, maxThick, band, gray = null, maxMean = 255, minContrast = 0 }, transpose = false) {
+function scanRuns(bin, ctx, w, h, { minLen, maxGap, minFill, maxThick, band, gray = null, maxMean = 255, minContrast = 0, trim = 0 }, transpose = false) {
   const W = transpose ? h : w, H = transpose ? w : h;
   const at = transpose ? (x, y) => bin[x * w + y] : (x, y) => bin[y * w + x];
   // Umgebung: nur deutlich dunkle Tinte (Text) stört – helle Flächen (Bild, Hintergrundfarbe) nicht
@@ -208,6 +208,18 @@ function scanRuns(bin, ctx, w, h, { minLen, maxGap, minFill, maxThick, band, gra
     }
     return true;
   };
+  // Fotos: durch die Unschärfe klebt eine Lücke im Wort („Wei____en“) an den Buchstaben daneben –
+  // das längste oben und unten freie Stück davon ist der Strich
+  const freePart = (x0, x1, y) => {
+    let best = null, a = -1;
+    for (let x = x0; x <= x1 + 1; x++) {
+      const free = x <= x1 && !(y >= maxThick && near(x, y - maxThick)) && !(y + maxThick < H && near(x, y + maxThick));
+      if (free) { if (a < 0) a = x; continue; }
+      if (a >= 0 && (!best || x - 1 - a > best[1] - best[0])) best = [a, x - 1];
+      a = -1;
+    }
+    return best && best[1] - best[0] + 1 >= trim ? best : null;
+  };
   for (let y = 0; y < H; y++) {
     const runs = [];
     let s = -1, last = -1, ink = 0;
@@ -227,7 +239,9 @@ function scanRuns(bin, ctx, w, h, { minLen, maxGap, minFill, maxThick, band, gra
       if (x + 1 < W && at(x + 1, y)) continue;
       const p1 = x - 1;
       const thin = thinPiece(p0, p1, y);
-      if (!thin) close();
+      const part = !thin && trim ? freePart(p0, p1, y) : null;
+      if (part) close(), runs.push({ x0: part[0], x1: part[1], ink: part[1] - part[0] + 1, cut: true });
+      else if (!thin) close();
       else {
         if (s >= 0 && p0 - last - 1 > maxGap) close();
         if (s < 0) (s = p0), (ink = 0);
@@ -249,9 +263,10 @@ function scanRuns(bin, ctx, w, h, { minLen, maxGap, minFill, maxThick, band, gra
         seg.sy += y * r.ink;
         seg.ink += r.ink;
         seg.rows++;
+        seg.cut = seg.cut || r.cut;
         seg.best = Math.max(seg.best, r.x1 - r.x0);
         next.push(seg);
-      } else next.push({ x0: r.x0, x1: r.x1, y0: y, y1: y, sy: y * r.ink, ink: r.ink, rows: 1, best: r.x1 - r.x0, used: true });
+      } else next.push({ x0: r.x0, x1: r.x1, y0: y, y1: y, sy: y * r.ink, ink: r.ink, rows: 1, best: r.x1 - r.x0, used: true, cut: r.cut });
     }
     for (const a of active) if (!a.used) done.push(a);
     for (const a of next) a.used = false;
@@ -261,6 +276,7 @@ function scanRuns(bin, ctx, w, h, { minLen, maxGap, minFill, maxThick, band, gra
   const out = [];
   for (const sgm of done) {
     if (sgm.y1 - sgm.y0 + 1 > maxThick) continue;
+    if (sgm.cut && (sgm.y1 - sgm.y0 + 1 > 0.65 * maxThick || sgm.x1 - sgm.x0 + 1 > 3.6 * trim)) continue; // dicker oder länger: Teil einer Zeichnung
     // dünn: direkt darüber und darunter ist (fast) nichts
     const len = sgm.x1 - sgm.x0 + 1;
     const frac = (ya, yb) => {
@@ -358,7 +374,7 @@ export function scanPage(gray, w, h, ptPerPx, { threshold = 228, occThreshold = 
   const flat = threshold > 228 || thinLight ? lightFills(bin, gray, w, h, P(2)) : null;
   if (flat) for (let i = 0; i < bin.length; i++) if (flat[i]) bin[i] = 0;
   const ctx = binarize(gray, w, h, Math.min(threshold, 200));
-  const opts = { minLen: P(6), maxGap: P(3.6), minFill: 0.28, maxThick: P(3.2), band: P(2.8), gray, maxMean: lineMean, minContrast: lineContrast };
+  const opts = { minLen: P(6), maxGap: P(3.6), minFill: 0.28, maxThick: P(3.2), band: P(2.8), gray, maxMean: lineMean, minContrast: lineContrast, trim: lineContrast ? P(17) : 0 };
   // Doppelte Rahmenlinie (zwei parallele Striche dicht beieinander): jeder Strich sieht den anderen als „dicht belegten“ Nachbarn
   // (nur PDFs: auf Fotos erzeugt Papierstruktur parallele Striche)
   const notText = (all) => all.filter((s) => {
@@ -370,7 +386,27 @@ export function scanPage(gray, w, h, ptPerPx, { threshold = 228, occThreshold = 
     return all.some((t) => t !== s && Math.abs(((t.y0 + t.y1) / 2) - ((s.y0 + s.y1) / 2)) <= opts.band + 3 && (side === 'above' ? t.y1 < s.y0 : t.y0 > s.y1) && Math.min(t.x1, s.x1) - Math.max(t.x0, s.x0) >= 0.8 * Math.min(len, t.x1 - t.x0 + 1) && len >= P(24) && t.x1 - t.x0 + 1 >= P(24));
   });
   const hRaw = notText(scanRuns(bin, ctx, w, h, opts));
-  const vRaw = notText(scanRuns(bin, ctx, w, h, { ...opts, maxGap: P(2) }, true));
+  // Fotos: „hat ______ Ecken“ – der untere Balken des E liegt auf der Höhe des Strichs und wird über den Wortabstand
+  // hinweg mitgenommen. Steht am Ende Tinte über dem Strich und ist er davor unterbrochen, endet er an der Unterbrechung.
+  if (lineContrast) for (const g of hRaw) {
+    if (g.x1 - g.x0 < P(28)) continue;
+    const inked = (x) => { for (let y = g.y0; y <= g.y1; y++) if (bin[y * w + x]) return true; return false; };
+    const letter = (x) => { for (let y = Math.max(0, g.y0 - P(7)); y <= g.y0 - P(2.5); y++) if (ctx[y * w + x]) return true; return false; };
+    for (const d of [1, -1]) {
+      const end = d > 0 ? g.x1 : g.x0;
+      let hit = 0;
+      for (let k = 0; k <= P(16); k++) {
+        const x = end - d * k;
+        if (inked(x)) { if (letter(x)) hit++; continue; }
+        let gap = 0;
+        while (!inked(x - d * gap) && gap < P(8)) gap++;
+        if (gap < Math.max(2, P(1.2))) { k += gap - 1; continue; }
+        if (k >= P(3) && hit >= 0.6 * k) g[d > 0 ? 'x1' : 'x0'] = x - d * gap;
+        break;
+      }
+    }
+  }
+  const vRaw = notText(scanRuns(bin, ctx, w, h, { ...opts, maxGap: P(2), trim: 0 }, true));
   const toPt = (s, vertical) =>
     vertical
       ? { y0: s.x0 * ptPerPx, y1: (s.x1 + 1) * ptPerPx, x: (s.y + 0.5) * ptPerPx, thick: (s.y1 - s.y0 + 1) * ptPerPx, fill: s.fill, left: s.above, right: s.below, raw: s }

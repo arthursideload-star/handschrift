@@ -156,7 +156,7 @@ export function sheetTokens(page, gaps, charsOf) {
 }
 
 /** Zeile der Antwort ohne Nummer, Fettschrift und Satzzeichen (zum Wiederfinden) */
-export const lineKey = (l) => norm(String(l || '').replace(/^\s*(?:[-*•#>]\s*)*(?:\*\*)?(?:\(?(?:\d{1,2}|[a-z])[.):]\s*){1,2}/i, ''));
+export const lineKey = (l) => norm(String(l || '').replace(/^\s*(?:[-*•#>]\s*)*(?:\*\*)?(?:(?:aufgabe|aufg\.|übung|nr\.)\s*\d{1,2}\s*[:.)]?\s*(?:\*\*)?\s*(?=\S))?(?:\(?(?:\d{1,2}|[a-z])[.):]\s*){0,2}/i, ''));
 const MAXFILL = 9;
 const part = (w, pre, post) => w.length > pre.length + post.length && pre.length + post.length >= 1 && w.startsWith(pre) && w.endsWith(post);
 /** Lokaler Abgleich S (Blatt) ↔ A (Antwort): bester zusammenhängender Pfad. */
@@ -332,28 +332,46 @@ function byItem(sheet, gapsOf, raw, res, A, blocked, owner, charsOf, lineHit) {
  * Lücken im Wort („Pä__chen“, „star__“) ↔ Wörter der Antwort, ohne Rücksicht auf die Reihenfolge: Wortanfang und Wortende müssen passen.
  * Gilt nur, wenn fast alle solchen Lücken der Seite genau ein Wort finden.
  */
+/** Wie viele Buchstaben direkt hinter der Lücke gedruckt sind (aus dem Bild, die Texterkennung übersieht einzelne „e“); null = unbekannt */
+function lettersAfter(page, g) {
+  const d = page.scan && page.scan.dark;
+  if (!d || !d.data) return null;
+  const ink = (x) => { for (let y = Math.max(0, Math.round(g.y - 9)); y < g.y - 2; y++) if (d.data[y * d.w + x]) return true; return false; };
+  // (die Rundung eines „o“ oder „e“ hängt manchmal noch am Strich)
+  let w = 0, blank = 0, x = Math.round(g.x1);
+  while (ink(x) && x > g.x1 - 9) x--;
+  for (x++; x < Math.min(d.w, g.x1 + 45); x++) {
+    if (ink(x)) (w += 1 + blank), (blank = 0);
+    else if (++blank > (w ? 2 : 3)) break;
+  }
+  return w < 3 ? 0 : Math.max(1, Math.round(w / 6));
+}
 function wordParts(sheet, gapsOf, res, A, blocked, owner, charsOf, lineHit) {
   sheet.pages.forEach((page, pi) => {
     const gaps = gapsOf(page, pi);
-    if (!page.ocr || gaps.length < 6) return;
+    if (!page.ocr || gaps.length < 5) return;
     const its = sheetTokens(page, gaps, charsOf).filter((t) => t.gap && !res.has(t.gap) && (t.pre || t.post) && !t.eq);
-    if (its.length < 6 || its.length < 0.7 * gaps.length) return;
-    const fits = (t) => {
-      const pre = t.pre ? canon(t.pre.n) : '', post = t.post ? canon(t.post.n) : '', out = [];
+    if (its.length < 5 || its.length < 0.7 * gaps.length) return;
+    const fits = (t, seen = null) => {
+      const pre = t.pre ? canon(t.pre.n) : '', post = t.post && seen == null ? canon(t.post.n) : '', out = [];
       A.forEach((a, j) => {
         if (blocked[j]) return;
         const w = canon(a.n), pres = [pre, ...(pre.length >= 3 && pre[0] === pre[1] ? [pre.slice(1)] : [])];
         const p = pres.find((q) => w.startsWith(q) && w.endsWith(post) && w.length > q.length + post.length && w.length - q.length - post.length <= 4);
         if (p == null || p.length + post.length < 2) return;
+        if (seen && w.length - p.length - seen < 1) return;
         // zurück in die echte Schreibweise (canon kürzt „rn“ zu „m“)
         const real = a.w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
         const cut = (n, end) => { for (let k = 0; k <= real.length; k++) { const q = end ? real.slice(real.length - k) : real.slice(0, k); if (canon(norm(q)).length >= n) return k; } return real.length; };
-        const v = real.slice(cut(p.length, false), real.length - cut(post.length, true));
+        const v = real.slice(cut(p.length, false), real.length - (seen ?? cut(post.length, true)));
         if (v) out.push({ j, v, w: a.n });
       });
       return out;
     };
-    const cand = its.map((t) => ({ t, c: fits(t) })), taken = new Set(), got = [];
+    const cand = its.map((t) => {
+      const seen = t.pre ? lettersAfter(page, t.gap) : null, c = t.post || !seen ? fits(t) : [];
+      return { t, c: c.length || !seen ? c : fits(t, seen) };
+    }), taken = new Set(), got = [];
     for (let again = true; again; ) {
       again = false;
       for (const q of cand) {
@@ -363,7 +381,7 @@ function wordParts(sheet, gapsOf, res, A, blocked, owner, charsOf, lineHit) {
         (q.done = true), taken.add(c[0].j), got.push({ g: q.t.gap, ...c[0] }), (again = true);
       }
     }
-    if (got.length < 5 || got.length < 0.6 * its.length) return;
+    if (got.length < Math.min(5, its.length - 1) || got.length < 0.6 * its.length) return;
     for (const q of got) {
       res.set(q.g, { value: q.v, sure: true, partial: true });
       (blocked[q.j] = 1), (owner[q.j] = 'gap');
@@ -420,7 +438,10 @@ export function matchGaps(sheet, gapsOf, raw, charsOf, fixed = []) {
         if (f.b <= f.a || res.has(g.gap)) continue;
         if (f.cut) {
           const w = A[f.a].w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
-          const v = w.slice(f.cut[0], w.length - f.cut[1]).replace(/[-/]$/, '');
+          let v = w.slice(f.cut[0], w.length - f.cut[1]).replace(/[-/]$/, '');
+          // Foto: hinter der Lücke steht noch ein nicht gelesener Rest („Her__og“)
+          const rest = page.ocr && f.cut[0] && !f.cut[1] ? lettersAfter(page, g.gap) : 0;
+          if (rest && v.length > rest) v = v.slice(0, -rest);
           if (!v || f.cut[0] + f.cut[1] < 2 && al.pairs.length < 2) continue;
           res.set(g.gap, { value: v, sure: true, partial: true });
           lineHit.add(A[f.a].line);
