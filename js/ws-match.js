@@ -4,7 +4,7 @@
 //  2. Tabellen: Zeilen- und Spaltenbeschriftung auf dem Blatt ↔ Beschriftung in der Antworttabelle.
 import { normalizeText } from './charset.js';
 
-const norm = (w) => w.toLowerCase().replace(/ß/g, 'ss').replace(/[^\p{L}\p{N}]/gu, '');
+const norm = (w) => w.toLowerCase().replace(/º/g, '°').replace(/ß/g, 'ss').replace(/[^\p{L}\p{N}]/gu, '');
 const lev1 = (a, b) => {
   if (Math.abs(a.length - b.length) > 1) return false;
   let i = 0, j = 0;
@@ -108,7 +108,7 @@ export function sheetTokens(page, gaps, charsOf) {
   rows.forEach((r, ri) => {
     r.gaps.sort((a, b) => a.x0 - b.x0);
     const ch = r.its.sort((a, b) => a.x - b.x).flatMap((it) => [...it.ch, { ch: ' ', x: it.x1 }]).filter((c) => !/[_…]/.test(c.ch));
-    const eq = ch.some((c) => /[=≈]/.test(c.ch));
+    const eq = ch.some((c, i) => /[=≈]/.test(c.ch) || (c.ch === '+' && /\s/.test((ch[i - 1] || { ch: ' ' }).ch) && /\s/.test((ch[i + 1] || { ch: ' ' }).ch)));
     let gi = 0, cur = null, paren = false;
     const from = out.length;
     const flush = () => { if (cur) { cur.n = norm(cur.w); if (cur.n) { if (/[.!?;:]\W*$/.test(cur.w)) cur.brk = 2; if (/:\W*$/.test(cur.w)) cur.colon = true; out.push(cur); } else if (out.length > from && /[.!?;:]/.test(cur.w)) { out[out.length - 1].brk = 2; if (/:/.test(cur.w)) out[out.length - 1].colon = true; } } cur = null; };
@@ -285,6 +285,8 @@ export function matchGaps(sheet, gapsOf, raw, charsOf) {
       let ok = 0;
       // Lücke über den Zeilenumbruch („____-“ / „____ Zustand“): der Abgleich füllt die eine, die andere bleibt leer
       for (const f of al.fills) if (f.b <= f.a) for (const q of [S[f.i - 1], S[f.i + 1]]) if (q && q.gap && q.row !== S[f.i].row && al.fills.some((o) => S[o.i] === q && o.b > o.a)) empty.add(S[f.i].gap);
+      // „il y ____ a ____ des cartes“ ↔ „il y a des cartes“: die Nachbarwörter folgen in der Antwort direkt aufeinander, die Lücke bleibt leer
+      if (al.pairs.length >= 5) for (const f of al.fills) if (f.b <= f.a && mS.has(f.i - 1) && mS.has(f.i + 1) && mS.get(f.i + 1) === mS.get(f.i - 1) + 1) empty.add(S[f.i].gap);
       const inFill = new Set(al.fills.flatMap((f) => A.map((_, j) => j).slice(f.a, f.b)));
       for (const f of al.fills) {
         const g = S[f.i];
@@ -577,7 +579,7 @@ function pairUp(T, m) {
       m.rows.forEach((mr, i) => { const s = rowsUsed.includes(i) ? 0 : sameLabel(k, mr[0]); if (s > best) (best = s), (ri = i); });
       if (ri < 0) continue;
       let vals = m.rows[ri].slice(1);
-      if (m.kind === 'key') { const p = vals[0].split(/\s*[,;]\s*/).filter(Boolean); vals = cs.length === 1 ? [vals[0]] : p; if (eRows.length > 3 && vals.length !== cs.length) continue; }
+      if (m.kind === 'key') { const p = vals[0].split(/\s*[,;]\s*/).filter(Boolean); vals = cs.length === 1 ? [vals[0]] : p; if (eRows.length > 3 && vals.length !== cs.length && !(vals.length < cs.length && vals.length >= 2 && cs.every((c) => !T.info.get(c).left.length))) continue; }
       if (vals.length > cs.length) continue;
       // „wasserlöslich ja“ in der Zeile „Wasser-löslich“: die Beschriftung nicht wiederholen
       vals = vals.map((v, i) => { const lb = T.info.get(cs[i]).left.map(nt).find((q) => q.length >= 3 && nt(v).startsWith(q) && nt(v).length > q.length); if (!lb) return v; let n = 0, k = 0; while (k < v.length && n < lb.length) { if (norm(v[k])) n += norm(v[k]).length; k++; } return /^\s/.test(v.slice(k)) ? v.slice(k).trim() : v; });
