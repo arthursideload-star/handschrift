@@ -9,7 +9,7 @@ import { readLink } from '../../js/formen.js';
 const SAMPLE = JSON.parse(document.getElementById('beispielschrift').textContent);
 const T = {
   de: {
-    wait: 'Ich schreibe …', liniert: 'Liniert', kariert: 'Kariert', leer: 'Blanko', again: 'Neu würfeln', save: 'Sichern als', png: 'Bild', pdf: 'PDF', gn: 'GoodNotes', open: 'In der App bearbeiten', making: 'Einen Moment …', saved: 'Gesichert.', opened: 'Die Datei öffnet sich im Browser.', nosave: 'Das hat nicht geklappt. Probier es nochmal.', prev: 'Seite zurück', next: 'Seite weiter',
+    wait: 'Ich schreibe …', liniert: 'Liniert', kariert: 'Kariert', leer: 'Blanko', again: 'Neu würfeln', save: 'Sichern als', tabSave: 'Sichern', tabPen: 'Schrift', png: 'Bild', pdf: 'PDF', gn: 'GoodNotes', open: 'In der App bearbeiten', making: 'Einen Moment …', saved: 'Gesichert.', opened: 'Die Datei öffnet sich im Browser.', nosave: 'Das hat nicht geklappt. Probier es nochmal.', prev: 'Seite zurück', next: 'Seite weiter',
     page: (a, b) => `${a} von ${b}`,
     sample: 'Das ist eine Beispielschrift. Deine eigene kommt hierher, wenn du in der App unter „Konto“ auf „Mit ChatGPT verbinden“ tippst.',
     unknown: 'Diese Verbindung gibt es nicht mehr. Hol dir in der App deine neue Adresse und füg sie im Chat neu hinzu.', renew: 'Neue Adresse holen',
@@ -20,7 +20,7 @@ const T = {
     add: 'Bild einfügen', pics: 'Bilder', pic: (n) => `Bild ${n}`, other: 'Anderes Bild', smaller: 'Kleiner', bigger: 'Größer', up: 'Nach oben', down: 'Nach unten', del: 'Entfernen', nopic: 'Dieses Bild ging nicht. Nimm ein JPG oder PNG.', gone: 'Ein Bild ließ sich nicht laden.', ownpic: 'Eigene Bilder lassen sich hier nur mit deiner eigenen Verbindung sichern. Hol sie dir in der App unter „Konto“.',
   },
   en: {
-    wait: 'Writing …', liniert: 'Lined', kariert: 'Grid', leer: 'Blank', again: 'Shuffle', save: 'Save as', png: 'Picture', pdf: 'PDF', gn: 'GoodNotes', open: 'Edit in the app', making: 'One moment …', saved: 'Saved.', opened: 'The file opens in your browser.', nosave: 'That did not work. Try again.', prev: 'Previous page', next: 'Next page',
+    wait: 'Writing …', liniert: 'Lined', kariert: 'Grid', leer: 'Blank', again: 'Shuffle', save: 'Save as', tabSave: 'Save', tabPen: 'Writing', png: 'Picture', pdf: 'PDF', gn: 'GoodNotes', open: 'Edit in the app', making: 'One moment …', saved: 'Saved.', opened: 'The file opens in your browser.', nosave: 'That did not work. Try again.', prev: 'Previous page', next: 'Next page',
     page: (a, b) => `${a} of ${b}`,
     sample: 'This is a sample handwriting. To see your own here, open the app, go to “Account” and tap “Connect to ChatGPT”.',
     unknown: 'This connection no longer exists. Get your new address in the app and add it to the chat again.', renew: 'Get a new address',
@@ -38,7 +38,44 @@ const st = { url: '', text: '', form: null, font: null, own: false, pen: null, c
 let t = T.de;
 let anim = 0;
 
+// ------------------------------------------------------------ Handy
+// ChatGPT lässt eine Karte höchstens so hoch werden wie der Bildschirm. Ist sie höher, scrollt sie in sich, und man kommt
+// mit dem Finger nicht mehr zurück in den Chat. Deshalb: kurze Blätter zum Blättern, Regler und Papier hinter Reitern.
+const phone = matchMedia('(max-width:480px)');
+let most = 0; // so hoch darf die Karte laut Chat höchstens werden (0 = unbekannt)
+const room = () => {
+  const limit = most || window.openai?.maxHeight || 0;
+  return Math.max(340, Math.min((window.screen?.height || 800) * 0.55, limit > 300 ? limit * 0.75 : Infinity));
+};
+const REST = 154; // Reiter, eine Zeile Knöpfe, Blättern und Abstände
+/** Höhe : Breite eines Blatts, 0 = keine Grenze */
+const shape = () => (phone.matches ? Math.round(((room() - REST) / Math.max(280, innerWidth - 4)) * 50) / 50 : 0);
+
+function tab(name = document.body.dataset.tab || 'sichern') {
+  if (name === 'bilder' && !st.lines) name = 'sichern'; // Tabelle, Mindmap und Zeitstrahl haben keinen Platz für Bilder
+  document.body.dataset.tab = name;
+  document.body.classList.toggle('klein', phone.matches);
+  document.querySelectorAll('[data-tab]:not(body)').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.tab === name));
+    b.hidden = b.dataset.tab === 'bilder' && !st.lines;
+  });
+  // Bei den Reglern und Bildern braucht es Platz: dann nur den Anfang des Blatts zeigen
+  const frame = $('rahmen');
+  frame.style.maxHeight = '';
+  frame.classList.remove('knapp');
+  if (phone.matches && (name === 'schrift' || name === 'bilder')) {
+    const full = frame.offsetHeight;
+    const max = Math.max(130, room() - (document.body.offsetHeight - full));
+    if (full > max + 8) {
+      frame.style.maxHeight = `${max}px`;
+      frame.classList.add('knapp');
+    }
+  }
+  size();
+}
+
 function compute() {
+  st.hoch = shape();
   st.paper = paperOf(st);
   st.images = Object.fromEntries(Object.entries(st.pics).filter(([, im]) => im.bitmap));
   Object.assign(st, chatPages(st));
@@ -284,7 +321,7 @@ function show({ write = false } = {}) {
     img.onload = () => {
       img.hidden = false;
       canvas.hidden = true;
-      size();
+      tab();
     };
     img.alt = `${t.alt}: ${st.text.slice(0, 300)}`;
     img.src = canvas.toDataURL('image/png');
@@ -292,7 +329,7 @@ function show({ write = false } = {}) {
   canvas.hidden = false;
   $('bild').hidden = true;
   $('warten').hidden = true;
-  $('leiste').hidden = $('oben').hidden = false;
+  $('leiste').hidden = $('oben').hidden = $('reiter').hidden = false;
   sliders();
   pictureList();
   $('einfuegen').hidden = !st.lines; // Tabelle, Mindmap und Zeitstrahl haben keinen Platz für Bilder
@@ -306,6 +343,7 @@ function show({ write = false } = {}) {
   $('hinweis').textContent = st.own ? own : t.sample;
   $('hinweis').classList.toggle('wichtig', !st.own);
   $('knopf').hidden = true;
+  tab();
   if (!write || matchMedia('(prefers-reduced-motion: reduce)').matches) return done();
   const ms = Math.min(3500, 500 + all.length * 14);
   const t0 = performance.now();
@@ -326,7 +364,7 @@ function fail() {
   $('warten').hidden = false;
   $('warten').textContent = t.fail;
   $('leiste').hidden = !st.url;
-  $('oben').hidden = $('bilder').hidden = true;
+  $('oben').hidden = $('reiter').hidden = $('bilder').hidden = true;
   $('blatt').hidden = $('bild').hidden = true;
   size();
 }
@@ -336,7 +374,7 @@ function notice(text, label, run) {
   cancelAnimationFrame(anim);
   $('warten').hidden = false;
   $('warten').textContent = text;
-  $('oben').hidden = $('bilder').hidden = $('leiste').hidden = $('blatt').hidden = $('bild').hidden = true;
+  $('oben').hidden = $('reiter').hidden = $('bilder').hidden = $('leiste').hidden = $('blatt').hidden = $('bild').hidden = true;
   $('hinweis').textContent = '';
   $('knopf').hidden = false;
   $('knopf').textContent = label;
@@ -426,6 +464,8 @@ const request = (method, params) => new Promise((ok, no) => {
 let lastH = 0;
 function size() {
   requestAnimationFrame(() => {
+    // Passt alles hinein, gibt es in der Karte nichts zu scrollen: Wischen soll den Chat bewegen
+    document.documentElement.style.overflow = document.body.offsetHeight <= innerHeight + 2 ? 'hidden' : '';
     const height = Math.ceil(document.body.getBoundingClientRect().height);
     if (Math.abs(height - lastH) < 2) return;
     lastH = height;
@@ -435,13 +475,15 @@ function size() {
 }
 
 function context(c = {}) {
+  const before = st.hoch;
+  most = c.containerDimensions?.maxHeight || c.containerDimensions?.height || most;
   if (c.theme === 'dark' || c.theme === 'light') document.documentElement.dataset.theme = c.theme;
   const locale = c.locale || window.openai?.locale || navigator.language || 'de';
   t = /^de/i.test(locale) ? T.de : T.en;
   document.documentElement.lang = t === T.de ? 'de' : 'en';
   document.querySelectorAll('[data-t]').forEach((n) => (n.textContent = t[n.dataset.t]));
   document.querySelectorAll('[data-l]').forEach((n) => n.setAttribute('aria-label', t[n.dataset.l]));
-  if (st.pages.length && st.std) show();
+  if (st.pages.length && st.std) (shape() === before ? show : redraw)();
 }
 
 window.addEventListener('message', (e) => {
@@ -528,12 +570,19 @@ document.querySelectorAll('[data-paper]').forEach((b) => (b.onclick = () => {
   st.regler.zeile = st.paper === st.std.paper ? st.std.zeile : 0;
   redraw();
 }));
+document.querySelectorAll('#reiter button').forEach((b) => (b.onclick = () => tab(b.dataset.tab)));
 $('neu').onclick = () => ((st.seed = (st.seed * 31 + 17) % 99991), redraw({ write: true }));
 $('zurueck').onclick = () => (st.page--, show());
 $('vor').onclick = () => (st.page++, show());
 $('oeffnen').onclick = () => st.url && open(st.url);
 context();
 new ResizeObserver(size).observe(document.body);
+let turned = 0;
+addEventListener('resize', () => {
+  size();
+  clearTimeout(turned);
+  turned = setTimeout(() => st.std && st.hoch !== shape() && redraw(), 150); // gedreht oder schmaler geworden
+});
 
 // ChatGPT reicht die Daten zusätzlich über window.openai – falls die Nachricht schon weg war
 const fromOpenai = () => window.openai?.toolOutput && result(window.openai.toolOutput, window.openai.toolResponseMetadata);
