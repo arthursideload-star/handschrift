@@ -440,6 +440,8 @@ export function scanPage(gray, w, h, ptPerPx, { threshold = 228, occThreshold = 
   // echte Linien: lang oder Rand eines Kastens (kurze Striche sind Teile von Buchstaben)
   const hsegs = hAll.filter((s) => s.x1 - s.x0 >= 18 || onCell(s, false));
   const vsegs = vAll.filter((s) => s.y1 - s.y0 >= 18 || onCell(s, true));
+  // Lücken mitten im Wort genauer suchen. Eigene Liste: ob es wirklich welche sind, zeigt erst die Lösung (worksheet.js: withWordGaps)
+  const wordLines = findWordLines(sharp, w, h, ptPerPx).map((t) => toPt({ ...t, fill: 1, above: 0, below: 0 }, false)).filter((s) => !onCell(s, false));
   // Belegung ohne Linien – empfindlicher als die Linienerkennung: auch helle Bildflächen sind belegt
   const mask = binarize(gray, w, h, occThreshold);
   if (flat) for (let i = 0; i < mask.length; i++) if (flat[i]) mask[i] = 0;
@@ -449,7 +451,7 @@ export function scanPage(gray, w, h, ptPerPx, { threshold = 228, occThreshold = 
   // (Linien sind mit Kantenglättung etwas breiter als ihr dunkler Kern: 2 Pixel Rand mitlöschen)
   for (const { raw: s } of hsegs) clear(s.x0 - 2, s.y0 - 2, s.x1 + 2, s.y1 + 2);
   for (const { raw: s } of vsegs) clear(s.y0 - 2, s.x0 - 2, s.y1 + 2, s.x1 + 2);
-  for (const s of [...hAll, ...vAll]) delete s.raw;
+  for (const s of [...hAll, ...vAll, ...wordLines]) delete s.raw;
   const ow = Math.ceil(w * ptPerPx), oh = Math.ceil(h * ptPerPx);
   const cnt = new Uint16Array(ow * oh);
   for (let y = 0; y < h; y++) {
@@ -493,7 +495,7 @@ export function scanPage(gray, w, h, ptPerPx, { threshold = 228, occThreshold = 
     return n ? sum / n : 255;
   };
   for (const sg of merged) sg.fillBelow = Math.max(0, tone(sg, -8, -2.5) - tone(sg, 2.5, 8));
-  return { hsegs: merged, vsegs, cells, cross: findCrossword(gray, w, h, ptPerPx), eq: findEquals(sharp, w, h, ptPerPx), occ: { w: ow, h: oh, data }, dark: { w: ow, h: oh, data: dark } };
+  return { hsegs: merged, vsegs, cells, ...(wordLines.length ? { wordLines } : {}), cross: findCrossword(gray, w, h, ptPerPx), eq: findEquals(sharp, w, h, ptPerPx), occ: { w: ow, h: oh, data }, dark: { w: ow, h: oh, data: dark } };
 }
 
 /** Zusammenhängende Flächen (4er-Nachbarschaft) mit mask[i] === on → [{ x0, y0, x1, y1, n }] in Pixeln */
@@ -935,4 +937,54 @@ export function findRings(bin, w, h, ptPerPx) {
     }
   }
   return out;
+}
+
+/**
+ * Striche von Lücken mitten im Wort („Wei__en“). Sie berühren oft die Buchstaben daneben, auf unscharfen Fotos kleben sie daran und laufen
+ * leicht schräg; die Liniensuche verliert sie dann. Hier wird Spalte für Spalte verfolgt, wo ein dünner dunkler Strich mit freiem Platz
+ * darüber und darunter liegt.
+ * Gilt nur, wenn mindestens vier solche Striche an einem Buchstaben hängen.
+ * @returns [{ x0, x1, y0, y1, y }] in Bildpunkten
+ */
+export function findWordLines(gray, w, h, ptPerPx) {
+  const P = (pt) => pt / ptPerPx, best = [];
+  for (const thr of [225, 205, 180]) {
+    const dark = (x, y) => gray[y * w + x] < thr;
+    const thick = Math.max(2, Math.round(P(2.6))), over = Math.round(P(4)), under = Math.max(1, Math.round(P(1.3)));
+    // je Spalte: Mitten dünner Striche
+    const open = [], done = [];
+    for (let x = 0; x < w; x++) {
+      const at = [];
+      for (let y = over; y < h - under - 1; y++) {
+        if (!dark(x, y) || dark(x, y - 1)) continue;
+        let e = y;
+        while (e < h - 1 && dark(x, e + 1) && e - y <= thick) e++;
+        if (e - y + 1 > thick) { while (e < h - 1 && dark(x, e + 1)) e++; y = e; continue; }
+        let frei = true;
+        for (let v = 2; frei && v <= over; v++) if (dark(x, y - v)) frei = false;
+        for (let v = 2; frei && v <= under; v++) if (e + v < h && dark(x, e + v)) frei = false;
+        if (frei) at.push((y + e) / 2);
+        y = e;
+      }
+      for (const m of at) {
+        const t = open.find((o) => o.last < x && Math.abs(o.y - m) <= 1.5);
+        if (t) (t.last = x), (t.y = 0.6 * t.y + 0.4 * m), t.n++, (t.a = Math.min(t.a, m)), (t.b = Math.max(t.b, m)), (t.sum += m);
+        else open.push({ x0: x, last: x, y: m, n: 1, a: m, b: m, sum: m });
+      }
+      for (let i = open.length - 1; i >= 0; i--) if (x - open[i].last > 2) done.push(...open.splice(i, 1));
+    }
+    done.push(...open);
+    const got = done.map((t) => ({ x0: t.x0, x1: t.last, y: t.sum / t.n, a: t.a, b: t.b, n: t.n })).filter((t) => t.x1 - t.x0 >= P(9) && t.n >= 0.85 * (t.x1 - t.x0) && t.b - t.a <= Math.max(3, 0.08 * (t.x1 - t.x0)));
+    // Buchstabe direkt daneben, und der Strich geht dahinter nicht weiter (Tabellenlinie)
+    const letter = (t, d) => {
+      const e = d < 0 ? t.x0 : t.x1;
+      let cols = 0;
+      for (let k = 1; k <= P(5); k++) { const x = e + d * k; if (x < 0 || x >= w) break; let n = 0; for (let y = Math.max(0, Math.round(t.y - P(8))); y < t.y - P(1.5); y++) if (dark(x, y)) n++; if (n >= P(1)) cols++; }
+      return cols >= P(0.7);
+    };
+    const line = (t) => got.some((o) => o !== t && Math.abs(o.y - t.y) < P(2.5) && Math.max(o.x0 - t.x1, t.x0 - o.x1) < P(5) && Math.max(o.x1, t.x1) - Math.min(o.x0, t.x0) > P(75));
+    const ok = got.filter((t) => t.x1 - t.x0 <= P(75) && !line(t) && (letter(t, -1) || letter(t, 1)));
+    if (ok.length > best.length) best.splice(0, best.length, ...ok);
+  }
+  return best.length < 4 ? [] : best.map((t) => ({ x0: t.x0, x1: t.x1, y0: Math.round(t.a - 1), y1: Math.round(t.b + 1), y: t.y }));
 }

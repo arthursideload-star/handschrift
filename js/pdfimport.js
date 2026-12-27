@@ -2,8 +2,9 @@
 // pdf.js wird erst bei Bedarf geladen: von der eigenen Adresse (/lib/…, scripts/libs.mjs), sonst vom CDN.
 import { groupLines, dropOcrNoise, PT_MM } from './worksheet.js';
 import { normalizeBackground, binarize, estimateSkew, scanPage, paperBlocks, findSheetQuad, warpPerspective } from './ws-scan.js';
-import { prepareImage, recognizeCanvas, recognizeLabels } from './ocr.js';
+import { prepareImage, recognizeCanvas, recognizeLabels, recognizeParts } from './ocr.js';
 import { labelBoxes } from './ws-eq.js';
+import { partBoxes, shortLines } from './ws-wort.js';
 import { refineLines } from './blatt-api.js';
 
 const PDFJS = '3.11.174';
@@ -170,6 +171,30 @@ async function readMarks(canvas, scan, wPt) {
   }
 }
 
+/** Foto: die Wortstücke neben Lücken mitten im Wort („Wei__en“) einzeln nachlesen und vermessen → scan.parts (pt), siehe ws-wort.js */
+async function readParts(canvas, scan, wPt) {
+  const segs = shortLines(scan), clean = withoutLines(canvas, { ...scan, hsegs: [...scan.hsegs, ...(scan.wordLines || [])] }, wPt);
+  if (segs.length < 4 || segs.length > 80) return;
+  const k = canvas.width / wPt, W = canvas.width, H = canvas.height;
+  const ink = (c, hell) => { const d = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data; return (x, y) => d[(y * W + x) * 4] < hell; };
+  const parts = partBoxes(ink(clean, 180), ink(canvas, 212), W, H, segs, k);
+  if (parts.length < 4) return;
+  const box = (p, q) => ({ x0: (q.x0 - 0.6) * k, x1: (q.x1 + 0.6) * k, y0: (p.y - 1.05 * p.em) * k, y1: (p.y + 0.35 * p.em) * k });
+  try {
+    // je Lücke einzeln („Wei“, „en“) und zusammen („Weien“) lesen, alles in einem Durchgang
+    const jobs = [];
+    for (const p of parts) {
+      for (const q of [p.pre, p.post]) if (q) jobs.push({ b: [box(p, q)], put: (t) => (q.t = t) });
+      if (p.pre && p.post) jobs.push({ b: [box(p, p.pre), box(p, p.post)], put: (t) => (p.j = t) });
+    }
+    const got = await recognizeParts(canvas, jobs.map((j) => j.b));
+    jobs.forEach((j, i) => j.put(got[i]));
+    scan.parts = parts;
+  } catch (_) {
+    // ohne Nachlesen: es gilt, was die normale Erkennung gefunden hat
+  }
+}
+
 /** Schiefes Foto/Scan gerade drehen. → { canvas, angle } (angle = gemessene Schräglage in Grad) */
 function straighten(canvas, extra = []) {
   const { g, W, H } = grayOf(canvas, 900);
@@ -243,6 +268,7 @@ async function loadPdf(file, onProgress) {
       const r = await recognizeCanvas(withoutLines(bg, scan0, wPt), (p) => onProgress({ status: p.status, progress: ((i - 1) + (p.progress || 0)) / n }));
       lines = dropOcrNoise(groupLines(ocrItems(r.lines, wPt / bg.width)), scan0);
       await readMarks(bg, scan0, wPt);
+      await readParts(bg, scan0, wPt);
       usedOcr = true;
       pages.push({ wPt, hPt, canvas: bg, lines, scan: scan0, rules: scan0.hsegs.map((s) => s.y), ocr: true, deskew: skew });
       continue;
@@ -285,6 +311,7 @@ async function loadPhoto(file, onProgress, opts = {}) {
   }
   const lines = dropOcrNoise(groupLines(ocrItems(r.lines, k)), scan);
   await readMarks(ocrCanvas, scan, wPt);
+  await readParts(ocrCanvas, scan, wPt);
   const mmW = wPt / PT_MM;
   return {
     name: file.name || 'Foto',

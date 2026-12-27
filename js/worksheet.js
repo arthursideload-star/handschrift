@@ -15,9 +15,10 @@ import { normalizeText } from './charset.js';
 import { bbox, wobble } from './geom.js';
 import { mulberry32 } from './util.js';
 import { occCount, freeRightOf } from './ws-scan.js';
-import { matchGaps, matchTables, lineKey, sameLabel, ocrSame } from './ws-match.js';
+import { matchGaps, matchTables, lineKey, sameLabel, ocrSame, wordPartsFor } from './ws-match.js';
 import { crossAnswers, solveCrossword } from './ws-cross.js';
 import { calcGroups, calcValues, placeCalc } from './ws-eq.js';
+import { sameLine, wordGaps } from './ws-wort.js';
 
 export const PT_MM = 72 / 25.4;
 const median = (a) => {
@@ -698,7 +699,11 @@ function writeSegments(page) {
   const inBox = (s) => boxes.some((b) => s.x0 > b.x0 - 4 && s.x1 < b.x1 + 4 && s.y > b.y0 - 3 && s.y < b.y1 + 3);
   const scanSegs = boxes.map((b) => ({ x0: b.x0, x1: b.x1, y: b.y, src: 'scan', box: true }));
   if (scan) {
+    // Lücken mitten im Wort („Wei__en“, siehe withWordGaps) haben eigene Regeln: sie sind oft kürzer als eine Schreiblinie
+    const words = page.wordParts ? wordGaps(page.wordParts.filter((q) => !inBox(q))) : [];
+    words.forEach((s) => scanSegs.push({ ...s, src: 'scan', word: true }));
     for (const s0 of scan.hsegs) {
+      if (words.some((s) => sameLine(s, s0))) continue;
       if (s0.x1 - s0.x0 < 20 || s0.above > 0.35 || inBox(s0) || border(s0)) continue;
       // Buchstaben, die die Linie berühren („Kat____e“: Unterkante von a und t hängt an der Lücke): Enden bis zum Textrand kürzen
       const s = { x0: s0.x0, x1: s0.x1, y: s0.y };
@@ -735,7 +740,7 @@ function writeSegments(page) {
   // Das Bild verbindet Unterstriche über das Leerzeichen hinweg („____ ____“ = zwei Lücken): dann gelten die Lücken aus dem Text
   for (const s of scanSegs) {
     const inside = textSegs.filter((t) => Math.abs(t.y - s.y) < 4 && t.x0 > s.x0 - 3 && t.x1 < s.x1 + 3);
-    if (inside.length < 2) out.push(s);
+    if (inside.length < 2 || s.word) out.push(s);
   }
   for (const t of textSegs) {
     if (!out.some((o) => Math.abs(o.y - t.y) < 6.5 && Math.min(o.x1, t.x1) - Math.max(o.x0, t.x0) > 0.5 * (t.x1 - t.x0))) out.push(t);
@@ -746,6 +751,13 @@ function writeSegments(page) {
 
 // Liegt die Linie in einer Textzeile? → Lücke (Text davor UND danach, oder Satzende) oder Linie mit Beschriftung („Antwort:“)
 function classifySegment(seg, lines, contentW, tol = 2) {
+  if (seg.word) {
+    const { word, ...rest } = seg, c = classifySegment(rest, lines, contentW, tol);
+    if (c.kind === 'blank' && (c.left || c.right)) return c;
+    const line = c.line || lines.filter((l) => seg.y > l.y0 - 2 && seg.y < l.y1 + 0.5 * l.h).sort((p, q) => Math.min(Math.abs(p.x1 - seg.x0), Math.abs(p.x0 - seg.x1)) - Math.min(Math.abs(q.x1 - seg.x0), Math.abs(q.x0 - seg.x1)))[0];
+    const t = `${seg.left} ${seg.right}`.trim();
+    return { kind: 'blank', line: line || { text: t, raw: t, parts: [], x0: seg.x0, x1: seg.x1, y0: seg.y - 9, y1: seg.y + 2, h: 11 }, left: seg.left, right: seg.right };
+  }
   if (seg.box) {
     // Lineatur-Kästchen im Satz: immer eine Lücke; Text davor/dahinter steht evtl. in getrennten Zeilenstücken
     const near = lines.filter((l) => l.y0 < seg.y + 4 && l.y1 > seg.y - 30);
@@ -4293,7 +4305,7 @@ function wordFragments(sheet, raw) {
   sheet.pages.forEach((page, pi) => {
     const spots = [];
     for (const s of pageFields(page).segs) {
-      if (s.x1 - s.x0 < 40) continue;
+      if (s.x1 - s.x0 < 40 || s.word) continue;
       const near = page.lines.filter((l) => l.y0 < s.y && l.y1 > s.y - 1.3 * l.h && (Math.abs(l.y1 - 0.22 * l.h - s.y) < 9 || (/^[\s+=]*=\s*$/.test(l.text) && s.y > l.y0 && s.y < l.y1 + 8)));
       const ch = near.flatMap(charsOf).filter((c) => c.x < s.x0 + 2).sort((a, b) => a.x - b.x);
       let txt = '', last = null;
@@ -4435,6 +4447,8 @@ function restGaps(sheet, out, match) {
 
 let photoPage = false; // Foto statt PDF: Text kann falsch gelesen sein
 export function fillSheet(sheet, analysis, raw, base) {
+  const w = withWordGaps(sheet, raw);
+  if (w) (sheet = w), (analysis = analyzeSheet(w));
   photoPage = sheet.pages.some((p) => p.ocr);
   const pending = [];
   const match = contentMatch(sheet, analysis, raw);
@@ -4444,6 +4458,29 @@ export function fillSheet(sheet, analysis, raw, base) {
   if (pending.length) relocatePending(sheet, out, pending);
   dropDoubles(out.layouts);
   return out;
+}
+
+/**
+ * Lücken mitten im Wort („Wei__en“): Die kurzen Striche sehen oft aus wie Teile von Text oder Tabellen. Erst wenn die Wörter der Lösung zu den
+ * Wortstücken daneben passen, werden sie zu Schreibstellen – andere Blätter bleiben davon unberührt. → Kopie des Blatts oder null
+ */
+function withWordGaps(sheet, raw) {
+  let any = false;
+  const pages = sheet.pages.map((page) => {
+    const parts = wordPartsFor(page, raw, charsOf);
+    if (!parts.length) return page;
+    any = true;
+    const scan = page.scan, lines = scan.wordLines || [];
+    const free = (m) => {
+      if (!m || !m.data || !lines.length) return m;
+      const data = m.data.slice();
+      for (const s of lines) for (let y = Math.max(0, Math.floor(s.y - 1.5)); y <= Math.min(m.h - 1, Math.ceil(s.y + 1)); y++) data.fill(0, y * m.w + Math.max(0, Math.floor(s.x0)), y * m.w + Math.min(m.w, Math.ceil(s.x1)));
+      return { ...m, data };
+    };
+    const hsegs = [...scan.hsegs.filter((o) => !lines.some((s) => sameLine(s, o))), ...lines].sort((a, b) => a.y - b.y || a.x0 - b.x0);
+    return { ...page, _fields: null, _lineBoxes: null, _lineTables: null, wordParts: parts, rules: hsegs.map((s) => s.y), scan: { ...scan, hsegs, occ: free(scan.occ), dark: free(scan.dark) } };
+  });
+  return any ? { ...sheet, pages } : null;
 }
 
 /** Dieselbe Antwort zweimal an derselben Stelle (über den Inhalt und über die Nummer gefunden): nur einmal schreiben. */

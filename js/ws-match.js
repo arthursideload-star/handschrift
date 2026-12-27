@@ -3,6 +3,7 @@
 //     was in der Antwort an der Stelle der Lücke steht, gehört hinein.
 //  2. Tabellen: Zeilen- und Spaltenbeschriftung auf dem Blatt ↔ Beschriftung in der Antworttabelle.
 import { normalizeText } from './charset.js';
+import { fern, insertOptions, matchParts, sameLine, shortLines, textParts } from './ws-wort.js';
 
 const norm = (w) => w.toLowerCase().replace(/º/g, '°').replace(/ß/g, 'ss').replace(/[^\p{L}\p{N}]/gu, '');
 const lev1 = (a, b) => {
@@ -328,10 +329,6 @@ function byItem(sheet, gapsOf, raw, res, A, blocked, owner, charsOf, lineHit) {
   }
 }
 
-/**
- * Lücken im Wort („Pä__chen“, „star__“) ↔ Wörter der Antwort, ohne Rücksicht auf die Reihenfolge: Wortanfang und Wortende müssen passen.
- * Gilt nur, wenn fast alle solchen Lücken der Seite genau ein Wort finden.
- */
 /** Wie viele Buchstaben direkt hinter der Lücke gedruckt sind (aus dem Bild, die Texterkennung übersieht einzelne „e“); null = unbekannt */
 function lettersAfter(page, g) {
   const d = page.scan && page.scan.dark;
@@ -346,46 +343,75 @@ function lettersAfter(page, g) {
   }
   return w < 3 ? 0 : Math.max(1, Math.round(w / 6));
 }
-function wordParts(sheet, gapsOf, res, A, blocked, owner, charsOf, lineHit) {
-  sheet.pages.forEach((page, pi) => {
-    const gaps = gapsOf(page, pi);
-    if (!page.ocr || gaps.length < 5) return;
-    const its = sheetTokens(page, gaps, charsOf).filter((t) => t.gap && !res.has(t.gap) && (t.pre || t.post) && !t.eq);
-    if (its.length < 5 || its.length < 0.7 * gaps.length) return;
-    const fits = (t, seen = null) => {
-      const pre = t.pre ? canon(t.pre.n) : '', post = t.post && seen == null ? canon(t.post.n) : '', out = [];
-      A.forEach((a, j) => {
-        if (blocked[j]) return;
-        const w = canon(a.n), pres = [pre, ...(pre.length >= 3 && pre[0] === pre[1] ? [pre.slice(1)] : [])];
-        const p = pres.find((q) => w.startsWith(q) && w.endsWith(post) && w.length > q.length + post.length && w.length - q.length - post.length <= 4);
-        if (p == null || p.length + post.length < 2) return;
-        if (seen && w.length - p.length - seen < 1) return;
-        // zurück in die echte Schreibweise (canon kürzt „rn“ zu „m“)
-        const real = a.w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
-        const cut = (n, end) => { for (let k = 0; k <= real.length; k++) { const q = end ? real.slice(real.length - k) : real.slice(0, k); if (canon(norm(q)).length >= n) return k; } return real.length; };
-        const v = real.slice(cut(p.length, false), real.length - (seen ?? cut(post.length, true)));
-        if (v) out.push({ j, v, w: a.n });
-      });
-      return out;
-    };
-    const cand = its.map((t) => {
-      const seen = t.pre ? lettersAfter(page, t.gap) : null, c = t.post || !seen ? fits(t) : [];
-      return { t, c: c.length || !seen ? c : fits(t, seen) };
-    }), taken = new Set(), got = [];
-    for (let again = true; again; ) {
-      again = false;
-      for (const q of cand) {
-        if (q.done) continue;
-        const c = q.c.filter((o) => !taken.has(o.j)), vs = new Set(c.map((o) => o.w));
-        if (vs.size !== 1) continue;
-        (q.done = true), taken.add(c[0].j), got.push({ g: q.t.gap, ...c[0] }), (again = true);
-      }
+
+/** Wörter der Lösung für Lücken im Wort: [{ w, seg: [vor, ein, nach] | null, js: Stellen in A }] */
+function wordList(raw, A, blocked) {
+  // Wörter mit hervorgehobenen Buchstaben („Wei**z**en“): die Lücke ist damit bekannt
+  const bold = new Map();
+  for (const m of String(raw).matchAll(/(\p{L}*)(\*\*|__)(\p{L}{1,4})\2(\p{L}*)/gu)) if (m[1] || m[4]) bold.set(m[1] + m[3] + m[4], [m[1], m[3], m[4]]);
+  // („Wörter mit tz:“, „Hier sind die Wörter:“ sind keine Lösungswörter)
+  const kopf = String(raw).replace(/\r/g, '').split('\n').map((l) => { const m = l.match(/^([^:]{2,60}):(?:\*\*)?(?=\s|$)/); return m ? (m[1].match(/\p{L}+/gu) || []).length : 0; }), nr = {};
+  const pur = (o) => o.w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, ''), W = [];
+  for (let j = 0; j < A.length; j++) {
+    nr[A[j].line] = (nr[A[j].line] || 0) + 1;
+    if ((blocked && blocked[j]) || nr[A[j].line] <= kopf[A[j].line]) continue;
+    let w = pur(A[j]), js = [j];
+    // („Wei**z**en“ steht in A als drei Stücke)
+    for (let n = 3; n >= 2; n--) {
+      const t = A.slice(j, j + n), q = t.map(pur).join('');
+      if (t.length === n && t.every((o) => o.line === A[j].line) && t.some((o) => o.bold) && bold.has(q)) { w = q; js = t.map((_, k) => j + k); break; }
     }
-    if (got.length < Math.min(5, its.length - 1) || got.length < 0.6 * its.length) return;
-    for (const q of got) {
-      res.set(q.g, { value: q.v, sure: true, partial: true });
-      (blocked[q.j] = 1), (owner[q.j] = 'gap');
-      lineHit.add(A[q.j].line);
+    if (w.length >= 2 && /^\p{L}+$/u.test(w)) W.push({ w, seg: bold.get(w) || null, js });
+    j += js.length - 1;
+  }
+  return W;
+}
+
+/** Lücken im Wort („Pä__chen“, „star__“) ↔ Wörter der Lösung (siehe ws-wort.js) → [{ part, value, js }], leer = das Blatt hat keine oder sie passen nicht */
+function fitWords(page, parts, raw, A, blocked) {
+  if (parts.length < (page.ocr ? 4 : 3)) return [];
+  parts = [...parts].sort((p, q) => (Math.abs(p.y - q.y) > 6 ? p.y - q.y : p.x0 - q.x0));
+  const W = wordList(raw, A, blocked);
+  const head = [...String(raw).matchAll(/^[^\p{L}]*(?:\p{L}+ )?mit [„"“]?(\p{L}{1,3})[“”"]?(?:\*\*)?\s*:/gimu)].map((m) => m[1].toLowerCase());
+  const wahl = [...new Set([...insertOptions(page.lines.map((l) => l.text)), ...head])];
+  const got = matchParts(parts, W, wahl).filter((q) => q.gain > 0.15);
+  if (got.length < (page.ocr ? 4 : 3) || got.length < 0.6 * parts.length) return [];
+  // Foto: Auch Tabellen und Schreiblinien haben kurze Striche mit Text daneben. Bei echten Lücken im Wort lassen sich die Wortteile lesen und
+  // ergeben mit der Einsetzung das Lösungswort, sonst passt alles nur ungefähr. Steht „k oder ck“ auf dem Blatt, genügt eine schwächere Übereinstimmung.
+  if (page.ocr) {
+    const pur = (q) => ((q && q.t) || '').toLowerCase().replace(/[^\p{L}]/gu, '');
+    const genau = got.filter((q) => { const t = parts[q.i], w = W[q.j].w.toLowerCase(), v = fern(t, 'pre') && w.startsWith(q.value.toLowerCase()) ? '' : pur(t.pre), n = fern(t, 'post') && w.endsWith(q.value.toLowerCase()) ? '' : pur(t.post); return (v + n).length >= 2 && v + q.value.toLowerCase() + n === w; }).length;
+    const mittel = got.reduce((n, q) => n + q.gain, 0) / got.length, passt = wahl.length >= 2 && got.filter((q) => wahl.includes(q.value.toLowerCase())).length >= 0.9 * got.length;
+    // (der Strich hängt am Wort; vor „____ hörst“ ist ein Leerzeichen)
+    const dran = got.filter((q) => { const t = parts[q.i]; return (t.pre && t.x0 - t.pre.x1 < 0.2 * t.em) || (t.post && t.post.x0 - t.x1 < 0.2 * t.em); }).length;
+    if (dran < 0.6 * got.length) return [];
+    if (!(genau >= 0.25 * got.length && mittel >= 1.9) && !(passt && mittel >= 1)) return [];
+  }
+  return got.map((q) => ({ part: parts[q.i], value: q.value, js: W[q.j].js }));
+}
+
+/** Hat die Seite Lücken mitten im Wort, zu denen die Lösung passt? → alle Wortstücke in diesem Bereich, sonst [] */
+export function wordPartsFor(page, raw, charsOf) {
+  if (!page.scan) return [];
+  const all = page.ocr ? page.scan.parts || [] : textParts(page.lines, shortLines(page.scan), charsOf, false);
+  if (!all.length) return [];
+  const A = answerTokens(raw), got = fitWords(page, all, raw, A);
+  return got.length ? all : [];
+}
+
+function wordParts(sheet, gapsOf, res, A, blocked, owner, charsOf, lineHit, raw) {
+  sheet.pages.forEach((page, pi) => {
+    const gaps = gapsOf(page, pi).filter((g) => !res.has(g));
+    if (gaps.length < 3) return;
+    let parts = textParts(page.lines, gaps, charsOf, page.ocr);
+    if (page.wordParts) {
+      const got = page.wordParts.map((p) => ({ ...p, g: gaps.find((g) => sameLine(g, p)) })).filter((p) => p.g);
+      if (got.length >= 3) parts = got;
+    }
+    if (parts.length < 0.6 * gaps.length) return;
+    for (const { part, value, js } of fitWords(page, parts, raw, A, blocked)) {
+      res.set(part.g, { value, sure: true, partial: true });
+      for (const j of js) (blocked[j] = 1), (owner[j] = 'gap'), lineHit.add(A[j].line);
     }
   });
 }
@@ -402,9 +428,9 @@ export function matchGaps(sheet, gapsOf, raw, charsOf, fixed = []) {
   const lineHit = new Set(), empty = new Set();
   // schon über Wortbausteine gefunden („(er_te) ____“ → „erbte“)
   for (const q of fixed) res.set(q.seg, { value: q.value, sure: true });
+  wordParts(sheet, gapsOf, res, A, blocked, owner, charsOf, lineHit, raw);
   labelled(sheet, gapsOf, raw, res, A, blocked, owner, charsOf, lineHit);
   byItem(sheet, gapsOf, raw, res, A, blocked, owner, charsOf, lineHit);
-  wordParts(sheet, gapsOf, res, A, blocked, owner, charsOf, lineHit);
   sheet.pages.forEach((page, pi) => {
     const gaps = gapsOf(page, pi);
     if (!gaps.length) return;

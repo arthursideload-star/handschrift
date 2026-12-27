@@ -183,6 +183,33 @@ export async function recognizeLabels(canvas, boxes) {
 }
 
 /**
+ * Wortstücke neben Lücken („Wei“ + „en“) nachlesen: vergrößert, mit viel Abstand auf ein weißes Bild gesetzt.
+ * @param rows [[{ x0, y0, x1, y1 }, …]] je Eintrag die Stücke, die nebeneinander stehen sollen (Pixel in canvas)
+ * @returns [string] gelesener Text je Eintrag ('' = nichts)
+ */
+export async function recognizeParts(canvas, rows, H = 60) {
+  const GAP = 60, LEER = 0.06 * H;
+  const pos = rows.map((r) => ({ w: r.reduce((a, b) => a + ((b.x1 - b.x0) * H) / (b.y1 - b.y0) + LEER, 0) }));
+  const N = 4, W = Math.max(...pos.map((p) => p.w)) + GAP, c = document.createElement('canvas');
+  c.width = Math.ceil(GAP + N * W);
+  c.height = 30 + Math.ceil(rows.length / N) * (H + 30);
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, c.width, c.height);
+  g.imageSmoothingQuality = 'high';
+  rows.forEach((r, i) => {
+    let x = GAP + (i % N) * W;
+    const y = 30 + Math.floor(i / N) * (H + 30);
+    for (const b of r) { const w = ((b.x1 - b.x0) * H) / (b.y1 - b.y0); g.drawImage(canvas, b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, x, y, w, H); x += w + LEER; }
+  });
+  const words = (await recognizeCanvas(c)).lines.flatMap((l) => l.words);
+  return rows.map((_, i) => {
+    const x = GAP + (i % N) * W, y = 30 + Math.floor(i / N) * (H + 30);
+    return words.filter((w) => { const cx = (w.x0 + w.x1) / 2, cy = (w.y0 + w.y1) / 2; return cx > x - GAP / 2 && cx < x + W - GAP / 2 && cy > y - 8 && cy < y + H + 8; }).sort((a, b) => a.x0 - b.x0).map((w) => w.text.trim()).join('');
+  });
+}
+
+/**
  * @param {File|Blob} file
  * @param {(p:{status:string, progress:number})=>void} [onProgress]
  * @returns {Promise<{ text:string, lines:{text:string, x0:number,y0:number,x1:number,y1:number}[], width:number, height:number, inverted:boolean, canvas:HTMLCanvasElement, color:HTMLCanvasElement }>}

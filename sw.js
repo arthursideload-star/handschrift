@@ -7,7 +7,7 @@
 //  - Andere Seiten (Themen, Impressum …): zuerst Netz, nach 3 Sekunden der Speicher, falls die Seite dort liegt.
 // VERSION muss zu APP_VERSION in js/main.js passen. Vor dem Veröffentlichen: node scripts/sw-stand.mjs (setzt STAND).
 const VERSION = 'v91';
-const STAND = '426916a176';
+const STAND = '70cc74706b';
 const CACHE = `handschrift-${VERSION}-${STAND}`; // (bis v87 hieß er nur „handschrift-v87“)
 const WARTEN_MS = 3000;
 const SHELL = [
@@ -94,6 +94,7 @@ const SHELL = [
   './js/ws-match.js',
   './js/ws-cross.js',
   './js/ws-eq.js',
+  './js/ws-wort.js',
   './js/paper.js',
   './js/pdf.js',
   './js/render.js',

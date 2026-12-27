@@ -2,7 +2,7 @@
 // gedruckt (und auf Wunsch als schiefes, ungleich beleuchtetes Foto), durch die App-Logik geschickt und
 // automatisch bewertet: Antwort im richtigen Feld? Auf den Linien? Nichts über Gedrucktem?
 //
-//   node tests/arbeitsblatt-pruefstand/run.mjs [Name-Filter] [--all|--set2|--set3|--set4|--set5|--set6] [--photo|--only-photo] [--hard]
+//   node tests/arbeitsblatt-pruefstand/run.mjs [Name-Filter] [--all|--set2|--set3|--set4|--set5|--set6|--set7|--set8] [--photo|--only-photo] [--hard]
 //        [--seiten Ordner]  (legt die eingelesenen Seiten samt Soll ab: damit läuft die Zuordnung ohne Browser)
 //        [--font datei.json] [--cursive] [--size=1.4] [--mess=0.9] [--dbg] [--out ordner]
 //
@@ -21,6 +21,7 @@ import { KEYS } from './keys.mjs';
 import { SHEETS2 } from './sheets2.mjs';
 import { SHEETS3, SHEETS4 } from './sheets3.mjs';
 import { SHEETS5, SHEETS6 } from './sheets5.mjs';
+import { SHEETS7, SHEETS8 } from './sheets7.mjs';
 import { makeFont } from '../fixtures.mjs';
 import { score } from './wertung.mjs';
 
@@ -249,7 +250,7 @@ try {
   await app.goto(`${BASE}__bench.html`);
   await app.waitForFunction(() => window.benchReady);
   if (NOPERSP) await app.evaluate(() => (window.__noPersp = true));
-  const LIST = args.includes('--set6') ? SHEETS6 : args.includes('--set5') ? SHEETS5 : args.includes('--set4') ? SHEETS4 : args.includes('--set3') ? SHEETS3 : args.includes('--set2') ? SHEETS2 : args.includes('--all') ? [...SHEETS, ...SHEETS2, ...SHEETS3] : SHEETS;
+  const LIST = args.includes('--set8') ? SHEETS8 : args.includes('--set7') ? SHEETS7 : args.includes('--set6') ? SHEETS6 : args.includes('--set5') ? SHEETS5 : args.includes('--set4') ? SHEETS4 : args.includes('--set3') ? SHEETS3 : args.includes('--set2') ? SHEETS2 : args.includes('--all') ? [...SHEETS, ...SHEETS2, ...SHEETS3] : SHEETS;
   for (const sh of LIST) {
     if (filter && !sh.name.includes(filter)) continue;
     if (TEIL && LIST.indexOf(sh) % TEIL[1] !== TEIL[0]) continue;
