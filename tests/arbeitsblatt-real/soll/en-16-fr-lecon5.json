@@ -1,0 +1,20 @@
+[
+ {"t":"Timidement","p":0,"x":63,"y":119,"x1":120,"y1":130},
+ {"t":"lentement","p":0,"x":159,"y":142,"x1":210,"y1":152},
+ {"t":"facilement","p":0,"x":184,"y":163,"x1":241,"y1":174},
+ {"t":"bien","p":0,"x":63,"y":185,"x1":85,"y1":196},
+ {"t":"vraiment","p":0,"x":257,"y":186,"x1":302,"y1":196},
+ {"t":"Il prépare nerveusement sa valise.","p":0,"x":63,"y":425,"x1":236,"y1":439},
+ {"t":"Il y met des vêtements chauds.","p":0,"x":66,"y":474,"x1":217,"y1":489},
+ {"t":"Il ne faut pas oublier de trouver de jolis cadeaux pour la famille Castano.","p":0,"x":65,"y":524,"x1":445,"y1":539},
+ {"t":"Il choisit calmement des livres et des CD.","p":0,"x":65,"y":573,"x1":292,"y1":585},
+ {"t":"Il est content d'aller dans une famille française.","p":0,"x":64,"y":620,"x1":332,"y1":633},
+ {"t":"La vie chez les Castano va se passer autrement que chez lui à Heidelberg.","p":0,"x":65,"y":670,"x1":458,"y1":686},
+ {"t":"ensemble","p":1,"x":99,"y":129,"x1":144,"y1":140},
+ {"t":"Premièrement","p":1,"x":110,"y":152,"x1":178,"y1":162},
+ {"t":"deuxièmement","p":1,"x":76,"y":174,"x1":144,"y1":184},
+ {"t":"d'abord","p":1,"x":126,"y":217,"x1":162,"y1":228},
+ {"t":"après","p":1,"x":330,"y":242,"x1":358,"y1":255},
+ {"t":"Malheureusement","p":1,"x":72,"y":306,"x1":158,"y1":317},
+ {"t":"heureusement","p":1,"x":100,"y":349,"x1":169,"y1":360}
+]

@@ -1,0 +1,15 @@
+[
+ {"t":"Mutationen","p":0,"x":317,"y":148,"x1":378,"y1":159},
+ {"t":"Krankheiten","p":0,"x":99,"y":173,"x1":167,"y1":185},
+ {"t":"genetisch","p":0,"x":382,"y":173,"x1":437,"y1":190},
+ {"t":"Bluterkrankheit","p":0,"x":305,"y":198,"x1":397,"y1":210},
+ {"t":"Blutgerinnung","p":0,"x":258,"y":224,"x1":338,"y1":241},
+ {"t":"lebensbedrohlich","p":0,"x":156,"y":249,"x1":254,"y1":261},
+ {"t":"×x","p":0,"x":82,"y":447,"x1":94,"y1":461},
+ {"t":"×x","p":0,"x":81,"y":544,"x1":94,"y1":558},
+ {"t":"×x","p":0,"x":82,"y":634,"x1":94,"y1":648},
+ {"t":"×x","p":0,"x":501,"y":447,"x1":515,"y1":460},
+ {"t":"×x","p":0,"x":502,"y":545,"x1":514,"y1":558},
+ {"t":"×x","p":0,"x":501,"y":594,"x1":514,"y1":607},
+ {"t":"Moni kann die Anlage nicht weitervererben, da ihre Chromosomen die Anlage gar nicht tragen. Alex hat die Anlage, daher kann er sie vererben.","p":0,"x":74,"y":704,"x1":504,"y1":748}
+]

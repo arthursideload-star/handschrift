@@ -42,7 +42,8 @@ if (!existsSync(join(NM, 'pdfjs-dist'))) {
 }
 const outDir = argVal('--out') || join(tmpdir(), 'arbeitsblatt-pruefstand');
 mkdirSync(outDir, { recursive: true });
-const PORT = 4330;
+const PORT = +process.env.WS_PORT || 4330;
+const TEIL = process.env.TEIL ? process.env.TEIL.split('/').map(Number) : null; // TEIL=0/4: nur jedes vierte Blatt (mehrere Läufe gleichzeitig, je eigener WS_PORT)
 const BASE = `http://localhost:${PORT}/`;
 
 const harness = `<!doctype html><meta charset="utf-8"><body><script type="module">
@@ -295,7 +296,8 @@ async function photoOf(ctxPage, pngB64, angle, hard = false) {
     gr.addColorStop(0, 'rgba(255,250,235,0.0)'); gr.addColorStop(1, 'rgba(40,30,20,0.28)');
     g.fillStyle = gr; g.fillRect(0, 0, W, H);
     const d = g.getImageData(0, 0, W, H);
-    for (let i = 0; i < d.data.length; i += 4) { const n = (Math.random() - 0.5) * 18; d.data[i] += n; d.data[i + 1] += n; d.data[i + 2] += n; }
+    let z = 1; const zufall = () => (z = (z * 48271) % 2147483647) / 2147483647; // immer dasselbe Rauschen: Läufe sind vergleichbar
+    for (let i = 0; i < d.data.length; i += 4) { const n = (zufall() - 0.5) * 18; d.data[i] += n; d.data[i + 1] += n; d.data[i + 2] += n; }
     g.putImageData(d, 0, 0);
     if (hard) {
       // niedrige Auflösung (altes Handy / weit weg fotografiert)
@@ -336,6 +338,7 @@ try {
   const LIST = args.includes('--set4') ? SHEETS4 : args.includes('--set3') ? SHEETS3 : args.includes('--set2') ? SHEETS2 : args.includes('--all') ? [...SHEETS, ...SHEETS2, ...SHEETS3] : SHEETS;
   for (const sh of LIST) {
     if (filter && !sh.name.includes(filter)) continue;
+    if (TEIL && LIST.indexOf(sh) % TEIL[1] !== TEIL[0]) continue;
     await spage.emulateMedia({ media: 'print' });
     await spage.setContent(`<!doctype html><meta charset="utf-8"><style>${CSS}</style>${sh.html}`);
     await spage.evaluate(() => document.fonts.ready);

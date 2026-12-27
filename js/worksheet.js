@@ -15,6 +15,7 @@ import { normalizeText } from './charset.js';
 import { bbox, wobble } from './geom.js';
 import { mulberry32 } from './util.js';
 import { occCount, freeRightOf } from './ws-scan.js';
+import { matchGaps, matchTables, lineKey, sameLabel, ocrSame } from './ws-match.js';
 
 export const PT_MM = 72 / 25.4;
 const median = (a) => {
@@ -155,7 +156,7 @@ for (const [w, chars] of widths) for (const c of chars) CW[c] = w;
 const charWidth = (c) => CW[c] ?? (c.charCodeAt(0) > 0x2000 ? 1000 : 556);
 
 /** Zeichen der Zeile mit geschätzter x-Mitte: [{ ch, x }] */
-function charsOf(line) {
+export function charsOf(line) {
   const out = [];
   let prev = null;
   for (const p of line.parts || [{ str: line.raw, x0: line.x0, x1: line.x1 }]) {
@@ -235,12 +236,15 @@ const RE_WRITE_LINE = /^[\s_.·…\-–—=]{4,}$/;
 
 export const isWriteLine = (t) => RE_WRITE_LINE.test(t) && /[_.\-–—·…=]{3,}/.test(t);
 
-function candidateOf(line, pageW, maxX = 0.45) {
+function candidateOf(line, pageW, maxX = 0.45, ocr = false) {
   const t = line.text;
   if (!t || isWriteLine(t) || line.x0 > pageW * maxX) return null;
   let m;
   const c = (main, dot, sub, len, w) => ({ main, dot, sub: sub ? sub.toLowerCase() : '', textX: lineTextX(line, len), w });
   if ((m = t.match(RE_WORD))) return c(+m[1], m[2] ? +m[2] : null, m[3], m[0].length, 1.25);
+  // Foto: Symbol vor der Überschrift als Krümel gelesen („m Aufgabe 8:“)
+  const crumb = ocr && t.match(/^(?:[^\s\d]{1,2}\s+){1,2}(?=\p{Lu}\p{L}{3,}\s*\d)/u);
+  if (crumb && (m = t.slice(crumb[0].length).match(RE_WORD))) return c(+m[1], m[2] ? +m[2] : null, m[3], crumb[0].length + m[0].length, 1.25);
   if ((m = t.match(RE_DOTNUM))) return c(+m[1], +m[2], '', m[0].length, 1);
   if ((m = t.match(RE_NUM_SUB))) return c(+m[1], null, m[2], m[0].length, 1);
   if ((m = t.match(RE_NUM))) return c(+m[1], null, '', m[0].length, 1);
@@ -364,7 +368,7 @@ export function detectAnchors(pages) {
     const boxes = ((pg.scan && pg.scan.cells) || []).filter((q) => q.x1 - q.x0 <= 16 && q.y1 - q.y0 <= 16 && Math.abs((q.x1 - q.x0) - (q.y1 - q.y0)) <= 4);
     const afterBox = (line) => boxes.some((q) => line.x0 - q.x1 >= -2 && line.x0 - q.x1 <= 14 && line.y1 > q.y0 + 1 && line.y0 < q.y1 - 1);
     pg.lines.forEach((line, li) => {
-      const c = afterBox(line) ? null : candidateOf(line, pageW);
+      const c = afterBox(line) ? null : candidateOf(line, pageW, 0.45, !!pg.ocr);
       // „1 Löse …“ (Zahl ohne Punkt) zählt nur als erste Aufgabe mit mindestens zwei Teilaufgaben a) b) darunter
       if (c && c.main >= 1) cands.push({ ...c, page: pi, line: li, x0: line.x0, y0: line.y0 });
       // Foto-OCR verschluckt oft die kleine Ziffer fett gedruckter Überschriften („EXERCISE Bilde das …“):
@@ -625,19 +629,31 @@ function lineTextX(line, len) {
  * Lineatur-Kästchen mitten im Satz (Grundschule: 3–4 eng gestapelte Linien gleicher Breite neben Text, „Der [____] trägt …“):
  * eine Lücke, geschrieben wird auf die vorletzte Linie.
  */
-function lineBoxes(page) {
+export function lineBoxes(page) {
   const scan = page.scan;
   if (!scan) return [];
   if (page._lineBoxes) return page._lineBoxes;
   const hs = [...scan.hsegs].filter((s) => s.x1 - s.x0 >= 30).sort((a, b) => a.y - b.y);
   const used = new Set(), boxes = [];
+  // Grundschul-Lineatur über viele Zeilen, eng untereinander: je vier Linien (Mittelband etwas höher), Grundlinie = dritte
+  for (const a of hs) {
+    if (used.has(a)) continue;
+    const col = hs.filter((b) => !used.has(b) && Math.abs(b.x0 - a.x0) < 3.5 && Math.abs(b.x1 - a.x1) < 3.5 && b.y >= a.y);
+    if (col.length < 8 || col.length % 4) continue;
+    const g = col.slice(1).map((c, i) => c.y - col[i].y);
+    if (Math.max(...g) > 30 || g[1] < 1.25 * g[0] || Math.abs(g[0] - g[2]) > 2 || g.some((v, i) => i >= 4 && Math.abs(v - g[i - 4]) > 2.2)) continue;
+    for (let i = 0; i < col.length; i += 4) boxes.push({ x0: a.x0, x1: a.x1, y0: col[i].y, y1: col[i + 3].y, y: col[i + 2].y, inline: false });
+    col.forEach((c) => used.add(c));
+  }
   for (const a of hs) {
     if (used.has(a)) continue;
     const chain = [a];
     for (const b of hs) {
       const last = chain[chain.length - 1];
       if (b === a || used.has(b) || b.y - last.y < 6 || b.y - last.y > 15) continue;
-      if (Math.abs(b.x0 - a.x0) < 3.5 && Math.abs(b.x1 - a.x1) < 3.5) chain.push(b);
+      const d0 = Math.abs(b.x0 - a.x0), d1 = Math.abs(b.x1 - a.x1);
+      // (stößt der Zeigestrich einer Abbildung an die Linie, ist sie auf dieser Seite länger)
+      if ((d0 < 3.5 && d1 < 3.5) || (chain.length >= 2 && ((d0 < 3.5 && b.x1 > a.x1 && d1 < 100) || (d1 < 3.5 && b.x0 < a.x0 && d0 < 100)))) chain.push(b);
     }
     if (chain.length < 3 || chain.length > 5) continue;
     const y0 = chain[0].y, y1 = chain[chain.length - 1].y;
@@ -646,10 +662,10 @@ function lineBoxes(page) {
     const inline = page.lines.some((l) => l.y0 < y1 && l.y1 > y0 + 3 && l.y1 < y1 + 8 && ((l.x1 <= a.x0 + 2 && l.x1 > a.x0 - 40) || (l.x0 >= a.x1 - 2 && l.x0 < a.x1 + 40)) && !/[_…]{3,}/.test(l.text));
     // Schreiblineatur (4 Linien im Abstand von ~9–11 pt, Grundlinie = dritte): auch ohne Text daneben
     const gaps = chain.slice(1).map((c, i) => c.y - chain[i].y);
-    const lineatur = chain.length >= 4 && Math.max(...gaps) <= 11.5 && Math.max(...gaps) - Math.min(...gaps) <= 1.8 && a.x1 - a.x0 >= 120;
+    const lineatur = chain.length >= 4 && Math.max(...gaps) <= 13 && Math.max(...gaps) - Math.min(...gaps) <= 2 && a.x1 - a.x0 >= 110;
     if (!inline && !lineatur) continue;
     chain.forEach((c) => used.add(c));
-    boxes.push({ x0: a.x0, x1: a.x1, y0, y1, y: chain[chain.length - 2].y });
+    boxes.push({ x0: a.x0, x1: a.x1, y0, y1, y: chain[chain.length - 2].y, inline });
   }
   return (page._lineBoxes = boxes);
 }
@@ -672,7 +688,9 @@ function writeSegments(page) {
     return big || cover >= 0.5 * (s.x1 - s.x0);
   };
   // Liegen Buchstaben auf der „Linie“, ist es ein Stück Schrift (z. B. die Unterkanten runder Buchstaben)
+  // (Foto: die Lage einzelner Buchstaben ist nur geschätzt – ist im Bild über der Linie nichts, steht dort auch kein Text)
   const throughText = (s) =>
+    !(page.ocr && page.scan && page.scan.dark && roomAbove(page, s.x0 + 3, s.x1 - 3, s.y, 12) >= 7) &&
     page.lines.some((l) => s.y > l.y0 - 1 && s.y < l.y1 + 1 && l.x1 > s.x0 && l.x0 < s.x1 && charsOf(l).filter((c) => c.x > s.x0 + 2 && c.x < s.x1 - 2 && !/[\s_.…·\-–—]/.test(c.ch)).length >= 2);
   const boxes = lineBoxes(page);
   const inBox = (s) => boxes.some((b) => s.x0 > b.x0 - 4 && s.x1 < b.x1 + 4 && s.y > b.y0 - 3 && s.y < b.y1 + 3);
@@ -718,14 +736,14 @@ function writeSegments(page) {
     if (inside.length < 2) out.push(s);
   }
   for (const t of textSegs) {
-    if (!out.some((o) => Math.abs(o.y - t.y) < 4 && Math.min(o.x1, t.x1) - Math.max(o.x0, t.x0) > 0.5 * (t.x1 - t.x0))) out.push(t);
+    if (!out.some((o) => Math.abs(o.y - t.y) < 6.5 && Math.min(o.x1, t.x1) - Math.max(o.x0, t.x0) > 0.5 * (t.x1 - t.x0))) out.push(t);
   }
   // Lesereihenfolge: gleiche Zeile (±3 pt) von links nach rechts
   return out.sort((a, b) => (Math.abs(a.y - b.y) < 3 ? a.x0 - b.x0 : a.y - b.y));
 }
 
 // Liegt die Linie in einer Textzeile? → Lücke (Text davor UND danach, oder Satzende) oder Linie mit Beschriftung („Antwort:“)
-function classifySegment(seg, lines, contentW) {
+function classifySegment(seg, lines, contentW, tol = 2) {
   if (seg.box) {
     // Lineatur-Kästchen im Satz: immer eine Lücke; Text davor/dahinter steht evtl. in getrennten Zeilenstücken
     const near = lines.filter((l) => l.y0 < seg.y + 4 && l.y1 > seg.y - 30);
@@ -766,7 +784,7 @@ function classifySegment(seg, lines, contentW) {
       const leftText = textBefore(l, seg.x0);
       const long = seg.x1 - seg.x0 > 0.35 * contentW;
       // Text direkt hinter der Linie steht in einem eigenen Zeilenstück („Klaus ______ mit dem Roller.“): Lücke im Satz
-      const R2 = lines.find((o) => o !== l && o.x0 >= seg.x1 - 2 && o.x0 < seg.x1 + 40 && o.y0 < seg.y + 2 && o.y1 > seg.y - 0.9 * o.h && hasLetters(o.text));
+      const R2 = lines.find((o) => o !== l && o.x0 >= seg.x1 - tol && o.x0 < seg.x1 + 40 && o.y0 < seg.y + 2 && o.y1 > seg.y - 0.9 * o.h && hasLetters(o.text));
       if (R2 && !/:\s*$/.test(leftText)) return { kind: 'blank', line: l, left: leftText, right: textAfter(R2, seg.x1) };
       if (/:\s*$/.test(leftText) || (long && leftText.split(/\s+/).length <= 3)) return { kind: 'line', label: leftText.trim(), line: l };
       return { kind: 'blank', line: l, left: leftText, right: '' };
@@ -830,9 +848,9 @@ export function pageFields(page) {
   // Schreiblinie = über ihr ist Platz zum Schreiben und unter ihr keine gefüllte Fläche (sonst: Oberkante
   // eines Bildes, Tabellenstrich …); Punktefelder am Rand („___ / 3 P.“) sind keine Antwortfelder
   const segs = writeSegments(page)
-    .map((s) => ({ ...s, ...classifySegment(s, lines, contentW) }))
+    .map((s) => ({ ...s, ...classifySegment(s, lines, contentW, page.ocr ? 8 : 2) }))
     .filter((s) => !(s.kind === 'blank' && (POINTS.test(s.right || '') || /(punkte|pkt\.?|p\.)\s*:?\s*$/i.test(s.left || ''))))
-    .filter((s) => !(s.kind === 'blank' && s.x1 - s.x0 > 0.6 * (page.wPt || 595))) // Trennlinie unter einer Überschrift
+    .filter((s) => !(s.kind === 'blank' && s.x1 - s.x0 > 0.6 * (page.wPt || 595) && !/=\s*$/.test(s.left || ''))) // Trennlinie unter einer Überschrift
     .filter((s) => !(s.kind === 'blank' && s.src === 'scan' && !s.box && s.x1 - s.x0 < 70 && roomAbove(page, s.x0, s.x1, s.y, 12) < 4)) // kurze Linie unten in einer Abbildung (Foto-Rauschen), kein Platz darüber
     // Symbol (Glühbirne, Schneeflocke …) über dem Ende einer langen Linie: die Linie nur bis dorthin (oder ab dort) als Schreibfläche nehmen
     .map((s) => {
@@ -848,9 +866,16 @@ export function pageFields(page) {
       }
       return s;
     })
-    .filter((s) => s.src === 'text' || ((s.kind === 'blank' || roomAbove(page, s.x0, s.x1, s.y, 12) >= 7) && (!filledBelow(page, s) || (s.label && /[=:]$/.test(s.label)))))
+    .filter((s) => s.src === 'text' || s.box || ((s.kind === 'blank' || roomAbove(page, s.x0, s.x1, s.y, 12) >= 7) && (!filledBelow(page, s) || (s.label && /[=:]$/.test(s.label)))))
     // Trennlinie über der Fußzeile („Seite 1 – © …“) ist keine Schreiblinie
-    .filter((s) => !(s.kind === 'line' && s.src !== 'text' && s.y > page.hPt * 0.9 && lines.some((l) => l.y0 > s.y && l.y0 < s.y + 30 && hasLetters(l.text))));
+    .filter((s) => !(s.kind === 'line' && s.src !== 'text' && s.y > page.hPt * 0.9 && lines.some((l) => l.y0 > s.y && l.y0 < s.y + 30 && hasLetters(l.text))
+      // (gleich breit wie die Schreiblinie darüber: letzte Antwortzeile, keine Trennlinie)
+      && !(s.x1 - s.x0 < 0.6 * (page.wPt || 595) && page.scan && page.scan.hsegs.filter((h) => h.y < s.y - 10 && Math.abs(h.x1 - s.x1) < 4 && Math.abs(h.x0 - s.x0) < 60).length >= 2)));
+  // Foto: kurze Striche in einer Zeichnung neben richtigen Schreiblinien
+  if (page.ocr && segs.filter((s) => s.kind === 'line' && s.x1 - s.x0 >= 100).length >= 3) {
+    const keep = segs.filter((s) => s.src === 'text' || s.box || s.x1 - s.x0 >= 45 || segs.filter((o) => o.kind === 'blank' && Math.abs(o.x1 - o.x0 - s.x1 + s.x0) < 4).length >= 3 || (s.kind === 'blank' && /\p{Ll}{3}/u.test(`${s.left || ''} ${s.right || ''}`)));
+    segs.splice(0, segs.length, ...keep);
+  }
   const cells = (page.scan ? page.scan.cells : []).map((c) => {
     const w = c.x1 - c.x0, h = c.y1 - c.y0;
     // Fotos: Texterkennung liest in leeren/getönten Zellen Krümel („T“, „ETN“) – ohne Ziffer und mit ≤3 Zeichen kein Inhalt
@@ -912,6 +937,8 @@ export function pageFields(page) {
       col.forEach((q) => used.add(q));
       if (col.length < 5) continue;
       const nb = col.filter((q) => q.kind === 'blank').length;
+      // umgekehrt: „lie__ | ________“ – jede Zeile hat schon eine Lücke im Wort, die lange Linie daneben ist überall eine Schreibzeile
+      if (nb === 1 && col.filter((q) => segs.some((o) => o.kind === 'blank' && !col.includes(o) && Math.abs(o.y - q.y) < 7 && o.x1 < q.x0)).length >= 0.8 * col.length) { const q = col.find((o) => o.kind === 'blank'); q.kind = 'line'; q.label = null; continue; }
       if (nb < 2 || nb < 0.2 * col.length || nb === col.length) continue;
       const d = col.slice(1).map((q, i) => q.y - col[i].y);
       const med = median(d);
@@ -955,7 +982,9 @@ export function computeRegions(page, anchors) {
     // Teilaufgaben in Spalten („a) … b) … c) …“ nebeneinander): Platz bis zur nächsten Zeile derselben Spalte
     const sc = a.scol != null;
     const nextA = sc ? sorted.slice(k + 1).find((b) => b.scol == null || b.scol === a.scol) : a.col != null ? sorted.slice(k + 1).find((b) => b.col === a.col) : sorted[k + 1];
-    const zoneEnd = nextA ? lines[nextA.line].y0 - 2 : bottomLimit;
+    // (zweite „EXERCISE 4“ auf demselben Blatt: die Nummer gibt es schon, trotzdem beginnt dort eine neue Aufgabe)
+    const again = lines.find((l, i) => i > a.line && !isAnchorLine.has(i) && l.y0 > start.y1 && RE_WORD.test(l.text) && /^\s*(?:Aufgabe|Übung|Task|Exercise)/i.test(l.text) && sorted.some((b) => String(b.main) === l.text.match(RE_WORD)[1] && lines[b.line].y0 < l.y0));
+    const zoneEnd = Math.min(nextA ? lines[nextA.line].y0 - 2 : bottomLimit, again ? again.y0 - 2 : Infinity);
     const colRight = sc
       ? Math.min(Infinity, ...sorted.filter((b) => b.scol != null && b.scol > a.scol && b.main === a.main && Math.abs(lines[b.line].y0 - start.y0) < 0.8 * (start.y1 - start.y0)).map((b) => lines[b.line].x0 - 4))
       : a.col != null ? Math.min(Infinity, ...sorted.filter((b) => b.col > a.col).map((b) => lines[b.line].x0 - 4)) : Infinity;
@@ -998,7 +1027,7 @@ export function computeRegions(page, anchors) {
         blanks.push({ ...s, kind: 'blank', line: lines.find((l) => Math.abs((l.y0 + l.y1) / 2 - s.y) < 1.2 * l.h) || s.line || { text: '', parts: [], raw: '', x0: s.x0, x1: s.x0, y0: s.y - 10, y1: s.y, h: 10 } });
       }
       blanks.sort((a, b) => (Math.abs(a.y - b.y) < 3 ? a.x0 - b.x0 : a.y - b.y));
-      const bl = blanks.map((s) => ({ x0: s.x0, x1: s.x1, y: s.y, left: s.left != null && s.left !== '' ? s.left : textBefore(s.line, s.x0), right: s.right != null && s.right !== '' ? s.right : textAfter(s.line, s.x1), room: roomAbove(page, s.x0, s.x1, s.y, 30), line: s.line.text }));
+      const bl = blanks.map((s) => ({ x0: s.x0, x1: s.x1, y: s.y, left: s.left != null && s.left !== '' ? s.left : textBefore(s.line, s.x0), right: s.right != null && s.right !== '' ? s.right : textAfter(s.line, s.x1), room: roomAbove(page, s.x0, s.x1, s.y, 30), line: s.line.text, under: lines.some((l) => l.y0 > s.y - 2 && l.y0 < s.y + 9 && Math.abs((l.x0 + l.x1) / 2 - (s.x0 + s.x1) / 2) < 14 && l.x0 > s.x0 && l.x1 < s.x1 && hasLetters(l.text)), next: (lines.filter((l) => l.y0 > s.y - 2 && l.y0 < s.y + 26 && hasLetters(l.text) && !isWriteLine(l.text)).sort((p, q) => p.y0 - q.y0)[0] || {}).text }));
       // Überschriften „TEXT 1 – …“ / „TEXT 2 – …“ zwischen den Lücken: jeder Text bekommt seinen Teil der Antwort
       const heads = lines.filter((l) => /^\s*(?:text|teil|part|abschnitt)\s*(\d{1,2}|[a-d])\b/i.test(l.text) && l.y0 > bl[0].y - 70 && l.y1 < bl[bl.length - 1].y).map((l) => ({ y: l.y0, key: l.text.match(/^\s*((?:text|teil|part|abschnitt)\s*(?:\d{1,2}|[a-d]))\b/i)[1].replace(/\s+/g, ' ').toLowerCase() }));
       regions.push(region({ ...base, kind: 'cloze', blanks: bl, heads: heads.length >= 2 ? heads : null, table: blankGridTable(page, bl) }, bl.map((b) => ({ x0: b.x0, x1: b.x1, y0: b.y - 14, y1: b.y + 3 }))));
@@ -1267,7 +1296,7 @@ const A_NUM_SUB = /^\s*(\d{1,2})\s*([a-z])\s*[).:]\s*/;
 const A_NUM = /^\s*\(?(\d{1,2})\s*[.):]\s+/;
 const A_NUM_ONLY = /^\s*\(?(\d{1,2})\s*[.):]?\s*$/;
 const A_SUB = /^\s*\(?([a-z])\)\s*|^\s*([a-z])[.:]\s+/;
-const OUTRO = /\b(ich hoffe|viel erfolg|viel glück|wenn du (möchtest|magst|willst)|falls du|lass(?:t)? mich wissen|sag (mir )?bescheid|soll ich (dir )?(noch|auch)|kann ich (dir )?(gern|auch|noch)|gerne helfe|melde dich)\b/i;
+const OUTRO = /\b(ich hoffe|viel erfolg|viel glück|viel spaß (?:beim|mit|dabei)|wenn du (möchtest|magst|willst)|falls du|lass(?:t)? mich wissen|sag (mir )?bescheid|soll ich (dir )?(noch|auch)|kann ich (dir )?(gern|auch|noch)|gerne helfe|melde dich)\b/i;
 
 // Zeilen, die nur ChatGPT-Gerede sind: Einleitung („Hier sind die Lösungen:“), Zwischenüberschrift mit Doppelpunkt, Schlussfloskel
 const CHAT_LINE = (l) => {
@@ -1363,6 +1392,7 @@ export function parseAnswers(raw, { known = null } = {}) {
       let rest = line.slice(m[0].length);
       // fett gesetzte Überschrift „**Aufgabe 1: Setze die Verben ein**“: der Titel ist keine Antwort
       if (/^\s*(#{1,6}\s|\*\*|__)/.test(line0) && (rest.trim().split(/\s+/).length >= 4 || /[:?]\s*$/.test(rest.trim()))) rest = '';
+      if (/^\([^()]*\p{L}{4}[^()]*\)\s*:?$/u.test(rest.trim())) rest = ''; // „EXERCISE 4 (Gespräch)“
       openWithSub(id, rest, line0);
     } else if (bm && known.has(bm[1])) {
       main = +bm[1];
@@ -1422,7 +1452,7 @@ export function parseAnswers(raw, { known = null } = {}) {
   }
   // „Aufgabe 2 – Kreuzworträtsel:“ und darunter a) b) c): die Überschrift allein (eine Zeile mit Doppelpunkt) ist keine Antwort
   const hasSubs = (id) => known && /^\d+$/.test(id) && [...known].some((k) => k.startsWith(id) && /^(\.\d+|[a-z])$/.test(k.slice(id.length)));
-  return res.filter((b) => b.text.trim() && !(hasSubs(b.id) && !/\n/.test(b.text.trim()) && /:\s*$/.test(b.text.trim()) && b.text.trim().split(/\s+/).length <= 5));
+  return res.filter((b) => b.text.trim() && !(hasSubs(b.id) && !/\n/.test(b.text.trim()) && /^\s*(?:#{1,6}\s|\*\*).*?(?:\*\*)?\s*$/.test(b.raw.trim().split('\n')[0]) && b.raw.trim().split('\n').length === 1 && (/\*\*:?$/.test(b.raw.trim()) || /^#/.test(b.raw.trim())) && res.some((q) => q.id !== b.id && q.id.startsWith(b.id))) && !(hasSubs(b.id) && !/\n/.test(b.text.trim()) && /:\s*$/.test(b.text.trim()) && b.text.trim().split(/\s+/).length <= 5));
 }
 
 function tidy(s) {
@@ -1491,7 +1521,8 @@ const FIT = [1, 0.92, 0.85, 0.78, 0.7, 0.62];
 const MIN_CAP = 2.3; // mm: kleiner schreibt niemand
 const LIFT = 0.45; // mm: Grundlinie knapp über der gedruckten Linie
 // Verkleinerungsstufen bei Platzmangel – weiter als FIT, solange die Schrift nicht unter MIN_CAP fällt
-const fitSteps = (c) => [...FIT, 0.55, 0.5, 0.45, 0.4].filter((f, i) => i < FIT.length || c * f >= MIN_CAP);
+const fitSteps = (c, tight) => [...FIT, 0.55, 0.5, 0.45, 0.4, ...(tight ? [0.36, 0.32] : [])].filter((f, i) => i < FIT.length || c * f >= (tight ? MIN_TIGHT : MIN_CAP));
+const MIN_TIGHT = 1.75; // mm: nur, wenn die Antwort sonst über gedruckten Text laufen würde
 
 /** Handschrift-Großbuchstabenhöhe (mm) passend zum gedruckten Text des Blattes */
 export function naturalCap(fsPt) {
@@ -1502,10 +1533,18 @@ export function naturalCap(fsPt) {
  * Setzt `text` in ein Feld und gibt Striche in mm (absolut auf der Seite) zurück.
  * o: { font, size (1 = 100 %), messiness, slant, letterSpacing, wordSpacing, seed, cursive, stripMd, pageHmm, pageWmm, fsPt, raw }
  */
+/** Tabellenzeilen als Text („| Holz | nein |“ → „Holz: nein“): senkrechte Striche gehören nicht in die Handschrift */
+function plainRows(text) {
+  return text.split('\n').filter((l) => !/^\s*\|?[\s:|-]*\|[\s:|-]*$/.test(l)).map((l) => {
+    if (!/^\s*\|.*\|\s*$/.test(l) && !/\|\s*$/.test(l)) return l;
+    const c = l.split('|').map((q) => q.trim()).filter(Boolean);
+    return c.length === 2 && !/:$/.test(c[0]) ? `${c[0]}: ${c[1]}` : c.join(' – ');
+  }).join('\n');
+}
 export function layoutAnswer(region, text, o) {
-  const clean = normalizeText(text, { stripMd: o.stripMd });
+  const kind = region.kind || (region.spacing ? 'lines' : 'free'), norm0 = normalizeText(text, { stripMd: o.stripMd });
+  const clean = (kind === 'free' || kind === 'lines') && norm0.includes('|') ? plainRows(norm0) : norm0;
   if (!clean.trim()) return null;
-  const kind = region.kind || (region.spacing ? 'lines' : 'free');
   const cap0 = naturalCap(o.fsPt) * o.size;
   // Optionstabelle, aber die Antwort ist Text statt einer Spaltenwahl (Sätze in den Zellen): Zellen beschriften
   if (kind === 'checks' && region.altCells && !(region.checks || []).some((c) => c.label && clean.toLowerCase().includes(String(c.label).trim().toLowerCase().slice(0, 6))) && (/\|/.test(clean) || clean.split(/\s+/).length >= 3)) {
@@ -1589,7 +1628,7 @@ function layoutLines(region, text, o0, cap0) {
   const extraSpacing = pitch || cap / 0.58;
   const zoneBottom = mm(region.zone ? region.zone.y1 : region.y1);
   let best = null;
-  for (const f of fitSteps(cap)) {
+  for (const f of fitSteps(cap, o0.tight)) {
     const c = cap * f;
     const res = write(text, o, { slots, spacing: extraSpacing, left: slots[0].left, right: slots[0].right, firstBaseline: slots[0].y }, c, { calm: 0.4 });
     best = { res, c, f };
@@ -1611,7 +1650,7 @@ function layoutFree(region, text, o0, cap0) {
     const h = q.bottom - q.top;
     const capFit = Math.min(cap0, Math.max(1.8, (h - 1.2) / 1.75));
     let best = null;
-    for (const f of fitSteps(capFit)) {
+    for (const f of fitSteps(capFit, o0.tight)) {
       const c = capFit * f;
       const spacing = c / 0.6;
       const first = q.top + (inBox ? c * 1.05 : Math.max(c * 1.15, 1.4 + c));
@@ -1634,6 +1673,12 @@ function layoutFree(region, text, o0, cap0) {
 /** Steht die Lücke mitten im Wort („Wei____en“) und die Antwort ist das ganze Wort („Weizen“), kommt nur das Fehlende in die Lücke. */
 function gapOnly(t, b) {
   if (!t || !b) return t;
+  // „p % = 5 % (30 : 600)“ in der Lücke hinter „p% =“: nur, was hinter dem Gleichheitszeichen steht
+  const eqm = /=\s*$/.test(String(b.left || '')) && t.match(/^([^=]{1,12})=\s*(\S.*)$/);
+  if (eqm && normT(String(b.left)).endsWith(normT(eqm[1])) && normT(eqm[1])) t = eqm[2];
+  // „727 ≈ 730“ hinter gedrucktem „727“ („≈“ wird auf Fotos als „=“ gelesen)
+  const rnd = t.match(/^([\d.,]+)\s*(?=[≈≙]\s*\d)/);
+  if (rnd && new RegExp(`(?:^|\\D)${rnd[1].replace(/[.]/g, '\\.')}\\s*[=≈~]?\\s*$`).test(String(b.left || ''))) return t.slice(rnd[0].length);
   const lo = t.toLowerCase();
   const lt = String(b.left || '').trim().split(/\s+/).pop().toLowerCase();
   const rt = String(b.right || '').trim().split(/\s+/)[0].replace(/[.,;:!?)»“"]+$/, '').toLowerCase();
@@ -1695,6 +1740,8 @@ function splitClozeByHeads(region, raw, text) {
   return filled ? { items, filled } : null;
 }
 
+const LEER = '\u0000'; // Lücke bleibt mit Absicht leer
+const gapKey = (b) => `${Math.round(b.x0)}|${Math.round(b.y)}`;
 function layoutCloze(region, text, o0, cap0) {
   let parts = null;
   // Liste von Rechnungen („7 : 4 = 1 Rest 3“): kein Tabellenmodell, die Rechnungen werden über ihre Zahlen zugeordnet
@@ -1704,24 +1751,75 @@ function layoutCloze(region, text, o0, cap0) {
   })();
   if (region.table && !eqList) {
     // Lücken in einer Tabelle: Antwort nach Spalten-/Zeilenbeschriftung einsetzen
-    const fills = fillTable(o0.raw || text, region.table, { sequential: false }).filter((f) => f.cell.blankIdx != null);
+    const fills = cutLabels(fillTable(o0.raw || text, region.table, { sequential: false }).filter((f) => f.cell.blankIdx != null), region.table);
     if (fills.length >= Math.ceil(region.blanks.length / 2)) {
       const items = region.blanks.map(() => '');
       fills.forEach((f) => (items[f.cell.blankIdx] = f.value));
       parts = { items, filled: fills.length };
     }
   }
+  // Inhaltsabgleich (ws-match.js): Wörter, die in der Antwort zwischen den gleichen Nachbarwörtern stehen wie die Lücke
+  const pre = region.blanks.map((b) => (o0.pre && o0.pre.get(gapKey(b))) || '');
+  const nPre = pre.filter(Boolean).length;
+  const blankOut = (p) => (p ? { ...p, items: p.items.map((v) => (v === LEER ? '' : v)) } : p);
+  // eine einzige Lücke, eine Zeile: nichts aufteilen („W = 48 g (320 g · 0,15)“)
+  if (!parts && !nPre && region.blanks.length === 1 && /=\s*$/.test(region.blanks[0].left || '') && !/\n/.test(text.trim()) && text.length < 70 && (text.match(/=/g) || []).length <= 1) parts = { items: [text.trim()], filled: 1 };
+  if (!parts && nPre === region.blanks.length) parts = { items: pre, filled: nPre };
+  if (!parts && region.blanks.length - nPre >= 3) {
+    // „Asien, Osten, Afrika, …“: eine Aufzählung mit genau so vielen Wörtern, wie noch Lücken offen sind
+    const open = region.blanks.length - nPre;
+    const list = String(text).split('\n').map((l) => l.replace(/^\s*(?:[-*•]\s+)?[^:,]{0,30}:\s*/, '').replace(/\.\s*$/, '').split(/\s*[,;]\s*/).filter(Boolean)).find((q) => q.length === open && q.every((w) => w.split(/\s+/).length <= 4));
+    if (list) { let k = 0; const items = pre.map((v) => v || list[k++]); parts = { items, filled: items.length }; }
+  }
+  if (!parts && !nPre) {
+    // Wortgleichung „____ + ____ → ____ + ____“: Striche ohne Pluszeichen daneben (Rand des Pfeils) sind keine Lücken
+    const plus = region.blanks.map((b) => /^\s*\+/.test(b.right || '') || /\+\s*$/.test(b.left || ''));
+    const n = plus.filter(Boolean).length, list = String(text).trim().split(/\s*(?:[,;+\n]|→|->)\s*/).filter(Boolean);
+    // (Rand des Pfeils: das Wort im Pfeil steht mittig direkt darunter)
+    const arrow = region.blanks.filter((b) => b.under);
+    if (n >= 3 && arrow.length === 1 && list.length === region.blanks.length - 1) { let k = 0; parts = { items: region.blanks.map((b) => (b.under ? LEER : list[k++])), filled: region.blanks.length }; }
+    else if (n >= 3 && n < region.blanks.length && list.length === n) { let k = 0; parts = { items: plus.map((q) => (q ? list[k++] : LEER)), filled: region.blanks.length }; }
+  }
   if (!parts && region.heads) parts = splitClozeByHeads(region, o0.raw || text, text);
   if (!parts) parts = splitCloze(o0.raw || text, text, region.blanks, region.question);
+  // eine vollständige Liste schlägt unsichere Treffer
+  const same = (i) => normT(pre[i]) === normT(parts.items[i]);
+  const listWins = nPre && parts.items !== pre && parts.filled === region.blanks.length && o0.pre.weak && region.blanks.every((b, i) => !pre[i] || same(i) || o0.pre.weak.has(gapKey(b)));
+  if (nPre && parts.items !== pre && !listWins) {
+    // Der Abgleich gilt; was er offen lässt, kommt aus der Reihenfolge – aber nur, wenn die sonst mit ihm übereinstimmt
+    const k = (x, b) => normT(gapOnly(normalizeText(String(x || ''), { stripMd: true }), b));
+    const both = region.blanks.map((b, i) => (pre[i] && parts.items[i] ? k(pre[i], b) === k(parts.items[i], b) : null)).filter((v) => v != null);
+    const trust = !both.length || both.filter(Boolean).length >= both.length * 0.6;
+    // (deckt der Abgleich nur wenige Lücken ab und widerspricht einer sonst vollständigen Liste, gilt die Liste)
+    if (trust || nPre >= region.blanks.length * 0.4 || parts.filled < region.blanks.length * 0.8) {
+      const items = region.blanks.map((b, i) => pre[i] || (trust ? parts.items[i] || '' : ''));
+      parts = { items, filled: items.filter(Boolean).length };
+    }
+  }
+  parts = blankOut(parts);
   const strokes = [];
   const rows = [];
   const pieces = [];
   const missing = new Set();
   let overflow = parts.filled < region.blanks.length, cap = cap0;
   region.blanks.forEach((b, i) => {
-    const t = gapOnly(normalizeText(parts.items[i] || '', { stripMd: true }).replace(/\n+/g, ' ').trim(), b);
+    let t = gapOnly(normalizeText(parts.items[i] || '', { stripMd: true }).replace(/\n+/g, ' ').trim(), b);
     if (!t) return;
+    // „am größten ist Bax’ Freude …“: ab hier steht der Satz gedruckt in der nächsten Zeile
+    if (b.next && normT(b.next).length >= 8 && normT(t).endsWith(normT(b.next))) {
+      const w = t.split(/\s+/);
+      let k = w.length;
+      while (k > 0 && normT(w.slice(k).join(' ')).length < normT(b.next).length) k--;
+      if (k > 0) t = w.slice(0, k).join(' ');
+    }
     const o = seedOf(o0, `${region.id}#${i}`);
+    // Erklärung in Klammern dahinter („48 g (320 g · 0,15)“) nur schreiben, wenn sie in die Lücke passt
+    const short = t.replace(/\s*\([^()]*\)\s*$/, '');
+    if (short && short !== t && t.length * 5 > (b.x1 - b.x0) + (b.cont ? b.cont.x1 - b.cont.x0 : 0)) {
+      t = short;
+      const u = String(b.right || '').trim().split(/\s+/)[0];
+      if (u && u.length <= 3 && !/[\p{L}\d]\d/u.test(u) && t.endsWith(' ' + u)) t = t.slice(0, -u.length).trim();
+    }
     const room = mm(b.room);
     const c0 = Math.min(cap0, Math.max(0.62 * cap0, 0.66 * room + 0.4));
     const slot = { left: mm(b.x0) + 1.3, right: mm(b.x1) - 0.4, y: mm(b.y) - LIFT };
@@ -2246,9 +2344,32 @@ function cross(c, o, i) {
   ];
 }
 
+/** Von Hand gezogener Verbindungsstrich (mm) */
+function penLine(ax, ay, bx, by, seed) {
+  const wob = wobble(mulberry32(seed), 0.25), out = [];
+  for (let k = 0; k <= 16; k++) {
+    const t = k / 16, d = wob(t, 0);
+    out.push(ax + (bx - ax) * t + d[0], ay + (by - ay) * t + d[1], 0.5);
+  }
+  return out;
+}
+
+/** „Einheit Volt (V)“ in der Zeile „Einheit (Wort und Abkürzung)“: das Wort steht schon links gedruckt */
+function cutLabels(fills, rows) {
+  const all = rows.flatMap((r) => r.cells);
+  const cut = fills.map((f) => {
+    const m = String(f.value).match(/^(\p{L}{5,})\s+(\S.*)$/u);
+    if (!m) return null;
+    const row = rows.find((r) => r.cells.includes(f.cell));
+    const head = (row ? row.cells : all).concat(all.filter((c) => c.y0 < f.cell.y1 - 2 && c.y1 > f.cell.y0 + 2)).filter((c) => !c.empty && c !== f.cell && c.x0 < f.cell.x0).map((c) => c.text).join(' ');
+    return !/\s\/\s/.test(head) && head.split(/[^\p{L}]+/u).some((w) => w.length >= m[1].length && w.toLowerCase().startsWith(m[1].toLowerCase())) ? m[2] : null;
+  });
+  return cut.filter(Boolean).length >= Math.max(2, 0.6 * fills.length) ? fills.map((f, i) => (cut[i] ? { ...f, value: cut[i] } : f)) : fills;
+}
+
 // Tabelle: leere Zellen aus einer Markdown-Tabelle (oder „Zeile: a, b“) füllen
 function layoutCells(region, text, o0, cap0) {
-  const fills = fillTable(o0.raw || text, region.cells);
+  const fills = cutLabels(region.fills || fillTable(o0.raw || text, region.cells), region.cells);
   if (!fills.length) {
     // Antwort ist keine Tabelle: in die größte leere Zelle schreiben
     const empty = region.cells.flatMap((r) => r.cells).filter((c) => c.empty).sort((a, b) => b.w * b.h - a.w * a.h);
@@ -2256,9 +2377,21 @@ function layoutCells(region, text, o0, cap0) {
   }
   const strokes = [];
   const rows = [];
+  const pieces = [];
   const missing = new Set();
   let cap = cap0, overflow = !fills.length;
   fills.forEach(({ cell, value }, i) => {
+    // Tabelle aus Schreiblinien: auf die Linie schreiben
+    if (cell.seg) {
+      const r = layoutCloze({ id: `${region.id}#${i}`, blanks: [{ x0: cell.x0, x1: cell.x1, y: cell.y, left: '', right: '', room: Math.min(30, cell.h) }], question: '' }, value, { ...o0, raw: value, pre: null }, cap0);
+      strokes.push(...r.strokes);
+      pieces.push({ text: value, strokes: r.strokes });
+      rows.push(...r.rows);
+      r.missing.forEach((ch) => missing.add(ch));
+      cap = Math.min(cap, r.cap);
+      overflow = overflow || r.overflow;
+      return;
+    }
     const r = layoutFree({ id: `${region.id}#${i}`, kind: 'cell', rects: [{ x0: cell.x0 + 4, x1: cell.x1 - 3, y0: cell.y0 + 2, y1: cell.y1 - 1.5 }] }, value, o0, cap0);
     // in hohen Zellen mittig statt oben: wie von Hand in ein Tabellenfeld geschrieben
     const bb = bbox(r.strokes);
@@ -2267,12 +2400,13 @@ function layoutCells(region, text, o0, cap0) {
       if (dy > 0.6) r.strokes = r.strokes.map((s) => Object.assign(s.map((v, k) => (k % 3 === 1 ? v + dy : v)), s.ghost && { ghost: true }));
     }
     strokes.push(...r.strokes);
+    pieces.push({ text: value, strokes: r.strokes });
     rows.push(...r.rows);
     r.missing.forEach((ch) => missing.add(ch));
     cap = Math.min(cap, r.cap);
     overflow = overflow || r.overflow;
   });
-  return { strokes, cap, rows, lines: rows.length, overflow, missing };
+  return { strokes, cap, rows, lines: rows.length, overflow, missing, pieces };
 }
 
 /** Tabelle als Raster: Spalten nach x geordnet, Kopfzeile (alle Zellen beschriftet) und Zeilenbeschriftung (1. Zelle) */
@@ -2399,12 +2533,28 @@ function eqTokens(str) {
  * Rechentabelle (Zahlenrätsel „27 − ▢ = 18“, jede Zeile eine Gleichung mit leerer Zelle) und Antwort als Liste von Gleichungen:
  * Jede Zeile bekommt die Gleichung, die an den gedruckten Stellen übereinstimmt; in die leere Zelle kommt die fehlende Zahl.
  */
-function fillEquations(raw, sheetRows) {
+/** Foto einer Rechentabelle: Rechenzeichen und einzelne Zahlen sind nicht gelesen. Jede Zeile bekommt die Gleichung, deren Zahlen an den lesbaren Stellen stimmen. */
+function photoEquations(answers, sheetRows) {
+  const rows = sheetRows.filter((r) => r.cells.length >= 3 && r.cells.filter((c) => c.empty).length === 1);
+  if (rows.length < 3 || rows.length < 0.8 * sheetRows.length) return null;
+  const digits = (c) => { const t = String(c.ptext || '').trim(); return /^\d+(?:[.,]\d+)?$/.test(t) ? t.replace(',', '.') : null; };
+  const used = new Set(), out = [];
+  const cand = rows.map((row, ri) => ({ row, ri, fit: answers.map((a, i) => ({ i, n: a.length === row.cells.length ? row.cells.reduce((m, c, k) => { const d = c.empty ? null : digits(c); return m < 0 || d == null ? m : d === a[k] ? m + 1 : -1; }, 0) : -1 })).filter((q) => q.n >= 1) }));
+  for (const q of [...cand].sort((a, b) => a.fit.length - b.fit.length)) {
+    const f = q.fit.filter((o) => !used.has(o.i)).sort((a, b) => b.n - a.n || Math.abs(a.i - q.ri) - Math.abs(b.i - q.ri))[0];
+    if (!f) continue;
+    used.add(f.i);
+    q.row.cells.forEach((c, k) => { if (c.empty) out.push({ cell: c, value: answers[f.i][k] }); });
+  }
+  return out.length >= 3 && out.length >= 0.6 * Math.min(rows.length, answers.length) ? out : null;
+}
+function fillEquations(raw, sheetRows, photo = false) {
   const answers = String(raw).split('\n').map((l) => eqTokens(normalizeText(l.replace(/^\s*(?:[-*•]|\(?\d{1,2}[.)])\s+/, ''), { stripMd: true }))).filter((t) => t && t.includes('='));
   if (answers.length < 2) return null;
   const rowsOf = sheetRows.map((sr) => {
     return { sr, ok: sr.cells.every((c) => c.empty || /^[\s\d.,+\-−–×·*:/÷=]+$/.test(c.ptext ?? c.text ?? '')) && sr.cells.length >= 3 && sr.cells.some((c) => !c.empty) };
   });
+  if (photo) return photoEquations(answers, sheetRows);
   if (rowsOf.filter((r) => r.ok).length < Math.max(2, 0.8 * sheetRows.length)) return null;
   const used = new Set();
   const out = [];
@@ -2471,7 +2621,7 @@ export function fillTable(raw, table, { sequential = true } = {}) {
   const isMd = rows.length > 0;
   const model = tableModel(table);
   if (!isMd) {
-    const eq = fillEquations(raw, table.filter((r) => r.cells.some((c) => c.empty)));
+    const eq = fillEquations(raw, table.filter((r) => r.cells.some((c) => c.empty)), photoPage);
     if (eq) return eq;
     const fu = fillUnitRows(raw, table);
     if (fu) return fu;
@@ -2775,7 +2925,7 @@ function labelFields(sheet, raw, regions) {
   const nm = (x) => String(x || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
   const items = [];
   String(raw).replace(/\r/g, '').split('\n').forEach((ln) => {
-    const m = ln.match(/^\s*(?:[-*•]|\d{1,2}[.)])?\s*\**([^:*|]{2,40}?)\**\s*:\s*\**\s*(\S.{0,80}?)\s*$/);
+    const m = ln.match(/^\s*(?:[-*•]|\d{1,2}[.)])?\s*\**([^\s:*|][^:*|]{1,39}?)\**\s*:\s*\**\s*(\S.{0,80}?)\s*$/);
     if (m && nm(m[1]).length >= 3) items.push({ ln, key: nm(m[1]), val: m[2].replace(/\*+/g, '').trim() });
   });
   if (items.length < 2) return null;
@@ -2914,7 +3064,7 @@ function fillKeyedRows(sheet, raw, regions) {
  * @param base     { font, size, messiness, slant, letterSpacing, wordSpacing, seed, cursive, stripMd }
  * @returns {{ layouts: Map<string, object>, notes: string[], missing: Set<string>, regions: object[][] }}
  */
-function fillSheetCore(sheet, analysis, raw, base, pending) {
+function fillSheetCore(sheet, analysis, raw, base, pending, match) {
   const layouts = new Map();
   const notes = [];
   const missing = new Set();
@@ -2932,16 +3082,90 @@ function fillSheetCore(sheet, analysis, raw, base, pending) {
       if (r && !region) (region = r), (pageIdx = pi);
     });
     if (!region || region.done) return;
+    const pre = match && match.pages[pageIdx];
+    // Zeilen, die schon in einem anderen Lückentext stehen, hier nicht noch einmal schreiben
+    if (match && match.used.size && !(region.kind === 'cloze' && region.blanks.some((b) => pre.has(gapKey(b))))) {
+      const keep = (s) => String(s || '').split('\n').filter((l) => !/^\s*\|[\s:|-]+$/.test(l) || match.tables.length === 0).filter((l) => !lineKey(l) || !match.used.has(lineKey(l))).join('\n').trim();
+      const was = String(text).trim();
+      text = keep(text);
+      rawText = keep(rawText);
+      // nur noch die Überschrift übrig („V1 Magnet“, „Tabelle:“)
+      if (!text || (text !== was && text.split('\n').every((l) => !l.trim() || CHAT_LINE(l))) || (text !== was && !/\n/.test(text) && (text.split(/\s+/).length <= 5 || /:$/.test(text)) && !/[.!?]$/.test(text))) return;
+    }
     const t = region.kind === 'cloze' || region.kind === 'checks' || region.kind === 'cells' ? text : dropQuestion(text, region.question);
-    const opts = { ...pageOpts(sheet.pages[pageIdx]), raw: rawText };
-    const lay = layoutAnswer(region, t, opts);
+    const opts = { ...pageOpts(sheet.pages[pageIdx]), raw: rawText, pre };
+    const page = sheet.pages[pageIdx];
+    const lab = tickOptions(page, region, text, opts) || labelledLines(sheet, analysis, pageIdx, region, t, opts, pending);
+    const lay = lab || layoutAnswer(region, t, opts);
     if (!lay) return;
     // kein Platz an der Aufgabe (Zeilenende zu schmal / nichts frei): die Antwort mit Nummer in den größten freien Bereich der Seite
-    if (lay.overflow && region.kind === 'free' && (region.rowEnd || region.noRoom)) pending.push({ pageIdx, region, t, opts });
+    if (lab) lay.id = id;
+    else if (region.claimed || (lay.overflow && region.kind === 'free' && (region.rowEnd || region.noRoom))) pending.push({ pageIdx, region, t, opts });
+    else if (['lines', 'free', 'box', 'cells'].includes(lay.kind) && !region.fills && ((page.ocr && region.kind === 'cells' ? shredded(lay) || onPrint(page, lay.strokes) > 0.3 : unfit(page, lay)) || crowded(page, region))) {
+      // würde über Gedrucktes laufen oder in Silben zerfallen: enger schreiben, sonst an eine freie Stelle
+      const alt = layoutAnswer(region, t, { ...opts, tight: true, letterSpacing: opts.letterSpacing * 0.85, wordSpacing: opts.wordSpacing * 0.8 });
+      // gedruckter Text im Feld: darunter weiterschreiben; oder andere freie Linien dieser Aufgabe
+      const tries = alt && !unfit(page, alt) && !crowded(page, region) ? [] : otherSlots(page, region).map((slots) => {
+        const ys = slots.map((q) => q.y);
+        const r = { ...region, kind: 'lines', slots, baselines: ys, pitch: pitchOf(ys), room: 20, x: slots[0].x0, right: slots[0].x1, y0: ys[0] - 18, y1: ys[ys.length - 1] + 3 };
+        return layoutAnswer(r, t, opts);
+      });
+      const good = (crowded(page, region) ? [...tries, alt] : [alt, ...tries]).find((q) => q && !q.extraRows && !unfit(page, q)) || (alt && !unfit(page, alt) ? alt : null);
+      if (good) Object.assign(lay, good, { kind: good.kind });
+      else pending.push({ pageIdx, region, t, opts, drop: shredded(lay) || onPrint(page, lay.strokes) > 0.12 || rowsOnPrint(page, lay) > 0.3 });
+    }
     lay.page = pageIdx;
     layouts.set(id, lay);
     lay.missing.forEach((c) => missing.add(c));
   };
+  out.put = put;
+  if (match) match.cross.forEach((t, k) => {
+    const o = pageOpts(sheet.pages[t.page]), pieces = [];
+    let capMin = 99;
+    t.letters.forEach(({ cell, ch }, i) => {
+      const cap = Math.min(naturalCap(fsPt) * o.size, mm(cell.h) * 0.58);
+      const res = write(ch, seedOf(o, `K${k}#${i}`), { slots: [{ left: mm(cell.x0), right: 1e6, y: mm(cell.y1) - mm(cell.h) * 0.2 }], spacing: 8, left: mm(cell.x0), right: 1e6, firstBaseline: mm(cell.y1) - mm(cell.h) * 0.2 }, cap, { calm: 0.3, indentJitter: 0 });
+      const st = strokesOf(res), bb = bbox(st);
+      if (!bb) return;
+      const dx = mm(cell.x0 + cell.x1) / 2 - (bb.x0 + bb.x1) / 2, dy = mm(cell.y0 + cell.y1) / 2 - (bb.y0 + bb.y1) / 2;
+      pieces.push({ text: ch, strokes: st.map((s) => Object.assign(s.map((v, j) => (j % 3 === 0 ? v + dx : j % 3 === 1 ? v + dy : v)), s.ghost && { ghost: true })) });
+      capMin = Math.min(capMin, cap);
+      res.missing.forEach((c) => missing.add(c));
+    });
+    if (!pieces.length) return;
+    const id = `K${k + 1}`, strokes = pieces.flatMap((q) => q.strokes);
+    regions[t.page].push({ ...region({ id, kind: 'cells', cells: tableOf(t.letters.map((q) => q.cell)), anchor: null, question: '', qBottom: 0, zone: { y0: 0, y1: 0 } }, t.letters.map((q) => q.cell)), done: true });
+    layouts.set(id, { id, kind: 'cells', text: t.letters.map((q) => q.ch).join(' '), strokes, pieces, rows: [], lines: 0, cap: capMin, overflow: false, missing: new Set(), bb: bbox(strokes), page: t.page });
+  });
+  // Verbinden: ein leicht unruhiger Strich je Paar
+  if (match) match.links.forEach((t, k) => {
+    const id = `V${k + 1}`, o = pageOpts(sheet.pages[t.page]);
+    const pieces = t.segs.map(([ax, ay, bx, by], i) => ({ text: t.text[i], strokes: [penLine(mm(ax), mm(ay), mm(bx), mm(by), seedOf(o, `${id}#${i}`).seed)] }));
+    const strokes = pieces.flatMap((q) => q.strokes);
+    const box = t.segs.map(([ax, ay, bx, by]) => ({ x0: Math.min(ax, bx), x1: Math.max(ax, bx), y0: Math.min(ay, by), y1: Math.max(ay, by) }));
+    regions[t.page].push({ ...region({ id, kind: 'free', anchor: null, question: '', qBottom: 0, zone: { y0: 0, y1: 0 } }, box), done: true });
+    layouts.set(id, { id, kind: 'free', text: t.text.join('\n'), strokes, pieces, rows: [], lines: 0, cap: naturalCap(fsPt) * o.size, overflow: false, missing: new Set(), bb: bbox(strokes), page: t.page });
+  });
+  // Tabellen, die über ihre Beschriftungen gefunden wurden, zuerst füllen – egal unter welcher Nummer sie in der Antwort stehen
+  if (match) match.tables.forEach((t, i) => {
+    const set = new Set(t.cells);
+    const at = regions[t.page].findIndex((r) => (r.kind === 'cells' && r.cells.some((q) => q.cells.some((c) => set.has(c)))) || (t.cells.some((c) => c.seg) && (r.slots || r.blanks || []).some((b) => t.cells.some((c) => c.seg && Math.abs(c.y - b.y) < 3 && Math.abs(c.x0 - b.x0) < 5))));
+    const r0 = at >= 0 ? regions[t.page][at] : null;
+    const own = r0 && !layouts.has(r0.id);
+    const id = own ? r0.id : `T${i + 1}`;
+    const r = region({ ...(own ? r0 : { id, anchor: null, question: '', qBottom: t.cells[0].y0, zone: { y0: 0, y1: sheet.pages[t.page].hPt } }), kind: 'cells', cells: tableOf(t.cells), fills: t.fills }, t.cells.filter((c) => c.empty));
+    const lay = layoutAnswer(r, t.fills.map((f) => f.value).join(' | '), pageOpts(sheet.pages[t.page]));
+    if (!lay) return;
+    lay.page = t.page;
+    layouts.set(id, lay);
+    lay.missing.forEach((c) => missing.add(c));
+    if (own) regions[t.page][at] = { ...r, done: true };
+    else regions[t.page].push({ ...r, done: true });
+  });
+  // Kasten, der schon ein Beschriftungsfeld ist: keine zweite Antwort hineinschreiben
+  if (match) match.tables.forEach((t) => regions[t.page].forEach((r) => {
+    if (r.kind === 'box' && !r.done && !layouts.has(r.id) && t.fills.some(({ cell: c }) => Math.min(c.x1, r.right) - Math.max(c.x0, r.x) > 0.5 * (c.x1 - c.x0) && Math.min(c.y1, r.y1) - Math.max(c.y0, r.y0) > 0.5 * (c.y1 - c.y0))) r.claimed = true;
+  }));
   // Tabelle „Wort | Lösung“, deren erste Spalte die links auf dem Blatt gedruckten Wörter wiederholt (Wortlisten mit Plural:/Beugung:/Steigerung:):
   // die Antwort gehört in die Lücken/Linien rechts neben dem jeweiligen Wort
   {
@@ -2957,6 +3181,16 @@ function fillSheetCore(sheet, analysis, raw, base, pending) {
     const blocks = analysis.blocks;
     blocks.forEach((b) => (regions[b.page] = []));
     blocks.forEach((b) => regions[b.page].push(b.region));
+    // „… von oben nach unten: Himbeere, Walderdbeere, …“: genau ein Wort je Antwortfeld
+    if (blocks.length >= 3 && blocks.every((b) => b.region.kind === 'lines' && (b.region.slots || []).length === 1)) {
+      const rl = String(raw).replace(/\r/g, '').split('\n').map(stripMd).filter((l) => l.trim());
+      const list = rl.map((l) => l.replace(/^[^,;]*:\s*/, '').replace(/\.\s*$/, '').split(/\s*[,;]\s*/).filter(Boolean)).filter((q) => q.length === blocks.length && q.every((w) => w.split(/\s+/).length <= 3));
+      if (list.length === 1 && rl.length <= 3) {
+        blocks.forEach((b, i) => put(b.region.id, list[0][i], list[0][i]));
+        notes.push(`Auf dem Blatt stehen keine Aufgabennummern – die Wörter stehen der Reihe nach in den ${blocks.length} Antwortfeldern.`);
+        return out;
+      }
+    }
     // Tabelle „Lücke | Buchstabe | Wort“: die erste Spalte wiederholt die gedruckten Lückenwörter – jeder Lückenblock holt sich seine Zeilen
     {
       const tl = String(raw).replace(/\r/g, '').split('\n').filter((l) => /^\s*\|/.test(l));
@@ -3196,11 +3430,228 @@ function fillSheetCore(sheet, analysis, raw, base, pending) {
   return out;
 }
 
+/** In Silben zerfallen: viele Zeilen mit nur ein paar Zeichen (Feld viel zu schmal für die Antwort) */
+const shredded = (lay) => { const n = (lay.rows || []).length; return n >= 4 && String(lay.text).replace(/\s+/g, '').length / n < 6 && String(lay.text).split(/\n/).length < n * 0.7; };
+/** Anteil der Schrift, der auf gedrucktem Text oder Bildern liegt */
+function onPrint(page, strokes) {
+  const dark = page.scan && (page.scan.dark || page.scan.occ);
+  const boxes = page.lines.flatMap((l) => (isWriteLine(l.text) ? [] : l.parts && l.parts.length ? l.parts.filter((q) => /[\p{L}\p{N}]/u.test(q.str) && !/[_…]{3,}|\.{4,}/.test(q.str)).map((q) => ({ x0: q.x0, x1: q.x1, y0: l.y0 + 1.5, y1: l.y1 - 2 })) : [{ x0: l.x0, x1: l.x1, y0: l.y0 + 1.5, y1: l.y1 - 2 }]));
+  let n = 0, hit = 0;
+  for (const st of strokes) for (let i = 0; i < st.length; i += 3) {
+    const x = st[i] * PT_MM, y = st[i + 1] * PT_MM;
+    n++;
+    if (x > page.wPt || y > page.hPt || x < 0 || y < 0 || boxes.some((b) => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1) || (dark && dark.data[Math.floor(y) * dark.w + Math.floor(x)])) hit++;
+  }
+  return n ? hit / n : 0;
+}
+/** Schreibzeilen, auf denen noch nichts Gedrucktes steht */
+const clearSlots = (page, slots) => slots.filter((s) => !page.lines.some((l) => /[\p{L}\d]/u.test(l.text) && !isWriteLine(l.text) && l.y0 < s.y - 1 && l.y1 > s.y - 10 && l.x1 > s.x0 + 2 && l.x0 < s.x1 - 2));
+/** Auf den meisten Schreibzeilen des Felds steht schon etwas, daneben sind freie Linien */
+const crowded = (page, region) => region.kind === 'lines' && region.slots && clearSlots(page, region.slots).length < 0.5 * region.slots.length && otherSlots(page, region).length > 0;
+/** Andere Schreibzeilen für eine Aufgabe: das eigene Feld unterhalb des gedruckten Texts, dann weitere Liniengruppen im Bereich */
+function otherSlots(page, region) {
+  const out = [], own = region.slots || [];
+  const free = clearSlots(page, own);
+  if (free.length && free.length < own.length) out.push(free);
+  if (!region.zone) return out;
+  const more = pageFields(page).segs.filter((s) => s.kind === 'line' && !s.label && s.y > region.zone.y0 && s.y < region.zone.y1 && s.x1 - s.x0 > 100 && !own.some((q) => Math.abs(q.y - s.y) < 2 && Math.abs(q.x0 - s.x0) < 5));
+  const cols = [];
+  for (const s of more) { const c = cols.find((q) => Math.abs(q[0].x0 - s.x0) < 8); c ? c.push(s) : cols.push([s]); }
+  for (const c of cols.filter((q) => q.length >= 2)) out.push(c.sort((a, b) => a.y - b.y).map((s) => ({ x0: s.x0, x1: s.x1, y: s.y })));
+  return out;
+}
+const unfit = (page, lay) => shredded(lay) || onPrint(page, lay.strokes) > 0.06 || rowsOnPrint(page, lay) > 0.3;
+/** Anteil der überzähligen Zeilen (unterhalb der Schreiblinien), die gedruckten Text kreuzen */
+function rowsOnPrint(page, lay) {
+  const rows = lay.rows || [];
+  if (!lay.extraRows || lay.extraRows < 3 || rows.length < 4) return 0;
+  const hit = rows.filter((r) => page.lines.some((l) => !isWriteLine(l.text) && l.y0 < r.y * PT_MM - 2 && l.y1 > r.y * PT_MM - 6 && l.x0 < r.x1 * PT_MM && l.x1 > r.x0 * PT_MM)).length;
+  return hit / rows.length;
+}
+
+/** Gedruckter Text genau in diesem Rechteck (Zeilen über mehrere Spalten werden an der Zellgrenze getrennt) */
+function textIn(page, c) {
+  return page.lines.filter((l) => (l.y0 + l.y1) / 2 > c.y0 && (l.y0 + l.y1) / 2 < c.y1 && l.x1 > c.x0 && l.x0 < c.x1).map((l) => {
+    const ps = l.parts && l.parts.length ? l.parts : [{ x0: l.x0, x1: l.x1, str: l.text }];
+    return ps.filter((q) => (q.x0 + q.x1) / 2 > c.x0 && (q.x0 + q.x1) / 2 < c.x1).map((q) => q.str).join(' ');
+  }).join(' ').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * „Kreuze an“ ohne erkannte Kästchen: Die Antwort nennt die richtigen Aussagen oder „b) Akkusativ“. Gekreuzt wird das leere Feld
+ * neben der gedruckten Aussage, sonst das Feld mit dem Buchstaben.
+ */
+function tickOptions(page, region, text, opts) {
+  if (region.kind === 'checks' || region.kind === 'cloze' || region.fills || !region.zone) return null;
+  const y0 = region.zone.y0 - 2, y1 = Math.max(region.zone.y1, region.y1 || 0) + 2;
+  if (!page.lines.some((l) => l.y0 < y1 && /\bkreuz(?:e|t|en)?\b|\bankreuzen\b|\btick\b|\bcross the\b/i.test(l.text))) return null;
+  const cells = pageFields(page).cells.filter((c) => (c.y0 + c.y1) / 2 > y0 && (c.y0 + c.y1) / 2 < y1 && c.x1 - c.x0 > 11 && c.y1 - c.y0 > 11).map((c) => ({ ...c, text: textIn(page, c) }));
+  const sub = /^\d+[a-z]$/.test(region.id); // jede Möglichkeit ist eine eigene Teilaufgabe („1d“)
+  const beside = (c) => cells.filter((q) => q !== c && Math.min(q.y1, c.y1) - Math.max(q.y0, c.y0) > 0.7 * (c.y1 - c.y0) && (Math.abs(q.x1 - c.x0) < 5 || Math.abs(q.x0 - c.x1) < 5) && q.x1 - q.x0 < 60);
+  const opt = [];
+  for (const c of cells) {
+    const k = normT(c.text);
+    if (k.length < 3) continue;
+    const nb = beside(c), free = nb.filter((q) => !(q.text || '').trim()), tag = nb.find((q) => /^\(?[a-z]\s?[.)]?$/i.test((q.text || '').trim()));
+    const box = free.length === 1 ? free[0] : tag;
+    if (box) opt.push({ c, k, box, tag: tag ? tag.text.trim().replace(/[().]/g, '').toLowerCase() : null });
+  }
+  if (opt.length < (sub ? 1 : 2)) return null;
+  const hit = [];
+  for (const l of String(text).split('\n')) {
+    const m = l.match(/^\s*(?:[-*•✓✔☑]\s*)?(?:\(?([a-z])\s?[.)]\s*)?(.*?)\s*$/i), k = normT(m[2]);
+    const o = opt.find((q) => k.length >= 3 && q.k === k && (!m[1] || !q.tag || q.tag === m[1].toLowerCase())) || opt.find((q) => k.length >= 12 && q.k.length >= 12 && (q.k.startsWith(k) || k.startsWith(q.k))) || (m[1] && !k ? opt.find((q) => q.tag === m[1].toLowerCase()) : null);
+    if (o && !hit.includes(o)) hit.push(o);
+  }
+  if (!hit.length || (hit.length === opt.length && !sub)) return null;
+  const pieces = hit.map((o, i) => {
+    const b = o.box, r = Math.min(b.x1 - b.x0, b.y1 - b.y0, 16) / 2, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
+    return { text: 'x', strokes: cross({ x0: cx - r, x1: cx + r, y0: cy - r, y1: cy + r }, opts, i) };
+  });
+  const strokes = pieces.flatMap((q) => q.strokes);
+  return { id: region.id, kind: 'checks', text, strokes, pieces, rows: [], lines: 0, cap: 99, overflow: false, missing: new Set(), bb: bbox(strokes) };
+}
+
+/**
+ * Beschriftete Schreiblinien („Beobachtung: ____“, „Gegeben: ____“, „Antwort: ____“) im Bereich der Aufgabe und Zeilen
+ * „Beobachtung: …“ in der Antwort: jeder Teil kommt auf seine Linie, die Beschriftung wird nicht noch einmal geschrieben.
+ */
+function labelledLines(sheet, analysis, pageIdx, region, text, opts, pending) {
+  // (Linie rechts neben einer Frage: sieht aus wie eine Lücke, ist aber eine Schreibzeile)
+  const asked = region.kind === 'cloze' && region.blanks.length >= 2 && region.blanks.every((b) => /\?\s*$/.test(b.left || '') && !hasLetters(b.right || ''));
+  if ((!asked && !['lines', 'free', 'box', 'cells'].includes(region.kind)) || region.fills) return null;
+  const page = sheet.pages[pageIdx], F = pageFields(page);
+  const here = analysis.anchors.filter((a) => a.page === pageIdx).map((a) => ({ ...a, y: page.lines[a.line].y0 })).sort((a, b) => a.y - b.y);
+  const me = here.find((a) => a.id === region.id);
+  if (!me) return null;
+  const nx = here.find((a) => a.y > me.y + 2 && (me.sub ? true : a.main !== me.main));
+  const y0 = me.y - 2, y1 = nx ? nx.y : page.hPt;
+  const segs = F.segs.filter((s) => (s.kind === 'line' || (asked && s.kind === 'blank')) && s.y > y0 && s.y < y1 + 1).sort((a, b) => a.y - b.y || a.x0 - b.x0);
+  if (asked) for (const l of page.lines) {
+    const y = l.y1 - 0.22 * l.h;
+    if (l.y0 > y0 && l.y0 < y1 && isWriteLine(l.text) && !segs.some((s) => Math.abs(s.y - y) < 5)) segs.push({ x0: l.x0, x1: l.x1, y, kind: 'line' });
+  }
+  segs.sort((a, b) => a.y - b.y || a.x0 - b.x0);
+  const num = (t) => (String(t).match(/^\s*\(?(\d{1,2})\s*[.)]/) || [])[1] || '';
+  const bare = (t) => String(t).replace(/^\s*\(?\d{1,2}\s*[.)]\s*/, '').replace(/\([^)]*\)/g, '').replace(/:\s*$/, '').trim();
+  const endOf = (l) => (/[._…]{4,}\s*$/.test(l.text) ? (charsOf(l).filter((c) => !/[\s._…]/.test(c.ch)).pop() || { x: l.x1 }).x : l.x1);
+  const print = page.lines.filter((l) => l.y0 > y0 - 1 && l.y0 < y1 && hasLetters(l.text) && !isWriteLine(l.text));
+  // Felder: Linie mit Beschriftung und die unbeschrifteten Linien direkt darunter
+  const groups = [];
+  for (const s of segs) {
+    let label = s.label && /:\s*$/.test(s.label) ? s.label : null, start = null;
+    if (!label) {
+      // „Antwort:“ steht als eigenes Textstück links neben der Linie
+      const l = page.lines.find((q) => /^[^:]{3,30}:\s*$/.test(q.text) && q.x1 < s.x0 + 6 && q.x1 > s.x0 - 90 && q.y0 < s.y && q.y1 > s.y - 1.4 * q.h);
+      if (l) label = l.text;
+    }
+    if (label) { groups.push({ label, n: num(label), k: bare(label), slots: [s] }); continue; }
+    // gedruckter Satzanfang oder eine Frage links auf der Linie bzw. direkt darüber
+    const left = print.filter((l) => endOf(l) < s.x0 + 8 && Math.abs(l.y1 - 0.22 * l.h - s.y) < 6).sort((a, b) => b.x1 - a.x1)[0];
+    const g = groups[groups.length - 1], last = g && g.slots[g.slots.length - 1];
+    const above = !left && print.filter((l) => l.y1 < s.y + 2 && l.y1 > s.y - 32 && l.x0 < s.x1 && l.x1 > s.x0 - 5 && (!last || l.y0 > last.y - 2)).sort((a, b) => b.y1 - a.y1)[0];
+    start = left || above;
+    if (start) { groups.push({ start: start.text.replace(/[._…]{4,}\s*$/, ''), k: normT(start.text), slots: [s] }); continue; }
+    if (!g) continue;
+    if (s.y - last.y < 34 && s.x0 < last.x1 && s.x1 > last.x0 && (g.start || s.x0 < g.slots[0].x1 - 40) && Math.abs(s.x1 - g.slots[0].x1) < 40 && !page.lines.some((l) => hasLetters(l.text) && l.y0 > last.y && l.y1 < s.y + 4 && l.x1 > s.x0 && l.x0 < s.x1)) g.slots.push(s);
+  }
+  const starts0 = groups.filter((g) => g.start);
+  // „Antwort:“ ohne Linie (Rechenkästchen, freier Platz): rechts daneben schreiben
+  for (const l of print) {
+    if (!/^[^:]{3,30}:\s*$/.test(l.text) || /^\s*\(?(?:[a-z]|\d{1,2})\s*[.)]/i.test(l.text) || groups.some((g) => g.label && g.slots.some((s) => Math.abs(s.y - (l.y1 - 0.22 * l.h)) < 8 && s.x0 > l.x0))) continue;
+    if (starts0.some((g) => g.start === l.text)) continue; // Linien darunter
+    const y = l.y1 - 0.22 * l.h, xr = Math.min(freeRightOf(page.scan && page.scan.occ, l.x1 + 6, F.right, y - 4), F.right, ...print.filter((q) => q !== l && q.x0 > l.x1 && q.y0 < y && q.y1 > y - 8).map((q) => q.x0 - 4));
+    if (xr - l.x1 > 120) groups.push({ label: l.text, n: num(l.text), k: bare(l.text), slots: [{ x0: l.x1 + 4, x1: xr, y }], open: true });
+  }
+  // Tabelle: nur richtig beschriftete Linien zählen, sonst wird die Tabelle gefüllt
+  if (region.kind === 'cells') groups.splice(0, groups.length, ...groups.filter((g) => g.label && !g.open));
+  if (!groups.length) return null;
+  const ENUM = /^\s*(?:[-*•]\s+)?(?:\(?(?:[A-Za-z]|\d{1,2})[.)]\s+)?/;
+  const stem = (w) => w.toLowerCase().slice(0, 6), content = (t) => String(t).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 5 || /^\d+$/.test(w)).map(stem);
+  const starts = groups.filter((g) => g.start);
+  const byStart = (ln) => {
+    const t = ln.replace(ENUM, ''), k = normT(t);
+    const g = starts.filter((q) => !q.used && q.k.length >= 2 && k.startsWith(q.k) && k.length > q.k.length).sort((a, b) => b.k.length - a.k.length || a.slots[0].y - b.slots[0].y)[0];
+    if (g) {
+      const w = t.split(/\s+/);
+      let n = 1;
+      while (n < w.length && normT(w.slice(0, n).join(' ')).length < g.k.length) n++;
+      return normT(w.slice(0, n).join(' ')) === g.k ? { g, rest: w.slice(n).join(' '), strong: g.k.length >= 10 } : null;
+    }
+    // „Kältester Monat: Januar“ ↔ „Welches ist der kälteste Monat des Jahres?“
+    const m = t.match(/^([^:]{4,40}):\s*(\S.*)$/), a = content(m ? m[1] : t);
+    if (!a.length) return null;
+    const r = starts.filter((q) => !q.used && content(q.start).length >= 2).map((q) => { const c = content(q.start); return { q, n: m ? a.filter((w) => c.includes(w)).length / a.length : c.filter((w) => a.includes(w)).length / Math.max(4, c.length) }; }).sort((x, y) => y.n - x.n);
+    return r.length && r[0].n >= (m ? 1 : 0.5) && !(r[1] && r[1].n === r[0].n) ? { g: r[0].q, rest: m ? m[2] : t, strong: false } : null;
+  };
+  const items = [];
+  const lead = [];
+  let strong = 0, weak = 0;
+  const bullets = String(text).split('\n').filter((l) => /^\s*[-*•]\s/.test(l)).length >= 2;
+  for (const ln of String(text).split('\n')) {
+    if (!ln.trim()) continue;
+    // „Frage: Wie viel Geld …?“ steht schon auf dem Blatt
+    if (/:/.test(ln) && normT(ln).length >= 12 && print.some((l) => normT(l.text) === normT(ln))) continue;
+    const m = ln.match(/^\s*(?:[-*•]\s+)?(?:[AV]?\s?\d{1,2}[a-z]?\s*[–-]\s*)?((?:\d{1,2}[.)]\s*)?[^:]{3,46}?)\s*:\s*(.*)$/);
+    const g = m && groups.find((q) => q.label && !q.used && (!q.n || !num(m[1]) || q.n === num(m[1])) && sameLabel(q.k, bare(m[1])));
+    const st = !g && starts.length ? byStart(ln) : null;
+    if (g) (g.used = true), strong++, items.push({ g, t: m[2] ? [m[2]] : [] });
+    else if (st) (st.g.used = true), st.strong ? strong++ : weak++, items.push({ g: st.g, t: [st.rest] });
+    else if (m && items.length && bare(m[1]).split(/\s+/).length <= 3 && /^\p{Lu}/u.test(bare(m[1]))) items.push({ g: null, t: [ln.trim()] });
+    else if (items.length && /^\s*[-*•]\s/.test(ln) && bullets) items.push({ g: null, t: [ln.trim()] });
+    else if (items.length) items[items.length - 1].t.push(ln.trim());
+    else lead.push(ln.trim());
+  }
+  // kurze Satzanfänge („Das ____“) und ähnliche Fragen zählen nur gemeinsam
+  if (!strong && weak < Math.max(2, 0.6 * starts.length)) return null;
+  const hit = items.filter((q) => q.g && q.t.join('').trim());
+  if (!hit.length) return null;
+  const out = { id: region.id, kind: 'cells', text, strokes: [], rows: [], lines: 0, pieces: [], cap: 99, overflow: false, missing: new Set() };
+  const add = (lay, t) => {
+    out.strokes.push(...lay.strokes);
+    out.rows.push(...lay.rows);
+    out.pieces.push({ text: t, strokes: lay.strokes });
+    out.cap = Math.min(out.cap, lay.cap || 99);
+    lay.missing.forEach((c) => out.missing.add(c));
+  };
+  const usedY = new Set();
+  hit.forEach((q, i) => {
+    const slots = q.g.slots.map((s) => ({ x0: s.x0, x1: s.x1, y: s.y }));
+    slots.forEach((s) => usedY.add(s.y));
+    const ys = slots.map((s) => s.y), pitch = pitchOf(ys);
+    const r = { id: `${region.id}#${i}`, kind: 'lines', slots, pitch, baselines: ys, room: roomAbove(page, slots[0].x0, slots[0].x1, slots[0].y, 30), x: slots[0].x0, right: slots[0].x1, y0: slots[0].y - 20, y1: ys[ys.length - 1] + 3, zone: { y0, y1: ys[ys.length - 1] + 3 } };
+    const t = q.t.join(' ');
+    let lay = layoutAnswer(r, t, opts);
+    if (lay && (lay.extraRows || unfit(page, lay))) {
+      const alt = layoutAnswer(r, t, { ...opts, tight: true, letterSpacing: opts.letterSpacing * 0.85, wordSpacing: opts.wordSpacing * 0.8 });
+      if (alt && !alt.extraRows) lay = alt;
+      else if (alt) {
+        // zu lang für die Linie(n): ganze Antwort an eine freie Stelle, Beschriftung dazu
+        pending.push({ pageIdx, region: { ...r, id: `${region.id}#${i}`, tag: q.g.label ? `${region.id}) ${bare(q.g.label)}:` : `${region.id})` }, t, opts, keep: () => add(alt, t) });
+        return;
+      }
+    }
+    if (lay) add(lay, t);
+  });
+  // übrige Teile („Rechnung: …“): auf die freien Linien/Kästchen der Aufgabe
+  const rest = [...lead.filter((l) => !CHAT_LINE(l)), ...items.filter((q) => !q.g).map((q) => q.t.join('\n'))].join('\n');
+  if (rest) {
+    const free = clearSlots(page, region.slots || []).filter((s) => ![...usedY].some((y) => Math.abs(y - s.y) < 4 && segs.some((q) => Math.abs(q.y - y) < 1 && q.x0 < s.x1 && q.x1 > s.x0)));
+    const r = region.kind === 'lines' ? (free.length ? { ...region, slots: free, baselines: free.map((s) => s.y) } : null) : region;
+    const lay = r && !asked && layoutAnswer(r, rest, opts);
+    if (lay && !unfit(page, lay)) add(lay, rest);
+    else pending.push({ pageIdx, region: { ...region, id: `${region.id}#r`, tag: `${region.id})` }, t: rest, opts });
+  }
+  if (!out.strokes.length) return out.pieces.length || pending.length ? { ...out, cap: null, bb: null, strokes: [], pieces: [] } : null;
+  return { ...out, lines: out.rows.length, bb: bbox(out.strokes) };
+}
+
 /** Bringt Antworten ohne Platz an der Aufgabe (Zeilenende zu schmal, nichts frei) mit Nummer in einen freien Bereich der Seite. */
 function relocatePending(sheet, out, pending) {
   const pools = new Map();
-  const done = [];
-  for (const { pageIdx, region, t, opts } of pending) {
+  const done = [], gone = [];
+  const mainId = (id) => String(id).split('#')[0];
+  for (const { pageIdx, region, t, opts, keep, drop } of pending) {
     const page = sheet.pages[pageIdx];
     if (!pools.has(pageIdx)) {
       const lx = page.lines.length ? Math.min(...page.lines.map((l) => l.x0)) : 30;
@@ -3234,8 +3685,8 @@ function relocatePending(sheet, out, pending) {
     const order = pool.map((r, i) => [r, i]).sort((a, b) => (b[0].x1 - b[0].x0) * (b[0].y1 - b[0].y0) - (a[0].x1 - a[0].x0) * (a[0].y1 - a[0].y0));
     for (const [r, i] of order.slice(0, 3)) {
       const reg = { ...region, kind: 'free', rowEnd: false, noRoom: false, rects: [r], x: r.x0, right: r.x1, y0: r.y0, y1: r.y1, qBottom: r.y0 };
-      const lay = layoutAnswer(reg, `${region.id}) ${t}`, opts);
-      if (!lay || lay.overflow) continue;
+      const lay = layoutAnswer(reg, `${region.tag || `${region.id})`} ${t}`, opts);
+      if (!lay || lay.overflow || shredded(lay) || onPrint(page, lay.strokes) > 0.03) continue;
       lay.page = pageIdx;
       lay.moved = true;
       const usedY = lay.bb.y1 * PT_MM + 3;
@@ -3245,17 +3696,753 @@ function relocatePending(sheet, out, pending) {
       done.push(region.id);
       break;
     }
+    if (done.includes(region.id)) continue;
+    if (keep) keep();
+    if (drop) out.layouts.delete(region.id), gone.push(region.id);
   }
-  const stay = pending.map((q) => q.region.id).filter((id) => !done.includes(id));
+  // Beschriftete Felder, deren Teil doch auf der Linie bleibt: Rahmen neu bestimmen; leere Einträge weg
+  for (const [id, l] of out.layouts) {
+    if (l.bb === null && !l.strokes.length) out.layouts.delete(id);
+    else if (pending.some((q) => mainId(q.region.id) === id && q.keep)) l.bb = bbox(l.strokes);
+  }
+  const nice = (ids) => [...new Set(ids.map(mainId))];
+  const stay = nice(pending.map((q) => q.region.id).filter((id) => !done.includes(id) && !gone.includes(id)));
+  if (gone.length) out.notes.push(`Für Aufgabe ${nice(gone).join(', ')} gibt es auf der Seite keinen Platz. Der Text wurde nicht geschrieben.`);
   if (stay.length) out.notes.push(`Für Aufgabe ${stay.join(', ')} ist auf dem Blatt wenig Platz. Die Schrift wurde verkleinert, schieb den Text bei Bedarf (✋ Verschieben).`);
-  if (done.length) out.notes.push(`Für Aufgabe ${done.join(', ')} ist neben der Aufgabe kein Platz. Die Antwort steht mit Nummer an einer freien Stelle der Seite (✋ Verschieben).`);
+  if (done.length) out.notes.push(`Für Aufgabe ${nice(done).join(', ')} ist neben der Aufgabe kein Platz. Die Antwort steht mit Nummer an einer freien Stelle der Seite (✋ Verschieben).`);
 }
 
-export function fillSheet(sheet, analysis, raw, base) {
-  const pending = [];
-  const out = fillSheetCore(sheet, analysis, raw, base, pending);
-  if (pending.length) relocatePending(sheet, out, pending);
+/**
+ * Tabellen nur aus Schreiblinien (ohne Kästen): Linien in mindestens zwei Spalten und drei Zeilen, darüber die Spaltenköpfe
+ * → Zellen wie bei echten Tabellen (cell.y = Schreiblinie).
+ */
+export function lineTables(page) {
+  if (page._lineTables) return page._lineTables;
+  const segs = pageFields(page).segs.filter((s) => s.x1 - s.x0 >= 40);
+  const rows = [];
+  for (const s of segs) {
+    const r = rows.find((q) => Math.abs(q.y - s.y) < 5);
+    if (r) r.segs.push(s);
+    else rows.push({ y: s.y, segs: [s] });
+  }
+  // Zeilen mit gleichen Spaltenanfängen gehören zusammen (auf einzelnen Linien steht schon ein gedrucktes Beispiel, die fehlen in segs)
+  const out = [];
+  let cur = null;
+  for (const r of rows) {
+    const near = (q) => cur.cols.find((c) => Math.abs(c.x0 - q.x0) < 12);
+    const hit = cur ? r.segs.filter(near).length : 0;
+    if (cur && (r.segs.length >= 2 || cur.cols.length === 1) && r.y - cur.rows[cur.rows.length - 1].y < 75 && hit >= 1 && hit >= r.segs.length - 1 && cur.cols.length + r.segs.length - hit <= 6) {
+      cur.rows.push(r);
+      for (const q of r.segs) { const c = near(q); if (c) c.x1 = Math.max(c.x1, q.x1); else cur.cols.push({ x0: q.x0, x1: q.x1 }); }
+    } else out.push((cur = { rows: [r], cols: r.segs.map((q) => ({ x0: q.x0, x1: q.x1 })) }));
+  }
+  const res = [];
+  for (const { rows: g, cols } of out) {
+    if (g.length < 3) continue;
+    const base = cols.sort((a, b) => a.x0 - b.x0);
+    if (base.some((c, i) => i && base[i - 1].x1 > c.x0 + 6)) continue; // überlappende Linien: keine Spalten
+    const pitch = median(g.slice(1).map((r, i) => r.y - g[i].y));
+    const textIn = (x0, x1, y0, y1) => page.lines.flatMap((l) => (l.parts && l.parts.length ? l.parts.map((q) => ({ str: q.str, x0: q.x0, x1: q.x1, y: ((q.y0 ?? l.y0) + (q.y1 ?? l.y1)) / 2 })) : [{ str: l.text, x0: l.x0, x1: l.x1, y: (l.y0 + l.y1) / 2 }])).filter((q) => (q.x0 + q.x1) / 2 > x0 && (q.x0 + q.x1) / 2 < x1 && q.y > y0 && q.y < y1 && !/^[\s_.…]+$/.test(q.str)).sort((a, b) => (Math.abs(a.y - b.y) < 4 ? a.x0 - b.x0 : a.y - b.y)).map((q) => q.str).join(' ').replace(/\s+/g, ' ').trim();
+    const cells = [];
+    const h = Math.min(pitch, 40);
+    base.forEach((b, i) => {
+      const x1 = i + 1 < base.length ? base[i + 1].x0 - 4 : Math.max(b.x1, b.x0 + 60);
+      const head = textIn(b.x0 - 12, x1, g[0].y - h - 45, g[0].y - Math.min(h, 24));
+      if (head) cells.push({ x0: b.x0, x1: b.x1, y0: g[0].y - h - 45, y1: g[0].y - h, w: b.x1 - b.x0, h: 30, empty: false, text: head, ptext: head });
+    });
+    for (const r of g) for (const s of r.segs) {
+      const t = textIn(s.x0 - 3, s.x1 + 3, s.y - Math.min(h * 0.8, 18), s.y + 3);
+      cells.push({ x0: s.x0, x1: s.x1, y0: r.y - h, y1: r.y, w: s.x1 - s.x0, h, empty: !t, text: t, ptext: t, y: s.y, seg: s });
+    }
+    for (const r of g) for (const c of base) {
+      if (r.segs.some((s) => Math.abs(s.x0 - c.x0) < 12)) continue;
+      const t = textIn(c.x0 - 3, c.x1 + 3, r.y - Math.min(h * 0.8, 24), r.y + 6);
+      if (t) cells.push({ x0: c.x0, x1: c.x1, y0: r.y - h, y1: r.y, w: c.x1 - c.x0, h, empty: false, text: t, ptext: t });
+    }
+    let labels = 0;
+    for (const r of g) {
+      const t = textIn(base.length === 1 ? base[0].x0 - 50 : 0, base[0].x0 - 3, r.y - h * 0.8, r.y + 3);
+      if (t && t.length < 60) labels++;
+      if (t && t.length < 60) cells.push({ x0: 0, x1: base[0].x0 - 3, y0: r.y - h, y1: r.y, w: 50, h, empty: false, text: t, ptext: t });
+    }
+    if (base.length === 1 && labels < Math.max(3, g.length * 0.7)) continue;
+    if (cells.some((c) => c.empty) && cells.some((c) => !c.empty)) res.push(cells);
+  }
+  return (page._lineTables = res);
+}
+
+/**
+ * Kreuzworträtsel: Reihen aus quadratischen Kästchen, am Anfang (links daneben, darüber oder im Kästchen) die Nummer/der Buchstabe der Frage.
+ * Ein Wort gilt nur, wenn es genau in seine Reihe passt. → [{ page, letters: [{ cell, ch }], lines }]
+ */
+function crosswords(sheet, raw) {
+  const ans = [];
+  let dir = null;
+  String(raw).replace(/\r/g, '').split('\n').forEach((l0, li) => {
+    const l = stripMd(l0).trim();
+    if (/^(waagerecht|waagrecht|horizontal|across)\b/i.test(l)) dir = 'h';
+    else if (/^(senkrecht|vertikal|down)\b/i.test(l)) dir = 'v';
+    const m = l.match(/^(?:[-*•]\s*)?\(?(\d{1,2}|[a-z])\s*[).:–-]\s*(?:[^:]{3,60}[:?]\s*)?([\p{L}\s-]{2,24})\.?$/iu);
+    if (m) ans.push({ id: m[1].toLowerCase(), w: m[2].trim(), dir, li });
+  });
+  if (ans.length < 3) return [];
+  const out = [];
+  sheet.pages.forEach((page, pi) => {
+    const sq = pageFields(page).cells.filter((c) => !c.glyph && c.w >= 11 && c.w <= 34 && Math.abs(c.w - c.h) < 0.2 * c.w && c.y1 - c.y0 < 36);
+    if (sq.length < 12) return;
+    const P = median(sq.map((c) => (c.w + c.h) / 2));
+    // Raster aus den erkannten Kästchen; fehlende Kästchen (dicke Rahmen) über ihre dunklen Kanten ergänzen
+    const dark = page.scan && (page.scan.dark || page.scan.occ);
+    const made = new Map();
+    const at = (x, y) => {
+      const c = sq.find((q) => Math.abs((q.x0 + q.x1) / 2 - x) < 5 && Math.abs((q.y0 + q.y1) / 2 - y) < 5);
+      if (c || !dark) return c;
+      const near = sq.reduce((m, q) => { const d = Math.hypot((q.x0 + q.x1) / 2 - x, (q.y0 + q.y1) / 2 - y); return d < m.d ? { q, d } : m; }, { d: 1e9 }).q;
+      const gx = (near.x0 + near.x1) / 2 + Math.round((x - (near.x0 + near.x1) / 2) / P) * P, gy = (near.y0 + near.y1) / 2 + Math.round((y - (near.y0 + near.y1) / 2) / P) * P;
+      const k = `${Math.round(gx / P * 2)}|${Math.round(gy / P * 2)}`;
+      if (made.has(k)) return made.get(k);
+      const h = P / 2, n = Math.max(4, Math.round(P - 6));
+      // Kante = erkannte Linie oder dunkler Rest im Seitenbild
+      const hsg = page.scan.hsegs, vsg = page.scan.vsegs || [];
+      const edge = (x0, y0, x1, y1) => {
+        if (y0 === y1 ? hsg.some((q) => Math.abs(q.y - y0) < 3 && q.x0 < x0 + 2 && q.x1 > x1 - 2) : vsg.some((q) => Math.abs(q.x - x0) < 3 && q.y0 < y0 + 2 && q.y1 > y1 - 2)) return 1;
+        let on = 0;
+        for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, px = x0 + (x1 - x0) * t, py = y0 + (y1 - y0) * t; if (occCount(dark, px - (x0 === x1 ? 2 : 0.5), py - (y0 === y1 ? 2 : 0.5), px + (x0 === x1 ? 2 : 0.5), py + (y0 === y1 ? 2 : 0.5))) on++; }
+        return on / n;
+      };
+      const ok = [edge(gx - h + 3, gy - h, gx + h - 3, gy - h), edge(gx - h + 3, gy + h, gx + h - 3, gy + h), edge(gx - h, gy - h + 3, gx - h, gy + h - 3), edge(gx + h, gy - h + 3, gx + h, gy + h - 3)].every((v) => v > 0.8)
+        && occCount(dark, gx - h * 0.5, gy - h * 0.5, gx + h * 0.5, gy + h * 0.5) < 12;
+      const q = ok ? { x0: gx - h, x1: gx + h, y0: gy - h, y1: gy + h, w: P, h: P, empty: true, table: true, text: '' } : null;
+      made.set(k, q);
+      return q;
+    };
+    const run = (c, d) => { const r = [c]; for (let q = c; r.length < 30;) { const n = d === 'h' ? at((q.x0 + q.x1) / 2 + P, (q.y0 + q.y1) / 2) : at((q.x0 + q.x1) / 2, (q.y0 + q.y1) / 2 + P); if (!n || r.includes(n)) break; r.push((q = n)); } return r; };
+    const starts = [];
+    for (const l of page.lines) for (const q of l.parts && l.parts.length ? l.parts : [{ str: l.text, x0: l.x0, x1: l.x1 }]) {
+      const m = String(q.str).trim().match(/^\(?(\d{1,2}|[a-zA-Z])[).:]?$/);
+      if (!m) continue;
+      const cx = (q.x0 + q.x1) / 2, cy = (l.y0 + l.y1) / 2;
+      const seen = new Set();
+      const add = (c, d) => { if (c && !seen.has(c)) (seen.add(c), starts.push({ id: m[1].toLowerCase(), cells: run(c, d), d })); };
+      const inC = sq.find((c) => cx > c.x0 && cx < c.x1 && cy > c.y0 && cy < c.y1);
+      if (inC) { starts.push({ id: m[1].toLowerCase(), cells: run(inC, 'h'), d: 'h' }, { id: m[1].toLowerCase(), cells: run(inC, 'v'), d: 'v' }); continue; }
+      for (const dx of [0.5, 0.75, 1]) { const c = at(q.x1 + dx * P, cy); if (c && c.x0 - q.x1 > -4 && Math.abs((c.y0 + c.y1) / 2 - cy) < P * 0.6) add(c, 'h'); }
+      for (const dy of [0.5, 0.75, 1]) { const c = at(cx, l.y1 + dy * P); if (c && c.y0 - l.y1 > -6 && Math.abs((c.x0 + c.x1) / 2 - cx) < P * 0.8) add(c, 'v'); }
+    }
+    const forms = (w) => { const u = w.replace(/[\s-]+/g, '').toUpperCase(); return [u, u.replace(/Ä/g, 'AE').replace(/Ö/g, 'OE').replace(/Ü/g, 'UE').replace(/ß/g, 'SS').replace(/ẞ/g, 'SS')]; };
+    const letters = new Map(), lines = [];
+    let n = 0;
+    for (const a of ans) {
+      const hit = starts.filter((q) => q.id === a.id && (!a.dir || q.d === a.dir)).flatMap((q) => forms(a.w).map((f) => ({ q, f }))).find(({ q, f }) => [...f].length === q.cells.length && [...f].every((ch, i) => !letters.has(q.cells[i]) || letters.get(q.cells[i]) === ch));
+      if (!hit) continue;
+      [...hit.f].forEach((ch, i) => letters.set(hit.q.cells[i], ch));
+      lines.push(a.li);
+      n++;
+    }
+    if (n >= 3 && n >= ans.length * 0.5) out.push({ page: pi, letters: [...letters].map(([cell, ch]) => ({ cell, ch })), lines });
+  });
   return out;
+}
+
+/** Abbildung beschriften: so viele Schreibkästchen (Lineatur, frei im Bild) auf der Seite wie Wörter in einer Aufzählung → von oben nach unten */
+function pictureLabels(sheet, analysis, raw) {
+  const lists = String(raw).replace(/\r/g, '').split('\n').map((l, i) => ({ i, w: stripMd(l).replace(/^\s*(?:[-*•]|\d{1,2}[.)])\s+/, '').replace(/^.{0,60}?:\s*/, '').replace(/^[^,;]{0,40}?\b(?:unten|rechts|links|oben)\s+(?=\p{Lu}\p{Ll}+[,;])/u, '').replace(/[.\s]+$/, '').split(/\s*[,;]\s*/).filter(Boolean) })).filter((q) => q.w.length >= 3 && q.w.every((w) => w.split(/\s+/).length <= 3));
+  const out = [];
+  sheet.pages.forEach((page, pi) => {
+    // freistehende leere Kästen an einer Abbildung (Beschriftungsfelder)
+    const free = pageFields(page).cells.filter((c) => c.empty && !c.table && !c.check && !c.ring && !c.glyph && c.x1 - c.x0 >= 34 && c.x1 - c.x0 < 0.4 * page.wPt && c.y1 - c.y0 >= 12 && c.y1 - c.y0 < 60);
+    const lb = lineBoxes(page).filter((b) => !b.inline);
+    const bx = (lb.length >= 3 ? lb : free.map((c) => ({ x0: c.x0, x1: c.x1, y0: c.y0, y1: c.y1, y: (c.y0 + c.y1) / 2 + 4, cell: c }))).sort((a, b) => (Math.abs(a.y - b.y) < 8 ? a.x0 - b.x0 : a.y - b.y));
+    // ein Kasten, dessen Rand in der Abbildung verschwindet: obere und linke Kante beginnen in derselben Ecke
+    if (lb.length < 3 && free.length >= 3 && page.scan && lists.some((o) => o.w.length > free.length && o.w.length <= free.length + 2)) {
+      const h = median(free.map((c) => c.y1 - c.y0));
+      for (const t of page.scan.hsegs) {
+        if (t.x1 - t.x0 < 34 || t.x1 - t.x0 > 0.4 * page.wPt || pageFields(page).cells.some((c) => Math.min(c.x1, t.x1) - Math.max(c.x0, t.x0) > 10 && t.y > c.y0 - 3 && t.y < c.y1 + 3 && c.x1 - c.x0 < 0.6 * page.wPt)) continue;
+        const v = (page.scan.vsegs || []).find((q) => Math.abs(q.x - t.x0) < 3 && Math.abs(q.y0 - t.y) < 3 && q.y1 - q.y0 >= 0.8 * h && q.y1 - q.y0 < 90);
+        if (!v || page.lines.some((l) => l.x0 < t.x1 && l.x1 > t.x0 && l.y0 < v.y1 && l.y1 > t.y)) continue;
+        const cell = { x0: t.x0, x1: t.x1, y0: t.y, y1: v.y1, w: t.x1 - t.x0, h: v.y1 - t.y, empty: true, text: '' };
+        bx.push({ x0: cell.x0, x1: cell.x1, y0: cell.y0, y1: cell.y1, y: (cell.y0 + cell.y1) / 2 + 4, cell });
+      }
+      bx.sort((a, b) => (Math.abs(a.y - b.y) < 8 ? a.x0 - b.x0 : a.y - b.y));
+    }
+    if (bx.length < 3) return;
+    // Aufgaben zwischen den Kästchen: normale Schreibzeilen, keine Abbildung
+    if (lb.length >= 3 && (analysis.anchors || []).some((a) => a.page === pi && page.lines[a.line].y0 > bx[0].y && page.lines[a.line].y1 < bx[bx.length - 1].y)) return;
+    if (new Set(bx.map((b) => Math.round(b.x0 / 12))).size < 2) return; // alle untereinander: Schreibzeilen
+    // (stehen die Wörter auf der Seite – Wortkasten, Text –, gehört die Aufzählung hierher)
+    const text = page.lines.map((l) => l.text).join(' ').toLowerCase();
+    const q = lists.filter((o) => !o.used && o.w.length === bx.length).map((o) => ({ o, n: o.w.filter((w) => text.includes(w.toLowerCase())).length })).sort((a, b) => b.n - a.n).map((r) => r.o)[0];
+    if (!q) return;
+    q.used = true;
+    const cells = bx.map((b) => b.cell || ({ x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, w: b.x1 - b.x0, h: b.y - b.y0 + 4, empty: true, text: '', y: b.y, seg: b }));
+    out.push({ page: pi, cells, fills: cells.map((cell, i) => ({ cell, value: q.w[i] })), lines: [q.i] });
+  });
+  return out;
+}
+
+/**
+ * „EXERCISE 3“ und darunter 1) … 8) – auf dem Blatt wie in der Antwort: die Nummern der Liste sind keine Aufgabennummern.
+ * Gleiche Überschrift + gleiche Listennummer → das eine Feld (Lücke, Linie, Kästchen) in dieser Zeile.
+ */
+function sectionLists(sheet, analysis, raw) {
+  const HEAD = new RegExp(`^\\s*(?:${WORD}\\s*(\\d{1,2}(?:\\.\\d{1,2})?)(?!\\d)\\s*([a-z](?![\\p{L}\\p{N}]))?|(\\d{1,2})\\s?([a-z])(?=[).:\\s]|$))`, 'iu');
+  const ITEM = /^\s*\(?(\d{1,2}|[a-z])\s?[.)](?!\d)\s*(.*)$/;
+  const keyOf = (t) => { const m = String(t).match(HEAD); return m ? `${(m[1] || m[3]).replace(/^0/, '')}${(m[2] || m[4] || '').toLowerCase()}` : null; };
+  const ord = (x) => (/\d/.test(x) ? +x : x.charCodeAt(0) - 96);
+  // Antwort: Abschnitte mit Liste (Überschrift mit Nummer oder ein Wort, das auch auf dem Blatt über der Liste steht: „FRIGHTEN“)
+  const secs = [], rawLines = String(raw).replace(/\r/g, '').split('\n');
+  const wk = (t) => String(t).replace(/[:*#]/g, '').trim().toLowerCase();
+  rawLines.forEach((l0, i) => {
+    const l = stripMd(l0), k = keyOf(l);
+    const nx = rawLines.slice(i + 1).find((q) => q.trim());
+    if (!k && nx && ITEM.test(stripMd(nx)) && !ITEM.test(l) && /^\p{L}[\p{L} -]{2,30}:?$/u.test(l.trim()) && l.trim().split(/\s+/).length <= 3) return secs.push({ k: `w:${wk(l)}`, items: [] });
+    if (k && (/^\s*(?:#|\*\*|__)/.test(l0) || new RegExp(`^\\s*${WORD}`, 'i').test(l))) return secs.push({ k, items: [] });
+    const m = l.match(ITEM), s = secs[secs.length - 1];
+    if (!m || !s || !m[2].trim()) return;
+    const letter = !/\d/.test(m[1]);
+    if (s.items.length && s.items[0].letter !== letter) return;
+    s.items.push({ n: ord(m[1]), letter, v: m[2].trim().replace(/(\S)\s+\([^()]*(?:→|->|:)[^()]*\)$/, '$1'), i }); // „sprichst (sprechen: e → i)“
+  });
+  const good = secs.filter((s) => s.items.length >= (s.k.startsWith('w:') ? 2 : 3) && s.items.every((q, j) => (q.v.split(/\s+/).length <= 14 || /=/.test(q.v)) && (!j || q.n > s.items[j - 1].n)));
+  if (!good.length) return [];
+  const known = new Set(analysis.anchors.map((a) => a.id));
+  const out = [];
+  sheet.pages.forEach((page, pi) => {
+    const F = pageFields(page);
+    const heads = [];
+    page.lines.forEach((l) => { const k = keyOf(l.text); if (k) return heads.push({ k, y: l.y0 }); const w = good.find((q) => q.k.startsWith('w:') && new RegExp(`^${q.k.slice(2)}(?![\\p{L}\\p{N}])`, 'iu').test(l.text.trim())); if (w) heads.push({ k: w.k, y: l.y0 }); });
+    heads.sort((a, b) => a.y - b.y);
+    heads.forEach((h, hi) => {
+      const sec = good.find((s) => !s.used && s.k === h.k);
+      if (!sec) return;
+      const letter = sec.items[0].letter;
+      if (sec.items.every((q) => known.has(letter ? `${h.k}${String.fromCharCode(96 + q.n)}` : `${h.k}.${q.n}`))) return; // eigene Aufgabennummern
+      const yEnd = (heads.slice(hi + 1).find((q) => q.y > h.y + 4) || { y: page.hPt }).y;
+      const its = [];
+      let last = 0;
+      for (const l of page.lines.filter((q) => q.y0 > h.y + 2 && q.y0 < yEnd).sort((a, b) => a.y0 - b.y0)) {
+        const m = l.text.match(ITEM) || (/^\s*\d{1,2}\s*$/.test(l.text) && [0, l.text.trim()]) || l.text.match(/^\s*(\d{1,2})\s+(?=\p{Lu})/u);
+        if (m && /\d/.test(m[1]) === !letter && ord(m[1]) > last && ord(m[1]) <= last + 2) (last = ord(m[1])), its.push({ l, n: last });
+      }
+      // mehrere Spalten nebeneinander („a) … e) …“): die Nummern reihen sich spaltenweise
+      if (sec.items.some((q) => !its.some((t) => t.n === q.n))) {
+        const all = page.lines.filter((q) => q.y0 > h.y + 2 && q.y0 < yEnd).map((l) => ({ l, m: l.text.match(ITEM) })).filter((q) => q.m && /\d/.test(q.m[1]) === !letter).map(({ l, m }) => ({ l, n: ord(m[1]) }));
+        if (new Set(all.map((q) => q.n)).size === all.length && sec.items.every((q) => all.some((t) => t.n === q.n))) its.splice(0, its.length, ...all.sort((a, b) => a.n - b.n));
+      }
+      if (sec.items.filter((q) => its.some((t) => t.n === q.n)).length < sec.items.length * 0.8) return;
+      const fields = its.map(({ l }, j) => {
+        const below = its.map((q) => q.l).filter((q) => q.y0 > l.y1 - 2 && Math.abs(q.x0 - l.x0) < 14).sort((a, b) => a.y0 - b.y0)[0];
+        const y1 = below ? below.y0 : Math.min(yEnd, l.y1 + 3 * l.h);
+        const xr = Math.min(Math.max(F.right + 4, Math.min(page.wPt - 34, l.x1 + 70)), ...its.map((q) => q.l).filter((q) => q.x0 > l.x1 && q.y0 < l.y1 && q.y1 > l.y0).map((q) => q.x0 - 6));
+        const bl = F.segs.filter((s) => s.kind === 'blank' && s.y > l.y0 && s.y < y1 + 2 && s.x0 > l.x0 - 4 && s.x0 < xr);
+        if (bl.length) return bl.length === 1 ? { x0: bl[0].x0, x1: bl[0].x1, y0: bl[0].y - 14, y1: bl[0].y, y: bl[0].y, seg: bl[0] } : null;
+        const cy = (l.y0 + l.y1) / 2;
+        const cs = F.cells.filter((c) => !(c.text || '').trim() && c.y0 < cy && c.y1 > cy && c.x1 - c.x0 > 9 && (c.x0 > l.x1 - 4 || c.x1 < l.x0 + 4));
+        if (cs.length) return cs.length === 1 ? cs[0] : { cols: cs };
+        // offene Kästchenreihe rechts: Linie unter der Zeile
+        const ls = F.segs.filter((s) => s.kind === 'line' && (s.x0 > l.x1 || (s.x0 > l.x0 && /[_.…]{5,}\s*$/.test(l.text))) && s.y > cy && s.y < l.y1 + 1.1 * l.h).sort((a, b) => a.y - b.y);
+        if (ls[0]) return { x0: ls[0].x0, x1: ls[0].x1, y0: ls[0].y - 18, y1: ls[0].y, y: ls[0].y, seg: ls[0] };
+        // Rechnung „a) 7 − 2 =“ ohne Linie: der freie Platz hinter dem Gleichheitszeichen
+        const y = l.y1 - 0.22 * l.h, free = Math.min(xr, freeRightOf(page.scan && page.scan.occ, l.x1 + 6, xr, y - 4));
+        if (/=\s*$/.test(l.text) && free - l.x1 > 34) { const sg = { x0: l.x1 + 3, x1: free, y: y + 2 }; return { ...sg, y0: sg.y - 18, y1: sg.y, seg: sg, calc: true }; }
+        return null;
+      });
+      if (fields.filter((f) => f && f.cols).length >= 2) fields.forEach((f, j) => { if (f && !f.cols && !f.seg) fields[j] = { cols: [f] }; });
+      // mehrere Spalten zum Ankreuzen: die Antwort nennt die Spaltenüberschrift
+      const headOf = (c) => normT(F.cells.filter((d) => d.y1 <= c.y0 + 3 && Math.min(d.x1, c.x1) - Math.max(d.x0, c.x0) > 0.7 * (c.x1 - c.x0)).map((d) => ({ y: d.y0, t: textIn(page, d) })).filter((d) => normT(d.t).length >= 3).sort((a, b) => a.y - b.y).map((d) => d.t)[0]);
+      const fieldOf = (q) => {
+        const f = fields[its.findIndex((t) => t.n === q.n)];
+        if (!f) return null;
+        if (f.cols) { const c = f.cols.find((d) => normT(q.v).length >= 3 && headOf(d) === normT(q.v)); return c ? (q.tick = true, c) : null; }
+        return q.v.split(/\s+/).length > 6 && !f.calc && f.x1 - f.x0 < 110 ? null : f;
+      };
+      const hit = sec.items.filter(fieldOf);
+      if (hit.length < sec.items.length * 0.7) return;
+      sec.used = true;
+      // (als Beispiel schon vorgedruckt: Satz oder Kreuz in dieser Zeile)
+      const given = sec.items.filter((q) => { const t = its.find((o) => o.n === q.n); return !hit.includes(q) && t && (normT(t.l.text).includes(normT(q.v)) || hit.filter((o) => o.tick).length >= 2); });
+      const used = [...new Set(hit.map(fieldOf))];
+      const cells = used.map((f) => (f.seg ? { ...f, w: f.x1 - f.x0, h: f.y1 - f.y0, empty: true, text: '' } : f));
+      const cellOf = new Map(used.map((f, j) => [f, cells[j]]));
+      out.push({ page: pi, cells, fills: hit.map((q) => ({ cell: cellOf.get(fieldOf(q)), value: q.tick ? 'x' : fieldOf(q).calc && /=\s*\S/.test(q.v) ? q.v.replace(/^.*[=≈]\s*(?=\S)/, '') : q.v })), lines: [...hit, ...given].map((q) => q.i) });
+    });
+  });
+  return out;
+}
+
+/**
+ * „Verbinde …“ / „Connect …“: „Is Sally nice? → Yes, she is.“ oder „a – 2“ – beide Teile stehen schon auf dem Blatt,
+ * dazwischen kommt ein Strich statt noch einmal der Text.
+ */
+function connections(sheet, raw) {
+  const pairs = [];
+  String(raw).replace(/\r/g, '').split('\n').forEach((l0, i) => {
+    const l = stripMd(l0).trim();
+    const m = l.match(/^(?:\(?([a-z]|\d{1,2})[.)]\s*)?(\S.{2,}?)\s*(?:→|->|⟶|=>|–|—)\s*(\S.{2,})$/) || l.match(/^()\(?([a-z]|\d{1,2})[.)]?\s*(?:→|->|⟶|=>|–|—|-|:)\s*\(?([a-z]|\d{1,2})[.)]?$/i);
+    if (m) pairs.push({ i, a: m[2], b: m[3] });
+  });
+  if (pairs.length < 3) return [];
+  const tag = (t) => (String(t).match(/^\s*\(?([A-Za-z]|\d{1,2})[.)]\s/) || [])[1];
+  const core = (t) => normT(String(t).replace(/^\s*\(?(?:[A-Za-z]|\d{1,2})[.)]\s+/, ''));
+  const out = [];
+  sheet.pages.forEach((page, pi) => {
+    const task = page.lines.find((l) => /\bverbinde|\bconnect the|\bdraw (?:a )?lines?|\bmatch the|mit (?:einer )?linien?\b/i.test(l.text));
+    if (!task) return;
+    const cells = pageFields(page).cells.filter((c) => (c.text || '').trim() && c.y0 > task.y0);
+    const parts = page.lines.filter((l) => l.y0 > task.y0).flatMap((l) => (l.parts && l.parts.length ? l.parts.map((q) => ({ x0: q.x0, x1: q.x1, y0: l.y0, y1: l.y1, text: q.str })) : [{ x0: l.x0, x1: l.x1, y0: l.y0, y1: l.y1, text: l.text }]));
+    const els = [...cells.map((c) => ({ x0: c.x0, x1: c.x1, y0: c.y0, y1: c.y1, text: c.text })), ...parts];
+    const find = (t) => { const k = core(t); return /^(?:[a-z]|\d{1,2})$/i.test(t) ? els.find((e) => String(tag(e.text) || '').toLowerCase() === t.toLowerCase()) : els.find((e) => k.length >= 3 && core(e.text) === k); };
+    const got = pairs.filter((q) => !q.used).map((q) => ({ q, a: find(q.a), b: find(q.b) })).filter((r) => r.a && r.b && r.a !== r.b);
+    if (got.length < 3) return;
+    const lines = got.map(({ q, a, b }) => {
+      const [l, r] = a.x1 <= b.x0 + 2 ? [a, b] : b.x1 <= a.x0 + 2 ? [b, a] : [null, null];
+      const [t, u] = a.y1 <= b.y0 + 2 ? [a, b] : b.y1 <= a.y0 + 2 ? [b, a] : [null, null];
+      const cx = (e) => (e.x0 + e.x1) / 2, cy = (e) => (e.y0 + e.y1) / 2;
+      return { q, side: l && [l.x1 + 1, cy(l), r.x0 - 1, cy(r)], down: t && [cx(t), t.y1 + 1, cx(u), u.y0 - 1] };
+    });
+    // Spalten nebeneinander (Strich von Rand zu Rand) oder Reihen untereinander
+    const L = got.map((r) => Math.max(Math.min(r.a.x1, r.b.x1))), sideBySide = lines.every((q) => q.side) && Math.max(...L) <= Math.min(...got.map((r) => Math.max(r.a.x0, r.b.x0))) + 2;
+    if (!sideBySide && !lines.every((q) => q.down)) return;
+    got.forEach(({ q }) => (q.used = true));
+    out.push({ page: pi, segs: lines.map((q) => (sideBySide ? q.side : q.down)), lines: got.map(({ q }) => q.i), text: got.map(({ q }) => `${q.a} → ${q.b}`) });
+  });
+  return out;
+}
+
+/**
+ * „- Pferd: das, ein / - Hund: der, ein …“ und auf dem Blatt eine Linie je Abbildung (mindestens zwei Spalten): je Zeile eine Linie in
+ * Lesereihenfolge. Steht auf einer Linie schon ein Beispiel, das der Liste entspricht, wird diese Zeile übersprungen.
+ */
+function pictureLines(sheet, analysis, raw) {
+  const lists = [];
+  String(raw).replace(/\r/g, '').split('\n').forEach((l, i) => {
+    const m = stripMd(l).match(/^\s*(?:[-*•]|\d{1,2}[.)])\s+([^:]{2,30}):\s*(\S.{0,40})$/), c = lists[lists.length - 1];
+    if (!m) return;
+    if (c && c.end === i - 1) c.push({ k: m[1], v: m[2], i }), (c.end = i);
+    else lists.push(Object.assign([{ k: m[1], v: m[2], i }], { end: i }));
+  });
+  const out = [];
+  for (const list of lists.filter((q) => q.length >= 4)) sheet.pages.some((page, pi) => {
+    const flat = page.lines.map((l) => normT(l.text));
+    if (list.filter((q) => flat.some((t) => t.includes(normT(q.k)))).length > list.length / 2) return false; // Beschriftung gedruckt: andere Regeln
+    for (const r of analysis.regions[pi] || []) {
+      if (r.kind !== 'lines' || !r.zone) continue;
+      const sg = page.scan ? page.scan.hsegs.filter((h) => h.y > r.zone.y0 && h.y < r.zone.y1 && h.x1 - h.x0 > 70 && h.x1 - h.x0 < 0.45 * page.wPt && roomAbove(page, h.x0 + 4, h.x1 - 14, h.y, 12) >= 0) : [];
+      const w = median(sg.map((q) => q.x1 - q.x0));
+      const rows = sg.filter((q) => Math.abs(q.x1 - q.x0 - w) < 0.25 * w).sort((a, b) => (Math.abs(a.y - b.y) < 10 ? a.x0 - b.x0 : a.y - b.y));
+      if (rows.length !== list.length || new Set(rows.map((q) => Math.round(q.x0 / 30))).size < 2) continue;
+      const text = rows.map((q) => page.lines.filter((l) => l.x0 > q.x0 - 5 && l.x0 < q.x1 && l.y1 > q.y - 12 && l.y1 < q.y + 9 && hasLetters(l.text)).map((l) => normT(l.text)).join(''));
+      if (text.some((t, i) => t && t !== normT(list[i].v))) continue;
+      const cells = rows.map((q) => ({ x0: q.x0, x1: q.x1, y0: q.y - 20, y1: q.y, w: q.x1 - q.x0, h: 20, empty: true, text: '', y: q.y, seg: q }));
+      out.push({ page: pi, cells: cells.filter((_, i) => !text[i]), fills: cells.map((cell, i) => ({ cell, value: list[i].v })).filter((_, i) => !text[i]), lines: list.map((q) => q.i) });
+      return true;
+    }
+    return false;
+  });
+  return out;
+}
+
+/** Tabelle mit Überschrift und einer einzigen großen Zelle je Spalte („Wörter mit offener Silbe | …“): die Spalten der Antwort untereinander hinein */
+function tallColumns(sheet, raw) {
+  const lines = String(raw).replace(/\r/g, '').split('\n'), T = [];
+  for (let i = 0; i < lines.length; i++) {
+    const c = T[T.length - 1];
+    if (!/^\s*\|/.test(lines[i])) continue;
+    const row = lines[i].trim().replace(/^\||\|$/g, '').split('|').map((q) => stripMd(q).trim());
+    if (/^[\s:|-]+$/.test(lines[i])) { if (c) c.lines.push(i); continue; }
+    if (c && c.end === i - 1 - (/^[\s:|-]+$/.test(lines[i - 1] || 'x') ? 1 : 0)) c.rows.push(row), c.lines.push(i), (c.end = i);
+    else T.push({ rows: [row], lines: [i], end: i });
+  }
+  const out = [];
+  for (const t of T.filter((q) => q.rows.length >= 3 && q.rows[0].length >= 2)) sheet.pages.some((page, pi) => {
+    const cells = pageFields(page).cells.filter((c) => c.y1 - c.y0 > 60 && c.x1 - c.x0 > 70).map((c) => ({ c, ls: page.lines.filter((l) => (l.y0 + l.y1) / 2 > c.y0 && (l.y0 + l.y1) / 2 < c.y1 && (l.x0 + l.x1) / 2 > c.x0 && (l.x0 + l.x1) / 2 < c.x1).sort((a, b) => a.y0 - b.y0) }));
+    const col = t.rows[0].map((h) => cells.find((q) => q.ls.length && q.ls.length <= 3 && (sameLabel(h, q.ls[0].text) === 2)));
+    if (col.some((q) => !q) || new Set(col).size !== col.length) return false;
+    const made = [], fills = [];
+    col.forEach((q, k) => {
+      const top = Math.max(...q.ls.map((l) => l.y1)) + 2, vals = t.rows.slice(1).map((r) => r[k]).filter(Boolean);
+      const pitch = Math.min(20, (q.c.y1 - 3 - top) / Math.max(1, vals.length));
+      if (pitch < 9) return;
+      vals.forEach((v, i) => {
+        const y = top + pitch * (i + 1) - 2, sg = { x0: q.c.x0 + 4, x1: q.c.x1 - 4, y };
+        const cell = { x0: sg.x0, x1: sg.x1, y0: y - pitch, y1: y, w: sg.x1 - sg.x0, h: pitch, empty: true, text: '', y, seg: sg };
+        made.push(cell), fills.push({ cell, value: v });
+      });
+    });
+    if (!fills.length) return false;
+    out.push({ page: pi, cells: made, fills, lines: t.lines });
+    return true;
+  });
+  return out;
+}
+
+/** Reihenfolge einer Liste über sichere Treffer (known: [{ s, pi }]): zeilen- oder spaltenweise, dazwischen und am Rand abgezählt. → [[Feld, Listenplatz]] | null */
+function byOrder(zone, known, n) {
+  // Blöcke übereinander (größerer Abstand dazwischen), in jedem Block spaltenweise
+  const ys = [...new Set(zone.map((s) => Math.round(s.y)))].sort((a, b) => a - b), ds = ys.map((y, i) => (i ? y - ys[i - 1] : 0)).filter((d) => d > 8), step = ds.length ? median(ds) : 40;
+  const block = (s) => ys.filter((y, i) => i && y - ys[i - 1] > 1.6 * step && s.y >= y - 1).length;
+  const col = (a, b) => (Math.abs(a.x0 - b.x0) < 20 ? a.y - b.y : a.x0 - b.x0);
+  const orders = [(a, b) => (Math.abs(a.y - b.y) < 6 ? a.x0 - b.x0 : a.y - b.y), col, (a, b) => block(a) - block(b) || col(a, b)].map((f) => [...zone].sort(f));
+  let best = null;
+  for (const S of orders) {
+    const k = known.map((q) => ({ si: S.indexOf(q.s), pi: q.pi })).sort((a, b) => a.si - b.si);
+    if (!k.every((q, j) => !j || q.pi > k[j - 1].pi)) continue;
+    const put = k.map((q) => [S[q.si], q.pi]);
+    for (let j = 1; j < k.length; j++) if (k[j].si - k[j - 1].si === k[j].pi - k[j - 1].pi) for (let d = 1; d < k[j].si - k[j - 1].si; d++) put.push([S[k[j - 1].si + d], k[j - 1].pi + d]);
+    const a = k[0], z = k[k.length - 1];
+    // Anfang und Ende: nur solange die Linien im selben Abstand weitergehen
+    const pitch = zone.length > 1 ? median([...new Set(zone.map((s) => Math.round(s.y)))].sort((p, q) => p - q).map((y, j, r) => (j ? y - r[j - 1] : 0)).filter((d) => d > 8)) || 40 : 40;
+    const next = (p, q) => Math.abs(p.y - q.y) < 1.5 * pitch || p.x0 !== q.x0;
+    for (let d = 1; a.si - d >= 0 && a.pi - d >= 0 && next(S[a.si - d], S[a.si - d + 1]); d++) put.push([S[a.si - d], a.pi - d]);
+    for (let d = 1; z.si + d < S.length && z.pi + d < n && next(S[z.si + d], S[z.si + d - 1]); d++) put.push([S[z.si + d], z.pi + d]);
+    if (!best || put.length > best.length) best = put; // die Reihenfolge, bei der die Abstände aufgehen
+  }
+  return best;
+}
+const rawRows = (raw) => String(raw).replace(/\r/g, '').split('\n').map((l) => stripMd(l).trim());
+/** Text direkt links neben einer Linie (gleiche Zeile) */
+function leftText(page, s) {
+  const near = page.lines.filter((l) => l.y0 < s.y && l.y1 > s.y - 1.3 * l.h && Math.abs(l.y1 - 0.22 * l.h - s.y) < 10);
+  const ch = near.flatMap(charsOf).filter((c) => c.x < s.x0 + 3).sort((a, b) => a.x - b.x);
+  let t = '', last = null;
+  for (const c of ch) { if (last && c.x - last.x > 45) t = ''; t += c.ch; last = c; }
+  return t.trim();
+}
+/** Foto: „7 : 4 = ____“ ↔ Liste „7 : 4 = 1 Rest 3“. Die Ziffern der lesbaren Aufgaben legen die Reihenfolge fest. */
+function photoTasks(page, raw) {
+  const L = [];
+  rawRows(raw).forEach((l, i) => { const m = l.replace(/^(?:[-*•]\s*|\(?(?:\d{1,2}|[a-z])[.)]\s+)/, '').match(/^([\d\s.,+\-−–×·*:/÷]+)=\s*(\S.{0,24})$/); if (m) L.push({ i, k: m[1].replace(/\D/g, ''), v: m[2] }); });
+  if (L.length < 5) return [];
+  const segs = pageFields(page).segs.filter((s) => s.x1 - s.x0 >= 30);
+  const known = [];
+  for (const s of segs) {
+    const d = leftText(page, s).replace(/\D/g, ''), hit = d.length >= 2 ? L.map((q, pi) => ({ q, pi })).filter(({ q }) => q.k === d) : [];
+    if (hit.length === 1 && !known.some((o) => o.pi === hit[0].pi)) known.push({ s, pi: hit[0].pi });
+  }
+  if (known.length < 3) return [];
+  const w = median(known.map((q) => q.s.x1 - q.s.x0)), zone = segs.filter((s) => Math.abs(s.x1 - s.x0 - w) < 0.25 * w);
+  if (known.some((q) => !zone.includes(q.s))) return [];
+  const put = byOrder(zone, known, L.length) || known.map((q) => [q.s, q.pi]);
+  return [{ fills: put.map(([seg, pi]) => ({ seg, value: L[pi].v })), lines: put.map(([, pi]) => L[pi].i) }];
+}
+/**
+ * Foto: „a) 54 · 4 = ____   b) 80 · 4 = ____“, einzelne Buchstaben nicht gelesen. Genau so viele gleich lange Lücken wie
+ * Antworten a), b), c) …: die lesbaren Buchstaben zeigen, ob zeilen- oder spaltenweise gezählt wird.
+ */
+function photoLetters(page, raw) {
+  const ls = rawRows(raw), runs = [];
+  let run = null;
+  ls.forEach((l, i) => {
+    const m = l.replace(/\*\*/g, '').match(/^(?:aufgabe\s*\d+\s*[:.)]?\s*|(?:nr\.?\s*)?\d{1,2}\s*[.):]?\s*)?([a-z])\s*\)\s*(\S.{0,30})$/i);
+    if (!m) return void (l && (run = null));
+    const k = m[1].toLowerCase().charCodeAt(0) - 97;
+    if (k === 0) runs.push((run = []));
+    if (run && run.length === k) run.push({ i, v: m[2].trim() });
+    else run = null;
+  });
+  const segs = pageFields(page).segs.filter((s) => s.x1 - s.x0 >= 28 && s.x1 - s.x0 <= 170);
+  const marks = [];
+  for (const l of page.lines) {
+    const ch = charsOf(l);
+    ch.forEach((c, i) => { if (/[a-z]/.test(c.ch) && ch[i + 1] && ch[i + 1].ch === ')' && (!i || !/[\p{L}\p{N}]/u.test(ch[i - 1].ch) || c.x - ch[i - 1].x > 14)) marks.push({ k: c.ch.charCodeAt(0) - 97, x: c.x, y: l.y1 }); });
+  }
+  const found = [];
+  for (const L of runs) {
+    const n = L.length;
+    if (n < 3) continue;
+    for (const w0 of new Set(segs.map((s) => Math.round((s.x1 - s.x0) / 8)))) {
+      const zone = segs.filter((s) => Math.abs(s.x1 - s.x0 - w0 * 8) <= 8).sort((a, b) => a.y - b.y || a.x0 - b.x0), rows = [];
+      for (const s of zone) { const r = rows[rows.length - 1]; if (r && Math.abs(r[0].y - s.y) < 6) r.push(s); else rows.push([s]); }
+      for (const r of rows) r.sort((a, b) => a.x0 - b.x0);
+      for (let i = 0; i < rows.length; i++) for (let j = i, c = 0; j < rows.length; j++) {
+        if (j > i && rows[j][0].y - rows[j - 1][0].y > 75) break;
+        c += rows[j].length;
+        if (c < n) continue;
+        if (c > n) break;
+        const W = rows.slice(i, j + 1), all = W.flat(), y0 = W[0][0].y - 45, y1 = W[W.length - 1][0].y + 8;
+        // zu jedem Buchstaben die nächste Lücke rechts daneben oder darunter
+        const known = [];
+        let bad = false;
+        for (const q of marks) {
+          if (q.y < y0 || q.y > y1) continue;
+          const s = all.filter((o) => o.x1 > q.x + 10 && o.y > q.y - 8 && o.y < q.y + 45).sort((a, b) => Math.round((a.y - b.y) / 6) || a.x0 - b.x0)[0];
+          if (!s) continue;
+          if (q.k >= n || known.some((o) => o.s === s || o.k === q.k)) bad = true;
+          else known.push({ s, k: q.k });
+        }
+        if (bad || !known.length) continue;
+        const cols = [...all].sort((a, b) => (Math.abs(a.x0 - b.x0) > 40 ? a.x0 - b.x0 : a.y - b.y));
+        const fits = [all, cols].filter((o) => known.every((q) => o[q.k] === q.s));
+        if (!fits.length) continue; // passen beide Richtungen, gilt zeilenweise
+        if (!found.some((f) => f.L === L && f.o[0] === fits[0][0])) found.push({ L, o: fits[0], n: known.length });
+      }
+    }
+  }
+  const out = [];
+  for (const L of runs) {
+    const f = found.filter((q) => q.L === L);
+    if (f.length !== 1 || found.some((q) => q.L !== L && q.o.some((s) => f[0].o.includes(s)))) continue;
+    const eq = f[0].o.some((s) => /=\s*$/.test(leftText(page, s)));
+    const val = (v) => (eq ? v.replace(/^.*=\s*(?=\S)/, '') : v).replace(/(\S)\s+\([^()]*\)$/, '$1'); // Rechenweg in Klammern gehört nicht in die Lücke
+    out.push({ fills: f[0].o.map((seg, k) => ({ seg, value: val(L[k].v) })), lines: L.map((q) => q.i), single: true });
+  }
+  return out;
+}
+/** Foto: „Präsens: ______“ (Beschriftung ungenau gelesen) ↔ Zeile „Präsens: Er kommt.“ */
+function photoLabels(page, raw) {
+  const L = [];
+  rawRows(raw).forEach((l, i) => { const m = l.replace(/^[-*•]\s*/, '').match(/^([^:|=]{2,40}?)\s*:\s*(\S.{0,60})$/); if (m && normT(m[1]).length >= 4) L.push({ i, k: normT(m[1]), v: m[2] }); });
+  const uniq = L.filter((q) => L.filter((o) => o.k === q.k).length === 1);
+  if (uniq.length < 3) return [];
+  const spots = pageFields(page).segs.filter((s) => s.kind === 'line' && s.x1 - s.x0 >= 60).map((s) => ({ s, k: normT(leftText(page, s)) })).filter((q) => q.k.length >= 3);
+  const got = [];
+  for (const q of spots) {
+    const c = uniq.filter((o) => o.k === q.k), f = c.length ? c : uniq.filter((o) => ocrSame(q.k, o.k));
+    if (f.length === 1 && !got.some((o) => o.it === f[0])) got.push({ seg: q.s, it: f[0] });
+  }
+  return got.length >= 3 && got.length >= 0.6 * Math.min(uniq.length, spots.length) ? [{ fills: got.map((q) => ({ seg: q.seg, value: q.it.v })), lines: got.map((q) => q.it.i) }] : [];
+}
+/** Foto: Überschrift steht auf dem Blatt, darunter genau so viele gleich endende Linien wie die Antwort nummerierte Zeilen hat (Nummern fehlen auf dem Blatt) */
+function photoColumns(page, raw) {
+  const ls = rawRows(raw), out = [], segs = pageFields(page).segs.filter((s) => s.x1 - s.x0 >= 40);
+  for (let i = 0; i < ls.length; i++) {
+    if (!/^1[.)]\s/.test(ls[i])) continue;
+    const it = [];
+    for (let j = i; j < ls.length; j++) { const m = ls[j].match(/^(\d{1,2})[.)]\s+(\S.*)$/); if (!m || +m[1] !== it.length + 1) break; it.push({ i: j, v: m[2] }); }
+    const h = normT((ls.slice(0, i).reverse().find((l) => l) || '').replace(/:$/, ''));
+    if (it.length < 4 || it.some((q) => q.v.split(/\s+/).length > 5) || h.length < 6) continue;
+    const head = page.lines.find((l) => { const t = normT(l.text); return t === h || (t.length >= 6 && ocrSame(t, h)); });
+    if (!head) continue;
+    const below = segs.filter((s) => s.y > head.y1).sort((a, b) => a.y - b.y), col = [];
+    for (const s of below) { if (!col.length || (Math.abs(s.x1 - col[0].x1) < 20 && s.y - col[col.length - 1].y < 45)) col.push(s); else break; }
+    if (col.length !== it.length) continue;
+    out.push({ fills: col.map((seg, k) => ({ seg, value: it[k].v })), lines: it.map((q) => q.i) });
+  }
+  return out;
+}
+
+/** Foto: Die Bausteine sind nur teilweise lesbar. Sichere Treffer einer Aufzählung legen die Reihenfolge fest, dazwischen wird abgezählt. */
+function photoList(page, spots, pool, keep) {
+  const lcs = (a, b) => { let p = new Array(b.length + 1).fill(0); for (const c of a) { const q = [0]; for (let j = 1; j <= b.length; j++) q[j] = c === b[j - 1] ? p[j - 1] + 1 : Math.max(p[j], q[j - 1]); p = q; } return p[b.length]; };
+  const segs = pageFields(page).segs.filter((s) => s.x1 - s.x0 >= 40);
+  const lists = new Map();
+  for (const o of pool) if (o.whole) (lists.get(o.i) || lists.set(o.i, []).get(o.i)).push(o);
+  // Aufzählung mit einem Wort je Zeile
+  for (const [i, P] of [...lists]) if (P.length === 1 && !(lists.get(i - 1) || []).length) { const run = []; for (let j = i; (lists.get(j) || []).length === 1; j++) run.push(...lists.get(j)); if (run.length >= 3) lists.set(`r${i}`, run); }
+  for (const [i, P] of lists) {
+    if (P.length < 3) continue;
+    const known = [];
+    for (const q of spots) {
+      if (q.eq || keep.some((o) => o.s === q.s)) continue;
+      const sc = P.map((o, pi) => ({ pi, v: Math.max(...q.ks.map((k) => (k.length >= 4 ? lcs(k, o.k) / Math.max(k.length, o.k.length) : 0))) })).sort((a, b) => b.v - a.v);
+      if (sc[0].v >= 0.7 && sc[0].v - (sc[1] ? sc[1].v : 0) >= 0.1) known.push({ s: q.s, ...sc[0] });
+    }
+    for (const q of keep) if (q.i === i || typeof i === 'string') { const pi = P.findIndex((o) => o.v === q.value); if (pi >= 0) known.push({ s: q.s, pi, v: 1 }); }
+    // je Wort der beste Treffer; nur der größte zusammenhängende Bereich zählt (gleiche Wörter kommen auch in anderen Aufgaben vor)
+    const one = known.filter((q) => !known.some((o) => o !== q && o.pi === q.pi && (o.v > q.v || (o.v === q.v && o.s.y < q.s.y)))).sort((a, b) => a.s.y - b.s.y), cl = [];
+    for (const q of one) { const c = cl[cl.length - 1]; if (c && q.s.y - c[c.length - 1].s.y < 100) c.push(q); else cl.push([q]); }
+    known.splice(0, known.length, ...(cl.sort((a, b) => b.length - a.length)[0] || []));
+    if (known.length < 2) continue;
+    const y0 = Math.min(...known.map((q) => q.s.y)) - 60, y1 = Math.max(...known.map((q) => q.s.y)) + 60;
+    const zone = segs.filter((s) => s.y > y0 && s.y < y1);
+    const put = byOrder(zone, known, P.length);
+    for (const [seg, pi] of put || []) if (!keep.some((o) => o.s === seg) && !keep.some((o) => o.i === P[pi].i && o.value === P[pi].v)) keep.push({ s: seg, value: P[pi].v, i: P[pi].i, exact: false });
+  }
+}
+
+/**
+ * Wortbausteine vor einer Schreiblinie oder Lücke: „Kuns_wer_ ____“ → „Kunstwerk“, „(er_te) ____“ → „erbte“ (dem gedruckten Wort fehlen 1–3
+ * Buchstaben) und „Topf für Blumen = ____“ ↔ „Topf für Blumen = der Blumentopf“. → [{ page, seg, value, line }]
+ */
+function wordFragments(sheet, raw) {
+  const pool = [], pairs = [];
+  String(raw).replace(/\r/g, '').split('\n').forEach((l0, i) => {
+    if (/^\s*\|/.test(l0)) return;
+    const l = stripMd(l0).replace(/^\s*(?:[-*•]|\(?(?:\d{1,2}|[a-z])[.)])\s+/, '');
+    const eq = l.match(/^([^=]{3,60}?)\s*=\s*(\S[^=]{0,60})$/);
+    if (eq && !/^[\d\s.,:+*/()·−-]+$/.test(eq[1])) pairs.push({ k: normT(eq[1]), v: eq[2].replace(/[.\s]+$/, '').trim(), i });
+    const parts = l.replace(/^[^:]{0,40}:\s+/, '').split(/\s*[,;]\s*|\s+[–—-]\s+/).map((q) => q.replace(/[.!?]+$/, '').trim()).filter((q) => q && q.split(/\s+/).length <= 4);
+    const words = l.split(/\s+/).map((q) => q.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '')).filter((q) => q.length >= 4);
+    for (const v of new Set([...parts, ...words])) pool.push({ v, k: normT(v), i, whole: parts.includes(v) });
+  });
+  const sub = (a, b) => { let k = 0; for (const c of b) if (c === a[k]) k++; return k === a.length; };
+  const out = [];
+  sheet.pages.forEach((page, pi) => {
+    const spots = [];
+    for (const s of pageFields(page).segs) {
+      if (s.x1 - s.x0 < 40) continue;
+      const near = page.lines.filter((l) => l.y0 < s.y && l.y1 > s.y - 1.3 * l.h && (Math.abs(l.y1 - 0.22 * l.h - s.y) < 9 || (/^[\s+=]*=\s*$/.test(l.text) && s.y > l.y0 && s.y < l.y1 + 8)));
+      const ch = near.flatMap(charsOf).filter((c) => c.x < s.x0 + 2).sort((a, b) => a.x - b.x);
+      let txt = '', last = null;
+      for (const c of ch) { if (last && c.x - last.x > 60) txt = ''; if (/[_…]/.test(c.ch)) { txt = ''; last = c; continue; } txt += c.ch; last = c; }
+      txt = txt.trim();
+      const par = txt.match(/\(([^()]*)\)?\s*$/);
+      const bare = (par ? par[1] : txt).replace(/=\s*$/, '').trim();
+      // (nur ein Wort oder ein kurzer Ausdruck, kein ganzer Satzanfang)
+      const tail = bare.replace(/[?■□●•◦]/g, ' ').trim();
+      if (!tail && !/=\s*$/.test(txt)) continue;
+      // (kleine Buchstaben im Wahlsymbol davor – „d/t“, „g/k“ – gehören nicht zum Wort)
+      const cut = [1, 2].map((n) => normT(tail.replace(new RegExp(`^(?:\\p{Ll}{1,2}\\s+){${n}}(?=\\p{L})`, 'u'), '')));
+      spots.push({ s, k: normT(tail), ks: [normT(tail), ...cut], split: /\p{L}\s+\p{L}/u.test(tail), eq: /=\s*$/.test(txt), par: !!par, n: tail.split(/\s+/).length });
+    }
+    const got = [];
+    for (const q of spots) {
+      const p = pairs.filter((o) => o.k === q.k);
+      if (p.length === 1) { got.push({ ...q, value: p[0].v, i: p[0].i, exact: true }); continue; }
+      if (q.eq || q.n > 5) continue;
+      const fits = (k) => pool.filter((o) => o.k.length - k.length >= (q.split && !o.v.includes(' ') ? 0 : 1) && o.k.length - k.length <= 3 && k.length >= 0.55 * o.k.length && o.k[0] === k[0] && sub(k, o.k));
+      const c = q.ks.filter((k) => k.length >= 3).map(fits).find((o) => o.length) || [];
+      const best = c.filter((o) => o.whole).length ? c.filter((o) => o.whole) : c;
+      if (new Set(best.map((o) => o.k)).size === 1) got.push({ ...q, value: best[0].v, i: best[0].i });
+    }
+    // „Auto + Schlange = die Autoschlange“, auf dem Blatt nur Bilder vor dem Gleichheitszeichen: die übrigen Zeilen der Reihe nach
+    {
+      const rest = pairs.filter((o) => !got.some((q) => q.exact && q.i === o.i)), open = spots.filter((q) => q.eq && !q.k && !got.some((o) => o.s === q.s)).sort((a, b) => a.s.y - b.s.y || a.s.x0 - b.s.x0);
+      if (open.length && rest.length === open.length && got.filter((q) => q.exact).length + open.length >= 2) open.forEach((q, j) => got.push({ ...q, value: rest[j].v, i: rest[j].i, exact: true }));
+    }
+    const uniq = got.filter((q) => got.filter((o) => o.value === q.value).length === 1);
+    const ex = uniq.filter((q) => q.exact);
+    // Bausteine erkennt man daran, dass sie gehäuft auftreten (im selben Bereich der Seite)
+    const groups = [true, false].map((par) => {
+      const fr = uniq.filter((q) => !q.exact && q.par === par);
+      // zusammenhängende Bereiche
+      const ys = fr.sort((a, b) => a.s.y - b.s.y), runs = [];
+      ys.forEach((q) => { const r = runs[runs.length - 1]; if (r && q.s.y - r[r.length - 1].s.y < 110) r.push(q); else runs.push([q]); });
+      return runs.filter((r) => { const y0 = r[0].s.y - 4, y1 = r[r.length - 1].s.y + 4; return r.length >= 3 && r.length >= 0.6 * spots.filter((q) => q.par === par && !q.exact && q.s.y > y0 && q.s.y < y1).length; }).flat();
+    });
+    const keep = [...(ex.length >= 2 ? ex : []), ...groups.flat()];
+    if (page.ocr) photoList(page, spots, pool, keep);
+    keep.forEach((q) => out.push({ page: pi, seg: q.s, value: q.value, line: q.i, exact: q.exact }));
+  });
+  return out;
+}
+
+const blanksOf = (page) => pageFields(page).segs.filter((s) => s.kind === 'blank');
+/** Zuordnung über den Inhalt für das ganze Blatt (siehe ws-match.js) */
+function contentMatch(sheet, analysis, raw) {
+  if (!sheet || !String(raw || '').trim()) return null;
+  const tables = [...matchTables(sheet, (pg) => pageFields(pg).cells, raw, lineTables), ...pictureLabels(sheet, analysis, raw), ...sectionLists(sheet, analysis, raw), ...pictureLines(sheet, analysis, raw), ...tallColumns(sheet, raw)];
+  const inTable = new Set(tables.flatMap((t) => t.cells.map((c) => c.seg).filter(Boolean)));
+  const frag = wordFragments(sheet, raw).filter((q) => !inTable.has(q.seg));
+  sheet.pages.forEach((_, pi) => {
+    const own = frag.filter((q) => q.page === pi && q.seg.kind === 'line');
+    if (!own.length) return;
+    const cells = own.map(({ seg: s }) => ({ x0: s.x0, x1: s.x1, y0: s.y - 18, y1: s.y, w: s.x1 - s.x0, h: 18, empty: true, text: '', y: s.y, seg: s }));
+    tables.push({ page: pi, cells, fills: own.map((q, i) => ({ cell: cells[i], value: q.value })), lines: [] });
+    own.forEach((q) => inTable.add(q.seg));
+  });
+  sheet.pages.forEach((page, pi) => {
+    if (!page.ocr) return;
+    // Rechentabelle: alle Gleichungen der Antwort auf einmal, egal unter welcher Nummer sie stehen
+    const eqs = String(raw).split('\n').map((l) => eqTokens(normalizeText(l.replace(/^\s*(?:[-*•]|\(?\d{1,2}[.)])\s+/, ''), { stripMd: true }))).filter((t) => t && t.includes('='));
+    if (eqs.length >= 3) {
+      const cells = pageFields(page).cells.filter((c) => c.table && !c.check);
+      const got = cells.length >= 9 && photoEquations(eqs, tableOf(cells));
+      if (got) for (let k = tables.length - 1; k >= 0; k--) if (tables[k].page === pi && tables[k].cells.some((c) => cells.includes(c))) tables.splice(k, 1);
+      if (got) tables.push({ page: pi, cells, fills: got, lines: String(raw).replace(/\r/g, '').split('\n').map((l, i) => (eqTokens(normalizeText(l.replace(/^\s*(?:[-*•]|\(?\d{1,2}[.)])\s+/, ''), { stripMd: true })) ? i : -1)).filter((i) => i >= 0) });
+    }
+    for (const q of [...photoLetters(page, raw), ...photoTasks(page, raw), ...photoLabels(page, raw), ...photoColumns(page, raw)]) {
+      if (q.fills.some((f) => inTable.has(f.seg))) continue;
+      const cells = q.fills.map(({ seg: s }) => ({ x0: s.x0, x1: s.x1, y0: s.y - 18, y1: s.y, w: s.x1 - s.x0, h: 18, empty: true, text: '', y: s.y, seg: s }));
+      // (a), b), c) bleiben einzelne Antworten – jede lässt sich für sich antippen und verschieben)
+      if (q.single) q.fills.forEach((f, i) => tables.push({ page: pi, cells: [cells[i]], fills: [{ cell: cells[i], value: f.value }], lines: [q.lines[i]] }));
+      else tables.push({ page: pi, cells, fills: q.fills.map((f, i) => ({ cell: cells[i], value: f.value })), lines: q.lines });
+      q.fills.forEach((f) => inTable.add(f.seg));
+    }
+  });
+  const m = matchGaps(sheet, (pg) => blanksOf(pg).filter((s) => !inTable.has(s)), raw, charsOf, frag.filter((q) => q.seg.kind === 'blank'));
+  // Zeilen, deren Wörter alle verteilt sind, nicht noch einmal schreiben
+  {
+    const rl = String(raw).replace(/\r/g, '').split('\n');
+    for (const i of new Set(frag.map((q) => q.line))) { const v = frag.filter((q) => q.line === i).map((q) => normT(q.value)).join(''); if (frag.some((q) => q.line === i && q.exact) || v.length >= 0.45 * normT(stripMd(rl[i]).replace(/^[^:]{0,40}:\s+/, '')).length) m.used.add(lineKey(rl[i])); }
+  }
+  const cross = crosswords(sheet, raw), links = connections(sheet, raw);
+  if (!m.fills.size && !tables.length && !cross.length && !links.length) return null;
+  const ls = String(raw).replace(/\r/g, '').split('\n');
+  // (steht die gleiche Zeile noch einmal in einer anderen Aufgabe, bleibt sie dort stehen)
+  const keys = ls.map(lineKey), inTab = tables.flatMap((t) => t.lines.map((i) => keys[i]));
+  for (const k of new Set(inTab)) if (inTab.filter((q) => q === k).length >= keys.filter((q) => q === k).length) m.used.add(k);
+  for (const t of [...cross, ...links]) for (const i of t.lines) m.used.add(keys[i]);
+  // Zeilen im selben Absatz, die nur Gedrucktes wiederholen („Anne: Really? Is it nice there?“), und Überschriften, unter denen alles schon verteilt ist
+  const flat = sheet.pages.map((pg) => pg.lines.map((l) => normT(l.text)).join('')).join('|');
+  for (let i = 0; i < ls.length; ) {
+    let j = i;
+    while (j < ls.length && ls[j].trim()) j++;
+    const at = [...Array(j - i)].map((_, k) => i + k);
+    const on = (k) => m.used.has(keys[k]);
+    if (at.some(on)) {
+      for (const k of at) if (!on(k) && ls[k].trim().split(/\s+/).length >= 4 && flat.includes(normT(ls[k]))) m.used.add(keys[k]);
+      if (at.length > 1 && !on(i) && at.slice(1).every(on) && ls[i].trim().split(/\s+/).length <= 8 && !/^\s*(?:[-*•]\s|\(?(?:\d{1,2}|[a-z])[.)]\s)/.test(ls[i]) && !A_WORD.test(stripMd(ls[i]))) m.used.add(keys[i]);
+    }
+    i = j + 1;
+  }
+  m.used.delete('');
+  return { tables, cross, links, used: m.used, pages: sheet.pages.map((pg) => {
+    const map = new Map(blanksOf(pg).filter((s) => m.fills.has(s) || m.empty.has(s)).map((s) => [gapKey(s), m.fills.has(s) ? m.fills.get(s).value : LEER]));
+    map.weak = new Set(blanksOf(pg).filter((s) => m.fills.has(s) && !m.fills.get(s).sure).map(gapKey));
+    return map;
+  }) };
+}
+
+/** Lücken, die über den Inhalt gefunden wurden, aber zu keiner beantworteten Aufgabe gehören (Text vor der ersten Nummer, andere Nummerierung) */
+function restGaps(sheet, out, match) {
+  sheet.pages.forEach((page, pi) => {
+    const pre = match.pages[pi];
+    if (!pre.size) return;
+    const inRegion = new Set();
+    for (const r of [...out.regions[pi]]) {
+      if (r.kind !== 'cloze' || !r.blanks) continue;
+      r.blanks.forEach((b) => inRegion.add(gapKey(b)));
+      if (!out.layouts.has(r.id) && r.blanks.some((b) => pre.has(gapKey(b)))) out.put(r.id, r.blanks.map((b) => pre.get(gapKey(b)) || '').filter((v) => v && v !== LEER).join('\n'), '');
+    }
+    const rest = blanksOf(page).filter((s) => pre.has(gapKey(s)) && pre.get(gapKey(s)) !== LEER && !inRegion.has(gapKey(s)));
+    if (!rest.length) return;
+    const bl = rest.map((s) => ({ x0: s.x0, x1: s.x1, y: s.y, left: s.left || '', right: s.right || '', room: roomAbove(page, s.x0, s.x1, s.y, 30), line: s.line ? s.line.text : '' }));
+    const id = `G${pi + 1}`;
+    out.regions[pi].push(region({ id, kind: 'cloze', blanks: bl, heads: null, table: null, anchor: null, x: bl[0].x0, right: pageFields(page).right, qBottom: bl[0].y - 14, question: '', zone: { y0: bl[0].y - 14, y1: bl[bl.length - 1].y + 4 } }, bl.map((b) => ({ x0: b.x0, x1: b.x1, y0: b.y - 14, y1: b.y + 3 }))));
+    out.put(id, bl.map((b) => pre.get(gapKey(b))).join('\n'), '');
+  });
+}
+
+let photoPage = false; // Foto statt PDF: Text kann falsch gelesen sein
+export function fillSheet(sheet, analysis, raw, base) {
+  photoPage = sheet.pages.some((p) => p.ocr);
+  const pending = [];
+  const match = contentMatch(sheet, analysis, raw);
+  const out = fillSheetCore(sheet, analysis, raw, base, pending, match);
+  if (match && out.put) restGaps(sheet, out, match);
+  delete out.put;
+  if (pending.length) relocatePending(sheet, out, pending);
+  dropDoubles(out.layouts);
+  return out;
+}
+
+/** Dieselbe Antwort zweimal an derselben Stelle (über den Inhalt und über die Nummer gefunden): nur einmal schreiben. */
+function dropDoubles(layouts) {
+  const all = [];
+  for (const [id, l] of layouts) (l.pieces || []).forEach((p) => { if (p.strokes && p.strokes.length) all.push({ id, l, p, k: normT(p.text || ''), b: bbox(p.strokes) }); });
+  const gone = new Set();
+  all.forEach((a, i) => {
+    if (gone.has(a) || !a.k) return;
+    for (const c of all.slice(i + 1)) {
+      if (c.l === a.l || c.l.page !== a.l.page || gone.has(c)) continue;
+      // (in ein Kästchen des Kreuzworträtsels gehört nur der eine Buchstabe)
+      const cross = /^K\d/.test(a.id) !== /^K\d/.test(c.id);
+      if (c.k !== a.k && !cross) continue;
+      const w = Math.min(a.b.x1, c.b.x1) - Math.max(a.b.x0, c.b.x0), h = Math.min(a.b.y1, c.b.y1) - Math.max(a.b.y0, c.b.y0);
+      if (cross ? w > 2 / PT_MM && h > 2 / PT_MM : w > 0.6 * Math.min(a.b.x1 - a.b.x0, c.b.x1 - c.b.x0) && h > 0.6 * Math.min(a.b.y1 - a.b.y0, c.b.y1 - c.b.y0)) gone.add(cross ? (/^K\d/.test(a.id) ? c : a) : a.l.pieces.length > c.l.pieces.length ? a : c); // die kleinere Antwort lässt sich einzeln verschieben
+      if (gone.has(a)) break;
+    }
+  });
+  for (const l of new Set([...gone].map((q) => q.l))) {
+    // fast alles steht schon woanders: der Rest ist dann auch nur ein übrig gebliebenes Wort in einer fremden Lücke
+    if ([...gone].filter((q) => q.l === l).length >= 0.6 * l.pieces.length) for (const q of all) if (q.l === l && all.some((o) => o.l !== l && o.k === q.k)) gone.add(q);
+    const out = new Set([...gone].filter((q) => q.l === l).map((q) => q.p)), st = new Set([...out].flatMap((p) => p.strokes));
+    l.pieces = l.pieces.filter((p) => !out.has(p));
+    l.strokes = l.strokes.filter((s) => !st.has(s));
+    if (!l.strokes.length) layouts.delete(l.id);
+    else l.bb = bbox(l.strokes);
+  }
 }
 
 /** Fallback ohne erkannte Aufgaben: ab der ersten freien Stelle unter dem Text der Seite. */

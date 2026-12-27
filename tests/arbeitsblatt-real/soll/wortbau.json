@@ -1,0 +1,17 @@
+[
+ {"t":"das Bad - die Bäder","p":0,"x":188,"y":197,"x1":282,"y1":209},
+ {"t":"der Feind - die Feinde","p":0,"x":188,"y":217,"x1":282,"y1":229},
+ {"t":"die Bank - die Bänke","p":0,"x":187,"y":237,"x1":282,"y1":249},
+ {"t":"der Stab - die Stäbe","p":0,"x":187,"y":256,"x1":282,"y1":268},
+ {"t":"der Krug - die Krüge","p":0,"x":187,"y":277,"x1":282,"y1":293},
+ {"t":"er hängt - wir hängen","p":0,"x":188,"y":296,"x1":282,"y1":313},
+ {"t":"sie schiebt - wir schieben","p":0,"x":188,"y":318,"x1":282,"y1":328},
+ {"t":"er zeigt - wir zeigen","p":0,"x":418,"y":177,"x1":513,"y1":194},
+ {"t":"sie schlägt - wir schlagen","p":0,"x":419,"y":199,"x1":513,"y1":213},
+ {"t":"er klebt - wir kleben","p":0,"x":418,"y":216,"x1":513,"y1":228},
+ {"t":"er fließt - wir fließen","p":0,"x":418,"y":238,"x1":513,"y1":249},
+ {"t":"d - blöder Mann","p":0,"x":421,"y":256,"x1":508,"y1":268},
+ {"t":"k - flinker Hase","p":0,"x":418,"y":276,"x1":512,"y1":289},
+ {"t":"d - wunde Hand","p":0,"x":423,"y":296,"x1":504,"y1":308},
+ {"t":"kräftig - kräftiger Mann","p":0,"x":419,"y":318,"x1":513,"y1":332}
+]

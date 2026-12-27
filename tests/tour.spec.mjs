@@ -30,6 +30,8 @@ async function open(viewport) {
 {
   const [ctx, p] = await open({ width: 1024, height: 768 });
   await card(p).waitFor({ timeout: 5000 });
+  // (die Karte ist zwei Bildwechsel lang da, bevor ihr Text drinsteht)
+  await p.waitForFunction(() => document.querySelector('.tour-title')?.textContent, null, { timeout: 5000 });
   assert.equal(await p.locator('.tour-count').textContent(), '1/2', 'vor dem Schnelltest nur zwei Karten');
   await p.click('.tour-next'); await p.waitForTimeout(450);
   await inView(p);
