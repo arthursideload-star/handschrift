@@ -13,6 +13,26 @@ const lev1 = (a, b) => {
   return Math.max(a.length, b.length) - i - j <= 1;
 };
 
+// Fotos: Buchstaben, die die Texterkennung verwechselt, gleich behandeln
+const canon = (w) => w.replace(/rn/g, 'm').replace(/[1lıj|]/g, 'i').replace(/0/g, 'o').replace(/5/g, 's').replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u');
+function lev(a, b) {
+  let p = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const q = [i];
+    for (let j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    p = q;
+  }
+  return p[b.length];
+}
+/** Wort vom Foto (a) = Wort der Antwort (b) mit einzelnen falsch gelesenen Buchstaben? */
+export function ocrSame(a, b) {
+  const n = Math.max(a.length, b.length);
+  if (Math.min(a.length, b.length) < 3 || Math.abs(a.length - b.length) > 3 || (/^\d+$/.test(a) && /^\d+$/.test(b))) return false;
+  if (a.length < 6 && b.length > a.length && b.startsWith(a)) return false; // „Fein__“ ist ein Wortanfang, kein Lesefehler
+  const d = lev(canon(a), canon(b));
+  return d <= (n <= 5 ? 1 : n <= 8 ? 2 : 3);
+}
+
 /** Antworttext → Wörter mit Position, Fettschrift und Satzende: [{ w, n, a, b, line, bold, brk }] */
 export function answerTokens(raw) {
   const out = [];
@@ -112,7 +132,7 @@ export function sheetTokens(page, gaps, charsOf) {
     let gi = 0, cur = null, paren = false;
     const from = out.length;
     const flush = () => { if (cur) { cur.n = norm(cur.w); if (cur.n) { if (/[.!?;:]\W*$/.test(cur.w)) cur.brk = 2; if (/:\W*$/.test(cur.w)) cur.colon = true; out.push(cur); } else if (out.length > from && /[.!?;:]/.test(cur.w)) { out[out.length - 1].brk = 2; if (/:/.test(cur.w)) out[out.length - 1].colon = true; } } cur = null; };
-    const gap = () => { const g = r.gaps[gi++]; const glue = cur && g.x0 - cur.x1 < 0.8 * r.h && /[\p{L}]$/u.test(cur.w) ? cur : null; flush(); out.push({ gap: g, pre: glue ? out[out.length - 1] : null, row: ri, y: r.y, eq }); };
+    const gap = () => { const g = r.gaps[gi++]; const glue = cur && g.x0 - cur.x1 < 0.8 * r.h && /[\p{L}]$/u.test(cur.w) ? cur : null; flush(); const lt = out[out.length - 1]; const near = !glue && page.ocr && out.length > from && lt && !lt.gap && !lt.brk && g.x0 - lt.x1 < 0.45 * r.h && /\p{L}$/u.test(lt.w) ? lt : null; out.push({ gap: g, pre: glue ? out[out.length - 1] : near, soft: !!near, row: ri, y: r.y, eq }); };
     for (const c of ch) {
       while (gi < r.gaps.length && c.x > (r.gaps[gi].x0 + r.gaps[gi].x1) / 2) gap();
       if (/\s/.test(c.ch)) { flush(); continue; }
@@ -140,7 +160,7 @@ export const lineKey = (l) => norm(String(l || '').replace(/^\s*(?:[-*•#>]\s*)
 const MAXFILL = 9;
 const part = (w, pre, post) => w.length > pre.length + post.length && pre.length + post.length >= 1 && w.startsWith(pre) && w.endsWith(post);
 /** Lokaler Abgleich S (Blatt) ↔ A (Antwort): bester zusammenhängender Pfad. */
-function align(S, A, blocked) {
+function align(S, A, blocked, ocr = false) {
   const n = S.length, m = A.length;
   const W = m + 1;
   const D = new Float32Array((n + 1) * W);
@@ -177,7 +197,7 @@ function align(S, A, blocked) {
         if (skip > v) (v = skip), (t = 2);
         if (j > 0 && !blocked[j - 1] && !s.hint) {
           const a = A[j - 1];
-          const eq = s.n === a.n ? (s.n.length >= 4 ? 3 : s.n.length >= 2 ? 2 : 1) : s.n.length >= 5 && lev1(s.n, a.n) ? 2 : -2;
+          const eq = s.n === a.n ? (s.n.length >= 4 ? 3 : s.n.length >= 2 ? 2 : 1) : s.n.length >= 5 && lev1(s.n, a.n) ? 2 : ocr && ocrSame(s.n, a.n) ? 1.6 : -2;
           const q = D[at - W - 1] + eq;
           if (q > v) (v = q), (t = 1);
         }
@@ -196,7 +216,7 @@ function align(S, A, blocked) {
   let i = bi, j = bj;
   while (i > 0 && D[i * W + j] > 0) {
     const t = T[i * W + j];
-    if (t === 1) { if (S[i - 1].n === A[j - 1].n || lev1(S[i - 1].n, A[j - 1].n)) pairs.push([i - 1, j - 1]); i--; j--; }
+    if (t === 1) { if (S[i - 1].n === A[j - 1].n || lev1(S[i - 1].n, A[j - 1].n) || (ocr && ocrSame(S[i - 1].n, A[j - 1].n))) pairs.push([i - 1, j - 1]); i--; j--; }
     else if (t === 2) i--;
     else if (t === 3) j--;
     else if (t >= 4 && t <= 6) {
@@ -275,7 +295,7 @@ function byItem(sheet, gapsOf, raw, res, A, blocked, owner, charsOf, lineHit) {
         if (j0 < 0) return;
         const B = A.filter((t) => t.line === li);
         if (B.length < 3) return;
-        const al = align(words, B, new Uint8Array(B.length)), mS = new Map(al.pairs);
+        const al = align(words, B, new Uint8Array(B.length), !!page.ocr), mS = new Map(al.pairs);
         const f = g.map((t) => al.fills.find((q) => words[q.i] === t));
         if (f.some((q) => !q || q.b <= q.a || q.cut)) return;
         const near = f.every((q) => {
@@ -309,6 +329,50 @@ function byItem(sheet, gapsOf, raw, res, A, blocked, owner, charsOf, lineHit) {
 }
 
 /**
+ * Lücken im Wort („Pä__chen“, „star__“) ↔ Wörter der Antwort, ohne Rücksicht auf die Reihenfolge: Wortanfang und Wortende müssen passen.
+ * Gilt nur, wenn fast alle solchen Lücken der Seite genau ein Wort finden.
+ */
+function wordParts(sheet, gapsOf, res, A, blocked, owner, charsOf, lineHit) {
+  sheet.pages.forEach((page, pi) => {
+    const gaps = gapsOf(page, pi);
+    if (!page.ocr || gaps.length < 6) return;
+    const its = sheetTokens(page, gaps, charsOf).filter((t) => t.gap && !res.has(t.gap) && (t.pre || t.post) && !t.eq);
+    if (its.length < 6 || its.length < 0.7 * gaps.length) return;
+    const fits = (t) => {
+      const pre = t.pre ? canon(t.pre.n) : '', post = t.post ? canon(t.post.n) : '', out = [];
+      A.forEach((a, j) => {
+        if (blocked[j]) return;
+        const w = canon(a.n), pres = [pre, ...(pre.length >= 3 && pre[0] === pre[1] ? [pre.slice(1)] : [])];
+        const p = pres.find((q) => w.startsWith(q) && w.endsWith(post) && w.length > q.length + post.length && w.length - q.length - post.length <= 4);
+        if (p == null || p.length + post.length < 2) return;
+        // zurück in die echte Schreibweise (canon kürzt „rn“ zu „m“)
+        const real = a.w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+        const cut = (n, end) => { for (let k = 0; k <= real.length; k++) { const q = end ? real.slice(real.length - k) : real.slice(0, k); if (canon(norm(q)).length >= n) return k; } return real.length; };
+        const v = real.slice(cut(p.length, false), real.length - cut(post.length, true));
+        if (v) out.push({ j, v, w: a.n });
+      });
+      return out;
+    };
+    const cand = its.map((t) => ({ t, c: fits(t) })), taken = new Set(), got = [];
+    for (let again = true; again; ) {
+      again = false;
+      for (const q of cand) {
+        if (q.done) continue;
+        const c = q.c.filter((o) => !taken.has(o.j)), vs = new Set(c.map((o) => o.w));
+        if (vs.size !== 1) continue;
+        (q.done = true), taken.add(c[0].j), got.push({ g: q.t.gap, ...c[0] }), (again = true);
+      }
+    }
+    if (got.length < 5 || got.length < 0.6 * its.length) return;
+    for (const q of got) {
+      res.set(q.g, { value: q.v, sure: true, partial: true });
+      (blocked[q.j] = 1), (owner[q.j] = 'gap');
+      lineHit.add(A[q.j].line);
+    }
+  });
+}
+
+/**
  * Füllt Lücken über den umgebenden Text. gaps: [{ page, x0, x1, y, … }] → Map<gap, { value, sure }>, dazu used = Antwortzeilen, die ganz im Lückentext aufgehen.
  */
 export function matchGaps(sheet, gapsOf, raw, charsOf, fixed = []) {
@@ -322,6 +386,7 @@ export function matchGaps(sheet, gapsOf, raw, charsOf, fixed = []) {
   for (const q of fixed) res.set(q.seg, { value: q.value, sure: true });
   labelled(sheet, gapsOf, raw, res, A, blocked, owner, charsOf, lineHit);
   byItem(sheet, gapsOf, raw, res, A, blocked, owner, charsOf, lineHit);
+  wordParts(sheet, gapsOf, res, A, blocked, owner, charsOf, lineHit);
   sheet.pages.forEach((page, pi) => {
     const gaps = gapsOf(page, pi);
     if (!gaps.length) return;
@@ -340,7 +405,7 @@ export function matchGaps(sheet, gapsOf, raw, charsOf, fixed = []) {
       const [lo, hi] = work.shift();
       const S = all.slice(lo, hi);
       if (!S.some((t) => t.gap && !res.has(t.gap))) continue;
-      const al = align(S, A, blocked);
+      const al = align(S, A, blocked, !!page.ocr);
       if (al.score < 4.2) continue;
       const thin = al.score < 7 && !al.pairs.some(([i]) => S[i].n.length >= 10); // zu wenig Übereinstimmung: nur Wortteile gelten
       const mS = new Map(al.pairs), mA = new Set(al.pairs.map((p) => p[1]));
@@ -423,6 +488,16 @@ export function matchGaps(sheet, gapsOf, raw, charsOf, fixed = []) {
       if (hi - (lo + al.i1) > 2) work.push([lo + al.i1, hi]);
     }
   });
+  // Foto: „got any“ – das gedruckte Nachbarwort wurde nicht gelesen. Wiederholen sich in den Lücken wenige Wörter (some/any), zählt nur das Wort
+  if (sheet.pages.some((p) => p.ocr) && res.size >= 8) {
+    const cnt = new Map();
+    for (const q of res.values()) if (!/\s/.test(q.value)) cnt.set(norm(q.value), (cnt.get(norm(q.value)) || 0) + 1);
+    const voc = [...cnt].filter(([, n]) => n >= 3).map(([w]) => w);
+    if (voc.length && voc.length <= 5 && [...res.values()].filter((q) => voc.includes(norm(q.value))).length >= 0.5 * res.size) for (const q of res.values()) {
+      const ws = q.value.split(/\s+/), hit = ws.filter((w) => voc.includes(norm(w)));
+      if (ws.length > 1 && ws.length <= 3 && hit.length === 1) q.value = hit[0].replace(/[.,;:!?]+$/, '');
+    }
+  }
   const per = new Map();
   A.forEach((t, j) => { const q = per.get(t.line) || [0, 0]; q[1]++; if (owner[j]) q[0]++; per.set(t.line, q); });
   const used = new Set(), done = String(raw).replace(/\r/g, '').split('\n');
@@ -434,10 +509,12 @@ export function matchGaps(sheet, gapsOf, raw, charsOf, fixed = []) {
 const plain = (s) => normalizeText(String(s || ''), { stripMd: true }).trim();
 const nt = (s) => norm(plain(s));
 /** gleiche Beschriftung? 2 = gleich, 1 = eine steckt in der anderen / gleiche Hauptwörter */
+let photo = false; // gerade eine Foto-Seite: Beschriftungen dürfen einzelne Lesefehler haben
 export function sameLabel(a, b) {
   const x = nt(String(a || '').replace(/^\s*\(?(?:\d{1,2}|[a-z])[.)]\s+/i, '')), y = nt(String(b || '').replace(/^\s*\(?(?:\d{1,2}|[a-z])[.)]\s+/i, ''));
   if (!x || !y) return 0;
   if (x === y || (x.length >= 5 && lev1(x, y))) return 2;
+  if (photo && Math.min(x.length, y.length) >= 4 && ocrSame(x, y)) return 1.5;
   if (Math.min(x.length, y.length) >= 4 && (x.startsWith(y) || y.startsWith(x))) return 1;
   if (Math.min(x.length, y.length) >= 6 && (x.includes(y) || y.includes(x))) return 1;
   const w = (s) => plain(s).toLowerCase().split(/[^\p{L}]+/u).filter((q) => q.length >= 4);
@@ -466,8 +543,20 @@ function tablesOf(cells) {
 
 /** Beschriftung steht nicht in einer Zelle, sondern direkt links neben den leeren Zellen („N | ____“ mit grauem Feld) */
 function sideLabels(page, cells) {
-  if (cells.some((c) => !c.empty)) return cells;
   const x0 = Math.min(...cells.map((c) => c.x0)), extra = [];
+  if (cells.some((c) => !c.empty)) {
+    // Spalte mit den Beschriftungen nicht als Zellen erkannt (Fotos, doppelter Rahmen): in ganz leeren Zeilen steht der Text links daneben
+    const free = cells.filter((c) => c.empty && c.x0 < x0 + 4 && !cells.some((d) => !d.empty && Math.abs(d.y0 - c.y0) < 4));
+    if (!page.ocr || free.length < 2) return cells;
+    for (const c of free) {
+      const ws = page.lines.filter((q) => (q.y0 + q.y1) / 2 > c.y0 && (q.y0 + q.y1) / 2 < c.y1).flatMap((q) => (q.parts && q.parts.length ? q.parts : [{ x0: q.x0, x1: q.x1, str: q.text }]).map((o) => ({ x0: o.x0, x1: o.x1, t: o.str, h: q.h }))).filter((q) => q.x1 <= c.x0 + 2 && q.x1 > c.x0 - 110).sort((a, b) => b.x1 - a.x1);
+      const run = [];
+      for (const w of ws) { if (run.length && run[run.length - 1].x0 - w.x1 > 1.1 * w.h) break; run.push(w); }
+      const text = run.reverse().map((w) => w.t).join(' ').trim();
+      if (text && text.length <= 30) extra.push({ ...c, x0: run[0].x0 - 2, x1: c.x0, empty: false, text, ptext: text });
+    }
+    return extra.length >= 2 && extra.length >= 0.6 * free.length ? [...cells, ...extra] : cells;
+  }
   for (const c of cells.filter((q) => q.x0 < x0 + 4)) {
     const l = page.lines.find((q) => q.x1 <= c.x0 + 2 && q.x1 > c.x0 - 45 && q.text.length <= 30 && (q.y0 + q.y1) / 2 > c.y0 && (q.y0 + q.y1) / 2 < c.y1);
     if (l) extra.push({ ...c, x0: Math.min(l.x0 - 2, c.x0 - 10), x1: c.x0, empty: false, text: l.text, ptext: l.text });
@@ -527,6 +616,7 @@ export function matchTables(sheet, cellsOf, raw, lineCells = () => []) {
   if (!M.length) return [];
   const cand = [];
   sheet.pages.forEach((page, pi) => {
+    photo = !!page.ocr;
     for (const cells of [...tablesOf(cellsOf(page)).map((c) => sideLabels(page, lastRow(page, c))), ...lineCells(page)]) {
       if (!cells.some((c) => c.empty) || !cells.some((c) => !c.empty)) continue;
       const T = model(cells);
@@ -536,6 +626,7 @@ export function matchTables(sheet, cellsOf, raw, lineCells = () => []) {
       });
     }
   });
+  photo = false;
   cand.sort((a, b) => b.score - a.score);
   const usedM = new Set(), usedCell = new Set(), out = [];
   for (const c of cand) {
@@ -579,6 +670,7 @@ function pairUp(T, m) {
   {
     const fills = [], rowsUsed = [];
     let labelled = 0, sc = 0;
+    const found = new Map(); // Tabellenzeile → { ri, best }
     for (const r of eRows) {
       const em = r.cells.filter((c) => c.empty);
       const labs = T.info.get(em[0]).left;
@@ -587,13 +679,25 @@ function pairUp(T, m) {
       if (!labs.length && !(inner.length && m.head)) continue;
       labelled++;
       let ri = -1, best = 0, li = 0;
+      const taken = [...found.values()].map((q) => q.ri);
       m.rows.forEach((mr, i) => {
-        if (rowsUsed.includes(i)) return;
+        if (taken.includes(i)) return;
         labs.forEach((lb, k) => { const s = sameLabel(lb, mr[0]) * (k === labs.length - 1 || k === 0 ? 1 : 0.8); if (s > best) (best = s), (ri = i), (li = k); });
         if (inner && inner.some((q) => mr.some((v) => nt(v) === nt(q))) && best < 2) (best = 2), (ri = i);
       });
-      if (ri < 0) continue;
-      const mr = m.rows[ri];
+      if (ri >= 0) found.set(r, { ri, best, inner });
+    }
+    // Foto: Beschriftung einzelner Zeilen nicht gelesen – zwischen zwei erkannten Zeilen gleich viele Zeilen wie in der Antwort: abzählen
+    if (photo && found.size >= 3) {
+      const at = eRows.map((r, i) => ({ i, ri: found.has(r) ? found.get(r).ri : -1 })).filter((q) => q.ri >= 0);
+      const mono = at.filter((q, k) => (!k || q.ri > at[k - 1].ri) && (k === at.length - 1 || q.ri < at[k + 1].ri));
+      if (mono.length >= 0.8 * at.length) for (let k = 1; k < mono.length; k++) if (mono[k].i - mono[k - 1].i === mono[k].ri - mono[k - 1].ri) for (let d = 1; d < mono[k].i - mono[k - 1].i; d++) found.set(eRows[mono[k - 1].i + d], { ri: mono[k - 1].ri + d, best: 1, inner: null });
+      // oben und unten weiter, wenn die ganze Tabelle aufgeht
+      const f = mono[0], z = mono[mono.length - 1];
+      if (mono.length === at.length && m.kind === 'md' && f.i - f.ri === z.i - z.ri && m.rows.length === eRows.length && f.i === f.ri) eRows.forEach((r, i) => found.has(r) || found.set(r, { ri: i, best: 1, inner: null }));
+    }
+    for (const [r, { ri, best, inner }] of found) {
+      const em = r.cells.filter((c) => c.empty), mr = m.rows[ri];
       let vals = mr.slice(1);
       if (m.kind === 'key' && em.length > 1) {
         const p = vals[0].split(/\s*[,;|]\s*/).filter(Boolean);
@@ -614,6 +718,8 @@ function pairUp(T, m) {
         m.head.forEach((h, k) => { if (k === 0 && !inner) return; for (const u of ups.slice(-2).concat(ups.slice(0, 1))) { const s = sameLabel(u, h); if (s > bs) (bs = s), (j = k); } });
         if (j >= 0) byHead.set(c, j);
       });
+      // Foto: Kopfzeile nicht (ganz) gelesen, aber gleich viele Spalten wie in der Antwort
+      if (photo && m.head && byHead.size < em.length && r.cells.length === mr.length) em.forEach((c) => byHead.set(c, r.cells.indexOf(c)));
       if (byHead.size === em.length && new Set(byHead.values()).size === em.length) em.forEach((c) => { const v = val(mr[byHead.get(c)]); if (v) fills.push({ cell: c, value: v }), put++; });
       else if (inner) continue;
       else {
@@ -650,6 +756,15 @@ function pairUp(T, m) {
       sc += best;
     }
     if (rowsUsed.length >= Math.max(2, 0.6 * Math.min(cols.size, m.rows.length)) && rowsUsed.length >= 0.6 * m.rows.length && fills.length) tries.push({ fills, rowsUsed, score: sc });
+  }
+  // Foto: Kopfzeile nicht lesbar, aber genau so viele Spalten wie „Überschrift: a, b, c …“-Zeilen: der Reihe nach
+  if (photo && !tries.length && m.kind === 'key' && m.rows.length >= 2 && eRows.length >= 4) {
+    const top = T.rows.find((r) => r.cells.every((c) => !c.empty)), n = m.rows.length;
+    const lists = m.rows.map((mr) => mr[1].split(/\s*[,;]\s*/).filter(Boolean));
+    if (top && top.cells.length === n && eRows.every((r) => r.cells.length === n && r.cells.every((c) => c.empty)) && lists.every((l) => l.length >= 3 && l.length <= eRows.length)) {
+      const heads = top.cells.map(txt);
+      if (heads.every((h, k) => !nt(h) || sameLabel(h, m.rows[k][0]) || !m.rows.some((mr) => sameLabel(h, mr[0])))) tries.push({ fills: lists.flatMap((l, k) => l.map((v, i) => ({ cell: eRows[i].cells[k], value: v }))), rowsUsed: m.rows.map((_, i) => i), score: n });
+    }
   }
   // C) leere Zeilen unter einer Kopfzeile: Kopf passt, Zeilen der Reihe nach
   if (m.head) {
