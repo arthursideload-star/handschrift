@@ -15,6 +15,7 @@ import { normalizeText } from './charset.js';
 import { bbox, wobble } from './geom.js';
 import { mulberry32 } from './util.js';
 import { occCount, freeRightOf } from './ws-scan.js';
+import { matchGaps, lineKey } from './ws-match.js';
 
 export const PT_MM = 72 / 25.4;
 const median = (a) => {
@@ -155,7 +156,7 @@ for (const [w, chars] of widths) for (const c of chars) CW[c] = w;
 const charWidth = (c) => CW[c] ?? (c.charCodeAt(0) > 0x2000 ? 1000 : 556);
 
 /** Zeichen der Zeile mit geschätzter x-Mitte: [{ ch, x }] */
-function charsOf(line) {
+export function charsOf(line) {
   const out = [];
   let prev = null;
   for (const p of line.parts || [{ str: line.raw, x0: line.x0, x1: line.x1 }]) {
@@ -718,7 +719,7 @@ function writeSegments(page) {
     if (inside.length < 2) out.push(s);
   }
   for (const t of textSegs) {
-    if (!out.some((o) => Math.abs(o.y - t.y) < 4 && Math.min(o.x1, t.x1) - Math.max(o.x0, t.x0) > 0.5 * (t.x1 - t.x0))) out.push(t);
+    if (!out.some((o) => Math.abs(o.y - t.y) < 6.5 && Math.min(o.x1, t.x1) - Math.max(o.x0, t.x0) > 0.5 * (t.x1 - t.x0))) out.push(t);
   }
   // Lesereihenfolge: gleiche Zeile (±3 pt) von links nach rechts
   return out.sort((a, b) => (Math.abs(a.y - b.y) < 3 ? a.x0 - b.x0 : a.y - b.y));
@@ -1695,6 +1696,8 @@ function splitClozeByHeads(region, raw, text) {
   return filled ? { items, filled } : null;
 }
 
+const LEER = '\u0000'; // Lücke bleibt mit Absicht leer
+const gapKey = (b) => `${Math.round(b.x0)}|${Math.round(b.y)}`;
 function layoutCloze(region, text, o0, cap0) {
   let parts = null;
   // Liste von Rechnungen („7 : 4 = 1 Rest 3“): kein Tabellenmodell, die Rechnungen werden über ihre Zahlen zugeordnet
@@ -1711,8 +1714,31 @@ function layoutCloze(region, text, o0, cap0) {
       parts = { items, filled: fills.length };
     }
   }
+  // Inhaltsabgleich (ws-match.js): Wörter, die in der Antwort zwischen den gleichen Nachbarwörtern stehen wie die Lücke
+  const pre = region.blanks.map((b) => (o0.pre && o0.pre.get(gapKey(b))) || '');
+  const nPre = pre.filter(Boolean).length;
+  const blankOut = (p) => (p ? { ...p, items: p.items.map((v) => (v === LEER ? '' : v)) } : p);
+  if (!parts && nPre === region.blanks.length) parts = { items: pre, filled: nPre };
+  if (!parts && region.blanks.length - nPre >= 3) {
+    // „Asien, Osten, Afrika, …“: eine Aufzählung mit genau so vielen Wörtern, wie noch Lücken offen sind
+    const open = region.blanks.length - nPre;
+    const list = String(text).split('\n').map((l) => l.replace(/^\s*(?:[-*•]\s+)?[^:,]{0,30}:\s*/, '').replace(/\.\s*$/, '').split(/\s*[,;]\s*/).filter(Boolean)).find((q) => q.length === open && q.every((w) => w.split(/\s+/).length <= 4));
+    if (list) { let k = 0; const items = pre.map((v) => v || list[k++]); parts = { items, filled: items.length }; }
+  }
   if (!parts && region.heads) parts = splitClozeByHeads(region, o0.raw || text, text);
   if (!parts) parts = splitCloze(o0.raw || text, text, region.blanks, region.question);
+  if (nPre && parts.items !== pre) {
+    // Der Abgleich gilt; was er offen lässt, kommt aus der Reihenfolge – aber nur, wenn die sonst mit ihm übereinstimmt
+    const k = (x, b) => normT(gapOnly(normalizeText(String(x || ''), { stripMd: true }), b));
+    const both = region.blanks.map((b, i) => (pre[i] && parts.items[i] ? k(pre[i], b) === k(parts.items[i], b) : null)).filter((v) => v != null);
+    const trust = !both.length || both.filter(Boolean).length >= both.length * 0.6;
+    // (deckt der Abgleich nur wenige Lücken ab und widerspricht einer sonst vollständigen Liste, gilt die Liste)
+    if (trust || nPre >= region.blanks.length * 0.4 || parts.filled < region.blanks.length * 0.8) {
+      const items = region.blanks.map((b, i) => pre[i] || (trust ? parts.items[i] || '' : ''));
+      parts = { items, filled: items.filter(Boolean).length };
+    }
+  }
+  parts = blankOut(parts);
   const strokes = [];
   const rows = [];
   const pieces = [];
@@ -2256,6 +2282,7 @@ function layoutCells(region, text, o0, cap0) {
   }
   const strokes = [];
   const rows = [];
+  const pieces = [];
   const missing = new Set();
   let cap = cap0, overflow = !fills.length;
   fills.forEach(({ cell, value }, i) => {
@@ -2267,12 +2294,13 @@ function layoutCells(region, text, o0, cap0) {
       if (dy > 0.6) r.strokes = r.strokes.map((s) => Object.assign(s.map((v, k) => (k % 3 === 1 ? v + dy : v)), s.ghost && { ghost: true }));
     }
     strokes.push(...r.strokes);
+    pieces.push({ text: value, strokes: r.strokes });
     rows.push(...r.rows);
     r.missing.forEach((ch) => missing.add(ch));
     cap = Math.min(cap, r.cap);
     overflow = overflow || r.overflow;
   });
-  return { strokes, cap, rows, lines: rows.length, overflow, missing };
+  return { strokes, cap, rows, lines: rows.length, overflow, missing, pieces };
 }
 
 /** Tabelle als Raster: Spalten nach x geordnet, Kopfzeile (alle Zellen beschriftet) und Zeilenbeschriftung (1. Zelle) */
@@ -2914,7 +2942,7 @@ function fillKeyedRows(sheet, raw, regions) {
  * @param base     { font, size, messiness, slant, letterSpacing, wordSpacing, seed, cursive, stripMd }
  * @returns {{ layouts: Map<string, object>, notes: string[], missing: Set<string>, regions: object[][] }}
  */
-function fillSheetCore(sheet, analysis, raw, base, pending) {
+function fillSheetCore(sheet, analysis, raw, base, pending, match) {
   const layouts = new Map();
   const notes = [];
   const missing = new Set();
@@ -2932,8 +2960,16 @@ function fillSheetCore(sheet, analysis, raw, base, pending) {
       if (r && !region) (region = r), (pageIdx = pi);
     });
     if (!region || region.done) return;
+    const pre = match && match.pages[pageIdx];
+    // Zeilen, die schon in einem anderen Lückentext stehen, hier nicht noch einmal schreiben
+    if (match && match.used.size && !(region.kind === 'cloze' && region.blanks.some((b) => pre.has(gapKey(b))))) {
+      const keep = (s) => String(s || '').split('\n').filter((l) => !lineKey(l) || !match.used.has(lineKey(l))).join('\n').trim();
+      text = keep(text);
+      rawText = keep(rawText);
+      if (!text) return;
+    }
     const t = region.kind === 'cloze' || region.kind === 'checks' || region.kind === 'cells' ? text : dropQuestion(text, region.question);
-    const opts = { ...pageOpts(sheet.pages[pageIdx]), raw: rawText };
+    const opts = { ...pageOpts(sheet.pages[pageIdx]), raw: rawText, pre };
     const lay = layoutAnswer(region, t, opts);
     if (!lay) return;
     // kein Platz an der Aufgabe (Zeilenende zu schmal / nichts frei): die Antwort mit Nummer in den größten freien Bereich der Seite
@@ -2942,6 +2978,7 @@ function fillSheetCore(sheet, analysis, raw, base, pending) {
     layouts.set(id, lay);
     lay.missing.forEach((c) => missing.add(c));
   };
+  out.put = put;
   // Tabelle „Wort | Lösung“, deren erste Spalte die links auf dem Blatt gedruckten Wörter wiederholt (Wortlisten mit Plural:/Beugung:/Steigerung:):
   // die Antwort gehört in die Lücken/Linien rechts neben dem jeweiligen Wort
   {
@@ -3251,9 +3288,41 @@ function relocatePending(sheet, out, pending) {
   if (done.length) out.notes.push(`Für Aufgabe ${done.join(', ')} ist neben der Aufgabe kein Platz. Die Antwort steht mit Nummer an einer freien Stelle der Seite (✋ Verschieben).`);
 }
 
+const blanksOf = (page) => pageFields(page).segs.filter((s) => s.kind === 'blank');
+/** Zuordnung über den Inhalt für das ganze Blatt (siehe ws-match.js) */
+function contentMatch(sheet, raw) {
+  if (!sheet || !String(raw || '').trim()) return null;
+  const m = matchGaps(sheet, blanksOf, raw, charsOf);
+  if (!m.fills.size) return null;
+  return { used: m.used, pages: sheet.pages.map((pg) => new Map(blanksOf(pg).filter((s) => m.fills.has(s) || m.empty.has(s)).map((s) => [gapKey(s), m.fills.has(s) ? m.fills.get(s).value : LEER]))) };
+}
+
+/** Lücken, die über den Inhalt gefunden wurden, aber zu keiner beantworteten Aufgabe gehören (Text vor der ersten Nummer, andere Nummerierung) */
+function restGaps(sheet, out, match) {
+  sheet.pages.forEach((page, pi) => {
+    const pre = match.pages[pi];
+    if (!pre.size) return;
+    const inRegion = new Set();
+    for (const r of [...out.regions[pi]]) {
+      if (r.kind !== 'cloze' || !r.blanks) continue;
+      r.blanks.forEach((b) => inRegion.add(gapKey(b)));
+      if (!out.layouts.has(r.id) && r.blanks.some((b) => pre.has(gapKey(b)))) out.put(r.id, r.blanks.map((b) => pre.get(gapKey(b)) || '').filter((v) => v && v !== LEER).join('\n'), '');
+    }
+    const rest = blanksOf(page).filter((s) => pre.has(gapKey(s)) && pre.get(gapKey(s)) !== LEER && !inRegion.has(gapKey(s)));
+    if (!rest.length) return;
+    const bl = rest.map((s) => ({ x0: s.x0, x1: s.x1, y: s.y, left: s.left || '', right: s.right || '', room: roomAbove(page, s.x0, s.x1, s.y, 30), line: s.line ? s.line.text : '' }));
+    const id = `G${pi + 1}`;
+    out.regions[pi].push(region({ id, kind: 'cloze', blanks: bl, heads: null, table: null, anchor: null, x: bl[0].x0, right: pageFields(page).right, qBottom: bl[0].y - 14, question: '', zone: { y0: bl[0].y - 14, y1: bl[bl.length - 1].y + 4 } }, bl.map((b) => ({ x0: b.x0, x1: b.x1, y0: b.y - 14, y1: b.y + 3 }))));
+    out.put(id, bl.map((b) => pre.get(gapKey(b))).join('\n'), '');
+  });
+}
+
 export function fillSheet(sheet, analysis, raw, base) {
   const pending = [];
-  const out = fillSheetCore(sheet, analysis, raw, base, pending);
+  const match = contentMatch(sheet, raw);
+  const out = fillSheetCore(sheet, analysis, raw, base, pending, match);
+  if (match && out.put) restGaps(sheet, out, match);
+  delete out.put;
   if (pending.length) relocatePending(sheet, out, pending);
   return out;
 }
