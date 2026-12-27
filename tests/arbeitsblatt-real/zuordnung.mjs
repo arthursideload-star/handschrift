@@ -44,11 +44,12 @@ export function rechne(name, { font = makeFont(), seiten, antwort } = {}) {
   const an = analyzeSheet(sheet);
   return { sheet, an, res: fillSheet(sheet, an, antwort ?? readFileSync(f, 'utf8'), { ...BASIS, font }) };
 }
-export const ladeSoll = (name) => { const f = join(HERE, 'soll', `${name}.json`); return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null; };
+export const ladeSoll = (name, ordner = join(HERE, 'soll')) => { const f = join(ordner, `${name}.json`); return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null; };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2);
   const val = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null; };
+  const SOLL = join(val('--seiten') || HERE, 'soll'); // Fotos haben ihr eigenes Soll (foto/soll)
   const mit = ['--bild', '--seiten', '--font', '--grund'];
   const filter = args.find((a, i) => !a.startsWith('--') && !mit.includes(args[i - 1]));
   const font = val('--font') ? JSON.parse(readFileSync(val('--font'), 'utf8')) : makeFont();
@@ -58,11 +59,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (filter && !filter.split(',').some((f) => name.includes(f))) continue;
     const r = rechne(name, { font, seiten: val('--seiten') || undefined });
     if (!r) continue;
-    const ist = stuecke(r.res), soll = ladeSoll(name);
+    const ist = stuecke(r.res), soll = ladeSoll(name, SOLL);
     if (args.includes('--einfrieren')) {
-      mkdirSync(join(HERE, 'soll'), { recursive: true });
+      mkdirSync(SOLL, { recursive: true });
       const R = Math.round;
-      writeFileSync(join(HERE, 'soll', `${name}.json`), `[\n${ist.map((q) => ` ${JSON.stringify({ t: q.t, p: q.p, x: R(q.x), y: R(q.y), x1: R(q.x1), y1: R(q.y1) })}`).join(',\n')}\n]\n`);
+      writeFileSync(join(SOLL, `${name}.json`), `[\n${ist.map((q) => ` ${JSON.stringify({ t: q.t, p: q.p, x: R(q.x), y: R(q.y), x1: R(q.x1), y1: R(q.y1) })}`).join(',\n')}\n]\n`);
     }
     if (soll) {
       const w = pruefe(ist, soll);

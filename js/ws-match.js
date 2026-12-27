@@ -156,7 +156,7 @@ export function sheetTokens(page, gaps, charsOf) {
 }
 
 /** Zeile der Antwort ohne Nummer, Fettschrift und Satzzeichen (zum Wiederfinden) */
-export const lineKey = (l) => norm(String(l || '').replace(/^\s*(?:[-*•#>]\s*)*(?:\*\*)?(?:(?:aufgabe|aufg\.|übung|nr\.)\s*\d{1,2}\s*[:.)]?\s*(?:\*\*)?\s*(?=\S))?(?:\(?(?:\d{1,2}|[a-z])[.):]\s*){0,2}/i, ''));
+export const lineKey = (l) => norm(String(l || '').replace(/^\s*(?:[-*•#>|]\s*)*(?:\*\*)?(?:(?:aufgabe|aufg\.|übung|nr\.)\s*\d{1,2}\s*[:.)]?\s*(?:\*\*)?\s*(?=\S))?(?:\(?(?:\d{1,2}|[a-z])[.):]\s*){0,2}/i, ''));
 const MAXFILL = 9;
 const part = (w, pre, post) => w.length > pre.length + post.length && pre.length + post.length >= 1 && w.startsWith(pre) && w.endsWith(post);
 /** Lokaler Abgleich S (Blatt) ↔ A (Antwort): bester zusammenhängender Pfad. */
@@ -233,7 +233,7 @@ function align(S, A, blocked, ocr = false) {
 function labelled(sheet, gapsOf, raw, res, A, blocked, owner, charsOf, lineHit) {
   const key = (x) => norm(String(x || ''));
   const items = String(raw).replace(/\r/g, '').split('\n').map((ln, li) => {
-    const m = ln.match(/^\s*(?:[-*•]\s+|\d{1,2}[.)]\s+)?(?:\*\*)?([^:|*]{2,40}?)(?:\*\*)?\s*:\s*(?:\*\*)?\s*(\S.{0,90}?)\s*$/);
+    const m = ln.match(/^\s*(?:[-*•]\s+|\d{1,2}[.)]\s+)?(?:\*\*)?([^\s:|*][^:|*]{1,39}?)(?:\*\*)?\s*:\s*(?:\*\*)?\s*(\S.{0,90}?)\s*$/);
     return m && { li, k: key(m[1]), v: m[2].replace(/\*\*/g, '') };
   }).filter((q) => q && q.k.length >= 2);
   if (items.length < 2) return;

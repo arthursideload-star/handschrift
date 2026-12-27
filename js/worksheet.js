@@ -1533,10 +1533,18 @@ export function naturalCap(fsPt) {
  * Setzt `text` in ein Feld und gibt Striche in mm (absolut auf der Seite) zurück.
  * o: { font, size (1 = 100 %), messiness, slant, letterSpacing, wordSpacing, seed, cursive, stripMd, pageHmm, pageWmm, fsPt, raw }
  */
+/** Tabellenzeilen als Text („| Holz | nein |“ → „Holz: nein“): senkrechte Striche gehören nicht in die Handschrift */
+function plainRows(text) {
+  return text.split('\n').filter((l) => !/^\s*\|?[\s:|-]*\|[\s:|-]*$/.test(l)).map((l) => {
+    if (!/^\s*\|.*\|\s*$/.test(l) && !/\|\s*$/.test(l)) return l;
+    const c = l.split('|').map((q) => q.trim()).filter(Boolean);
+    return c.length === 2 && !/:$/.test(c[0]) ? `${c[0]}: ${c[1]}` : c.join(' – ');
+  }).join('\n');
+}
 export function layoutAnswer(region, text, o) {
-  const clean = normalizeText(text, { stripMd: o.stripMd });
+  const kind = region.kind || (region.spacing ? 'lines' : 'free'), norm0 = normalizeText(text, { stripMd: o.stripMd });
+  const clean = (kind === 'free' || kind === 'lines') && norm0.includes('|') ? plainRows(norm0) : norm0;
   if (!clean.trim()) return null;
-  const kind = region.kind || (region.spacing ? 'lines' : 'free');
   const cap0 = naturalCap(o.fsPt) * o.size;
   // Optionstabelle, aber die Antwort ist Text statt einer Spaltenwahl (Sätze in den Zellen): Zellen beschriften
   if (kind === 'checks' && region.altCells && !(region.checks || []).some((c) => c.label && clean.toLowerCase().includes(String(c.label).trim().toLowerCase().slice(0, 6))) && (/\|/.test(clean) || clean.split(/\s+/).length >= 3)) {
@@ -2917,7 +2925,7 @@ function labelFields(sheet, raw, regions) {
   const nm = (x) => String(x || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
   const items = [];
   String(raw).replace(/\r/g, '').split('\n').forEach((ln) => {
-    const m = ln.match(/^\s*(?:[-*•]|\d{1,2}[.)])?\s*\**([^:*|]{2,40}?)\**\s*:\s*\**\s*(\S.{0,80}?)\s*$/);
+    const m = ln.match(/^\s*(?:[-*•]|\d{1,2}[.)])?\s*\**([^\s:*|][^:*|]{1,39}?)\**\s*:\s*\**\s*(\S.{0,80}?)\s*$/);
     if (m && nm(m[1]).length >= 3) items.push({ ln, key: nm(m[1]), val: m[2].replace(/\*+/g, '').trim() });
   });
   if (items.length < 2) return null;
@@ -4405,7 +4413,36 @@ export function fillSheet(sheet, analysis, raw, base) {
   if (match && out.put) restGaps(sheet, out, match);
   delete out.put;
   if (pending.length) relocatePending(sheet, out, pending);
+  dropDoubles(out.layouts);
   return out;
+}
+
+/** Dieselbe Antwort zweimal an derselben Stelle (über den Inhalt und über die Nummer gefunden): nur einmal schreiben. */
+function dropDoubles(layouts) {
+  const all = [];
+  for (const [id, l] of layouts) (l.pieces || []).forEach((p) => { if (p.strokes && p.strokes.length) all.push({ id, l, p, k: normT(p.text || ''), b: bbox(p.strokes) }); });
+  const gone = new Set();
+  all.forEach((a, i) => {
+    if (gone.has(a) || !a.k) return;
+    for (const c of all.slice(i + 1)) {
+      if (c.l === a.l || c.l.page !== a.l.page || gone.has(c)) continue;
+      // (in ein Kästchen des Kreuzworträtsels gehört nur der eine Buchstabe)
+      const cross = /^K\d/.test(a.id) !== /^K\d/.test(c.id);
+      if (c.k !== a.k && !cross) continue;
+      const w = Math.min(a.b.x1, c.b.x1) - Math.max(a.b.x0, c.b.x0), h = Math.min(a.b.y1, c.b.y1) - Math.max(a.b.y0, c.b.y0);
+      if (cross ? w > 2 / PT_MM && h > 2 / PT_MM : w > 0.6 * Math.min(a.b.x1 - a.b.x0, c.b.x1 - c.b.x0) && h > 0.6 * Math.min(a.b.y1 - a.b.y0, c.b.y1 - c.b.y0)) gone.add(cross ? (/^K\d/.test(a.id) ? c : a) : a.l.pieces.length > c.l.pieces.length ? a : c); // die kleinere Antwort lässt sich einzeln verschieben
+      if (gone.has(a)) break;
+    }
+  });
+  for (const l of new Set([...gone].map((q) => q.l))) {
+    // fast alles steht schon woanders: der Rest ist dann auch nur ein übrig gebliebenes Wort in einer fremden Lücke
+    if ([...gone].filter((q) => q.l === l).length >= 0.6 * l.pieces.length) for (const q of all) if (q.l === l && all.some((o) => o.l !== l && o.k === q.k)) gone.add(q);
+    const out = new Set([...gone].filter((q) => q.l === l).map((q) => q.p)), st = new Set([...out].flatMap((p) => p.strokes));
+    l.pieces = l.pieces.filter((p) => !out.has(p));
+    l.strokes = l.strokes.filter((s) => !st.has(s));
+    if (!l.strokes.length) layouts.delete(l.id);
+    else l.bb = bbox(l.strokes);
+  }
 }
 
 /** Fallback ohne erkannte Aufgaben: ab der ersten freien Stelle unter dem Text der Seite. */
