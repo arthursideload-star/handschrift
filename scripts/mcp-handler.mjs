@@ -42,7 +42,7 @@ const META_VERSION = 'io.modelcontextprotocol/protocolVersion';
 const META_CAPS = 'io.modelcontextprotocol/clientCapabilities';
 
 // Ansicht im Chat. ChatGPT merkt sich die Ansicht je Adresse: bei jeder Änderung an scripts/chat/ hochzählen. Ältere Adressen bleiben gültig.
-export const WIDGET_URI = 'ui://deinehandschrift/blatt-v6.html';
+export const WIDGET_URI = 'ui://deinehandschrift/blatt-v7.html';
 const WIDGET_ANY = /^ui:\/\/deinehandschrift\/blatt-v\d+\.html$/;
 const WIDGET_MIME = 'text/html;profile=mcp-app';
 const widgetInfo = { uri: WIDGET_URI, name: 'handschrift-blatt', title: 'Handschrift', description: 'Shows the text as handwriting on paper.', mimeType: WIDGET_MIME };
