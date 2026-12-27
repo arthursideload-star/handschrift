@@ -136,7 +136,7 @@ export function sheetTokens(page, gaps, charsOf) {
 }
 
 /** Zeile der Antwort ohne Nummer, Fettschrift und Satzzeichen (zum Wiederfinden) */
-export const lineKey = (l) => norm(String(l || '').replace(/^\s*(?:[-*•#>]\s*)*(?:\*\*)?\(?(?:\d{1,2}|[a-z])[.):]\s*/i, ''));
+export const lineKey = (l) => norm(String(l || '').replace(/^\s*(?:[-*•#>]\s*)*(?:\*\*)?(?:\(?(?:\d{1,2}|[a-z])[.):]\s*){1,2}/i, ''));
 const MAXFILL = 9;
 const part = (w, pre, post) => w.length > pre.length + post.length && pre.length + post.length >= 1 && w.startsWith(pre) && w.endsWith(post);
 /** Lokaler Abgleich S (Blatt) ↔ A (Antwort): bester zusammenhängender Pfad. */
@@ -250,16 +250,78 @@ function labelled(sheet, gapsOf, raw, res, A, blocked, owner, charsOf, lineHit) 
 }
 
 /**
+ * „b) Cats hunt mice. What ____ cats ____?“ ↔ „b) What do cats hunt?“: gleiche Nummer → nur diese Zeile mit dieser Teilaufgabe vergleichen.
+ * Gilt, wenn alle Lücken der Teilaufgabe gefüllt werden und die Nachbarwörter jeder Lücke genau passen.
+ */
+function byItem(sheet, gapsOf, raw, res, A, blocked, owner, charsOf, lineHit) {
+  const LAB = /^\(?(\d{1,2}|[a-z])[.)]$/i;
+  const lines = String(raw).replace(/\r/g, '').split('\n');
+  const label = lines.map((l) => (l.replace(/\*\*/g, '').match(/^\s*(?:[-•]\s+)?\(?(\d{1,2}|[a-z])[.)]\s*\S/i) || [])[1]);
+  const cand = [];
+  sheet.pages.forEach((page, pi) => {
+    const gaps = gapsOf(page, pi);
+    if (!gaps.length) return;
+    const all = sheetTokens(page, gaps, charsOf), starts = [];
+    all.forEach((t, i) => { const m = !t.gap && t.w.match(LAB); if (m && (!i || all[i - 1].row !== t.row)) starts.push({ i, k: m[1].toLowerCase() }); });
+    starts.forEach((s, si) => {
+      const S = all.slice(s.i + 1, starts[si + 1] ? starts[si + 1].i : s.i + 45), end = S.findIndex((t) => t.row > all[s.i].row + 4);
+      const T = end >= 0 ? S.slice(0, end) : S;
+      const g = T.filter((t) => t.gap);
+      if (!g.length || g.some((t) => res.has(t.gap) || t.eq)) return;
+      const words = T.slice(0, T.length - [...T].reverse().findIndex((t) => t.gap) + 6);
+      lines.forEach((_, li) => {
+        if (!label[li] || label[li].toLowerCase() !== s.k) return;
+        const j0 = A.findIndex((t) => t.line === li);
+        if (j0 < 0) return;
+        const B = A.filter((t) => t.line === li);
+        if (B.length < 3) return;
+        const al = align(words, B, new Uint8Array(B.length)), mS = new Map(al.pairs);
+        const f = g.map((t) => al.fills.find((q) => words[q.i] === t));
+        if (f.some((q) => !q || q.b <= q.a || q.cut)) return;
+        const near = f.every((q) => {
+          let ok = 0;
+          const bf = words[q.i - 1], af = words[q.i + 1];
+          if (bf && !bf.gap) { if (mS.get(q.i - 1) !== q.a - 1) return false; ok++; } else if (!bf && q.a) return false;
+          let k = q.i + 1;
+          while (words[k] && words[k].hint) k++;
+          const nx = words[k];
+          if (nx && !nx.gap && mS.has(k)) { if (mS.get(k) !== q.b) return false; ok++; } else if (nx && !nx.gap && nx.row === words[q.i].row && q.b < B.length) return false; else if (q.b === B.length) ok++;
+          return ok >= 1 && q.b - q.a <= 6;
+        });
+        if (!near || al.pairs.length < 2) return;
+        cand.push({ g: g.map((t) => t.gap), f, B, j0, li, score: al.score + 0.5 * al.pairs.length, n: g.length });
+      });
+    });
+  });
+  if (cand.length < 2) return;
+  const usedL = new Set();
+  for (const c of cand.sort((a, b) => b.score - a.score)) {
+    if (usedL.has(c.li) || c.g.some((g) => res.has(g))) continue;
+    usedL.add(c.li);
+    c.g.forEach((g, i) => {
+      const ws = c.B.slice(c.f[i].a, c.f[i].b);
+      const value = ws.map((t) => t.w + (t === ws[ws.length - 1] ? '' : t.tail)).join(' ').replace(/[.,;:!?"“”»«')]+$/u, '');
+      res.set(g, { value, sure: true });
+    });
+    A.forEach((t, j) => { if (t.line === c.li) (blocked[j] = 1), (owner[j] = 'gap'); });
+    lineHit.add(c.li);
+  }
+}
+
+/**
  * Füllt Lücken über den umgebenden Text. gaps: [{ page, x0, x1, y, … }] → Map<gap, { value, sure }>, dazu used = Antwortzeilen, die ganz im Lückentext aufgehen.
  */
-export function matchGaps(sheet, gapsOf, raw, charsOf) {
+export function matchGaps(sheet, gapsOf, raw, charsOf, fixed = []) {
   const A = answerTokens(raw);
   const res = new Map();
   const owner = new Array(A.length).fill(null); // Wort der Antwort → Lücke/Textstelle, zu der es gehört
   if (A.length < 3) return { fills: res, used: new Set(), lineShare: () => 0 };
   const blocked = new Uint8Array(A.length);
   const lineHit = new Set(), empty = new Set();
+  // schon über Wortbausteine gefunden („(er_te) ____“ → „erbte“)
+  for (const q of fixed) res.set(q.seg, { value: q.value, sure: true });
   labelled(sheet, gapsOf, raw, res, A, blocked, owner, charsOf, lineHit);
+  byItem(sheet, gapsOf, raw, res, A, blocked, owner, charsOf, lineHit);
   sheet.pages.forEach((page, pi) => {
     const gaps = gapsOf(page, pi);
     if (!gaps.length) return;
@@ -442,7 +504,7 @@ function answerTables(raw) {
       cur.rows.push(cut(l).map(plain));
       return;
     }
-    const m = l.match(/^\s*(?:[-*•]\s+|\(?(?:\d{1,2}|[a-z])[.)]\s+)?(.{1,48}?)\s*(?::|=|→|->|\s[–—-]\s)\s*(\S.*)$/);
+    const m = l.replace(/\*\*|__(?=\S)/g, '').match(/^\s*(?:[-*•]\s+|\(?(?:\d{1,2}|[a-z])[.)]\s+)?(.{1,48}?)\s*(?::|=|→|->|\s[–—-]\s)\s*(\S.*)$/);
     if (m && plain(m[1])) {
       if (!cur || cur.kind !== 'key') out.push((cur = { kind: 'key', head: null, rows: [], lines: [] }));
       cur.lines.push(i);

@@ -1,0 +1,128 @@
+[
+ {
+  "name": "neu-zelle-2",
+  "fach": "Biologie",
+  "src": "06-bio-zelle.pdf",
+  "pages": [
+   3
+  ],
+  "kind": "Kästen an Bild, Tabelle"
+ },
+ {
+  "name": "neu-mikroskop",
+  "fach": "Biologie",
+  "src": "06-bio-zelle.pdf",
+  "pages": [
+   5
+  ],
+  "kind": "Kästen an Bild"
+ },
+ {
+  "name": "neu-praesens-2",
+  "fach": "Deutsch",
+  "src": "de-07-praesens.pdf",
+  "pages": [
+   2
+  ],
+  "kind": "zwei Tabellen mit Lücken, gleiche Nummern"
+ },
+ {
+  "name": "neu-nomen",
+  "fach": "Deutsch",
+  "src": "de-12-tunwort-eule.pdf",
+  "pages": [
+   2
+  ],
+  "kind": "Linien hinter ="
+ },
+ {
+  "name": "neu-buchstabensalat",
+  "fach": "Deutsch",
+  "src": "de-12-tunwort-eule.pdf",
+  "pages": [
+   3
+  ],
+  "kind": "Linien hinter ="
+ },
+ {
+  "name": "neu-riese-zwerg",
+  "fach": "Deutsch",
+  "src": "de-12-tunwort-eule.pdf",
+  "pages": [
+   7
+  ],
+  "kind": "zwei Spalten Linien"
+ },
+ {
+  "name": "neu-h-regel",
+  "fach": "Deutsch",
+  "src": "de-13-komparation.pdf",
+  "pages": [
+   5
+  ],
+  "kind": "Wörter mit Linie, Sätze"
+ },
+ {
+  "name": "neu-guggenheim",
+  "fach": "Deutsch",
+  "src": "de-13-komparation.pdf",
+  "pages": [
+   6
+  ],
+  "kind": "Lückentext mit Symbolen"
+ },
+ {
+  "name": "neu-fit-2",
+  "fach": "Deutsch",
+  "src": "de-13-komparation.pdf",
+  "pages": [
+   7
+  ],
+  "kind": "Wörter, Linientabelle"
+ },
+ {
+  "name": "neu-en-bildung-2",
+  "fach": "Englisch",
+  "src": "en-06-presentprog.pdf",
+  "pages": [
+   4
+  ],
+  "kind": "Tabellen, Ankreuzspalten, Linien"
+ },
+ {
+  "name": "neu-en-fragen",
+  "fach": "Englisch",
+  "src": "en-06-presentprog.pdf",
+  "pages": [
+   5
+  ],
+  "kind": "je zwei Lücken, Linien"
+ },
+ {
+  "name": "neu-en-chat",
+  "fach": "Englisch",
+  "src": "en-06-presentprog.pdf",
+  "pages": [
+   6
+  ],
+  "kind": "Dialog mit Lücken"
+ },
+ {
+  "name": "neu-fr-steigerung",
+  "fach": "Französisch",
+  "src": "en-16-fr-lecon5.pdf",
+  "pages": [
+   5
+  ],
+  "kind": "Lücken im Satz"
+ },
+ {
+  "name": "neu-fr-imperatif",
+  "fach": "Französisch",
+  "src": "en-16-fr-lecon5.pdf",
+  "pages": [
+   6
+  ],
+  "kind": "Lücken am Satzanfang"
+ }
+]

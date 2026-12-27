@@ -1,0 +1,25 @@
+Hier sind die Lösungen:
+
+**a)**
+
+| Wörter mit offener Silbe | Wörter mit geschlossener Silbe |
+|---|---|
+| Bü cher | Klas se |
+| schau en | Ap fel |
+| flei ßig | drän geln |
+| Schu le | sit zen |
+| spie len | ler nen |
+
+**Überprüfung der Wörter 1–9**
+
+| Wort | Verlängerung | langer Vokal | kurzer Vokal |
+|---|---|---|---|
+| Raum | die Räu me | x | |
+| Schwamm | die Schwäm me | | x |
+| Stift | die Stif te | | x |
+| sie tippt | wir tip pen | | x |
+| er schreibt | wir schrei ben | x | |
+| sie malt | wir ma len | x | |
+| platt | die plat te Nase | | x |
+| faul | das fau le Obst | x | |
+| klug | die klu ge Eule | x | |
