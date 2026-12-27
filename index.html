@@ -15,7 +15,7 @@
       mark('kein-start', read('handschrift.lastUser') || read('handschrift.auth') || /[#?&](access_token|error|error_code|error_description)=/.test(url)
         || (form && form.code && Date.now() - form.code.at < 36e5));
       // Angemeldet: die App gleich mitladen, sonst findet der Browser ihre Dateien erst nach und nach. Fehlt hier eine, kommt sie nur etwas später.
-      if (read('handschrift.auth')) ('main charset mathtext paper layout notes-layout diagrams render anim geom pdf goodnotes gn-paper editor fontcheck board-ui worksheet-ui nachher tour sheet-ui theme-ui board-doc symbols zack-writes zip board-image board-api board-ocr local-ocr worksheet ws-match pdfimport blatt-api ws-transform sheet ws-scan ocr vendor/supabase').split(' ').forEach(function (name) {
+      if (read('handschrift.auth')) ('main charset mathtext paper layout notes-layout diagrams render anim geom pdf goodnotes gn-paper editor fontcheck board-ui worksheet-ui nachher tour sheet-ui theme-ui board-doc symbols zack-writes zip board-image board-api board-ocr local-ocr worksheet ws-match ws-cross ws-eq pdfimport blatt-api ws-transform sheet ws-scan ocr vendor/supabase').split(' ').forEach(function (name) {
         document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'modulepreload', href: 'js/' + name + '.js' }));
       });
       mark('eingeladen', /[?&]von=\w/.test(location.search) || read('handschrift.von'));
