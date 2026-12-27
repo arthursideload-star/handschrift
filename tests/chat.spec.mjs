@@ -21,23 +21,26 @@ const rpc = async (path, method, params) => (await (await fetch(BASE + path, { m
 const envelope = (r) => ({ status: 'completed', call_tool_result: { content: r.content, structuredContent: r.structuredContent }, mcp_tool_result: r });
 
 /** Chat nachspielen: Werkzeug aufrufen, Ansicht laden, Ergebnis hineinreichen */
-async function chat({ path = 'mcp', args, width = 700, locale = 'de-DE', theme = 'light', openai = false, host = '', caps = {}, net = false, ready = '#bild' }) {
+async function chat({ path = 'mcp', args, width = 700, locale = 'de-DE', theme = 'light', openai = false, host = '', caps = {}, net = false, ready = '#bild', phone = 0 }) {
+  // phone: Bildschirmhöhe. Wie in ChatGPT: Der Chat liegt zwischen Kopf und Eingabe, eine Karte wird höchstens so hoch wie er
+  const max = phone ? phone - 210 : 0;
   const tool = (await rpc(path, 'tools/list')).tools[0];
   const html = (await rpc(path, 'resources/read', { uri: tool._meta.ui.resourceUri })).contents[0].text;
   const result = await rpc(path, 'tools/call', { name: tool.name, arguments: args });
-  const ctx = await browser.newContext({ viewport: { width: width + 40, height: 900 }, deviceScaleFactor: 2, locale });
+  const ctx = await browser.newContext({ viewport: { width: width + (phone ? 20 : 40), height: phone || 900 }, deviceScaleFactor: 2, locale, hasTouch: !!phone, isMobile: !!phone });
   const p = await ctx.newPage();
   p.errors = [];
   p.on('pageerror', (e) => p.errors.push(e.message));
   p.on('console', (m) => m.type() === 'error' && p.errors.push(m.text()));
   await p.route('http://chat.test/**', (r) => r.fulfill(r.request().url().endsWith('/blatt')
     ? { contentType: 'text/html; charset=utf-8', headers: { 'content-security-policy': net ? CSP.replace("connect-src 'none'", `connect-src ${BASE}`) : CSP }, body: openai ? html.replace('<script>', () => `<script>window.openai=${JSON.stringify({ toolOutput: result.structuredContent, toolResponseMetadata: host === 'spaet' ? null : envelope(result), locale })};${host === 'spaet' ? `setTimeout(()=>{window.openai.toolResponseMetadata=${JSON.stringify(envelope(result))};dispatchEvent(new CustomEvent('openai:set_globals',{detail:{}}))},250)` : ''}</script><script>`) : html }
+    : phone ? { contentType: 'text/html; charset=utf-8', body: `<meta name="viewport" content="width=device-width"><body style="margin:0"><div style="height:100px;background:#ddd"></div><div id="chat" style="height:${max}px;overflow-y:auto"><div style="height:400px;background:#dfe">Prompt</div><iframe id="f" sandbox="allow-scripts" style="display:block;border:0;width:${width}px;margin:0 10px;height:60px"></iframe><div style="height:900px">Antwort</div></div><div style="height:110px;background:#ddd"></div>` }
     : { contentType: 'text/html', body: `<body style="margin:20px;background:${theme === 'dark' ? '#212121' : '#fff'}"><iframe id="f" sandbox="allow-scripts" style="border:0;width:${width}px;height:60px"></iframe>` }));
   // Der Test-Chat ist kein https: Chromium ließe ihn sonst nicht an localhost
   if (net) await p.route(`${BASE}api/chat-bild/**`, async (r) => r.fulfill({ response: await r.fetch() }));
   await p.goto('http://chat.test/');
   await p.exposeFunction('werkzeug', (params) => rpc(path, 'tools/call', params));
-  await p.evaluate(({ result, locale, theme, openai, host, caps }) => {
+  await p.evaluate(({ result, locale, theme, openai, host, caps, max }) => {
     window.got = [];
     if (host === 'ohne') result = { content: result.content, structuredContent: result.structuredContent }; // Chat lässt _meta weg
     const f = document.getElementById('f');
@@ -47,15 +50,15 @@ async function chat({ path = 'mcp', args, width = 700, locale = 'de-DE', theme =
       got.push(m);
       if (openai) return; // Gastgeber ohne MCP-Apps-Nachrichten
       const send = (x) => f.contentWindow.postMessage({ jsonrpc: '2.0', ...x }, '*');
-      if (m.method === 'ui/initialize') send({ id: m.id, result: { protocolVersion: '2026-01-26', hostInfo: { name: 'test', version: '1' }, hostCapabilities: { openLinks: {}, ...caps }, hostContext: { theme, locale } } });
+      if (m.method === 'ui/initialize') send({ id: m.id, result: { protocolVersion: '2026-01-26', hostInfo: { name: 'test', version: '1' }, hostCapabilities: { openLinks: {}, ...caps }, hostContext: { theme, locale, ...(max ? { containerDimensions: { maxHeight: max } } : {}) } } });
       if (m.method === 'ui/notifications/initialized') send({ method: 'ui/notifications/tool-result', params: result });
       if (m.method === 'tools/call') window.werkzeug(m.params).then((r) => send({ id: m.id, result: r }));
       if (m.method === 'ui/download-file') send({ id: m.id, result: {} });
       if (m.method === 'ui/open-link') send({ id: m.id, result: {} });
-      if (m.method === 'ui/notifications/size-changed') f.style.height = `${m.params.height}px`;
+      if (m.method === 'ui/notifications/size-changed') f.style.height = `${max ? Math.min(max, m.params.height) : m.params.height}px`;
     });
     f.src = '/blatt';
-  }, { result, locale, theme, openai, host, caps });
+  }, { result, locale, theme, openai, host, caps, max });
   const f = p.frameLocator('#f');
   await f.locator(ready).waitFor({ state: 'visible', timeout: 9000 });
   await p.waitForTimeout(150);
@@ -75,6 +78,12 @@ async function check(name, fn) {
 }
 
 const NOTES = '# Vulkane\n- Magma steigt auf, wenn der Druck groß genug ist\n- Lava heißt es erst an der Oberfläche\n\nBeispiel: $$ \\frac{1}{2} + \\sqrt{9} $$';
+const PHONES = [
+  ['', 844, 370, { text: `# Vulkane\n${'- Magma steigt auf, wenn der Druck groß genug ist\n'.repeat(12)}` }],
+  [' klein', 667, 355, { text: `# Vulkane\n${'- Magma steigt auf, wenn der Druck groß genug ist\n'.repeat(12)}` }],
+  [' Tabelle', 844, 370, { form: 'tabelle', text: `Planet | Monde\n${Array.from({ length: 24 }, (_, i) => `Planet ${i + 1} | ${i}`).join('\n')}` }],
+  [' Bilder', 844, 370, { text: `# Vulkane\nMagma steigt auf.\n![Schnitt](suche: volcano cross section)\n${'Lava fließt den Hang hinab. '.repeat(20)}` }],
+];
 await Promise.all([
   check('Beispielschrift, Papier, Würfeln, Link', async () => {
     const { p, f, result } = await chat({ args: { text: NOTES } });
@@ -97,6 +106,44 @@ await Promise.all([
     assert.ok(await f.locator('body').evaluate((b) => b.scrollWidth <= innerWidth), 'nichts ragt hinaus');
     return p;
   }),
+  ...PHONES.map(([name, phone, width, args]) => check(`Handy${name}: Wischen auf dem Blatt bewegt den Chat, alles erreichbar`, async () => {
+    const { p, f } = await chat({ args, phone, width, net: true });
+    if (name === ' Bilder') await f.locator('.zeile').waitFor({ state: 'attached' });
+    const top = () => p.evaluate(() => document.getElementById('chat').scrollTop);
+    const cdp = await p.context().newCDPSession(p);
+    const swipe = async (y, d) => {
+      const touch = (type, at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at === undefined ? [] : [{ x: 150, y: at }] });
+      const before = await top();
+      await touch('touchStart', y);
+      for (let i = 1; i <= 8; i++) await touch('touchMove', y + (d * i) / 8);
+      await touch('touchEnd');
+      await p.waitForTimeout(350);
+      return (await top()) - before;
+    };
+    for (const tab of ['sichern', 'schrift', 'papier', 'bilder']) {
+      const button = f.locator(`#reiter [data-tab=${tab}]`);
+      if (name === ' Tabelle' && tab === 'bilder') {
+        assert.ok(await button.isHidden());
+        continue;
+      }
+      await button.click();
+      await p.waitForTimeout(200);
+      const { height, over } = await f.locator('body').evaluate((b) => ({ height: innerHeight, over: b.offsetHeight - innerHeight }));
+      if (SHOTS) await p.screenshot({ path: `${SHOTS}/handy${name.trim()}-${tab}.png` });
+      assert.ok(over <= 1 && height < phone - 210, `${tab}: Karte ${height}, ${over} zu viel`);
+      await p.evaluate(() => (document.getElementById('chat').scrollTop = 390));
+      assert.ok((await swipe(300, -120)) > 60, `${tab}: hoch`);
+      assert.ok((await swipe(300, 120)) < -60, `${tab}: zurück`);
+    }
+    await f.locator('#reiter [data-tab=schrift]').click();
+    const src = await f.locator('#bild').getAttribute('src');
+    await f.locator('#r-chaos').fill('90');
+    await p.waitForTimeout(300);
+    assert.notEqual(await f.locator('#bild').getAttribute('src'), src, 'Regler wirkt');
+    await f.locator('#vor').click();
+    assert.match(await f.locator('#nr').textContent(), /^2 von/);
+    return p;
+  })),
   check('Tabelle', async () => (await chat({ args: { title: 'Planeten', form: 'tabelle', text: 'Planet | Monde\nErde | 1\nMars | 2' } })).p),
   check('Mindmap', async () => (await chat({ args: { form: 'mindmap', text: 'Bäume\n- Nadelbäume\n  - Fichte\n  - Kiefer\n- Laubbäume\n  - Eiche\n  - Buche' } })).p),
   check('Zeitstrahl', async () => (await chat({ args: { form: 'zeitstrahl', text: '1789: Sturm auf die Bastille\n1791: Erste Verfassung\n1799: Napoleon' } })).p),

@@ -48,12 +48,33 @@ button:disabled{opacity:.4;cursor:default}
 #seiten{display:flex;align-items:center;gap:8px}
 #hinweis{margin:10px 2px 2px;font-size:13px;color:var(--mu)}
 @media(max-width:480px){#dateien,#regler{flex-basis:100%}#dateien button{flex:1;padding:0 8px}#oeffnen{margin:0}#regler input[type=range]{height:34px}#farben button,#farben label{width:36px;height:36px}#farben span{flex-basis:100%}}
+/* Handy: Die Karte bleibt deutlich kürzer als der Bildschirm (widget.js, room), sonst hängt der Finger beim Wischen in ihr fest. */
+#reiter{display:none}
+.klein{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.klein>*{flex:0 0 100%;margin:0}
+.klein #oben,.klein #leiste{display:contents}
+.klein #rahmen{order:1;border-radius:10px;overflow:hidden}
+.klein #rahmen.knapp{-webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);mask-image:linear-gradient(#000 calc(100% - 28px),transparent)}
+.klein #seiten{order:2;flex:0 0 100%;justify-content:center;font-size:14px}.klein #seiten button{min-height:36px;min-width:64px}
+.klein #reiter{order:3;display:flex;border-bottom:1px solid var(--li)}
+.klein #reiter button{flex:1;min-height:44px;padding:0 4px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--mu)}
+.klein #reiter [aria-pressed=true]{color:var(--fg);font-weight:600;border-color:var(--ac)}
+.klein #dateien,.klein #regler,.klein #papier,.klein #neu,.klein #oeffnen,.klein #einfuegen,.klein #bilder{order:4}
+.klein #dateien,.klein #regler{flex:0 0 100%}
+.klein #dateien span{display:none}
+.klein #farben span{display:none}.klein #farben{justify-content:space-between}
+.klein #regler{gap:4px 20px}
+.klein #einfuegen{flex:0 0 auto}
+.klein #bilder{display:flex;overflow-x:auto;scroll-snap-type:x mandatory}.klein .zeile{flex:0 0 100%;scroll-snap-align:start}
+.klein #meldung{order:5}.klein #hinweis{order:6}
+.klein:not([data-tab=sichern]) :is(#dateien,#hinweis.wichtig),.klein:not([data-tab=schrift]) #regler,.klein:not([data-tab=papier]) :is(#papier,#neu,#oeffnen),.klein:not([data-tab=bilder]) :is(#einfuegen,#bilder){display:none}
 </style>
 </head>
 <body>
 <p id="warten" role="status" data-t="wait">Ich schreibe …</p>
 <button type="button" id="knopf" hidden></button>
-<canvas id="blatt" hidden></canvas><img id="bild" alt="" hidden>
+<div id="rahmen"><canvas id="blatt" hidden></canvas><img id="bild" alt="" hidden></div>
+<div id="reiter" role="group" data-l="set" hidden><button type="button" data-tab="sichern" data-t="tabSave"></button><button type="button" data-tab="schrift" data-t="tabPen"></button><button type="button" data-tab="papier" data-t="paper"></button><button type="button" data-tab="bilder" data-t="pics"></button></div>
 <div id="oben" hidden>
 <div id="dateien" role="group" data-l="save"><span data-t="save"></span><button type="button" data-art="goodnotes" data-t="gn"></button><button type="button" data-art="pdf" data-t="pdf"></button><button type="button" data-art="png" data-t="png"></button></div>
 <div id="regler" role="group" data-l="set">
@@ -67,7 +88,7 @@ button:disabled{opacity:.4;cursor:default}
 </div>
 <p id="meldung" role="status" hidden></p>
 <div id="leiste" hidden>
-<div class="wahl" role="group" data-l="paper"><button type="button" data-paper="liniert" data-t="liniert"></button><button type="button" data-paper="kariert" data-t="kariert"></button><button type="button" data-paper="leer" data-t="leer"></button><button type="button" data-paper="punkte" id="punkte" data-t="punkte" hidden></button></div>
+<div class="wahl" id="papier" role="group" data-l="paper"><button type="button" data-paper="liniert" data-t="liniert"></button><button type="button" data-paper="kariert" data-t="kariert"></button><button type="button" data-paper="leer" data-t="leer"></button><button type="button" data-paper="punkte" id="punkte" data-t="punkte" hidden></button></div>
 <button type="button" id="neu" data-t="again"></button>
 <button type="button" id="einfuegen" data-t="add"></button><input type="file" id="datei" accept="image/*" hidden>
 <div id="seiten" hidden><button type="button" id="zurueck" data-l="prev">‹</button><span id="nr"></span><button type="button" id="vor" data-l="next">›</button></div>

@@ -62,13 +62,16 @@ export const formOf = (o) => (/^!\[[^\]\n]*\]\(bild:/m.test(o.text) ? 'notes' : 
 export const paperOf = (o) => o.paper || (DIAGRAMS.includes(formOf(o)) ? o.mein?.formen[formOf(o)].papier || 'leer' : o.mein?.papier || 'liniert');
 const sheetOf = (o) => o.mein?.blatt || 'weiss';
 
-/** @param o { text, form, paper, seed, font, cursive, mein?, regler?, images? }  @param size Seite in mm; ohne: kleine Seite für den Chat */
+/** Seite für den Chat. o.hoch: höchstens so hoch wie breit × hoch (Handy: kurze Blätter statt einer Karte, die den Bildschirm füllt) */
+const small = (o, w, h) => ({ w, h: o.hoch ? Math.min(h, Math.max(60, Math.round(w * o.hoch))) : h });
+
+/** @param o { text, form, paper, seed, font, cursive, mein?, regler?, images?, hoch? }  @param size Seite in mm; ohne: kleine Seite für den Chat */
 function layout(o, size) {
   const form = formOf(o);
   const r = reglerOf(o.regler);
   const base = { messiness: r.chaos / 100, slant: o.mein?.neigung ?? 0, letterSpacing: (o.mein?.buchstabe ?? 100) / 100, wordSpacing: (o.mein?.wort ?? 100) / 100, seed: o.seed, cursive: o.cursive };
   if (DIAGRAMS.includes(form)) {
-    const page = size || (form === 'table' ? { w: 180, h: 250 } : { w: 250, h: 180 });
+    const page = size || (form === 'table' ? small(o, 180, 250) : small(o, 250, 180));
     const d = { ...base, page, margin: r.rand, cap: (5 * r.gross) / 100, colorful: o.mein?.formen[form].bunt ?? true };
     let raw = o.text.trim();
     let title = '';
@@ -78,7 +81,7 @@ function layout(o, size) {
         : layoutMindmap(parseMindmap(raw), o.font, d);
     return { ...res, page, crop: 8 };
   }
-  const page = size || { w: 148, h: 210 };
+  const page = size || small(o, 148, 210);
   const geo = paperGeometry(paperOf(o), page, r.zeile, r.rand);
   const res = layoutNotes(unwrap(o.text), o.font, { ...base, page, geo, capHeight: (geo.spacing * 0.62 * r.gross) / 100, symbols: true, markUnsure: false, formulaAlign: 'left', images: o.images });
   for (const p of res.pages) for (const im of p.images || []) Object.assign(im, { bitmap: o.images[im.n].bitmap, credit: o.images[im.n].credit });
