@@ -291,7 +291,7 @@ export function matchGaps(sheet, gapsOf, raw, charsOf) {
         if (f.b <= f.a || res.has(g.gap)) continue;
         if (f.cut) {
           const w = A[f.a].w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
-          const v = w.slice(f.cut[0], w.length - f.cut[1]);
+          const v = w.slice(f.cut[0], w.length - f.cut[1]).replace(/[-/]$/, '');
           if (!v || f.cut[0] + f.cut[1] < 2 && al.pairs.length < 2) continue;
           res.set(g.gap, { value: v, sure: true, partial: true });
           lineHit.add(A[f.a].line);
@@ -364,4 +364,258 @@ export function matchGaps(sheet, gapsOf, raw, charsOf) {
   const used = new Set(), done = String(raw).replace(/\r/g, '').split('\n');
   for (const [li, q] of per) if (q[0] / q[1] >= 0.7 && lineHit.has(li)) used.add(lineKey(done[li]));
   return { fills: res, empty, used, lineShare: (li) => { const q = per.get(li); return q ? q[0] / q[1] : 0; } };
+}
+
+// ------------------------------------------------------------------ Tabellen
+const plain = (s) => normalizeText(String(s || ''), { stripMd: true }).trim();
+const nt = (s) => norm(plain(s));
+/** gleiche Beschriftung? 2 = gleich, 1 = eine steckt in der anderen / gleiche Hauptwörter */
+export function sameLabel(a, b) {
+  const x = nt(String(a || '').replace(/^\s*\(?(?:\d{1,2}|[a-z])[.)]\s+/i, '')), y = nt(String(b || '').replace(/^\s*\(?(?:\d{1,2}|[a-z])[.)]\s+/i, ''));
+  if (!x || !y) return 0;
+  if (x === y || (x.length >= 5 && lev1(x, y))) return 2;
+  if (Math.min(x.length, y.length) >= 4 && (x.startsWith(y) || y.startsWith(x))) return 1;
+  if (Math.min(x.length, y.length) >= 6 && (x.includes(y) || y.includes(x))) return 1;
+  const w = (s) => plain(s).toLowerCase().split(/[^\p{L}]+/u).filter((q) => q.length >= 4);
+  const wa = w(a), wb = w(b);
+  if (!wa.length || !wb.length) return 0;
+  const hit = wa.filter((q) => wb.some((o) => o === q || (Math.min(o.length, q.length) >= 5 && (o.startsWith(q) || q.startsWith(o))))).length;
+  return hit >= Math.min(wa.length, wb.length) && hit >= 1 ? 1 : 0;
+}
+
+/** Zusammenhängende Tabellen einer Seite: [{ rows: [[cell]], cells }] */
+function tablesOf(cells) {
+  const cs = cells.filter((c) => c.table && !c.check && !c.glyph);
+  const ov = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0) > 3;
+  const X0 = (c) => c.ox0 ?? c.x0, X1 = (c) => c.ox1 ?? c.x1;
+  const touch = (c, d) => ((Math.abs(d.y0 - c.y1) < 4 || Math.abs(d.y1 - c.y0) < 4) && ov(X0(c), X1(c), X0(d), X1(d))) || ((Math.abs(X0(d) - X1(c)) < 4 || Math.abs(X1(d) - X0(c)) < 4) && ov(c.y0, c.y1, d.y0, d.y1));
+  const seen = new Set(), out = [];
+  for (const c of cs) {
+    if (seen.has(c)) continue;
+    const comp = [c];
+    seen.add(c);
+    for (let i = 0; i < comp.length; i++) for (const d of cs) if (!seen.has(d) && touch(comp[i], d)) seen.add(d), comp.push(d);
+    if (comp.length >= 3) out.push(comp);
+  }
+  return out;
+}
+
+/** Beschriftung steht nicht in einer Zelle, sondern direkt links neben den leeren Zellen („N | ____“ mit grauem Feld) */
+function sideLabels(page, cells) {
+  if (cells.some((c) => !c.empty)) return cells;
+  const x0 = Math.min(...cells.map((c) => c.x0)), extra = [];
+  for (const c of cells.filter((q) => q.x0 < x0 + 4)) {
+    const l = page.lines.find((q) => q.x1 <= c.x0 + 2 && q.x1 > c.x0 - 45 && q.text.length <= 30 && (q.y0 + q.y1) / 2 > c.y0 && (q.y0 + q.y1) / 2 < c.y1);
+    if (l) extra.push({ ...c, x0: Math.min(l.x0 - 2, c.x0 - 10), x1: c.x0, empty: false, text: l.text, ptext: l.text });
+  }
+  return extra.length >= 2 ? [...cells, ...extra] : cells;
+}
+
+/** Letzte Tabellenzeile mit doppeltem Rand wird nicht immer als Zellen erkannt: Beschriftung und Rahmenlinie sind da → Zellen ergänzen */
+function lastRow(page, cells) {
+  const y1 = Math.max(...cells.map((c) => c.y1));
+  const last = cells.filter((c) => Math.abs(c.y1 - y1) < 3).sort((a, b) => a.x0 - b.x0);
+  if (last.length < 3 || last[0].empty) return cells;
+  const h = last[0].y1 - last[0].y0, x0 = last[0].x0, x1 = last[last.length - 1].x1;
+  const lab = page.lines.find((l) => l.x0 > x0 && l.x1 < last[0].x1 + 3 && l.y0 > y1 - 2 && l.y1 < y1 + h + 3);
+  // gleicher Zeilenabstand und gleicher linker Rand wie die Beschriftung darüber
+  const prev = page.lines.find((l) => l.x0 > x0 && l.x1 < last[0].x1 + 3 && l.y0 > y1 - h - 2 && l.y1 < y1 + 3);
+  if (!lab || !prev || Math.abs(lab.x0 - prev.x0) > 3 || Math.abs(lab.y0 - prev.y0 - h) > 4) return cells;
+  const busy = page.lines.some((l) => l !== lab && l.y0 > y1 - 1 && l.y1 < y1 + h + 3 && l.x1 > last[1].x0 && l.x0 < x1);
+  if (busy) return cells;
+  return [...cells, ...last.map((c, i) => ({ ...c, y0: y1, y1: y1 + h, empty: i > 0, text: i ? '' : lab.text, ptext: i ? '' : lab.text }))];
+}
+
+/** Tabellen und „Beschriftung: a, b“-Blöcke der Antwort: [{ head: string[]|null, rows: string[][], lines: number[] }] */
+function answerTables(raw) {
+  const out = [];
+  let cur = null;
+  const lines = String(raw).replace(/\r/g, '').split('\n');
+  const cut = (l) => l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+  lines.forEach((l, i) => {
+    if (/^\s*\|/.test(l)) {
+      if (!cur || cur.kind !== 'md') out.push((cur = { kind: 'md', head: null, rows: [], lines: [] }));
+      cur.lines.push(i);
+      if (/^[\s:|-]+$/.test(l) && /-{2,}/.test(l)) { if (cur.rows.length === 1) cur.head = cur.rows.pop().map(plain); return; }
+      cur.rows.push(cut(l).map(plain));
+      return;
+    }
+    const m = l.match(/^\s*(?:[-*•]\s+|\(?(?:\d{1,2}|[a-z])[.)]\s+)?(.{1,48}?)\s*(?::|=|→|->|\s[–—-]\s)\s*(\S.*)$/);
+    if (m && plain(m[1])) {
+      if (!cur || cur.kind !== 'key') out.push((cur = { kind: 'key', head: null, rows: [], lines: [] }));
+      cur.lines.push(i);
+      cur.rows.push([plain(m[1]), plain(m[2])]);
+    } else if (l.trim()) cur = null;
+  });
+  for (const t of out) {
+    // Kopfzeile ohne Trennstrich: leere Ecke
+    if (t.kind === 'md' && !t.head && t.rows.length >= 3 && !t.rows[0][0] && t.rows[0].slice(1).every(Boolean)) t.head = t.rows.shift();
+  }
+  return out.filter((t) => t.rows.length);
+}
+
+/**
+ * Antworttabellen den gedruckten Tabellen zuordnen – über die Beschriftungen.
+ * @returns [{ page, cells (alle Zellen der Tabelle), fills: [{ cell, value }], lines: number[] }]
+ */
+export function matchTables(sheet, cellsOf, raw, lineCells = () => []) {
+  const M = answerTables(raw);
+  if (!M.length) return [];
+  const cand = [];
+  sheet.pages.forEach((page, pi) => {
+    for (const cells of [...tablesOf(cellsOf(page)).map((c) => sideLabels(page, lastRow(page, c))), ...lineCells(page)]) {
+      if (!cells.some((c) => c.empty) || !cells.some((c) => !c.empty)) continue;
+      const T = model(cells);
+      M.forEach((m, mi) => {
+        const f = pairUp(T, m);
+        if (f) cand.push({ page: pi, cells, T, mi, ...f });
+      });
+    }
+  });
+  cand.sort((a, b) => b.score - a.score);
+  const usedM = new Set(), usedCell = new Set(), out = [];
+  for (const c of cand) {
+    const fills = c.fills.filter((f) => !usedCell.has(f.cell));
+    const rows = c.rowsUsed.filter((r) => !usedM.has(`${c.mi}:${r}`));
+    if (rows.length < c.rowsUsed.length * 0.6 || fills.length < c.fills.length * 0.6) continue;
+    fills.forEach((f) => usedCell.add(f.cell));
+    rows.forEach((r) => usedM.add(`${c.mi}:${r}`));
+    const m = M[c.mi];
+    out.push({ page: c.page, cells: c.cells, fills, lines: m.kind === 'md' ? m.lines : rows.map((r) => m.lines[r]) });
+  }
+  return out;
+}
+
+const txt = (c) => plain(c.ptext || c.text);
+function model(cells) {
+  const X0 = (c) => c.ox0 ?? c.x0, X1 = (c) => c.ox1 ?? c.x1;
+  const rows = [];
+  for (const c of [...cells].sort((a, b) => a.y0 - b.y0 || X0(a) - X0(b))) {
+    const r = rows.find((q) => Math.abs(q.y0 - c.y0) < 4);
+    if (r) r.cells.push(c);
+    else rows.push({ y0: c.y0, cells: [c] });
+  }
+  rows.forEach((r) => r.cells.sort((a, b) => X0(a) - X0(b)));
+  const info = new Map();
+  for (const r of rows) for (const c of r.cells) {
+    if (!c.empty) continue;
+    // Zeilenbeschriftung: beschriftete Zellen links in der gleichen Höhe (auch über mehrere Zeilen verbundene)
+    const left = cells.filter((d) => !d.empty && X1(d) <= X0(c) + 3 && Math.min(d.y1, c.y1) - Math.max(d.y0, c.y0) > 0.6 * (c.y1 - c.y0) && txt(d)).sort((a, b) => X0(b) - X0(a));
+    const up = cells.filter((d) => !d.empty && d.y1 <= c.y0 + 3 && Math.min(X1(d), X1(c)) - Math.max(X0(d), X0(c)) > 0.6 * Math.min(X1(c) - X0(c), X1(d) - X0(d)) && txt(d)).sort((a, b) => b.y1 - a.y1);
+    info.set(c, { left: left.map(txt), up: up.map(txt), row: r });
+  }
+  return { rows, info };
+}
+
+function pairUp(T, m) {
+  const eRows = T.rows.filter((r) => r.cells.some((c) => c.empty));
+  const tries = [];
+  const val = (v) => String(v ?? '').trim();
+  // A) Zeilenbeschriftung ↔ erste Spalte der Antwort
+  {
+    const fills = [], rowsUsed = [];
+    let labelled = 0, sc = 0;
+    for (const r of eRows) {
+      const em = r.cells.filter((c) => c.empty);
+      const labs = T.info.get(em[0]).left;
+      // keine Beschriftung links, aber ein gedrucktes Beispiel in der Zeile („ | klüger | “): über diese Zelle suchen
+      const inner = labs.length ? null : r.cells.filter((c) => !c.empty).map(txt).filter((q) => nt(q).length >= 3);
+      if (!labs.length && !(inner.length && m.head)) continue;
+      labelled++;
+      let ri = -1, best = 0, li = 0;
+      m.rows.forEach((mr, i) => {
+        if (rowsUsed.includes(i)) return;
+        labs.forEach((lb, k) => { const s = sameLabel(lb, mr[0]) * (k === labs.length - 1 || k === 0 ? 1 : 0.8); if (s > best) (best = s), (ri = i), (li = k); });
+        if (inner && inner.some((q) => mr.some((v) => nt(v) === nt(q))) && best < 2) (best = 2), (ri = i);
+      });
+      if (ri < 0) continue;
+      const mr = m.rows[ri];
+      let vals = mr.slice(1);
+      if (m.kind === 'key' && em.length > 1) {
+        const p = vals[0].split(/\s*[,;|]\s*/).filter(Boolean);
+        if (p.length !== em.length) continue;
+        vals = p;
+      }
+      // Kreuz in einer von mehreren Spalten, auf dem Blatt gibt es nur ein Feld („löslich? schwer-? unlöslich?“): Spaltenname eintragen
+      if (em.length === 1 && m.head && vals.length > 1) {
+        const on = vals.map((v, k) => (/^(x|×|✓|✔|✗|ja)$/i.test(val(v)) ? k + 1 : 0)).filter(Boolean);
+        if (on.length === 1 && vals.every((v) => val(v).length <= 4)) vals = [m.head[on[0]].replace(/[?-]+$/, '')];
+      }
+      // Spalten über die Kopfzeile
+      let put = 0;
+      const byHead = new Map();
+      if (m.head && vals.length === mr.length - 1) em.forEach((c) => {
+        const ups = T.info.get(c).up;
+        let j = -1, bs = 0;
+        m.head.forEach((h, k) => { if (k === 0 && !inner) return; for (const u of ups.slice(-2).concat(ups.slice(0, 1))) { const s = sameLabel(u, h); if (s > bs) (bs = s), (j = k); } });
+        if (j >= 0) byHead.set(c, j);
+      });
+      if (byHead.size === em.length && new Set(byHead.values()).size === em.length) em.forEach((c) => { const v = val(mr[byHead.get(c)]); if (v) fills.push({ cell: c, value: v }), put++; });
+      else if (inner) continue;
+      else {
+        // gedruckte Zellen der Zeile, die in der Antwort wiederholt werden, weglassen
+        const printed = r.cells.filter((c) => !c.empty).map(txt);
+        let rest = vals;
+        if (vals.length !== em.length) rest = vals.filter((v) => !printed.some((q) => nt(q) === nt(v)) || !nt(v));
+        if (rest.length !== em.length) continue;
+        em.forEach((c, k) => { if (val(rest[k])) fills.push({ cell: c, value: val(rest[k]) }), put++; });
+      }
+      rowsUsed.push(ri);
+      sc += best;
+    }
+    const need = Math.max(2, 0.6 * Math.min(labelled, m.rows.length));
+    if (rowsUsed.length >= need && rowsUsed.length >= 0.5 * m.rows.length && fills.length) tries.push({ fills, rowsUsed, score: sc + rowsUsed.length / Math.max(1, labelled) + (m.kind === 'md' ? 0.5 : 0) });
+  }
+  // B) gekippt: Spaltenköpfe des Blatts ↔ erste Spalte der Antwort
+  {
+    const fills = [], rowsUsed = [];
+    const cols = new Map();
+    for (const r of eRows) for (const c of r.cells) if (c.empty) { const u = T.info.get(c).up; const k = u[u.length - 1] || ''; if (k) (cols.get(k) || cols.set(k, []).get(k)).push(c); }
+    let sc = 0;
+    for (const [k, cs] of cols) {
+      let ri = -1, best = 0;
+      m.rows.forEach((mr, i) => { const s = rowsUsed.includes(i) ? 0 : sameLabel(k, mr[0]); if (s > best) (best = s), (ri = i); });
+      if (ri < 0) continue;
+      let vals = m.rows[ri].slice(1);
+      if (m.kind === 'key') { const p = vals[0].split(/\s*[,;]\s*/).filter(Boolean); vals = cs.length === 1 ? [vals[0]] : p; if (eRows.length > 3 && vals.length !== cs.length) continue; }
+      if (vals.length > cs.length) continue;
+      // „wasserlöslich ja“ in der Zeile „Wasser-löslich“: die Beschriftung nicht wiederholen
+      vals = vals.map((v, i) => { const lb = T.info.get(cs[i]).left.map(nt).find((q) => q.length >= 3 && nt(v).startsWith(q) && nt(v).length > q.length); if (!lb) return v; let n = 0, k = 0; while (k < v.length && n < lb.length) { if (norm(v[k])) n += norm(v[k]).length; k++; } return /^\s/.test(v.slice(k)) ? v.slice(k).trim() : v; });
+      vals.forEach((v, i) => val(v) && fills.push({ cell: cs[i], value: val(v) }));
+      rowsUsed.push(ri);
+      sc += best;
+    }
+    if (rowsUsed.length >= Math.max(2, 0.6 * Math.min(cols.size, m.rows.length)) && rowsUsed.length >= 0.6 * m.rows.length && fills.length) tries.push({ fills, rowsUsed, score: sc });
+  }
+  // C) leere Zeilen unter einer Kopfzeile: Kopf passt, Zeilen der Reihe nach
+  if (m.head) {
+    const full = eRows.filter((r) => r.cells.filter((c) => c.empty).length >= 2);
+    if (full.length && full.length >= m.rows.length * 0.8) {
+      const fills = [];
+      let hit = 0, bad = 0, sc = 0;
+      const map = new Map();
+      for (const c of full[0].cells) {
+        const ups = T.info.get(c) ? T.info.get(c).up : null;
+        const top = ups ? ups[ups.length - 1] : '';
+        const j = m.head.findIndex((h, k) => ![...map.values()].includes(k) && sameLabel(top, h));
+        if (top && j >= 0) map.set(T.rows.length ? c : c, j), hit++, (sc += sameLabel(top, m.head[j]));
+        else if (c.empty) bad++;
+      }
+      if (hit >= 2 && !bad) {
+        m.rows.forEach((mr, i) => {
+          const r = full[i];
+          if (!r) return;
+          for (const [c0, j] of map) {
+            const c = r.cells.find((q) => Math.abs(q.x0 - c0.x0) < 6);
+            if (c && c.empty && val(mr[j])) fills.push({ cell: c, value: val(mr[j]) });
+          }
+        });
+        // schon beschriftete Zeilen müssen zur Antwort passen
+        const lab = m.rows.filter((mr, i) => full[i] && full[i].cells.some((c) => !c.empty && txt(c)) && !full[i].cells.some((c) => !c.empty && mr.some((v) => sameLabel(txt(c), v)))).length;
+        if (fills.length && !lab) tries.push({ fills, rowsUsed: m.rows.map((_, i) => i), score: sc * 0.6 });
+      }
+    }
+  }
+  tries.sort((a, b) => b.score - a.score);
+  return tries[0] || null;
 }
