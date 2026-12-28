@@ -293,6 +293,12 @@ export function fixLabels(lines) {
     // (zwei Spalten nebeneinander: links a, c, e, rechts b, d, f)
     let w = null;
     for (const st of [1, 2]) w = w ?? (a != null && b === a + 2 * st ? a + st : a != null && a2 === a - st && a > 0 ? a + st : b != null && b2 === b + st ? b - st : null);
+    // („k) …   I) …   m) …“ nebeneinander)
+    if (w == null) {
+      const row = at.filter((o) => Math.abs(o.y - q.y) < 5 && o.end === q.end).sort((m, n) => m.x - n.x), r = row.indexOf(q), at1 = (o) => (o ? val(o.c) : null);
+      const l1 = at1(row[r - 1]), l2 = at1(row[r - 2]), r1 = at1(row[r + 1]);
+      w = l1 != null && (r1 === l1 + 2 || l2 === l1 - 1) ? l1 + 1 : null;
+    }
     if (w != null && w !== 0 && w !== 100 && like(q.c, str(w))) set(q, str(w));
   }
   return lines;
@@ -1453,7 +1459,7 @@ const A_NUM_SUB = /^\s*(\d{1,2})\s*([a-z])\s*[).:]\s*/;
 const A_NUM = /^\s*\(?(\d{1,2})\s*[.):]\s+/;
 const A_NUM_ONLY = /^\s*\(?(\d{1,2})\s*[.):]?\s*$/;
 const A_SUB = /^\s*\(?([a-z])\)\s*|^\s*([a-z])[.:]\s+/;
-const OUTRO = /\b(ich hoffe|viel erfolg|viel glück|viel spaß (?:beim|mit|dabei)|wenn du (möchtest|magst|willst)|falls du|lass(?:t)? mich wissen|sag (mir )?bescheid|soll ich (dir )?(noch|auch)|kann ich (dir )?(gern|auch|noch)|gerne helfe|melde dich)\b/i;
+const OUTRO = /\b(ich hoffe|viel erfolg|viel glück|viel spaß (?:beim|mit|dabei)|(?:super|toll|gut|prima|klasse) gemacht|(?:antworten?|lösung(?:en)?) kannst du|wenn du (möchtest|magst|willst)|falls du|lass(?:t)? mich wissen|sag (mir )?bescheid|soll ich (dir )?(noch|auch)|kann ich (dir )?(gern|auch|noch)|gerne helfe|melde dich)\b/i;
 
 // Zeilen, die nur ChatGPT-Gerede sind: Einleitung („Hier sind die Lösungen:“), Zwischenüberschrift mit Doppelpunkt, Schlussfloskel
 const CHAT_LINE = (l) => {
@@ -2708,7 +2714,7 @@ function photoEquations(answers, sheetRows) {
   if (rows.length < 3 || rows.length < 0.8 * sheetRows.length) return null;
   const digits = (c) => { const t = String(c.ptext || '').trim(); return /^\d+(?:[.,]\d+)?$/.test(t) ? t.replace(',', '.') : null; };
   const used = new Set(), out = [];
-  const cand = rows.map((row, ri) => ({ row, ri, fit: answers.map((a, i) => ({ i, n: a.length === row.cells.length ? row.cells.reduce((m, c, k) => { const d = c.empty ? null : digits(c); return m < 0 || d == null ? m : d === a[k] ? m + 1 : -1; }, 0) : -1 })).filter((q) => q.n >= 1) }));
+  const cand = rows.map((row, ri) => ({ row, ri, fit: answers.map((a, i) => ({ i, n: a.length === row.cells.length ? row.cells.reduce((m, c, k) => { const d = c.empty ? null : digits(c); return m < 0 || d == null || (d === '1' && !/^\d/.test(a[k])) ? m : d === a[k] ? m + 1 : -1; }, 0) : -1 })).filter((q) => q.n >= 1) }));
   for (const q of [...cand].sort((a, b) => a.fit.length - b.fit.length)) {
     const f = q.fit.filter((o) => !used.has(o.i)).sort((a, b) => b.n - a.n || Math.abs(a.i - q.ri) - Math.abs(b.i - q.ri))[0];
     if (!f) continue;
@@ -3736,7 +3742,9 @@ function tickOptions(page, region, text, opts) {
 function labelledLines(sheet, analysis, pageIdx, region, text, opts, pending) {
   // (Linie rechts neben einer Frage: sieht aus wie eine Lücke, ist aber eine Schreibzeile)
   const asked = region.kind === 'cloze' && region.blanks.length >= 2 && region.blanks.every((b) => /\?\s*$/.test(b.left || '') && !hasLetters(b.right || ''));
-  if ((!asked && !['lines', 'free', 'box', 'cells'].includes(region.kind)) || region.fills) return null;
+  // (Skala eines Diagramms neben den Schreiblinien: „100 ____ a“ ist keine Lücke im Satz)
+  const skala = region.kind === 'cloze' && region.blanks.length === 1 && !hasLetters(region.blanks[0].right || '') && /\d\s*$/.test(region.blanks[0].left || '') && (String(text).match(/^\s*\d{1,2}[.)]\s*\p{L}[^\n:]{3,40}:\s*\S/gmu) || []).length >= 2;
+  if ((!asked && !skala && !['lines', 'free', 'box', 'cells'].includes(region.kind)) || region.fills) return null;
   const page = sheet.pages[pageIdx], F = pageFields(page);
   const here = analysis.anchors.filter((a) => a.page === pageIdx).map((a) => ({ ...a, y: page.lines[a.line].y0 })).sort((a, b) => a.y - b.y);
   const me = here.find((a) => a.id === region.id);
@@ -4671,7 +4679,7 @@ function contentMatch(sheet, analysis, raw) {
     for (const q of promptSentences(page, raw)) if (!q.fills.some((f) => inTable.has(f.seg))) (put(q), q.also.forEach((s) => inTable.add(s)));
     [...photoLetters(page, raw), ...photoTasks(page, raw), ...photoLabels(page, raw), ...photoColumns(page, raw)].forEach(put);
   });
-  const m = matchGaps(sheet, (pg) => blanksOf(pg).filter((s) => !inTable.has(s) && !(pg.ocr && cueLine(pg, s))), raw, charsOf, frag.filter((q) => q.seg.kind === 'blank' && !inTable.has(q.seg)));
+  const m = matchGaps(sheet, (pg) => blanksOf(pg).filter((s) => !inTable.has(s) && !(pg.ocr && cueLine(pg, s))), String(raw).split('\n').map((l) => (OUTRO.test(l) && !/^\s*(?:\||\(?(?:\d{1,2}|[a-z])[.)])|[_=]/i.test(l) ? '' : l)).join('\n'), charsOf, frag.filter((q) => q.seg.kind === 'blank' && !inTable.has(q.seg)));
   // Zeilen, deren Wörter alle verteilt sind, nicht noch einmal schreiben
   {
     const rl = String(raw).replace(/\r/g, '').split('\n');
