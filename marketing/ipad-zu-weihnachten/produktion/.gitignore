@@ -1,0 +1,8 @@
+# von den Skripten erzeugt (die fertigen Dateien liegen in ../final)
+stimmen/fertig/
+stimmen/zeiten.json
+daten/zeitplan-*.json
+daten/geraeusche-*.json
+__pycache__/
+*.mp4
+*.jpg

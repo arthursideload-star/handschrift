@@ -1,0 +1,82 @@
+{
+  "titel": "POV: Du hast ein iPad zu Weihnachten bekommen",
+  "name": "ipad-zu-weihnachten",
+  "stimmen": {
+    "ERZAEHLER": {
+      "name": "Timon - Energetic & Clear",
+      "voice_id": "0i5UT3fATBWphA0jBZug",
+      "hinweis": "Schüler-Stimme aus dem TikTok „Reihe vier“"
+    },
+    "ZACK": {
+      "name": "Barnaby Bunny  - Funny Easter Character",
+      "voice_id": "DsJNFaZXbVnwO9Nycgo3",
+      "hinweis": "frech, jung, schnell; liegt schon in der Stimmenliste des Kontos"
+    }
+  },
+  "modell": "eleven_v4",
+  "zeilen": [
+    {
+      "id": "Z1", "szene": "geschenk", "sprecher": "ERZAEHLER",
+      "text": "POV: Du hast ein iPad zu Weihnachten bekommen.",
+      "regie": "[excited, amazed, fast]",
+      "bild": [["POV:", 0], ["DU", 1], ["HAST", 2], ["EIN", 3], ["IPAD", 4], "|", ["ZU", 5], ["WEIHNACHTEN", 6], "|", ["BEKOMMEN", 7]],
+      "sofort": true, "vor": 0.15, "nach": 0.15, "mindestens": 2.5
+    },
+    {
+      "id": "Z2", "szene": "akku", "sprecher": "ERZAEHLER", "schild": "TAG 1",
+      "text": "Tag eins: Akku leer.",
+      "regie": "[deadpan, dry]",
+      "bild": [["AKKU", 2], ["LEER.", 3]],
+      "vor": 0.12, "nach": 0.25, "mindestens": 1.95
+    },
+    {
+      "id": "Z3", "szene": "vorlagen", "sprecher": "ERZAEHLER", "schild": "TAG 2",
+      "text": "Tag zwei: Vierzig Vorlagen geladen.",
+      "regie": "[excited, fast]",
+      "bild": [["40", 2], ["VORLAGEN", 3], "|", ["GELADEN.", 4]],
+      "vor": 0.12, "nach": 0.15, "mindestens": 2.15
+    },
+    {
+      "id": "Z4", "szene": "leer", "sprecher": "ERZAEHLER", "schild": "TAG 2",
+      "text": "Geschrieben: gar nichts.",
+      "regie": "[deadpan, dry]",
+      "bild": [["GESCHRIEBEN:", 0], "|", ["GAR", 1], ["NICHTS.", 2]],
+      "vor": 0.12, "nach": 0.25, "mindestens": 1.65
+    },
+    {
+      "id": "Z5", "szene": "krakel", "sprecher": "ERZAEHLER", "schild": "TAG 3",
+      "text": "Tag drei: Deine Schrift? Zweite Klasse.",
+      "regie": "[amused, dry]",
+      "bild": [["DEINE", 2], ["SCHRIFT?", 3], "|", ["2.", 4], ["KLASSE.", 5]],
+      "vor": 0.12, "nach": 0.45, "mindestens": 2.95
+    },
+    {
+      "id": "Z6", "szene": "alphabet", "sprecher": "ERZAEHLER", "schild": "LETZTER FERIENTAG",
+      "text": "Letzter Ferientag: Du schreibst jeden Buchstaben einmal in Ruhe.",
+      "regie": "[calm, warm]",
+      "bild": [["JEDEN", 4], ["BUCHSTABEN", 5], "|", ["EINMAL", 6], ["IN", 7], ["RUHE.", 8]],
+      "vor": 0.15, "nach": 0.4, "mindestens": 3.05
+    },
+    {
+      "id": "Z7", "szene": "text", "sprecher": "ZACK", "schild": "LETZTER FERIENTAG",
+      "text": "Gib mir den Text!",
+      "regie": "[cheeky, confident, fast]",
+      "bild": [["GIB", 0], ["MIR", 1], ["DEN", 2], ["TEXT!", 3]],
+      "blase": true, "vor": 0.2, "nach": 0.15, "mindestens": 1.35
+    },
+    {
+      "id": "Z8", "szene": "schreiben", "sprecher": "ERZAEHLER", "schild": "LETZTER FERIENTAG",
+      "text": "Den Rest schreibt Zack. In deiner Schrift.",
+      "regie": "[amazed, warm]",
+      "bild": [["DEN", 0], ["REST", 1], "|", ["SCHREIBT", 2], ["ZACK.", 3], "||", ["IN", 4], ["DEINER", 5], "|", ["SCHRIFT.", 6]],
+      "vor": 0.1, "nach": 0.7, "mindestens": 4.0
+    },
+    {
+      "id": "Z9", "szene": "zack", "sprecher": "ZACK",
+      "text": "Zack!",
+      "regie": "[shouting, triumphant]",
+      "bild": [["ZACK!", 0]],
+      "stempel": true, "vor": 0.05, "nach": 1.0, "mindestens": 1.5
+    }
+  ]
+}
