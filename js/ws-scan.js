@@ -182,7 +182,7 @@ export function estimateSkew(bin, w, h, { maxDeg = 6, paper = null } = {}) {
  * Waagerechte Striche (bin in Zeilenrichtung). Gibt Segmente in Pixeln zurück: { x0, x1, y, y0, y1, fill }.
  * maxGap überbrückt Punkte/Striche gepunkteter und gestrichelter Linien.
  */
-function scanRuns(bin, ctx, w, h, { minLen, maxGap, minFill, maxThick, band, gray = null, maxMean = 255, minContrast = 0, trim = 0, long = 0 }, transpose = false) {
+function scanRuns(bin, ctx, w, h, { minLen, maxGap, minFill, maxThick, band, gray = null, maxMean = 255, minContrast = 0, trim = 0, long = 0, clear = long }, transpose = false) {
   const W = transpose ? h : w, H = transpose ? w : h;
   const at = transpose ? (x, y) => bin[x * w + y] : (x, y) => bin[y * w + x];
   // Umgebung: nur deutlich dunkle Tinte (Text) stört – helle Flächen (Bild, Hintergrundfarbe) nicht
@@ -201,8 +201,8 @@ function scanRuns(bin, ctx, w, h, { minLen, maxGap, minFill, maxThick, band, gra
     const end = Math.min(4, Math.floor(len / 4)); // Ecken eines Kastens: Seitenlinie am Ende
     let bad = 0, cross = 0;
     const allow = Math.max(1, Math.floor(len * (long && len >= 1.5 * long ? 0.2 : 0.1)));
-    // lange geschlossene Linie (Fotos): etwas mit Abstand daneben, z. B. die Punktlinie dicht über der Tabellenlinie, stört nicht
-    const mid = dist === maxThick && long && len >= long ? Math.ceil(maxThick / 2) : 0;
+    // lange geschlossene Linie: etwas mit Abstand daneben, z. B. die Punktlinie oder die Kopfzeile dicht über der Tabellenlinie, stört nicht
+    const mid = dist === maxThick && clear && len >= clear ? Math.ceil(maxThick / 2) : 0;
     for (let x = x0; x <= x1; x++) {
       const a = ya >= 0 && near(x, ya), b = yb < H && near(x, yb);
       if (!a && !b) continue;
@@ -387,7 +387,7 @@ export function scanPage(gray, w, h, ptPerPx, { threshold = 228, occThreshold = 
   }
   if (flat) for (let i = 0; i < bin.length; i++) if (flat[i]) bin[i] = 0;
   const ctx = binarize(gray, w, h, Math.min(threshold, 200));
-  const opts = { minLen: P(6), maxGap: P(3.6), minFill: 0.28, maxThick: P(3.2), band: P(2.8), gray, maxMean: lineMean, minContrast: lineContrast, trim: lineContrast ? P(17) : 0, long: lineContrast ? P(60) : 0 };
+  const opts = { minLen: P(6), maxGap: P(3.6), minFill: 0.28, maxThick: P(3.2), band: P(2.8), gray, maxMean: lineMean, minContrast: lineContrast, trim: lineContrast ? P(17) : 0, long: lineContrast ? P(60) : 0, clear: lineContrast ? P(60) : P(100) };
   // Doppelte Rahmenlinie (zwei parallele Striche dicht beieinander): jeder Strich sieht den anderen als „dicht belegten“ Nachbarn
   // (nur PDFs: auf Fotos erzeugt Papierstruktur parallele Striche)
   const notText = (all) => all.filter((s) => {
@@ -424,7 +424,7 @@ export function scanPage(gray, w, h, ptPerPx, { threshold = 228, occThreshold = 
       }
     }
   }
-  const vRaw = notText(scanRuns(bin, ctx, w, h, { ...opts, maxGap: P(2), trim: 0 }, true));
+  const vRaw = notText(scanRuns(bin, ctx, w, h, { ...opts, maxGap: P(2), trim: 0, clear: opts.long }, true));
   const toPt = (s, vertical) =>
     vertical
       ? { y0: s.x0 * ptPerPx, y1: (s.x1 + 1) * ptPerPx, x: (s.y + 0.5) * ptPerPx, thick: (s.y1 - s.y0 + 1) * ptPerPx, fill: s.fill, left: s.above, right: s.below, raw: s }
