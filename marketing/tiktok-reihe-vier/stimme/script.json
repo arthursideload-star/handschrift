@@ -1,0 +1,15 @@
+[
+ {"id":"L1","who":"teacher","say":"[streng, laut in die Klasse] Hausaufgaben auf den Tisch. [knapp] Ich kontrolliere.","cap":"Hausaufgaben auf den Tisch. Ich kontrolliere."},
+ {"id":"S1","who":"student","say":"[leise, angespannt, zum Zuschauer] Sie fängt vorne an. Reihe eins. [kurze Pause] Reihe zwei.","cap":"Sie fängt vorne an. Reihe eins. Reihe zwei."},
+ {"id":"S2","who":"student","say":"[leise, nervös] Ich sitz in Reihe vier.","cap":"Ich sitz in Reihe vier."},
+ {"id":"S3","who":"student","say":"[trocken] Mathe. Seite 87, komplett. [kurze Pause] Und ich hab: nichts.","cap":"Mathe. Seite 87, komplett. Und ich hab: nichts."},
+ {"id":"L2","who":"teacher","say":"[streng] Reihe drei. Hefte hoch.","cap":"Reihe drei. Hefte hoch."},
+ {"id":"S4","who":"student","say":"[entschlossen, schnell] Okay. Noch vierzig Sekunden.","cap":"Okay. Noch 40 Sekunden."},
+ {"id":"S5","who":"student","say":"[schnell, selbstsicher] Text rein. Zack. Meine Handschrift.","cap":"Text rein. Zack. Meine Handschrift."},
+ {"id":"S6","who":"student","say":"[ruhig, ein bisschen stolz] Und nein, das ist keine Schriftart. Das sind meine Buchstaben.","cap":"Und nein, das ist keine Schriftart. Das sind meine Buchstaben."},
+ {"id":"S7","who":"student","say":"[locker] Rüber in GoodNotes. Ich kann sogar radieren.","cap":"Rüber in GoodNotes. Ich kann sogar radieren."},
+ {"id":"L3","who":"teacher","say":"[streng, direkt] Reihe vier. Zeig her.","cap":"Reihe vier. Zeig her."},
+ {"id":"L4","who":"teacher","say":"[nach kurzem Zögern, widerwillig anerkennend] Hm. Geht doch.","cap":"Hm. Geht doch."},
+ {"id":"S8","who":"student","say":"[flüsternd, grinsend] Gemerkt hat sie nichts. Ist ja auch meine Schrift.","cap":"Gemerkt hat sie nichts. Ist ja auch meine Schrift."},
+ {"id":"S9","who":"student","say":"[locker, direkt in die Kamera] deine Handschrift punkt com. Kostenlos. Link in der Bio.","cap":"deinehandschrift.com. Kostenlos. Link in der Bio."}
+]

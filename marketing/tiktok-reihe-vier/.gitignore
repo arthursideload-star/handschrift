@@ -1,0 +1,7 @@
+# Erzeugte Dateien (Stimmen, Ton, Videos, Kontrollbilder)
+*.wav
+*.mp4
+*.png
+*.jpg
+events.json
+hw.json
