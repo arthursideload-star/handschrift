@@ -232,8 +232,13 @@ export function fixLabels(lines) {
   lines = lines.map((l) => {
     const p = l.parts[0];
     if (!/^Aufgab/.test(l.text) || head(l.text) === l.text) return l;
+    // („Aufgab“ + „3:“ als zwei Stücke gelesen)
+    if (/^Aufgabe?$/.test(p.str) && l.parts[1] && /^\d{1,2}\s*[:.)]/.test(l.parts[1].str)) return { ...l, ...makeLine([{ ...p, str: 'Aufgabe', x1: Math.min(p.x1, l.parts[1].x0 - 2) }, ...l.parts.slice(1)].map((q) => ({ ...q, h: l.h }))) };
     return head(p.str) !== p.str || l.parts.length === 1 ? { ...l, ...makeLine([{ ...p, str: head(p.str) }, ...l.parts.slice(1)].map((q) => ({ ...q, h: l.h }))) } : l;
   });
+  // Bunte Bildchen („?“ im grünen Kreis) liest die Texterkennung als „③“: Zahlen im Kreis zählen nur, wenn sie auf dem Blatt fortlaufen (①, ②, …)
+  const kreis = lines.map((l) => { const m = /^\s*([①-⑳])\s*(\S?)/u.exec(l.text); return m && { l, n: m[1].codePointAt(0) - 0x245f, solo: !m[2] }; }).filter(Boolean);
+  if (kreis.length && kreis.some((q, i) => q.n !== i + 1)) { const weg = new Set(kreis.filter((q) => q.solo).map((q) => q.l)); lines = lines.filter((l) => !weg.has(l)); }
   const SIEHT = { b: '6', c: 'eo', d: '03', g: '9aq8', i: '1l!|', j: 'i;', l: '1I|!i', o: '0', q: '9g', s: '5', z: '2', 1: 'lI|!i', 5: 's', 6: 'b', 9: 'gq', 0: 'o' };
   const at = lines.map((l, i) => { const m = /^\(?(\d{1,2}|[a-zA-Z|!;])([.)])(?=\s|\S)/.exec(l.raw); return m && { i, x: l.x0, y: l.y0, c: m[1], end: m[2], pos: m[0].indexOf(m[1]) }; }).filter(Boolean);
   const val = (c) => (/^\d+$/.test(c) ? +c : /^[a-z]$/.test(c) ? 100 + c.charCodeAt(0) : null), str = (v) => (v > 100 ? String.fromCharCode(v - 100) : String(v));
@@ -1770,7 +1775,9 @@ function gapOnly(t, b) {
   if (rnd && new RegExp(`(?:^|\\D)${rnd[1].replace(/[.]/g, '\\.')}\\s*[=≈~]?\\s*$`).test(String(b.left || ''))) return t.slice(rnd[0].length);
   const lo = t.toLowerCase();
   const lt = String(b.left || '').trim().split(/\s+/).pop().toLowerCase();
-  const rt = String(b.right || '').trim().split(/\s+/)[0].replace(/[.,;:!?)»“"]+$/, '').toLowerCase();
+  // („____ (+ tôt) qu’en …“, die Klammer auf nicht gelesen: das Wort ist ein Hinweis, kein Teil des Satzes)
+  const hint = /^[^()]{1,25}\)/.test(String(b.right || '').trim());
+  const rt = hint ? '' : String(b.right || '').trim().split(/\s+/)[0].replace(/[.,;:!?)»“"]+$/, '').toLowerCase();
   const fullL = String(b.left || '').trim().toLowerCase();
   let a = 0, z = t.length;
   if (fullL.length >= 2 && lo.startsWith(fullL) && /\S$/.test(String(b.left)) ) a = fullL.length;
@@ -4064,7 +4071,22 @@ function connections(sheet, raw) {
     if (!task) return;
     const cells = pageFields(page).cells.filter((c) => (c.text || '').trim() && c.y0 > task.y0);
     const parts = page.lines.filter((l) => l.y0 > task.y0).flatMap((l) => (l.parts && l.parts.length ? l.parts.map((q) => ({ x0: q.x0, x1: q.x1, y0: l.y0, y1: l.y1, text: q.str })) : [{ x0: l.x0, x1: l.x1, y0: l.y0, y1: l.y1, text: l.text }]));
-    const els = [...cells.map((c) => ({ x0: c.x0, x1: c.x1, y0: c.y0, y1: c.y1, text: c.text })), ...parts];
+    // Foto: jedes Wort ist ein eigenes Stück – je Zelle zusammensetzen, sonst nach Abstand („a. therefore (A)   b. in fact (F)“)
+    const groups = [];
+    if (page.ocr) {
+      for (const c of cells) {
+        const w = parts.filter((q) => (q.x0 + q.x1) / 2 > c.x0 && (q.x0 + q.x1) / 2 < c.x1 && (q.y0 + q.y1) / 2 > c.y0 && (q.y0 + q.y1) / 2 < c.y1);
+        if (w.length) groups.push({ x0: c.x0, x1: c.x1, y0: c.y0, y1: c.y1, text: w.map((q) => q.text).join(' ') });
+      }
+      for (const l of page.lines.filter((q) => q.y0 > task.y0 && q.parts && q.parts.length > 1)) {
+        let g = null;
+        for (const q of [...l.parts].sort((u, v) => u.x0 - v.x0)) {
+          if (g && q.x0 - g.x1 < 0.8 * l.h) (g.text += ' ' + q.str), (g.x1 = Math.max(g.x1, q.x1));
+          else groups.push((g = { x0: q.x0, x1: q.x1, y0: l.y0, y1: l.y1, text: q.str }));
+        }
+      }
+    }
+    const els = [...groups, ...cells.map((c) => ({ x0: c.x0, x1: c.x1, y0: c.y0, y1: c.y1, text: c.text })), ...parts];
     const find = (t) => { const k = core(t); return /^(?:[a-z]|\d{1,2})$/i.test(t) ? els.find((e) => String(tag(e.text) || '').toLowerCase() === t.toLowerCase()) : els.find((e) => k.length >= 3 && core(e.text) === k); };
     const got = pairs.filter((q) => !q.used).map((q) => ({ q, a: find(q.a), b: find(q.b) })).filter((r) => r.a && r.b && r.a !== r.b);
     if (got.length < 3) return;
@@ -4395,16 +4417,24 @@ function photoList(page, spots, pool, keep) {
  */
 function wordFragments(sheet, raw) {
   const pool = [], pairs = [];
+  const sub = (a, b) => { let k = 0; for (const c of b) if (c === a[k]) k++; return k === a.length; };
   String(raw).replace(/\r/g, '').split('\n').forEach((l0, i) => {
-    if (/^\s*\|/.test(l0)) return;
+    if (/^\s*\|/.test(l0)) {
+      // „| der Za__fen | p | der Zapfen |“: das Wort mit Lücke steht auf dem Blatt, auf die Linie dahinter gehört das ganze Wort
+      const c = l0.split('|').map((q) => q.replace(/\*\*/g, '').trim()).filter(Boolean), m = c.find((q) => /\p{L}[_…]|[_…]\p{L}/u.test(q)), k = m && normT(m.replace(/[_…]+/g, ''));
+      const full = k && c.filter((q) => q !== m && normT(q).length > k.length && normT(q).length - k.length <= 3 && sub(k, normT(q)));
+      if (full && full.length === 1) pairs.push({ k, v: full[0], i });
+      return;
+    }
     const l = stripMd(l0).replace(/^\s*(?:[-*•]|\(?(?:\d{1,2}|[a-z])[.)])\s+/, '');
     const eq = l.match(/^([^=]{3,60}?)\s*=\s*(\S[^=]{0,60})$/);
     if (eq && !/^[\d\s.,:+*/()·−-]+$/.test(eq[1])) pairs.push({ k: normT(eq[1]), v: eq[2].replace(/[.\s]+$/, '').trim(), i });
     const parts = l.replace(/^[^:]{0,40}:\s+/, '').split(/\s*[,;]\s*|\s+[–—-]\s+/).map((q) => q.replace(/[.!?]+$/, '').trim()).filter((q) => q && q.split(/\s+/).length <= 4);
+    // „das Bad – die Bäder“: „das Ba__ → ________“ auf dem Blatt will die zweite Hälfte
+    const two = l.match(/^([^–—→;:]{2,40}?)\s+(?:[–—→-]|->)\s+([^–—→;:]{2,40}?)[.\s]*$/);
     const words = l.split(/\s+/).map((q) => q.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '')).filter((q) => q.length >= 4);
-    for (const v of new Set([...parts, ...words])) pool.push({ v, k: normT(v), i, whole: parts.includes(v) });
+    for (const v of new Set([...parts, ...words])) pool.push({ v, k: normT(v), i, whole: parts.includes(v), mate: two && normT(v) === normT(two[1]) ? two[2] : '' });
   });
-  const sub = (a, b) => { let k = 0; for (const c of b) if (c === a[k]) k++; return k === a.length; };
   const out = [];
   sheet.pages.forEach((page, pi) => {
     const spots = [];
@@ -4412,17 +4442,20 @@ function wordFragments(sheet, raw) {
       if (s.x1 - s.x0 < 40 || s.word) continue;
       const near = page.lines.filter((l) => l.y0 < s.y && l.y1 > s.y - 1.3 * l.h && (Math.abs(l.y1 - 0.22 * l.h - s.y) < 9 || (/^[\s+=]*=\s*$/.test(l.text) && s.y > l.y0 && s.y < l.y1 + 8)));
       const ch = near.flatMap(charsOf).filter((c) => c.x < s.x0 + 2).sort((a, b) => a.x - b.x);
+      // („schie__t“: der Strich mitten im Wort trennt nicht)
+      const imWort = (c) => { const n = ch.slice(ch.indexOf(c)).find((q) => !/[_…]/.test(q.ch)); return !!n && /\p{Ll}/u.test(n.ch) && n.x - c.x < 32; };
       let txt = '', last = null;
-      for (const c of ch) { if (last && c.x - last.x > 60) txt = ''; if (/[_…]/.test(c.ch)) { txt = ''; last = c; continue; } txt += c.ch; last = c; }
+      for (const c of ch) { if (last && c.x - last.x > 60) txt = ''; if (/[_…]/.test(c.ch)) { if (!/\p{L}$/u.test(txt) || !imWort(c)) txt = ''; last = c; continue; } txt += c.ch; last = c; }
       txt = txt.trim();
       const par = txt.match(/\(([^()]*)\)?\s*$/);
-      const bare = (par ? par[1] : txt).replace(/=\s*$/, '').trim();
+      const arrow = /(?:→|➔|➜|->)\s*$/.test(txt);
+      const bare = (par ? par[1] : txt).replace(/=\s*$/, '').replace(/^\(?\d{1,2}[.)]\s+(?=\p{L})/u, '').replace(/\s*(?:→|➔|➜|->)\s*$/, '').trim();
       // (nur ein Wort oder ein kurzer Ausdruck, kein ganzer Satzanfang)
       const tail = bare.replace(/[?■□●•◦]/g, ' ').trim();
       if (!tail && !/=\s*$/.test(txt)) continue;
       // (kleine Buchstaben im Wahlsymbol davor – „d/t“, „g/k“ – gehören nicht zum Wort)
       const cut = [1, 2].map((n) => normT(tail.replace(new RegExp(`^(?:\\p{Ll}{1,2}\\s+){${n}}(?=\\p{L})`, 'u'), '')));
-      spots.push({ s, k: normT(tail), ks: [normT(tail), ...cut], split: /\p{L}\s+\p{L}/u.test(tail), eq: /=\s*$/.test(txt), par: !!par, n: tail.split(/\s+/).length,
+      spots.push({ s, k: normT(tail), ks: [normT(tail), ...cut], split: /\p{L}\s+\p{L}/u.test(tail), eq: /=\s*$/.test(txt), arrow, par: !!par, n: tail.split(/\s+/).length,
         // Foto: Klammer und Wahlsymbol davor sind oft nicht sauber gelesen („Sie interessierte sich für die td? Arbei) ____“) → nur das letzte Wort
         last: page.ocr && ch.length && s.x0 - ch.filter((c) => hasLetters(c.ch + c.ch)).pop()?.x > 14 && /\p{L}{3}[^\p{L}]*$/u.test(txt) ? normT((tail.match(/\p{L}+(?=[^\p{L}]*$)/u) || [''])[0]) : '' });
     }
@@ -4438,7 +4471,7 @@ function wordFragments(sheet, raw) {
       // („er wu_te ____“ ↔ „er wusste“: das ganze Stück der Antwort, wenn die übrigen Wörter davor gedruckt sind)
       const all = q.last && !best[0].v.includes(' ') ? pool.filter((o) => o.whole && o.v.includes(' ') && o.v.split(/\s+/).some((w) => normT(w) === best[0].k) && o.v.split(/\s+/).every((w) => normT(w) === best[0].k || q.k.includes(normT(w)))) : [];
       const o = all.length === 1 ? all[0] : best[0];
-      got.push({ ...q, value: o.v, i: o.i });
+      got.push({ ...q, value: (q.arrow || page.ocr) && o.mate && !q.par ? o.mate : o.v, i: o.i });
     }
     // „Auto + Schlange = die Autoschlange“, auf dem Blatt nur Bilder vor dem Gleichheitszeichen: die übrigen Zeilen der Reihe nach
     {

@@ -4,7 +4,7 @@ import { groupLines, dropOcrNoise, fixLabels, PT_MM } from './worksheet.js';
 import { normalizeBackground, binarize, estimateSkew, scanPage, paperBlocks, findSheetQuad, warpPerspective } from './ws-scan.js';
 import { prepareImage, recognizeCanvas, recognizeLabels, recognizeParts } from './ocr.js';
 import { labelBoxes } from './ws-eq.js';
-import { partBoxes, shortLines } from './ws-wort.js';
+import { nurWort, partBoxes, shortLines } from './ws-wort.js';
 import { refineLines } from './blatt-api.js';
 import { readBoardLocal, readQuadsLocal, localOcrSupported } from './local-ocr.js';
 import { readSheet, readBoxes } from './ws-lesen.js';
@@ -133,6 +133,7 @@ function ocrItems(lines, k) {
       if (l.reihe) { items.push({ str: t, x0: w.x0 * k, x1: w.x1 * k, y0: l.y0 * k, y1: l.y1 * k, conf: w.conf, sure: true, keep: true, ...wb(w) }); continue; }
       // Erkennungsmüll aus Bildern und Rahmen: „|“, „}“, „—“, unsichere Buchstabenfetzen („ED“, „N|“)
       if (l.sicher && /^[=+:\-–−·×÷<>/]$/.test(t) && w.conf >= 60) { items.push({ str: t, x0: w.x0 * k, x1: w.x1 * k, y0: w.y0 * k, y1: w.y1 * k, conf: w.conf, sure: w.conf >= 70, ...wb(w) }); continue; }
+      if (l.sicher && w.conf >= 60 && /^[()][+\-–−=:]*$/.test(t)) { items.push({ str: t, x0: w.x0 * k, x1: w.x1 * k, y0: w.y0 * k, y1: w.y1 * k, conf: w.conf, sure: w.conf >= 70, ...wb(w) }); continue; }
       if (/^[|}{)(\][\\/_~—–\-=:;'"`´^°*,.]+$/.test(t) && !(/^[.,;:!?]$/.test(t) && (w.conf ?? 0) >= 50)) continue;
       if (w.conf != null && w.conf < 45 && !/[A-Za-zÄÖÜäöüß]{3}/.test(t) && !/^\(?\d{1,2}[.)]?$/.test(t) && !/^[a-z]\)$/.test(t)) continue;
       items.push({ str: w.text, x0: w.x0 * k, x1: w.x1 * k, y0: w.y0 * k, y1: w.y1 * k, conf: w.conf, ...(l.sicher && w.conf >= 55 && /\p{L}{2}|\d{2}/u.test(t) ? { keep: true } : {}), ...(l.sicher && w.conf >= 70 ? { sure: true } : {}), ...wb(w) });
@@ -230,8 +231,9 @@ async function readParts(canvas, scan, wPt, lies) {
       for (const q of [p.pre, p.post]) if (q) jobs.push({ b: [box(p, q)], put: (t) => (q.t = t) });
       if (p.pre && p.post && !lies) jobs.push({ b: [box(p, p.pre), box(p, p.post)], put: (t) => (p.j = t) });
     }
-    const got = lies ? (await lies(canvas, jobs.map((j) => j.b[0]))).map((q) => q.text.replace(/\s+/g, '')) : await recognizeParts(canvas, jobs.map((j) => j.b));
+    const got = lies ? (await lies(canvas, jobs.map((j) => j.b[0]))).map((q) => q.text) : await recognizeParts(canvas, jobs.map((j) => j.b));
     jobs.forEach((j, i) => j.put(got[i]));
+    if (lies) for (const p of parts) for (const s of ['pre', 'post']) if (p[s]) p[s] = nurWort(p[s], s);
     scan.parts = parts;
   } catch (_) {
     // ohne Nachlesen: es gilt, was die normale Erkennung gefunden hat
@@ -302,7 +304,8 @@ async function readPhoto(color, ocr, scan, wPt, onProgress, opts) {
  */
 function eraseLines(roh, scan, wPt) {
   const W = roh.width, H = roh.height, k = W / wPt, im = roh.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H), d = im.data, src = grayOnly(roh), pad = 1.2;
-  const wipe = (x0, y0, x1, y1, axis) => {
+  const karo = (scan.cells || []).filter((c) => c.x1 - c.x0 < 20 && c.y1 - c.y0 < 20), imKaro = (s) => karo.length >= 20 && karo.some((c) => Math.min(Math.abs(c.y0 - s.y), Math.abs(c.y1 - s.y)) < 2 && c.x1 > s.x0 && c.x0 < s.x1);
+  const wipe = (x0, y0, x1, y1, axis, strich = false) => {
     x0 = Math.max(0, Math.round(x0 * k)), x1 = Math.min(W, Math.round(x1 * k)), y0 = Math.max(0, Math.round(y0 * k)), y1 = Math.min(H, Math.round(y1 * k));
     let keep = -1;
     if (axis) {
@@ -312,11 +315,12 @@ function eraseLines(roh, scan, wPt) {
       else for (let y = y0; y < y1; y += 2) { let m = 255; for (let x = x0; x < x1; x++) m = Math.min(m, src[y * W + x]); v.push(m); }
       v.sort((a, b) => a - b);
       const m = v[v.length >> 1];
-      if (m > 105) keep = m - 38;
+      // (gepunktet oder gestrichelt: dazwischen ist Papier, die Punkte selbst müssen ganz weg)
+      if (m > 105 && !(strich && v[Math.floor(v.length * 0.75)] >= 235)) keep = m - 38;
     }
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = y * W + x; if (src[i] > keep) d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 255; }
   };
-  for (const s of scan.hsegs) wipe(s.x0 - pad, s.y - s.thick / 2 - pad, s.x1 + pad, s.y + s.thick / 2 + pad, 'h');
+  for (const s of scan.hsegs) wipe(s.x0 - pad, s.y - s.thick / 2 - pad, s.x1 + pad, s.y + s.thick / 2 + pad, 'h', s.fill < 0.8 && !imKaro(s));
   for (const s of scan.vsegs) wipe(s.x - s.thick / 2 - pad, s.y0 - pad, s.x + s.thick / 2 + pad, s.y1 + pad, 'v');
   for (const c of scan.cross || []) wipe(c.x0 - pad, c.y0 - pad, c.x1 + pad, c.y1 + pad);
   const out = document.createElement('canvas');

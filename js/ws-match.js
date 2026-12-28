@@ -131,7 +131,9 @@ export function sheetTokens(page, gaps, charsOf) {
   rows.forEach((r, ri) => {
     r.gaps.sort((a, b) => a.x0 - b.x0);
     const ch = r.its.sort((a, b) => a.x - b.x).flatMap((it) => [...it.ch, { ch: ' ', x: it.x1 }]).filter((c) => !/[_…]/.test(c.ch));
-    const eq = ch.some((c, i) => /[=≈]/.test(c.ch) || (c.ch === '+' && /\s/.test((ch[i - 1] || { ch: ' ' }).ch) && /\s/.test((ch[i + 1] || { ch: ' ' }).ch)));
+    // („(+ tôt)“, „(= bien)“: Zeichen eines Hinweises in Klammern, keine Rechnung)
+    const inHint = (i) => { let k = i + 1, l = 0; for (; k < ch.length && k < i + 25 && !/[()\d]/.test(ch[k].ch); k++) if (/\p{L}/u.test(ch[k].ch)) l++; return l >= 2 && ch[k]?.ch === ')'; };
+    const eq = ch.some((c, i) => !inHint(i) && (/[=≈]/.test(c.ch) || (c.ch === '+' && /\s/.test((ch[i - 1] || { ch: ' ' }).ch) && /\s/.test((ch[i + 1] || { ch: ' ' }).ch))));
     let gi = 0, cur = null, paren = false;
     const from = out.length;
     const flush = () => { if (cur) { cur.n = norm(cur.w); if (cur.n) { if (/[.!?;:]\W*$/.test(cur.w)) cur.brk = 2; if (/:\W*$/.test(cur.w)) cur.colon = true; out.push(cur); } else if (out.length > from && /[.!?;:]/.test(cur.w)) { out[out.length - 1].brk = 2; if (/:/.test(cur.w)) out[out.length - 1].colon = true; } } cur = null; };
@@ -143,7 +145,7 @@ export function sheetTokens(page, gaps, charsOf) {
       if (!cur) cur = { w: '', row: ri, y: r.y, x0: c.x, paren };
       cur.w += c.ch;
       cur.x1 = c.x;
-      if (/[)\]]/.test(c.ch)) { flush(); paren = false; }
+      if (/[)\]]/.test(c.ch)) { flush(); if (out.length) out[out.length - 1].close = !paren; paren = false; }
     }
     flush();
     while (gi < r.gaps.length) gap();
@@ -151,6 +153,8 @@ export function sheetTokens(page, gaps, charsOf) {
   // Lücke mitten im Wort („Wei___en“): Wortanfang und -ende zur Lücke nehmen
   out.forEach((t, i) => {
     if (!t.gap) return;
+    // Foto: Klammer auf nicht gelesen – „____ + tôt) qu’en France“
+    if (page.ocr && out[i + 1] && !out[i + 1].paren) for (let k = i + 1; k <= i + 3 && out[k] && !out[k].gap && out[k].row === t.row && !out[k].paren; k++) if (out[k].close) { for (let q = i + 1; q <= k; q++) out[q].paren = true; break; }
     for (let k = i + 1; out[k] && out[k].paren && out[k].row <= t.row + 1; k++) out[k].hint = true; // „____ (go)“: der Hinweis steht nicht in der Antwort
     const nx = out[i + 1];
     if (nx && !nx.gap && nx.row === t.row && nx.x0 - t.gap.x1 < 0.8 * (nx.h || 11) && /^-?\p{Ll}|^\//u.test(nx.w)) t.post = nx;
@@ -370,14 +374,24 @@ function wordList(raw, A, blocked) {
 }
 
 /** Lücken im Wort („Pä__chen“, „star__“) ↔ Wörter der Lösung (siehe ws-wort.js) → [{ part, value, js }], leer = das Blatt hat keine oder sie passen nicht */
-function fitWords(page, parts, raw, A, blocked) {
+function fitWords(page, parts, raw, A, blocked, teil) {
   if (parts.length < (page.ocr ? 4 : 3)) return [];
   parts = [...parts].sort((p, q) => (Math.abs(p.y - q.y) > 6 ? p.y - q.y : p.x0 - q.x0));
   const W = wordList(raw, A, blocked);
   const head = [...String(raw).matchAll(/^[^\p{L}]*(?:\p{L}+ )?mit [„"“]?(\p{L}{1,3})[“”"]?(?:\*\*)?\s*:/gimu)].map((m) => m[1].toLowerCase());
   const wahl = [...new Set([...insertOptions(page.lines.map((l) => l.text)), ...head])];
   const got = matchParts(parts, W, wahl).filter((q) => q.gain > 0.15);
-  if (got.length < (page.ocr ? 4 : 3) || got.length < 0.6 * parts.length) return [];
+  if (got.length < (page.ocr ? 4 : 3)) return [];
+  if (got.length < 0.6 * parts.length) {
+    // Die Lösung gehört nur zu einem Teil des Blatts (Aufgabe 1 von 3): der zusammenhängende Bereich, in dem fast jede Lücke ihr Wort findet
+    if (teil) return [];
+    const hit = new Set(got.filter((q) => q.gain > 0.8).map((q) => q.i));
+    let sum = 0, from = 0, best = { v: 0 };
+    parts.forEach((_, i) => { sum += hit.has(i) ? 1 : -1.5; if (sum <= 0) (sum = 0), (from = i + 1); else if (sum > best.v) best = { v: sum, a: from, b: i }; });
+    if (best.v < 5) return [];
+    const r = fitWords(page, parts.slice(best.a, best.b + 1), raw, A, blocked, true);
+    return r.length >= 6 ? Object.assign(r, { zone: parts.slice(best.a, best.b + 1) }) : [];
+  }
   // Foto: Auch Tabellen und Schreiblinien haben kurze Striche mit Text daneben. Bei echten Lücken im Wort lassen sich die Wortteile lesen und
   // ergeben mit der Einsetzung das Lösungswort, sonst passt alles nur ungefähr. Steht „k oder ck“ auf dem Blatt, genügt eine schwächere Übereinstimmung.
   if (page.ocr) {
@@ -398,7 +412,7 @@ export function wordPartsFor(page, raw, charsOf) {
   const all = page.ocr ? page.scan.parts || [] : textParts(page.lines, shortLines(page.scan), charsOf, false);
   if (!all.length) return [];
   const A = answerTokens(raw), got = fitWords(page, all, raw, A);
-  return got.length ? all : [];
+  return got.length ? got.zone || all : [];
 }
 
 function wordParts(sheet, gapsOf, res, A, blocked, owner, charsOf, lineHit, raw) {
@@ -667,6 +681,14 @@ function answerTables(raw) {
     // Kopfzeile ohne Trennstrich: leere Ecke
     if (t.kind === 'md' && !t.head && t.rows.length >= 3 && !t.rows[0][0] && t.rows[0].slice(1).every(Boolean)) t.head = t.rows.shift();
   }
+  // „Beschriftung: Wert“-Zeilen: auch jeder Absatz für sich (dazwischen stehen oft Zeilen anderer Aufgaben)
+  for (const t of out.filter((q) => q.kind === 'key' && q.rows.length >= 4)) {
+    const parts = [];
+    t.lines.forEach((i, k) => { const p = parts[parts.length - 1]; if (p && i === p[p.length - 1].i + 1) p.push({ i, k }); else parts.push([{ i, k }]); });
+    // („Gegeben / Gesucht / Rechnung / Antwort“ in jedem Absatz: das sind Aufgabenteile, keine Tabellen)
+    const lab = t.rows.map((r) => norm(r[0]));
+    if (parts.length > 1) for (const p of parts.filter((q) => q.every((o) => lab.indexOf(lab[o.k]) === lab.lastIndexOf(lab[o.k])))) if (p.length >= 2) out.push({ kind: 'key', head: null, rows: p.map((q) => t.rows[q.k]), lines: p.map((q) => q.i) });
+  }
   return out.filter((t) => t.rows.length);
 }
 
@@ -694,10 +716,10 @@ export function matchTables(sheet, cellsOf, raw, lineCells = () => []) {
   const usedM = new Set(), usedCell = new Set(), out = [];
   for (const c of cand) {
     const fills = c.fills.filter((f) => !usedCell.has(f.cell));
-    const rows = c.rowsUsed.filter((r) => !usedM.has(`${c.mi}:${r}`));
+    const rows = c.rowsUsed.filter((r) => !usedM.has(M[c.mi].kind === 'md' ? `${c.mi}:${r}` : `L${M[c.mi].lines[r]}`));
     if (rows.length < c.rowsUsed.length * 0.6 || fills.length < c.fills.length * 0.6) continue;
     fills.forEach((f) => usedCell.add(f.cell));
-    rows.forEach((r) => usedM.add(`${c.mi}:${r}`));
+    rows.forEach((r) => usedM.add(M[c.mi].kind === 'md' ? `${c.mi}:${r}` : `L${M[c.mi].lines[r]}`));
     const m = M[c.mi];
     out.push({ page: c.page, cells: c.cells, fills, lines: m.kind === 'md' ? m.lines : rows.map((r) => m.lines[r]) });
   }
@@ -763,8 +785,9 @@ function pairUp(T, m) {
       const em = r.cells.filter((c) => c.empty), mr = m.rows[ri];
       let vals = mr.slice(1);
       if (m.kind === 'key' && em.length > 1) {
-        const p = vals[0].split(/\s*[,;|]\s*/).filter(Boolean);
-        if (p.length !== em.length) continue;
+        // („Energiequelle: Pumpe / Batterie“ für zwei Spalten)
+        const p = [/\s*[,;|]\s*/, /\s+[\/–—-]\s+/, /\s*\/\s*/].map((re) => vals[0].split(re).filter(Boolean)).find((q) => q.length === em.length);
+        if (!p) continue;
         vals = p;
       }
       // Kreuz in einer von mehreren Spalten, auf dem Blatt gibt es nur ein Feld („löslich? schwer-? unlöslich?“): Spaltenname eintragen
@@ -834,6 +857,19 @@ function pairUp(T, m) {
       m.rows.forEach((mr, i) => { const s = rowsUsed.includes(i) ? 0 : sameLabel(k, mr[0]); if (s > best) (best = s), (ri = i); });
       if (ri < 0) continue;
       let vals = m.rows[ri].slice(1);
+      // „Spannung: Einheit Volt (V); Symbol U; Messgerät Voltmeter“ ↔ Zeilen „Einheit (Wort …)“, „Symbolbuchstabe“, „Name des Messgerätes“
+      if (m.kind === 'key') {
+        const teil = vals[0].split(/\s*;\s*/).filter(Boolean).map((v) => { const q = v.match(/^(\p{L}{5,})\s*:?\s+(\S.*)$/u); return q && { w: nt(q[1]), v: q[2] }; });
+        if (teil.length >= 2 && teil.every(Boolean)) {
+          const at = teil.map((q) => cs.filter((c) => T.info.get(c).left.some((l) => l.split(/[^\p{L}]+/u).some((o) => nt(o).startsWith(q.w)))));
+          if (at.every((q) => q.length === 1) && new Set(at.map((q) => q[0])).size === at.length) {
+            teil.forEach((q, i) => fills.push({ cell: at[i][0], value: q.v }));
+            rowsUsed.push(ri);
+            sc += best + 1;
+            continue;
+          }
+        }
+      }
       if (m.kind === 'key') { const p = vals[0].split(/\s*[,;]\s*/).filter(Boolean); vals = cs.length === 1 ? [vals[0]] : p; if (eRows.length > 3 && vals.length !== cs.length && !(vals.length < cs.length && vals.length >= 2 && cs.every((c) => !T.info.get(c).left.length))) continue; }
       if (vals.length > cs.length) continue;
       // „wasserlöslich ja“ in der Zeile „Wasser-löslich“: die Beschriftung nicht wiederholen

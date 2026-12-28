@@ -49,13 +49,13 @@ export function gapsBetween(ch, runs, em, spaced = new Set()) {
       if (j < m) step(i, j, 0, 1, (i > 0 && i < n ? 0.5 : 0.1) + Math.min(1, (runs[j].x1 - runs[j].x0) / em) * (i > 0 && i < n ? 1 : 0.3)); // Fleck ohne Zeichen (am Rand der Zeile oft: Bildchen, Rahmen)
       if (i < n) step(i, j, 1, 0, 1.2); // Zeichen ohne Tinte
       const eng = spaced.has(i) && j > 0 && j < m && runs[j].x0 - runs[j - 1].x1 < 0.16 * em ? 0.8 : 0;
-      for (let a = 1, w = 0, x = 0; a <= 6 && i + a <= n && j < m; a++) {
+      for (let a = 1, w = 0, x = 0; a <= 14 && i + a <= n && j < m; a++) {
         if (a > 1 && spaced.has(i + a - 1)) break;
         (w += wd[i + a - 1] * k), (x += ch[i + a - 1].x);
         for (let b = 1; b <= (a > 1 ? 1 : 3) && j + b <= m; b++) {
           const x0 = runs[j].x0, x1 = runs[j + b - 1].x1;
           if (b > 1 && x1 - x0 > 1.1 * em) break;
-          step(i, j, a, b, Math.abs(x1 - x0 - w) / em + (0.8 * Math.abs((x0 + x1) / 2 - x / a)) / em + 0.08 * (a - 1) + 0.12 * (b - 1) + eng);
+          step(i, j, a, b, (1.5 * Math.abs(x1 - x0 - w)) / em + (0.8 * Math.abs((x0 + x1) / 2 - x / a)) / em + 0.08 * (a - 1) + 0.12 * (b - 1) + eng);
         }
       }
     }
@@ -111,7 +111,13 @@ export function wordsFromInk(items, ink, W, H) {
     // Tintenstücke der Zeile (durch freie Bildspalten getrennt) den Zeichen zuordnen: Zeichenstelle → freie Stelle davor
     const runs = [];
     for (let i = all.x0 - X0, from = -1; i <= all.x1 - X0; i++) {
-      if (i < col.length && col[i]) { if (from < 0) from = i; } else if (from >= 0) { runs.push({ x0: X0 + from, x1: X0 + i }); from = -1; }
+      if (i < col.length && col[i]) { if (from < 0) from = i; } else if (from >= 0) {
+        // (einzelne Bildpunkte – Reste einer Linie – sind kein Zeichen)
+        let n = 0;
+        for (let x = from; x < i; x++) n += col[x];
+        if (n > 0.006 * em * em) runs.push({ x0: X0 + from, x1: X0 + i });
+        from = -1;
+      }
     }
     const ch = [], spaced = new Set();
     for (const c of cs) c.c === ' ' ? spaced.add(ch.length) : ch.push({ ...c, x: px(c) });
@@ -119,7 +125,7 @@ export function wordsFromInk(items, ink, W, H) {
     const gaps = gapsBetween(ch, runs, em, spaced), cut = new Map();
     const inner = gaps.filter((g) => !spaced.has(g.i)).map((g) => g.w).sort((p, q) => p - q), ws = gaps.filter((g) => spaced.has(g.i)).map((g) => g.w).sort((p, q) => p - q);
     // fehlende Leerzeichen: Lücken, die deutlich breiter sind als zwischen den Buchstaben dieser Zeile und so breit wie die anderen Wortabstände
-    const min = Math.max((ws.length || ch.length > 8 ? 0.22 : 0.33) * em, inner.length > 1 ? 2.4 * inner[Math.floor(inner.length * 0.6)] : 0, ws.length ? 0.7 * ws[ws.length >> 1] : 0);
+    const min = Math.max((ws.length || ch.length > 8 ? 0.22 : 0.33) * em, inner.length > 1 ? Math.min(ch.length > 14 ? 0.6 * em : 1e9, 2.4 * inner[Math.floor(inner.length * 0.6)]) : 0, ws.length ? 0.7 * ws[ws.length >> 1] : 0);
     // (vor Klammer zu und Satzzeichen nur, wenn ein Leerzeichen gelesen wurde: „a  )“ in zwei Kästchen bleibt „a)“)
     for (const g of gaps) if (spaced.has(g.i) || (g.w >= min && !/[).,;?!]/.test(ch[g.i].c))) cut.set(g.i, g);
     // Leerzeichen gelesen, aber keine freie Stelle gefunden (Fleck dazwischen): in der Mitte trennen
@@ -164,7 +170,7 @@ export function unreadInk(ink, W, H, lines, em) {
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const u = x + dx, v = y + dy; if (u >= 0 && v >= 0 && u < W && v < H && seen[v * W + u]) (seen[v * W + u] = 0), stack.push(v * W + u); }
     }
     const w = x1 - x0 + 1, h = y1 - y0 + 1;
-    if (h > 1.5 * em || w > 1.6 * em || n < 0.012 * em * em) continue;
+    if (h > 1.5 * em || w > 2.4 * em || n < 0.012 * em * em) continue;
     blobs.push({ x0, y0, x1: x1 + 1, y1: y1 + 1, n });
   }
   // Nachbarn auf gleicher Höhe verbinden (i-Punkt, Umlaute, Klammer)
@@ -257,12 +263,19 @@ const quadOf = (b, dx, dy) => [[b.x0 - dx, b.y0 - dy], [b.x1 + dx, b.y0 - dy], [
  * roh = Bild mit allen Linien (Text auf Karopapier ist darin besser zu lesen als mit herausgeschnittenen Linien).
  * read/quads: Aufrufe der Erkennung (local-ocr.js), austauschbar für Tests.
  */
+// (ein Bildchen, das als „K“ oder „9“ gelesen wird, ist viel breiter als der Buchstabe)
+const soBreit = (t, b, em) => {
+  const w = [...t.trim()].reduce((a, c) => a + charWidth(c), 0) / 1000;
+  return b.x1 - b.x0 <= 1.5 * w * em + 0.12 * em;
+};
+// (gepunktete oder gestrichelte Schreiblinien liest die Erkennung als „.....“ mit und verliest daneben die Wörter)
+const punkte = (neu, alt) => /[.…·_]{3}|\.\s?\.\s?\./.test(neu) && !/[.…·_]{3}/.test(alt);
 export async function readSheet(canvas, gray, { read, quads }, onProgress, roh = null) {
   const W = canvas.width, H = canvas.height, ink = inkOf(gray, W, H);
   const r = await read(canvas, onProgress);
   // unsicher gelesene Zeilen noch einmal im Bild mit allen Linien lesen, das bessere Ergebnis gilt
   const weak = roh ? r.items.filter((q) => q.text && q.conf < 0.93) : [];
-  if (weak.length) (await quads(roh, weak.map((q) => q.quad))).forEach((o, i) => { if (o && o.text && o.conf > weak[i].conf + 0.03) Object.assign(weak[i], { text: o.text, conf: o.conf, chars: o.chars }); });
+  if (weak.length) (await quads(roh, weak.map((q) => q.quad))).forEach((o, i) => { if (o && o.text && o.conf > weak[i].conf + 0.03 && !punkte(o.text, weak[i].text)) Object.assign(weak[i], { text: o.text, conf: o.conf, chars: o.chars }); });
   let lines = wordsFromInk(r.items, ink, W, H);
   if (!lines.length) return { lines };
   const hs = lines.filter((l) => l.text.length > 6).map((l) => l.y1 - l.y0).sort((a, b) => a - b), em = hs.length ? hs[hs.length >> 1] : 30;
@@ -296,7 +309,7 @@ export async function readSheet(canvas, gray, { read, quads }, onProgress, roh =
       lab.push({ sicher: true, reihe: true, ...box, words: [box] });
       got[i] = got[j] = null;
     });
-    lines = lines.concat(lab, wordsFromInk(got.filter((q) => q && q.text && q.conf >= 0.6), ink, W, H));
+    lines = lines.concat(lab, wordsFromInk(got.filter((q, i) => q && q.text && q.conf >= 0.6 && soBreit(q.text, rest[i], em)), ink, W, H));
   }
   return { lines };
 }

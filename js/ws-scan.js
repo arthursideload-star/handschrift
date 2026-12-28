@@ -433,6 +433,22 @@ export function scanPage(gray, w, h, ptPerPx, { threshold = 228, occThreshold = 
   const hAll = hRaw.map((s) => toPt(s, false)).sort((a, b) => a.y - b.y || a.x0 - b.x0);
   const vAll = vRaw.map((s) => toPt(s, true)).sort((a, b) => a.x - b.x || a.y0 - b.y0);
   const cells = findCells(hAll, vAll);
+  // Fotos: Unter einer grauen Kopfzeile fehlt oft die Linie (sie ist kaum dunkler als das Grau). In der Nachbarzelle ist sie zu sehen, und genau dort
+  // springt die Helligkeit: Zelle dort teilen
+  if (lineContrast) for (let i = 0; i < cells.length; i++) {
+    const c = cells[i], tone = (y0, y1) => {
+      const v = [];
+      for (let y = Math.max(0, Math.round(y0)); y <= Math.min(h - 1, y1); y++) for (let x = Math.round((c.x0 + 2) * pxPerPt); x < Math.min(w, (c.x1 - 2) * pxPerPt); x += 2) v.push(gray[y * w + x]);
+      return v.sort((a, b) => a - b)[Math.floor(v.length * 0.7)] || 0;
+    };
+    if (c.x1 - c.x0 < 30) continue;
+    const y = cells.flatMap((d) => (Math.min(Math.abs(d.x0 - c.x1), Math.abs(d.x1 - c.x0)) < 2.5 ? [d.y0, d.y1] : [])).find((v) => v > c.y0 + 10 && v < c.y1 - 10 && tone((v + 2.5) * pxPerPt, (v + 6) * pxPerPt) - tone((v - 6) * pxPerPt, (v - 2.5) * pxPerPt) >= 10);
+    if (y == null) continue;
+    cells.splice(i, 1, { ...c, y1: y }, { ...c, y0: y });
+    const p = Math.round(y * pxPerPt);
+    hAll.push({ x0: c.x0, x1: c.x1, y, thick: 1, fill: 1, above: 0, below: 0, raw: { x0: Math.round(c.x0 * pxPerPt), x1: Math.round(c.x1 * pxPerPt), y0: p, y1: p } });
+  }
+  hAll.sort((a, b) => a.y - b.y || a.x0 - b.x0);
   // Auswahlkreise (○ vor Antwortmöglichkeiten): kleine, runde, hohle Zeichen
   // (Fotos: der Kreis ist hellgrau gefüllt und wird mit der lockeren Schwelle zur vollen Scheibe, die Flächenentfernung frisst dann den Rand –
   // Kreise deshalb mit einer strengeren Schwelle auf dem unveränderten Bild suchen)
