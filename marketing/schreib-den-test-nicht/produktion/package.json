@@ -1,0 +1,8 @@
+{
+  "name": "schreib-den-test-nicht-produktion",
+  "private": true,
+  "description": "3D-Bühne für das TikTok (three.js, nur zum Rendern, nicht Teil der Website)",
+  "dependencies": {
+    "three": "0.187.0"
+  }
+}
