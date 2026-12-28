@@ -1076,6 +1076,8 @@ export function pageFields(page) {
   if (page._fields) return page._fields;
   const lines = page.lines;
   const contentW = (page.wPt || 595) * 0.7;
+  const nummern = lines.filter((l) => /^\s*\(?\d{1,2}[.)]\s*\p{L}{2}/u.test(l.text)), spalten = [];
+  for (const l of nummern) if (!spalten.some((x) => Math.abs(x - l.x0) < 100) && nummern.filter((o) => Math.abs(o.x0 - l.x0) < 6).length >= 2) spalten.push(l.x0);
   // Zahlen einer senkrechten Achse: untereinander, von oben nach unten im gleichen Schritt kleiner („300, 200, 100“)
   const zahl = lines.flatMap((l) => (l.parts && l.parts.length ? l.parts : [{ str: l.text, x0: l.x0, x1: l.x1 }]).filter((p) => /^\d+([.,]\d+)?$/.test(p.str.trim())).map((p) => ({ n: +p.str.replace(',', '.'), x1: p.x1, y: (l.y0 + l.y1) / 2 }))).sort((a, b) => a.y - b.y);
   const achse = (s) => zahl.some((z) => {
@@ -1087,6 +1089,12 @@ export function pageFields(page) {
   // eines Bildes, Tabellenstrich …); Punktefelder am Rand („___ / 3 P.“) sind keine Antwortfelder
   const segs = writeSegments(page)
     .map((s) => ({ ...s, ...classifySegment(s, lines, contentW, page.ocr ? 8 : 2) }))
+    // Zweispaltiges Blatt mit eigenen Nummern in jeder Spalte: Text aus der Nachbarspalte gehört nicht zur Linie
+    .map((s) => {
+      if (s.kind !== 'blank' || s.word || s.box || !s.line || spalten.length < 2) return s;
+      const fremd = s.line.x1 < s.x0 - 8 ? spalten.some((x) => Math.abs(x - s.x0) < 8) && s.line.x0 < s.x0 - 100 && !(s.right || '').trim() : s.line.x0 > s.x1 + 12 && spalten.some((x) => Math.abs(x - s.line.x0) < 8) && !(s.left || '').trim();
+      return fremd ? { ...s, kind: 'line', label: null, left: '', right: '' } : s;
+    })
     // „besteht aus ……, ……“: die zweite Lücke schließt direkt an die erste an, ringsum steht kein Text mehr
     .map((s, i, all) => {
       const q = page.ocr && s.kind === 'line' && !s.label && s.x1 - s.x0 < 0.4 * contentW && all.find((o) => o !== s && o.kind === 'blank' && Math.abs(o.y - s.y) < 3 && s.x0 - o.x1 > -1 && s.x0 - o.x1 < 14);
@@ -1097,7 +1105,9 @@ export function pageFields(page) {
       // „Lenis Füße sind ❄❄❄ ______“: Bildchen zwischen Satzanfang und Lücke (nur wenn das Blatt schon Lücken im Satz hat)
       if (!page.ocr || s.kind !== 'line' || s.label || s.x1 - s.x0 > 0.62 * contentW) return s;
       // „Welches ist der kälteste Monat?      ………“: Fragen links, die Linien rechts beginnen und enden untereinander
-      const col = s.x1 - s.x0 < 0.62 * contentW && all.filter((o) => Math.abs(o.x0 - s.x0) < 4 && Math.abs(o.x1 - s.x1) < 4).length >= 2;
+      const col = s.x1 - s.x0 < 0.62 * contentW && all.filter((o) => Math.abs(o.x0 - s.x0) < 4 && Math.abs(o.x1 - s.x1) < 4).length >= 2
+        // (zweispaltiges Blatt: rechts stehen eigene Aufgaben über den Linien)
+        && !lines.some((o) => Math.abs(o.x0 - s.x0) < 8 && /^\s*\(?\d{1,2}[.)]\s*\p{L}/u.test(o.text));
       if (!col && all.filter((o) => o.kind === 'blank' && o.left && o.right).length < 3) return s;
       const l = lines.filter((o) => o.x1 <= s.x0 + 2 && o.x1 > s.x0 - 115 && s.y > o.y0 + 0.4 * o.h && s.y < o.y1 + 0.35 * o.h && hasLetters(o.text) && (col || !/[.:!?]\s*$/.test(o.text))).sort((a, b) => b.x1 - a.x1)[0];
       if (!l || all.some((o) => o !== s && Math.abs(o.y - s.y) < 4 && o.x0 >= l.x1 - 2 && o.x0 < s.x0)) return s;

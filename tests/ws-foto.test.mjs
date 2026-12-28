@@ -157,3 +157,11 @@ test('Wortliste ohne Nummern: Lücken in zwei Gruppen (durch Bilder getrennt) z�
   const r = schreibe(s, 'Hirsch\nKuckuck\nIgel\nMarder\nSchmetterling');
   ['Hirsch', 'Kuckuck', 'Igel', 'Marder', 'Schmetterling'].forEach((w, i) => assert.ok(auf(r, w, l[i]), zeig(r)));
 });
+
+test('Zweispaltiges Blatt: die Frage links gehört nicht zur Linie der rechten Spalte', () => {
+  const L = [149, 176, 229, 256, 310, 336], R = [165, 191, 246, 272, 341, 368];
+  const s = foto([t('1. Wie heißt das Gegenteil?', 49, 116), t('2. Welche Aufgabe hat die Lunge?', 49, 197), t('3. Wie heißt die Hauptstadt hier?', 49, 277), t('4. Wie nennt man Tiere, die nur Pflanzen', 312, 116), t('fressen?', 312, 131), t('5. Welche Aufgabe hat das Herz?', 312, 213), t('6. Wer erfand den Buchdruck mit', 312, 291), t('beweglichen Lettern?', 312, 309)], [...L.map((y) => h(49, 284, y)), ...R.map((y) => h(312, 546, y))]);
+  assert.ok(pageFields(s.pages[0]).segs.every((q) => q.kind === 'line'));
+  const r = schreibe(s, '1. Spät.\n2. Sie nimmt Sauerstoff auf.\n3. Paris.\n4. Pflanzenfresser.\n5. Es pumpt Blut.\n6. Gutenberg.');
+  assert.equal(r.length, 6, zeig(r));
+});
