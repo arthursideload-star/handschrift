@@ -41,8 +41,13 @@ export function bundle(entry) {
   return `'use strict';\n${order.join('\n')}`;
 }
 
+const script = (entry) => bundle(resolve(HERE, entry)).replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
+
+/** Karte für Arbeitsblätter: nur die Hülle, das Programm lädt sie von unserer Seite (js/chat-arbeitsblatt.js) */
+export const sheetHtml = () => readFileSync(resolve(HERE, 'blatt.html'), 'utf8').replace('%SKRIPT%', () => script('blatt.js'));
+
 export function widgetHtml() {
-  const js = bundle(resolve(HERE, 'widget.js')).replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
+  const js = script('widget.js');
   const font = readFileSync(resolve(HERE, '../../js/beispielschrift.json'), 'utf8').trim().replace(/</g, '\\u003c');
   return readFileSync(resolve(HERE, 'widget.html'), 'utf8').replace('%SCHRIFT%', () => font).replace('%VORLAGE%', () => readFileSync(resolve(HERE, '../../templates/standard.goodnotes')).toString('base64')).replace('%SKRIPT%', () => js);
 }

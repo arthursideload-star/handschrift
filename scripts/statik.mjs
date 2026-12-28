@@ -24,6 +24,7 @@ export const LIMITS = { bytes: 25 * 1024 * 1024, files: 20_000, rules: 100, line
 
 const DAY = 86400;
 const cache = (s) => ({ 'Cache-Control': s });
+const FOREIGN = { 'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin' };
 const NO_INDEX = 'noindex, nofollow';
 
 /** Regeln für die Datei _headers. Alles bekommt dieselben Sicherheits-Header wie die Antworten des Workers. */
@@ -34,6 +35,10 @@ function headerRules(csp) {
     '/*': { ...SECURITY_HEADERS, 'content-security-policy': csp },
     '/*.css': { 'Content-Type': 'text/css; charset=utf-8' },
     '/*.js': { 'Content-Type': 'text/javascript; charset=utf-8' },
+    // Die Karte „Arbeitsblatt“ in ChatGPT und Claude (scripts/chat/blatt.js) lädt das Programm von hier: ohne diese Erlaubnis
+    // verweigert der Browser es auf fremden Seiten. Es sind öffentliche Dateien ohne Nutzerdaten.
+    '/js/*': FOREIGN,
+    '/templates/*': FOREIGN,
     '/*.txt': { 'Content-Type': 'text/plain; charset=utf-8' },
     '/*.xml': { 'Content-Type': 'application/xml; charset=utf-8' },
     '/*.goodnotes': { 'Content-Type': 'application/octet-stream' },
@@ -44,7 +49,7 @@ function headerRules(csp) {
     '/apple-touch-icon*': cache(`public, max-age=${7 * DAY}`),
     '/img/*': cache(`public, max-age=${DAY}, stale-while-revalidate=${7 * DAY}`),
     // Version steht im Ordnernamen
-    '/lib/*': cache(`public, max-age=${365 * DAY}, immutable`),
+    '/lib/*': { ...cache(`public, max-age=${365 * DAY}, immutable`), ...FOREIGN },
     '/models/*': { ...cache(`public, max-age=${7 * DAY}`), '! content-security-policy': '', 'content-security-policy': "default-src 'none'; frame-ancestors 'none'" },
     // Testseite nicht in Suchmaschinen (dieselben Dateien wie auf der echten Seite, wrangler.test.jsonc)
     'https://test.deinehandschrift.com/*': { 'x-robots-tag': NO_INDEX },

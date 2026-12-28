@@ -35,7 +35,7 @@ export function sniff(u8) {
 }
 
 /** Antwort lesen, aber höchstens MAX_BYTES. → Uint8Array | null */
-async function readCapped(body, max = MAX_BYTES) {
+export async function readCapped(body, max = MAX_BYTES) {
   if (!body) return null;
   const reader = body.getReader();
   const parts = [];
@@ -83,7 +83,7 @@ export async function storeImage(env, u8) {
 }
 
 /** Datei von ChatGPT holen. Weiterleitungen nur, wenn auch das Ziel erlaubt ist (vor dem Abruf geprüft). → Uint8Array | null */
-async function loadChatFile(address, doFetch) {
+export async function loadChatFile(address, doFetch, max = MAX_BYTES) {
   let url = address;
   try {
     for (let hop = 0; hop < 4; hop++) {
@@ -91,7 +91,7 @@ async function loadChatFile(address, doFetch) {
       const r = await doFetch(url, { signal: AbortSignal.timeout(12_000), redirect: 'manual' });
       if (r.url && !chatFileAllowed(r.url)) return null;
       const to = r.status >= 300 && r.status < 400 && r.headers.get('location');
-      if (!to) return r.ok ? await readCapped(r.body) : null;
+      if (!to) return r.ok ? await readCapped(r.body, max) : null;
       url = new URL(to, url).href;
     }
     return null;

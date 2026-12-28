@@ -6,8 +6,8 @@
 //  - Die neue Version wartet, bis die Seite {type: 'SKIP_WAITING'} schickt oder keine Seite mehr offen ist.
 //  - Andere Seiten (Themen, Impressum …): zuerst Netz, nach 3 Sekunden der Speicher, falls die Seite dort liegt.
 // VERSION muss zu APP_VERSION in js/main.js passen. Vor dem Veröffentlichen: node scripts/sw-stand.mjs (setzt STAND).
-const VERSION = 'v91';
-const STAND = '70cc74706b';
+const VERSION = 'v92';
+const STAND = '49027c7b86';
 const CACHE = `handschrift-${VERSION}-${STAND}`; // (bis v87 hieß er nur „handschrift-v87“)
 const WARTEN_MS = 3000;
 const SHELL = [
@@ -90,6 +90,7 @@ const SHELL = [
   './js/worksheet.js',
   './js/worksheet-ui.js',
   './js/ws-transform.js',
+  './js/ws-datei.js',
   './js/ws-scan.js',
   './js/ws-match.js',
   './js/ws-cross.js',

@@ -7,12 +7,11 @@ import { loadWorksheet } from './pdfimport.js';
 import { blattStatus } from './blatt-api.js';
 import { getAccessToken } from './cloud.js';
 import { drawStrokes } from './render.js';
-import { buildPdf, pageContent } from './pdf.js';
-import { buildGoodnotes } from './goodnotes.js';
+import { sheetGoodnotes, sheetPdf, sheetPng } from './ws-datei.js';
 import { countGlyphs } from './schriftformat.js';
 import { deliverFiles, toast } from './util.js';
 import { tidy } from './ersatz.js';
-import { sampleGlyphs, loadSample, inkOf, canvasBlob, canvasBytes } from './ausgabe.js';
+import { sampleGlyphs, loadSample, inkOf } from './ausgabe.js';
 import { applyTransform, boxOf, fromBox, resizeBox, hitHandle, handlePos, HANDLES, scaleAbout, nudge, pickAt, norm, TEXT_HANDLES, textFrame, hitTextHandle, resizeText, textOp, snapBaseline } from './ws-transform.js';
 
 const TEXT_KEY = 'handschrift.ws.text';
@@ -620,42 +619,23 @@ async function ensureReady() {
 const pageStrokes = (pi, choice) =>
   inkOf([...ws.layouts.values()].filter((l) => l.page === pi).flatMap((l) => strokesOf(l)), choice);
 
-/** Das Blatt selbst als JPEG. Aus einer Kopie: canvasBlob gibt die Leinwand danach frei, das Blatt wird aber noch gebraucht. */
-function jpegOf(canvas, q = 0.9) {
-  const c = document.createElement('canvas');
-  c.width = canvas.width;
-  c.height = canvas.height;
-  c.getContext('2d').drawImage(canvas, 0, 0);
-  return canvasBytes(c, 'image/jpeg', q);
-}
+/** Seiten samt Schrift für js/ws-datei.js */
+const filePages = (choice) => ws.sheet.pages.map((pg, i) => ({ canvas: pg.canvas, wPt: pg.wPt, hPt: pg.hPt, strokes: pageStrokes(i, choice) }));
 const baseName = () => (ws.sheet.name || 'Arbeitsblatt').replace(/\.[A-Za-z0-9]+$/, '').replace(/[^\wÄÖÜäöüß\- ]+/g, '').trim().slice(0, 40) || 'Arbeitsblatt';
 
 async function exportPng() {
   const settled = await ensureReady();
   if (!settled) return;
   const files = [];
-  for (let i = 0; i < ws.sheet.pages.length; i++) {
-    const pg = ws.sheet.pages[i];
-    const c = document.createElement('canvas');
-    drawPage(c, i, Math.min(10, 2200 / (pg.wPt / PT_MM)), { overlay: false, choice: settled.choice });
-    files.push(new File([await canvasBlob(c)], `${baseName()}-geloest-${stamp()}-${i + 1}.png`, { type: 'image/png' }));
-  }
+  for (const [i, pg] of filePages(settled.choice).entries()) files.push(new File([await sheetPng(pg, penOf())], `${baseName()}-geloest-${stamp()}-${i + 1}.png`, { type: 'image/png' }));
   await deliverFiles(files, { notes: settled.notes });
 }
 
 async function exportPdf() {
   const settled = await ensureReady();
   if (!settled) return;
-  const pen = penOf();
-  const pages = [];
-  for (let i = 0; i < ws.sheet.pages.length; i++) {
-    const pg = ws.sheet.pages[i];
-    const jpeg = await jpegOf(pg.canvas);
-    const bgOp = `q ${pg.wPt.toFixed(2)} 0 0 ${pg.hPt.toFixed(2)} 0 0 cm /Im0 Do Q`;
-    const ink = pageContent({ pageMm: { w: pg.wPt / PT_MM, h: pg.hPt / PT_MM }, paper: null, strokes: pageStrokes(i, settled.choice), pen, includePaper: false });
-    pages.push({ wPt: pg.wPt, hPt: pg.hPt, content: `${bgOp}\n${ink}`, images: [{ jpeg, w: pg.canvas.width, h: pg.canvas.height }] });
-  }
-  const bytes = await buildPdf(pages);
+  const pages = filePages(settled.choice);
+  const bytes = await sheetPdf(pages, penOf());
   await deliverFiles([new File([bytes], `${baseName()}-geloest-${stamp()}.pdf`, { type: 'application/pdf' })], { pages: pages.length, notes: settled.notes });
 }
 
@@ -669,28 +649,8 @@ async function exportGoodnotes() {
   }
   const settled = await ensureReady();
   if (!settled) return;
-  const item = api.pickTemplate(tpls, api.PAPERS.leer, 'auto');
-  const tpl = item.tpl;
-  const pen = penOf();
+  const { tpl } = api.pickTemplate(tpls, api.PAPERS.leer, 'auto');
   const files = [];
-  for (let i = 0; i < ws.sheet.pages.length; i++) {
-    const pg = ws.sheet.pages[i];
-    // Das Blatt wird in die Seite der GoodNotes-Vorlage eingepasst (gleiche Größe wie die Vorlage).
-    const wMm = pg.wPt / PT_MM, hMm = pg.hPt / PT_MM;
-    const k = Math.min(tpl.pageMm.w / wMm, tpl.pageMm.h / hMm);
-    const ox = (tpl.pageMm.w - wMm * k) / 2, oy = (tpl.pageMm.h - hMm * k) / 2;
-    const jpeg = await jpegOf(pg.canvas);
-    const bgPdf = await buildPdf([{
-      wPt: tpl.ptSize.w, hPt: tpl.ptSize.h,
-      content: `q ${(wMm * k * PT_MM).toFixed(2)} 0 0 ${(hMm * k * PT_MM).toFixed(2)} ${(ox * PT_MM).toFixed(2)} ${((tpl.pageMm.h - oy - hMm * k) * PT_MM).toFixed(2)} cm /Im0 Do Q`,
-      images: [{ jpeg, w: pg.canvas.width, h: pg.canvas.height }],
-    }]);
-    const strokes = pageStrokes(i, settled.choice).map((s) => s.map((v, j) => (j % 3 === 0 ? v * k + ox : j % 3 === 1 ? v * k + oy : v)));
-    const thumbC = document.createElement('canvas');
-    drawPage(thumbC, i, 1.6, { overlay: false, choice: settled.choice });
-    const thumb = await canvasBytes(thumbC, 'image/jpeg', 0.8);
-    const blob = buildGoodnotes(tpl, strokes, pen, bgPdf, thumb);
-    files.push(new File([blob], `${baseName()}-geloest-${stamp()}-${i + 1}.goodnotes`, { type: 'application/octet-stream' }));
-  }
+  for (const [i, pg] of filePages(settled.choice).entries()) files.push(new File([await sheetGoodnotes(pg, penOf(), tpl)], `${baseName()}-geloest-${stamp()}-${i + 1}.goodnotes`, { type: 'application/octet-stream' }));
   await deliverFiles(files, { notes: settled.notes });
 }

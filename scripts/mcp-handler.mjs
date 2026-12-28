@@ -7,6 +7,7 @@
 //
 // Datenschutz:
 //   - Nichts wird gespeichert oder geloggt – weder der Text noch der Link (Antworten mit „cache-control: no-store“).
+//     Ausnahme: Arbeitsblätter liegen bis zu eine Stunde bereit, verschlüsselt (scripts/chat-arbeitsblatt.mjs).
 //     Anders als beim Link hinter # sieht der Server den Text hier aber kurz: der KI-Dienst schickt ihn an /mcp.
 //   - Die IP-Adresse dient nur als Schlüssel für die Mengenbegrenzung.
 //   - Keine Anmeldung: Der Server ändert nichts. Mit persönlicher Adresse liest er nur die dort hinterlegte Schrift.
@@ -28,6 +29,7 @@
 import { CODE_RE, fontFor } from './chat-handler.mjs';
 import { KINDS, countChat, makeTicket } from './chat-export.mjs';
 import { MAX_IMAGES, pictureTool, resolveImages } from './chat-bilder.mjs';
+import { checkWorksheet, correctWorksheet, fillWorksheet, sheetTools } from './chat-arbeitsblatt.mjs';
 
 const BASE = 'https://deinehandschrift.com';
 const MODERN = ['2026-07-28'];
@@ -44,8 +46,12 @@ const META_CAPS = 'io.modelcontextprotocol/clientCapabilities';
 // Ansicht im Chat. ChatGPT merkt sich die Ansicht je Adresse: bei jeder Änderung an scripts/chat/ hochzählen. Ältere Adressen bleiben gültig.
 export const WIDGET_URI = 'ui://deinehandschrift/blatt-v7.html';
 const WIDGET_ANY = /^ui:\/\/deinehandschrift\/blatt-v\d+\.html$/;
+// Karte für Arbeitsblätter. Sie holt ihr Programm von unserer Seite (js/chat-arbeitsblatt.js) und muss deshalb selten hochgezählt werden.
+export const SHEET_URI = 'ui://deinehandschrift/arbeitsblatt-v1.html';
+const SHEET_ANY = /^ui:\/\/deinehandschrift\/arbeitsblatt-v\d+\.html$/;
 const WIDGET_MIME = 'text/html;profile=mcp-app';
 const widgetInfo = { uri: WIDGET_URI, name: 'handschrift-blatt', title: 'Handschrift', description: 'Shows the text as handwriting on paper.', mimeType: WIDGET_MIME };
+const sheetInfo = { uri: SHEET_URI, name: 'handschrift-arbeitsblatt', title: 'Arbeitsblatt', description: 'Shows the worksheet with the answers in handwriting.', mimeType: WIDGET_MIME };
 // redirect_domains: ChatGPT öffnet Links auf unsere Seite dann ohne Zwischenfrage
 const widgetMeta = (cx) => ({
   ui: { prefersBorder: false, csp: { connectDomains: [cx.base], resourceDomains: [cx.base] } },
@@ -53,7 +59,9 @@ const widgetMeta = (cx) => ({
   'openai/widgetDescription': 'The text, already written by hand on paper. It has buttons to save it as a picture, a PDF or an erasable GoodNotes file. Do not repeat the text or the link below it.',
 });
 
-const INSTRUCTIONS = 'Writes text in the user\'s own handwriting (deinehandschrift.com). Write the content yourself first, then call write_in_handwriting with the full text. The handwriting appears in the chat; do not repeat the text afterwards.';
+const sheetMeta = (cx) => ({ ...widgetMeta(cx), 'openai/widgetDescription': 'The worksheet with the answers already written into it by hand. The user can move, change and save them there. Do not repeat the answers.' });
+
+const INSTRUCTIONS = 'Writes text in the user\'s own handwriting (deinehandschrift.com). Write the content yourself first, then call write_in_handwriting with the full text. The handwriting appears in the chat; do not repeat the text afterwards. If the user sends a worksheet or gap text to be solved, use fill_worksheet instead: it writes the answers into the sheet itself; then look at the result with check_worksheet and fix it with correct_worksheet.';
 
 export const FORMATTING_HELP = `Formatting rules for the text passed to write_in_handwriting:
 
@@ -133,6 +141,7 @@ export const TOOLS = [
       'openai/toolInvocation/invoked': 'Fertig geschrieben',
     },
   },
+  ...sheetTools(SHEET_URI, noauth, annotations),
   {
     name: 'formatting_help',
     title: 'Formatting rules',
@@ -223,6 +232,12 @@ const HINT = {
   error: 'Die Seite wurde NICHT geschrieben: Die Schrift des Nutzers ist gerade nicht erreichbar. Sag ihm, dass er es in einer Minute nochmal versuchen soll.',
 };
 
+const SHEET_HINT = {
+  sample: 'The worksheet was NOT filled in: for this the user needs a personal address with their own handwriting. Tell them: open deinehandschrift.com, go to „Konto“ → „Mit ChatGPT verbinden“ and add the new address in this chat. It is free.',
+  expired: HINT.expired.replace('Die Seite', 'Das Blatt'),
+  error: HINT.error.replace('Die Seite', 'Das Blatt'),
+};
+
 /** Text schreiben; mit persönlicher Adresse kommt die eigene Schrift dazu (in _meta: für die Ansicht, nicht für die KI). */
 async function write(args, cx) {
   // Erst prüfen, dann Bilder suchen: bei einem Fehler geht nichts nach draußen
@@ -264,15 +279,24 @@ async function letters(args, cx) {
 }
 
 const readResource = (params, cx) => {
+  if (SHEET_ANY.test(params.uri) && cx.sheet) return { contents: [{ uri: params.uri, mimeType: WIDGET_MIME, text: cx.sheet, _meta: sheetMeta(cx) }] };
   if (!WIDGET_ANY.test(params.uri) || !cx.widget) throw new RpcError(-32002, 'Resource not found', 200, { uri: String(params.uri).slice(0, 200) });
   return { contents: [{ uri: params.uri, mimeType: WIDGET_MIME, text: cx.widget, _meta: widgetMeta(cx) }] };
 };
-const listResources = (cx) => ({ resources: cx.widget ? [{ ...widgetInfo, _meta: widgetMeta(cx) }] : [] });
+const listResources = (cx) => ({ resources: [...(cx.widget ? [{ ...widgetInfo, _meta: widgetMeta(cx) }] : []), ...(cx.sheet ? [{ ...sheetInfo, _meta: sheetMeta(cx) }] : [])] });
 
 async function callTool(params, cx) {
   const { name, arguments: args = {} } = params;
   if (typeof name !== 'string' || !isObject(args)) throw new RpcError(-32602, 'Invalid params');
   if (name === 'write_in_handwriting') return write(args, cx);
+  if (name === 'fill_worksheet') {
+    const { kind } = await loadFont(cx);
+    const out = await fillWorksheet(args, cx, { kind, hint: SHEET_HINT[kind] });
+    if (out.structuredContent?.sheet_id) await countChat(cx.env, 'text');
+    return out;
+  }
+  if (name === 'check_worksheet') return checkWorksheet(args, cx);
+  if (name === 'correct_worksheet') return correctWorksheet(args, cx);
   if (name === 'load_letters') return letters(args, cx);
   if (name === 'picture') {
     const store = typeof args.download_url === 'string' && (await loadFont(cx)).kind === 'own';
@@ -409,10 +433,10 @@ async function readLimited(req, max) {
   return new TextDecoder().decode(all);
 }
 
-/** @param widget fertige HTML-Datei der Ansicht (scripts/chat/build.mjs), kommt beim Bauen des Workers dazu */
-export async function handleMcp(req, env = {}, widget = '', doFetch = fetch) {
+/** @param widget, sheet: fertige HTML-Dateien der beiden Karten (scripts/chat/build.mjs), kommen beim Bauen des Workers dazu */
+export async function handleMcp(req, env = {}, widget = '', doFetch = fetch, sheet = '') {
   const base = String(env.SITE_ORIGIN || BASE).replace(/\/+$/, '');
-  const cx = { base, env, widget, fetch: doFetch, code: new URL(req.url).pathname.replace(/^\/mcp\/?/, '') };
+  const cx = { base, env, widget, sheet, fetch: doFetch, code: new URL(req.url).pathname.replace(/^\/mcp\/?/, '') };
   const origin = req.headers.get('origin');
   const allowed = originAllowed(origin, env, base);
   const headers = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', vary: 'Origin, Accept', ...(origin && allowed ? { 'access-control-allow-origin': origin } : {}) };
