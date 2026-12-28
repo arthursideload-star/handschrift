@@ -99,13 +99,13 @@ test('in der Datenbank steht nichts Lesbares, nach einer Stunde ist alles weg', 
   const e = env(), id = (await fill(e)).structuredContent.sheet_id;
   await api(e, id, report(0));
   await correctWorksheet({ sheet_id: id, picture_code: 'K7XM', fixes: [{ place: 1, text: 'geheim' }] }, cx(e), 0);
-  const dump = JSON.stringify(e.db.prepare('select * from chat_blaetter').all());
-  for (const secret of [id, CODE, 'geheim', 'Stand 0', JPG, 'Blatt 1']) assert.ok(!dump.includes(secret), secret);
-  assert.ok([...e.m].filter(([k]) => /^(blatt|fertig):/.test(k)).every(([, v]) => v.o.expirationTtl === 3600));
-  e.db.exec('update chat_blaetter set bis = 5');
+  const dump = JSON.stringify([e.db.prepare('select * from chat_blaetter').all(), e.db.prepare('select * from chat_dateien').all()]);
+  for (const secret of [id, CODE, 'geheim', 'Stand 0', JPG, 'Blatt 1', '%PDF', Buffer.from(PDF).toString('base64').slice(0, 12)]) assert.ok(!dump.includes(secret), secret);
+  assert.deepEqual([...e.m.keys()].filter((k) => !/^(font:|geheim)/.test(k)), [], 'nichts davon im KV-Speicher');
+  e.db.exec('update chat_blaetter set bis = 5; update chat_dateien set bis = 5');
   assert.equal((await api(e, id)).status, 404);
   await sweep(e);
-  assert.equal(e.db.prepare('select count(*) n from chat_blaetter').get().n, 0);
+  for (const t of ['chat_blaetter', 'chat_dateien']) assert.equal(e.db.prepare(`select count(*) n from ${t}`).get().n, 0);
 });
 
 test('Meldungen der Karte werden geprüft, fertige Dateien nur mit Schlüssel und nie als Webseite', async () => {
@@ -116,6 +116,9 @@ test('Meldungen der Karte werden geprüft, fertige Dateien nur mit Schlüssel un
   const f = await api(e, `fertig/${key}`);
   assert.deepEqual([f.headers.get('content-type'), f.headers.get('content-disposition'), f.headers.get('access-control-allow-origin')], ['application/pdf', 'attachment', '*']);
   assert.equal((await api(e, `fertig/${'A'.repeat(22)}`)).status, 404);
+  const big = new Uint8Array(3_000_000).map((_, i) => (i * 7919) % 251); // passt nicht in eine Zeile
+  const two = await (await api(e, `${id}/fertig?art=png`, big)).json();
+  assert.ok(Buffer.from(await (await api(e, `fertig/${two.key}`)).arrayBuffer()).equals(Buffer.from(big)));
   assert.equal(sheetType(new TextEncoder().encode('GIF89a......')), null);
   assert.equal((await handleChatBlatt(new Request('https://deinehandschrift.com/api/chat-blatt/x'), {})).status, 503);
 });

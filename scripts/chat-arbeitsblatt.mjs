@@ -5,12 +5,12 @@
 //   check_worksheet    wartet auf diese Meldung und gibt sie der KI
 //   correct_worksheet  Verbesserungen je Stelle; die Karte übernimmt sie und meldet das neue Ergebnis
 //
-// Zwischen Karte und Werkzeugen vermittelt eine Zeile in Cloudflare D1 (Bindung DB). D1 ist sofort überall gleich; KV wäre es erst
-// nach bis zu einer Minute und erlaubt im Gratis-Tarif nur 1.000 Schreibvorgänge am Tag. In KV liegt deshalb nur das Blatt selbst.
+// Zwischen Karte und Werkzeugen vermittelt Cloudflare D1 (Bindung DB), auch die Dateien liegen dort. KV wäre erst nach bis zu einer
+// Minute überall gleich und erlaubt im Gratis-Tarif nur 1.000 Schreibvorgänge am Tag; die brauchen neue Verbindungen (/api/chat).
 //
-// Datenschutz: Alles gilt höchstens 1 Stunde (LIFE), dann löscht es KV von selbst und D1 beim nächsten Besuch auf der Seite (sweep);
-// abgelaufene Zeilen gibt der Server schon vorher nicht mehr heraus. In D1 steht kein lesbarer Inhalt: Er ist mit der Blatt-ID verschlüsselt, und die ID selbst speichern wir nicht (nur ihre
-// Prüfsumme). Auch aus einer Sicherung der Datenbank lässt sich also nichts lesen. Geloggt wird nie ein Inhalt.
+// Datenschutz: Alles gilt höchstens 1 Stunde (LIFE). Danach gibt der Server es nicht mehr heraus und löscht es beim nächsten Besuch auf
+// der Seite (sweep). In D1 steht nichts Lesbares: Jeder Inhalt ist mit der Blatt-ID oder dem Schlüssel der Datei verschlüsselt, und
+// beides speichern wir nicht (nur eine Prüfsumme). Auch aus einer Sicherung lässt sich also nichts lesen. Geloggt wird nie ein Inhalt.
 //
 //   GET  /api/chat-blatt/<id>            → Antworten, Schrift, Verbesserungen;  ?seit=<nr>.<blick> wartet auf Neues
 //   GET  /api/chat-blatt/<id>/datei      → das Blatt (PDF oder Bild)
@@ -36,6 +36,7 @@ const sha = async (s) => Buffer.from(await crypto.subtle.digest('SHA-256', utf8(
 
 const TABLE = `create table if not exists chat_blaetter (k text primary key, wer text not null, bis integer not null, inhalt text not null,
   fix text, fix_nr integer not null default 0, bericht text, bericht_nr integer not null default -1, blick integer not null default 0, stand text) without rowid`;
+const FILES = 'create table if not exists chat_dateien (k text not null, teil integer not null, bis integer not null, art text not null, daten text not null, primary key (k, teil)) without rowid';
 
 /** Abfrage; legt die Tabelle beim ersten Mal an */
 async function sql(env, text, ...args) {
@@ -45,24 +46,44 @@ async function sql(env, text, ...args) {
   } catch (err) {
     if (!/no such table/i.test(String(err?.message))) throw err;
     await env.DB.prepare(TABLE).run();
+    await env.DB.prepare(FILES).run();
     return (await go()).results || [];
   }
 }
 
 const keyOf = async (id) => crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', utf8(`blatt-inhalt:${id}`)), 'AES-GCM', false, ['encrypt', 'decrypt']);
-async function seal(id, data) {
+async function sealBytes(id, u8) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  return `${Buffer.from(iv).toString('base64')}.${Buffer.from(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await keyOf(id), utf8(JSON.stringify(data)))).toString('base64')}`;
+  return `${Buffer.from(iv).toString('base64')}.${Buffer.from(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await keyOf(id), u8)).toString('base64')}`;
 }
-async function unseal(id, text) {
-  if (!text) return null;
+async function openBytes(id, text) {
   const [iv, body] = text.split('.');
-  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: Buffer.from(iv, 'base64') }, await keyOf(id), Buffer.from(body, 'base64'))));
+  return crypto.subtle.decrypt({ name: 'AES-GCM', iv: Buffer.from(iv, 'base64') }, await keyOf(id), Buffer.from(body, 'base64'));
 }
+const seal = (id, data) => sealBytes(id, utf8(JSON.stringify(data)));
+const unseal = async (id, text) => (text ? JSON.parse(new TextDecoder().decode(await openBytes(id, text))) : null);
 
 const now = () => Math.floor(Date.now() / 1000);
 /** Abgelaufenes löschen; läuft bei jedem neuen Blatt und bei Besuchen auf der Seite (scripts/build-worker.mjs). Ein Zeitplan (cron) geht nicht: Dafür bräuchte das Cloudflare-Konto eine workers.dev-Adresse. */
-export const sweep = (env) => (env.DB ? sql(env, 'delete from chat_blaetter where bis < ?1', now()) : null);
+export async function sweep(env) {
+  if (!env.DB) return;
+  await sql(env, 'delete from chat_blaetter where bis < ?1', now());
+  await sql(env, 'delete from chat_dateien where bis < ?1', now());
+}
+
+const PART = 1_500_000; // Zeichen je Zeile (D1: höchstens 2 MB)
+/** Datei verschlüsselt ablegen → Schlüssel zum Abholen */
+async function putFile(env, u8, art) {
+  const key = id22(), k = await sha(key), text = await sealBytes(key, u8);
+  for (let i = 0; i * PART < text.length; i++) await sql(env, 'insert into chat_dateien (k, teil, bis, art, daten) values (?1, ?2, ?3, ?4, ?5)', k, i, now() + LIFE, art, text.slice(i * PART, (i + 1) * PART));
+  return key;
+}
+/** → { data, art } | null */
+async function getFile(env, key) {
+  if (typeof key !== 'string' || !ID.test(key)) return null;
+  const parts = await sql(env, 'select art, daten from chat_dateien where k = ?1 and bis >= ?2 order by teil', await sha(key), now());
+  return parts.length ? { art: parts[0].art, data: await openBytes(key, parts.map((p) => p.daten).join('')) } : null;
+}
 
 async function row(env, id, cols = '*') {
   if (!env.DB || typeof id !== 'string' || !ID.test(id)) return null;
@@ -93,10 +114,7 @@ export function sheetType(u8) {
 
 async function keepFile(env, u8) {
   const type = sheetType(u8);
-  if (!type) return null;
-  const key = id22();
-  await env.CHAT.put(`blatt:${key}`, u8, { expirationTtl: LIFE });
-  return { key, type };
+  return type ? { key: await putFile(env, u8, type), type } : null;
 }
 
 const cleanName = (s) => String(s || '').replace(/\.[A-Za-z0-9]{2,5}$/, '').replace(/[^\p{L}\p{N}\- ]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
@@ -326,15 +344,15 @@ export async function handleChatBlatt(req, env = {}, wait = 20_000) {
   const [id, part = ''] = url.pathname.replace(/^\/api\/chat-blatt\//, '').split('/');
   try {
     if (id === 'fertig' && req.method === 'GET') {
-      const got = ID.test(part) ? await env.CHAT.getWithMetadata(`fertig:${part}`, 'arrayBuffer') : null;
-      return got?.value ? raw(got.value, FERTIG[got.metadata?.art] || 'application/octet-stream') : json(404, { error: 'gone' });
+      const got = await getFile(env, part);
+      return got ? raw(got.data, FERTIG[got.art] || 'application/octet-stream') : json(404, { error: 'gone' });
     }
     const r = await row(env, id);
     if (!r) return json(404, { error: 'gone' });
     if (req.method === 'GET' && part === 'datei') {
       const c = await unseal(id, r.inhalt);
-      const buf = c.file && (await env.CHAT.get(`blatt:${c.file.key}`, 'arrayBuffer'));
-      return buf ? raw(buf, c.file.type) : json(404, { error: 'file' });
+      const got = c.file && (await getFile(env, c.file.key));
+      return got ? raw(got.data, c.file.type) : json(404, { error: 'file' });
     }
     if (req.method === 'GET') {
       const since = url.searchParams.get('seit');
@@ -354,9 +372,7 @@ export async function handleChatBlatt(req, env = {}, wait = 20_000) {
       if (!(art in FERTIG)) return json(400, { error: 'kind' });
       const u8 = await readCapped(req.body, 20 * 1024 * 1024);
       if (!u8?.length) return json(400, { error: 'file' });
-      const key = id22();
-      await env.CHAT.put(`fertig:${key}`, u8, { expirationTtl: LIFE, metadata: { art } });
-      return json(200, { key });
+      return json(200, { key: await putFile(env, u8, art) });
     }
     const buf = await readCapped(req.body, MAX_REPORT);
     let b = null;

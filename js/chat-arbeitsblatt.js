@@ -354,13 +354,13 @@ async function askNow(prompt) {
   return !r?.isError;
 }
 
-/** Auf Verbesserungen warten, bis zehn Minuten lang nichts mehr passiert */
+/** Auf Verbesserungen warten, bis sechs Minuten lang nichts mehr passiert */
 let listening = false;
 async function listen() {
   if (listening || st.local) return;
   listening = true;
   let bad = 0;
-  while (Date.now() - st.active < 10 * 60_000 && bad < 8) {
+  while (Date.now() - st.active < 6 * 60_000 && bad < 8) {
     if (document.hidden) {
       await sleep(2000);
       continue;

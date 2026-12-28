@@ -36,7 +36,9 @@ function size() {
 
 function open(url) {
   if (window.openai?.openExternal) return window.openai.openExternal({ href: url, redirectUrl: false });
-  return request('ui/open-link', { url }).then((r) => {
+  // Antwortet der Chat gar nicht, nach 5 Sekunden selbst öffnen
+  const silent = new Promise((_, no) => setTimeout(() => no(new Error('Zeit')), 5000));
+  return Promise.race([request('ui/open-link', { url }), silent]).then((r) => {
     if (r?.isError) throw new Error('Link abgelehnt');
   }).catch(() => window.open(url, '_blank', 'noopener'));
 }
@@ -116,4 +118,4 @@ request('ui/initialize', { protocolVersion: '2026-01-26', appInfo: { name: 'dein
     send({ method: 'ui/notifications/initialized', params: {} });
     size();
   })
-  .catch(() => {});
+  .catch((err) => console.warn('Chat hat die Karte nicht begrüßt', err?.message));
