@@ -1,13 +1,4 @@
-<!DOCTYPE html>
-<html lang="de"><head><meta charset="utf-8">
-<style>
-@font-face { font-family: IWDisplay; src: url(/schrift/inter-display-900.woff2); font-weight: 900; }
-@font-face { font-family: IWText; src: url(/schrift/inter-display-600.woff2); font-weight: 600; }
-@font-face { font-family: IWCaveat; src: url(/repo/css/fonts/caveat-700.woff2); font-weight: 700; }
-html,body{margin:0;background:#000;overflow:hidden} canvas{display:block}
-</style></head>
-<body><canvas id="c" width="1080" height="1920"></canvas>
-<script type="module">
+// Lädt Schriften, Zeitplan und Handschrift und stellt window.bild(nummer) bereit. Die Seite dazu steht in ../seite.mjs.
 import { vorbereiten, zeichne, geraeusche } from './buehne.js';
 try {
   const fassung = new URLSearchParams(location.search).get('fassung') || 'stumm';
@@ -21,4 +12,3 @@ try {
   window.plan = plan; window.geraeusche = geraeusche();
   window.fertig = true;
 } catch (e) { window.kaputt = String((e && e.stack) || e); }
-</script></body></html>
