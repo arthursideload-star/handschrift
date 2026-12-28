@@ -256,6 +256,14 @@ export function fixLabels(lines) {
     if (!/^[.…·]{3,}$|^…+$/.test(d.str.trim()) || d.x1 - d.x0 < 10) continue;
     let y = l0.y0;
     for (const dir of [-1, 1]) for (let i = lines.indexOf(l0) + dir; lines[i]; i += dir) {
+      // (Punkte am Zeichen davor klebend gelesen: „€....“)
+      const g = (lines[i].parts || []).findIndex((p) => p.x0 < d.x0 - 2 && Math.abs(p.x1 - d.x1) < 4 && /[^.…·][.…·]{3,}$/.test(p.str));
+      if (g >= 0) {
+        const l = lines[i], p = l.parts[g];
+        lines[i] = { ...l, ...makeLine([...l.parts.slice(0, g), { ...p, str: p.str.replace(/[.…·]+$/, ''), x1: d.x0 - 4 }, { ...p, str: d.str, x0: d.x0, x1: d.x1 }, ...l.parts.slice(g + 1)].map((q) => ({ ...q, h: l.h }))) };
+        y = l.y0;
+        continue;
+      }
       const l = lines[i], ps = l.parts || [], k = ps.findIndex((p, j) => j > 0 && Math.abs(p.x0 - (l0.parts[l0.parts.indexOf(d) + 1] || {}).x0) < 4 && ps[j - 1].x1 <= d.x0 + 1 && ps[j - 1].x1 > d.x0 - 14);
       if (dir < 0 ? y - l.y0 > 30 : l.y0 - y > 30) break;
       if (k < 1) break;

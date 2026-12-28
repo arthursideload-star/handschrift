@@ -432,7 +432,7 @@ export function scanPage(gray, w, h, ptPerPx, { threshold = 228, occThreshold = 
   // Text erzeugt keine dünnen Striche; was oben UND unten dicht belegt ist, ist keine Linie
   const hAll = hRaw.map((s) => toPt(s, false)).sort((a, b) => a.y - b.y || a.x0 - b.x0);
   const vAll = vRaw.map((s) => toPt(s, true)).sort((a, b) => a.x - b.x || a.y0 - b.y0);
-  const cells = findCells(hAll, vAll);
+  const cells = splitLike(findCells(hAll, vAll), hAll);
   // Fotos: Unter einer grauen Kopfzeile fehlt oft die Linie (sie ist kaum dunkler als das Grau). In der Nachbarzelle ist sie zu sehen, und genau dort
   // springt die Helligkeit: Zelle dort teilen
   if (lineContrast) for (let i = 0; i < cells.length; i++) {
@@ -779,6 +779,26 @@ export function findCells(hsegs, vsegs, tol = 7) {
     }
   }
   return cells;
+}
+
+/**
+ * Schreiblinien in den Spalten einer Tabelle reichen nicht ganz bis zum Rand; mal sind sie dann Zellgrenzen, mal nicht. Hat die Nachbarspalte
+ * auf denselben Höhen Grenzen und liegen hier fast durchgehende Linien, werden die Zellen genauso geteilt.
+ */
+export function splitLike(cells, hsegs) {
+  const out = [];
+  for (const c of cells) {
+    const w = c.x1 - c.x0, near = w < 30 ? [] : cells.filter((d) => d !== c && Math.min(Math.abs(d.x0 - c.x1), Math.abs(d.x1 - c.x0)) < 2.5);
+    const ys = [];
+    for (const s of near.length ? hsegs : []) {
+      if (s.y < c.y0 + 8 || s.y > c.y1 - 8 || s.x0 < c.x0 - 3 || s.x1 > c.x1 + 3 || s.x1 - s.x0 < 0.85 * w || ys.some((y) => Math.abs(y - s.y) < 8)) continue;
+      if (near.some((d) => Math.abs(d.y0 - s.y) < 2 || Math.abs(d.y1 - s.y) < 2)) ys.push(s.y);
+    }
+    if (ys.length < 2) { out.push(c); continue; }
+    ys.sort((a, b) => a - b);
+    [c.y0, ...ys].forEach((y, i) => out.push({ ...c, y0: y, y1: ys[i] ?? c.y1 }));
+  }
+  return out;
 }
 
 /** Belegte Felder in einem Rechteck (pt) zählen. */
