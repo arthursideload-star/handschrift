@@ -210,8 +210,10 @@ const alle = [
       const other = await browser.newContext({ locale: 'de-DE', acceptDownloads: true });
       const d = await other.newPage();
       const wait = d.waitForEvent('download', { timeout: 15_000 });
+      const counted = d.waitForResponse((r) => r.url().endsWith('/api/chat-datei') && r.request().postData().includes(`"fertig":"${art}"`), { timeout: 15_000 });
       await d.goto(await p.evaluate(() => got.find((m) => m.method === 'ui/open-link').params.url));
       const file = await wait;
+      assert.equal((await counted).status(), 200, 'gezählt');
       assert.match(file.suggestedFilename(), new RegExp(`^de-06-artikel.*\\.${art}$`));
       const bytes = readFileSync(await file.path());
       assert.equal(bytes.subarray(0, 4).toString('latin1'), { goodnotes: 'PK\x03\x04', pdf: '%PDF', png: '\x89PNG' }[art]);
