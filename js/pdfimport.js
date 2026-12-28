@@ -124,6 +124,8 @@ function ocrItems(lines, k) {
     const ws = l.words && l.words.length ? l.words : [{ text: l.text, x0: l.x0, y0: l.y0, x1: l.x1, y1: l.y1, conf: l.conf }];
     for (const w of ws) {
       const t = (w.text || '').trim();
+      // Zeichen in Rechenkästchen („9 3 6 : 4 =“): als Reihe gelesen, alle behalten
+      if (l.reihe) { items.push({ str: t, x0: w.x0 * k, x1: w.x1 * k, y0: l.y0 * k, y1: l.y1 * k, conf: w.conf, sure: true, keep: true }); continue; }
       // Erkennungsmüll aus Bildern und Rahmen: „|“, „}“, „—“, unsichere Buchstabenfetzen („ED“, „N|“)
       if (l.sicher && /^[=+:\-–−·×÷<>/]$/.test(t) && w.conf >= 60) { items.push({ str: t, x0: w.x0 * k, x1: w.x1 * k, y0: w.y0 * k, y1: w.y1 * k, conf: w.conf, sure: w.conf >= 70 }); continue; }
       if (/^[|}{)(\][\\/_~—–\-=:;'"`´^°*,.]+$/.test(t) && !(/^[.,;:!?]$/.test(t) && (w.conf ?? 0) >= 50)) continue;

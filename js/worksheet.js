@@ -222,10 +222,10 @@ export function fixLabels(lines) {
     if (!/^Aufgab/.test(l.text) || head(l.text) === l.text) return l;
     return head(p.str) !== p.str || l.parts.length === 1 ? { ...l, ...makeLine([{ ...p, str: head(p.str) }, ...l.parts.slice(1)].map((q) => ({ ...q, h: l.h }))) } : l;
   });
-  const SIEHT = { b: '6', d: '0', g: '9', i: '1l!|', j: 'i;', l: '1I|!i', o: '0', q: '9g', s: '5', z: '2', 1: 'lI|!i', 5: 's', 6: 'b', 9: 'gq', 0: 'o' };
+  const SIEHT = { b: '6', c: 'eo', d: '03', g: '9aq8', i: '1l!|', j: 'i;', l: '1I|!i', o: '0', q: '9g', s: '5', z: '2', 1: 'lI|!i', 5: 's', 6: 'b', 9: 'gq', 0: 'o' };
   const at = lines.map((l, i) => { const m = /^\(?(\d{1,2}|[a-zA-Z|!;])([.)])(?=\s|\S)/.exec(l.raw); return m && { i, x: l.x0, y: l.y0, c: m[1], end: m[2], pos: m[0].indexOf(m[1]) }; }).filter(Boolean);
   const val = (c) => (/^\d+$/.test(c) ? +c : /^[a-z]$/.test(c) ? 100 + c.charCodeAt(0) : null), str = (v) => (v > 100 ? String.fromCharCode(v - 100) : String(v));
-  const like = (c, w) => c !== w && (SIEHT[w] || '').includes(c);
+  const like = (c, w) => c !== w && ((SIEHT[w] || '').includes(c) || c === '!');
   const set = (q, w) => {
     const l = lines[q.i], p = l.parts[0], k = p.str.indexOf(q.c);
     if (k < 0 || k > 1) return;
@@ -233,12 +233,14 @@ export function fixLabels(lines) {
     lines[q.i] = { ...l, text: put(l.text, l.text.indexOf(q.c)), raw: put(l.raw, l.raw.indexOf(q.c)), parts: [{ ...p, str: put(p.str, k) }, ...l.parts.slice(1)] };
     q.c = w;
   };
-  for (const q of at) {
+  for (const q of [...at, ...at]) {
     const col = at.filter((o) => Math.abs(o.x - q.x) < 8 && o.end === q.end).sort((a, b) => a.y - b.y), k = col.indexOf(q);
     const a = col[k - 1] && val(col[k - 1].c), b = col[k + 1] && val(col[k + 1].c), a2 = col[k - 2] && val(col[k - 2].c), b2 = col[k + 2] && val(col[k + 2].c), v = val(q.c);
     if ((a != null && v === a + 1) || (b != null && v === b - 1)) continue;
     // davor und dahinter passen, oder zwei davor (letzte Zeile) bzw. zwei dahinter (erste Zeile)
-    const w = a != null && b === a + 2 ? a + 1 : a != null && a2 === a - 1 && a > 0 ? a + 1 : b != null && b2 === b + 1 ? b - 1 : null;
+    // (zwei Spalten nebeneinander: links a, c, e, rechts b, d, f)
+    let w = null;
+    for (const st of [1, 2]) w = w ?? (a != null && b === a + 2 * st ? a + st : a != null && a2 === a - st && a > 0 ? a + st : b != null && b2 === b + st ? b - st : null);
     if (w != null && w !== 0 && w !== 100 && like(q.c, str(w))) set(q, str(w));
   }
   return lines;
@@ -610,6 +612,8 @@ function boxLeftOf(page, l) {
   return cells.some((c) => {
     const w = c.x1 - c.x0, h = c.y1 - c.y0;
     if (!(w >= 6 && w <= 22 && h >= 6 && h <= 22 && c.x1 <= l.x0 + 2 && c.x1 >= l.x0 - 30 && Math.min(c.y1, l.y1) - Math.max(c.y0, l.y0) > 0.4 * h)) return false;
+    // (Foto: im Raster fehlen einzelne Kästchen, dann zählt die Umgebung)
+    if (page.ocr && cells.filter((d) => Math.abs(d.x1 - d.x0 - w) < 2.5 && Math.abs(d.y1 - d.y0 - h) < 2.5 && Math.abs(d.x0 - c.x0) < 5 * w && Math.abs(d.y0 - c.y0) < 5 * h).length >= 20) return false;
     // Kästchen eines Karo-/Rasterpapiers (Nachbarn mit gemeinsamer Kante) sind keine Ankreuzkästchen
     return !cells.some((d) => d !== c && (Math.abs(d.x0 - c.x1) < 2 || Math.abs(d.x1 - c.x0) < 2) && Math.min(d.y1, c.y1) - Math.max(d.y0, c.y0) > 0.6 * h);
   });

@@ -156,12 +156,73 @@ export function unreadInk(ink, W, H, lines, em) {
   const words = [];
   for (const b of blobs) {
     const w = words.find((q) => b.x0 - q.x1 < 0.3 * em && b.x0 - q.x1 > -1.2 * em && Math.min(b.y1, q.y1) - Math.max(b.y0, q.y0) > -0.45 * em && Math.max(b.y1, q.y1) - Math.min(b.y0, q.y0) < 1.6 * em);
-    if (w) (w.x0 = Math.min(w.x0, b.x0)), (w.x1 = Math.max(w.x1, b.x1)), (w.y0 = Math.min(w.y0, b.y0)), (w.y1 = Math.max(w.y1, b.y1)), (w.k++);
+    if (w) (w.x0 = Math.min(w.x0, b.x0)), (w.x1 = Math.max(w.x1, b.x1)), (w.y0 = Math.min(w.y0, b.y0)), (w.y1 = Math.max(w.y1, b.y1)), (w.n += b.n), (w.k++);
     else words.push({ ...b, k: 1 });
   }
-  return words.filter((w) => w.y1 - w.y0 > 0.4 * em && w.y1 - w.y0 < 1.6 * em && w.x1 - w.x0 < 6 * em && w.x1 - w.x0 > 0.06 * em);
+  // (volle Flächen – Schatten in Kästchen, Farbfelder – sind keine Schrift)
+  const text = (w) => w.y1 - w.y0 < 1.6 * em && w.x1 - w.x0 < 6 * em && w.x1 - w.x0 > 0.06 * em && !(w.x1 - w.x0 > 0.45 * em && w.y1 - w.y0 > 0.45 * em && w.n > 0.8 * (w.x1 - w.x0) * (w.y1 - w.y0));
+  // „=“, „:“ und „–“ sind niedrig, zählen aber zwischen Ziffern (Rechenkästchen)
+  const out = words.filter((w) => text(w) && w.y1 - w.y0 > 0.4 * em), low = words.filter((w) => text(w) && w.y1 - w.y0 <= 0.4 * em && w.x1 - w.x0 > 0.25 * em && w.x1 - w.x0 < 0.9 * em);
+  for (const w of low) if (out.filter((o) => !o.low && Math.abs((o.y0 + o.y1) / 2 - (w.y0 + w.y1) / 2) < 0.3 * em && Math.abs(o.x0 - w.x0) < 5 * em).length >= 2) out.push({ ...w, low: true });
+  return out;
 }
 
+/** Einzeln stehende Zeichen in gleichmäßigem Abstand („9 3 6 : 4 =“ in Rechenkästchen) → Reihen mit mindestens vier Zeichen */
+export function spacedRuns(rest, em) {
+  const runs = [], one = rest.filter((b) => b.x1 - b.x0 < 1.1 * em).sort((a, b) => a.x0 - b.x0);
+  for (const b of one) {
+    const r = runs.find((q) => { const l = q[q.length - 1]; return b.x0 - l.x1 > 0.2 * em && b.x0 - l.x1 < 1.9 * em && Math.abs((b.y0 + b.y1) / 2 - (l.y0 + l.y1) / 2) < 0.35 * em; });
+    if (r) r.push(b); else runs.push([b]);
+  }
+  return runs.filter((r) => r.length >= 4);
+}
+
+/** Zeichen einer Reihe eng nebeneinander auf ein eigenes Bild kopieren und als eine Zeile lesen: so stimmen „:“, „=“ und „)“ */
+async function readRuns(canvas, runs, em, quads) {
+  const H = Math.round(1.5 * em), pad = Math.round(0.5 * em), c = document.createElement('canvas'), place = [];
+  const wide = (r) => { const g = r.slice(1).map((b, i) => b.x0 - r[i].x1).sort((p, q) => p - q); return 1.6 * g[g.length >> 1] + 0.2 * em; };
+  for (const r of runs) {
+    const w = wide(r);
+    let x = pad;
+    place.push(r.map((b, i) => { if (i) x += Math.round((b.x0 - r[i - 1].x1 > w ? 0.6 : 0.16) * em); const at = x; x += b.x1 - b.x0 + 2; return at; }));
+    place[place.length - 1].end = x + pad;
+  }
+  c.width = Math.max(...place.map((p) => p.end));
+  c.height = runs.length * H;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, c.width, c.height);
+  runs.forEach((r, k) => {
+    const mid = (Math.min(...r.map((b) => b.y0)) + Math.max(...r.map((b) => b.y1))) / 2;
+    r.forEach((b, i) => ctx.drawImage(canvas, b.x0 - 1, b.y0 - 1, b.x1 - b.x0 + 2, b.y1 - b.y0 + 2, place[k][i], Math.round(k * H + H / 2 + b.y0 - mid), b.x1 - b.x0 + 2, b.y1 - b.y0 + 2));
+  });
+  const got = await quads(c, runs.map((_, k) => quadOf({ x0: 0, x1: place[k].end, y0: k * H + 0.12 * em, y1: (k + 1) * H - 0.12 * em }, 0, 0)));
+  // jedes Zeichen auch einzeln: hilft, wo die Reihe ein Zeichen auslässt oder verwechselt
+  const flat = runs.flat(), solo = await quads(canvas, flat.map((b) => around(b, em)));
+  // jedes gelesene Zeichen zu dem Stück, auf dem es steht
+  return runs.map((r, k) => {
+    const g = got[k], t = r.map(() => ({ s: '', p: 1 }));
+    if (!g || !g.text || g.conf < 0.6) return null;
+    for (const q of (g.chars || []).filter((o) => o.c && o.c !== ' ')) {
+      const x = q.f * place[k].end, i = r.map((b, n) => [Math.abs(place[k][n] + (b.x1 - b.x0) / 2 - x), n]).sort((a, b) => a[0] - b[0])[0][1];
+      (t[i].s += q.c), (t[i].p = Math.min(t[i].p, q.p));
+    }
+    r.forEach((b, i) => {
+      const o = solo[flat.indexOf(b)], s = ((o && o.text) || '').trim();
+      if (!t[i].s && s.length === 1 && /[\p{L}\p{N})]/u.test(s) && o.conf >= 0.3) (t[i].s = s), (t[i].p = 0.7);
+      if (b.k === 2 && b.x1 - b.x0 < 0.25 * em && /^[18i;!lI]?$/.test(t[i].s)) t[i] = { s: ':', p: 0.9 }; // zwei Punkte übereinander
+      if (!/^[\p{Ll}\d:=+()·.,−–-]+$/u.test(t[i].s)) t[i].s = /^\d$/.test(s) && o.conf >= 0.25 ? s : { '€': '6', I: '1', l: '1', O: '0', S: '5', B: '8' }[t[i].s] || t[i].s;
+    });
+    // „5472 : 12 –“: vom Gleichheitszeichen ist nur ein Strich übrig
+    if (/^[-–−]$/.test(t[r.length - 1].s) && t.some((q) => /[:+·]/.test(q.s))) t[r.length - 1].s = '=';
+    // „a )“ → „a)“, unlesbarer Buchstabe: „!)“ (die Reihenfolge der Teilaufgaben ergibt ihn, siehe fixLabels)
+    if (t[1].s === ')' && t[0].s.length <= 1) (t[1].s = `${t[0].s || '!'})`), (t[0].s = ''), (r = [r[0], { ...r[1], x0: r[0].x0 }, ...r.slice(2)]), (t[1].p = Math.max(0.7, t[1].p));
+    const words = r.map((b, i) => ({ text: t[i].s, conf: Math.round(1000 * t[i].p) / 10, x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1 })).filter((w) => w.text);
+    return words.length >= 0.8 * r.length ? { sicher: true, reihe: true, text: words.map((w) => w.text).join(' '), conf: Math.round(1000 * g.conf) / 10, x0: r[0].x0, x1: r[r.length - 1].x1, y0: Math.min(...r.map((b) => b.y0)), y1: Math.max(...r.map((b) => b.y1)), words } : null;
+  });
+}
+
+const around = (b, em) => { const h = Math.max(0.95 * em, b.y1 - b.y0), c = (b.y0 + b.y1) / 2; return quadOf({ ...b, y0: c - h / 2, y1: c + h / 2 }, 0.18 * em, 0.1 * em); };
 const quadOf = (b, dx, dy) => [[b.x0 - dx, b.y0 - dy], [b.x1 + dx, b.y0 - dy], [b.x1 + dx, b.y1 + dy], [b.x0 - dx, b.y1 + dy]];
 
 /**
@@ -174,9 +235,15 @@ export async function readSheet(canvas, gray, { read, quads }, onProgress) {
   let lines = wordsFromInk(r.items, ink, W, H);
   if (!lines.length) return { lines };
   const hs = lines.filter((l) => l.text.length > 6).map((l) => l.y1 - l.y0).sort((a, b) => a - b), em = hs.length ? hs[hs.length >> 1] : 30;
-  const rest = unreadInk(ink, W, H, lines, em);
+  let rest = unreadInk(ink, W, H, lines, em);
+  const runs = spacedRuns(rest, em);
+  if (runs.length && runs.length <= 60) {
+    const got = await readRuns(canvas, runs, em, quads), done = new Set(runs.filter((_, i) => got[i]).flat());
+    lines = lines.concat(got.filter(Boolean));
+    rest = rest.filter((b) => !done.has(b) && !b.low);
+  } else rest = rest.filter((b) => !b.low);
   if (rest.length && rest.length <= 160) {
-    const got = await quads(canvas, rest.map((b) => { const h = Math.max(0.95 * em, b.y1 - b.y0), c = (b.y0 + b.y1) / 2; return quadOf({ ...b, y0: c - h / 2, y1: c + h / 2 }, 0.18 * em, 0.1 * em); }));
+    const got = await quads(canvas, rest.map((b) => around(b, em)));
     lines = lines.concat(wordsFromInk(got.filter((q) => q && q.text && q.conf >= 0.6), ink, W, H));
   }
   return { lines };
