@@ -58,10 +58,13 @@ export function partBoxes(ink, full, W, H, segs, k) {
  */
 export function textParts(lines, gaps, charsOf, ocr) {
   const out = [];
+  // (Foto: Bildchen in der Zeile machen sie zu hoch)
+  const hs = lines.map((l) => l.h).sort((p, q) => p - q), hm = ocr && hs.length ? 1.4 * hs[hs.length >> 1] : 1e9;
   for (const g of gaps) {
     const mid = (g.x0 + g.x1) / 2;
     let best = null;
     for (const l of lines) {
+      const lh = Math.min(l.h, hm);
       if (g.y < l.y0 || g.y > l.y1 + 0.35 * l.h || l.x1 < g.x0 - l.h || l.x0 > g.x1 + l.h) continue;
       // („R____ber“ mit getippten Unterstrichen: der Buchstabe gehört dazu, auch wenn seine Stelle nur geschätzt ist)
       const all = charsOf(l), dran = new Set(all.filter((c, i) => (all[i - 1] && all[i - 1].ch === '_') || (all[i + 1] && all[i + 1].ch === '_'))), ch = all.filter((c) => !/[_…]/.test(c.ch));
@@ -71,8 +74,8 @@ export function textParts(lines, gaps, charsOf, ocr) {
         let end = edge;
         for (const c of list) {
           if (!t.length && /\s/.test(c.ch)) continue;
-          const w = breite(c.ch) * l.h;
-          if (!/\p{L}/u.test(c.ch) || (c.x - end) * dir - w / 2 > (t.length ? 0.22 : dran.has(c) ? 0.8 : 0.17) * l.h) break;
+          const w = breite(c.ch) * lh;
+          if (!/\p{L}/u.test(c.ch) || (c.x - end) * dir - w / 2 > (t.length ? 0.22 : dran.has(c) ? 0.8 : 0.17) * lh) break;
           if (!t.length) t.x = c.x - (dir * w) / 2;
           t.push(c.ch);
           end = c.x + (dir * w) / 2;
@@ -80,7 +83,7 @@ export function textParts(lines, gaps, charsOf, ocr) {
         return t;
       };
       const L = take(ch.filter((c) => c.x < mid).reverse(), g.x0, -1), R = take(ch.filter((c) => c.x > mid), g.x1, 1), pre = L.reverse().join(''), post = R.join('');
-      if (!best) best = { pre, post, a: L.x, b: R.x, h: l.h };
+      if (!best) best = { pre, post, a: L.x, b: R.x, h: lh };
       else {
         if (!best.pre && pre) (best.pre = pre), (best.a = L.x);
         if (!best.post && post) (best.post = post), (best.b = R.x);

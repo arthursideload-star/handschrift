@@ -182,7 +182,7 @@ export function estimateSkew(bin, w, h, { maxDeg = 6, paper = null } = {}) {
  * Waagerechte Striche (bin in Zeilenrichtung). Gibt Segmente in Pixeln zurück: { x0, x1, y, y0, y1, fill }.
  * maxGap überbrückt Punkte/Striche gepunkteter und gestrichelter Linien.
  */
-function scanRuns(bin, ctx, w, h, { minLen, maxGap, minFill, maxThick, band, gray = null, maxMean = 255, minContrast = 0, trim = 0 }, transpose = false) {
+function scanRuns(bin, ctx, w, h, { minLen, maxGap, minFill, maxThick, band, gray = null, maxMean = 255, minContrast = 0, trim = 0, long = 0 }, transpose = false) {
   const W = transpose ? h : w, H = transpose ? w : h;
   const at = transpose ? (x, y) => bin[x * w + y] : (x, y) => bin[y * w + x];
   // Umgebung: nur deutlich dunkle Tinte (Text) stört – helle Flächen (Bild, Hintergrundfarbe) nicht
@@ -193,18 +193,22 @@ function scanRuns(bin, ctx, w, h, { minLen, maxGap, minFill, maxThick, band, gra
   // Nur dünne Stücke werden zu Linien verbunden: so verschmilzt eine Lücke auf der Grundlinie nicht mit
   // den Buchstaben daneben, und Buchstaben bilden keine Linien.
   // (Kreuzungen mit senkrechten Linien – Tabellen, Kästchenecken – sind erlaubt: wenige Spalten)
-  const thinPiece = (x0, x1, y) => {
-    const ya = y - maxThick, yb = y + maxThick;
+  // (Fotos: der doppelte Rahmen einer Tabelle verschwimmt zu einem dicken Strich – lange Linien dürfen dicker sein)
+  const fat = Math.round(1.7 * maxThick);
+  const thinPiece = (x0, x1, y, dist = maxThick) => {
+    const ya = y - dist, yb = y + dist;
     const len = x1 - x0 + 1;
     const end = Math.min(4, Math.floor(len / 4)); // Ecken eines Kastens: Seitenlinie am Ende
     let bad = 0, cross = 0;
-    const allow = Math.max(1, Math.floor(len * 0.1));
+    const allow = Math.max(1, Math.floor(len * (long && len >= 1.5 * long ? 0.2 : 0.1)));
+    // lange geschlossene Linie (Fotos): etwas mit Abstand daneben, z. B. die Punktlinie dicht über der Tabellenlinie, stört nicht
+    const mid = dist === maxThick && long && len >= long ? Math.ceil(maxThick / 2) : 0;
     for (let x = x0; x <= x1; x++) {
       const a = ya >= 0 && near(x, ya), b = yb < H && near(x, yb);
       if (!a && !b) continue;
       if (a && b) {
         if (++cross > len * 0.3) return false; // senkrechte Linie kreuzt
-      } else if (x - x0 >= end && x1 - x >= end && ++bad > allow) return false;
+      } else if (x - x0 >= end && x1 - x >= end && !(mid && !(y >= mid && near(x, y - mid)) && !(y + mid < H && near(x, y + mid))) && ++bad > allow) return false;
     }
     return true;
   };
@@ -238,7 +242,7 @@ function scanRuns(bin, ctx, w, h, { minLen, maxGap, minFill, maxThick, band, gra
       // Stück p0 … x-1 (1 Pixel Lücke gehört noch dazu)
       if (x + 1 < W && at(x + 1, y)) continue;
       const p1 = x - 1;
-      const thin = thinPiece(p0, p1, y);
+      const thin = thinPiece(p0, p1, y) || (long && p1 - p0 + 1 >= long && thinPiece(p0, p1, y, fat));
       const part = !thin && trim ? freePart(p0, p1, y) : null;
       if (part) close(), runs.push({ x0: part[0], x1: part[1], ink: part[1] - part[0] + 1, cut: true });
       else if (!thin) close();
@@ -275,7 +279,7 @@ function scanRuns(bin, ctx, w, h, { minLen, maxGap, minFill, maxThick, band, gra
   done.push(...active);
   const out = [];
   for (const sgm of done) {
-    if (sgm.y1 - sgm.y0 + 1 > maxThick) continue;
+    if (sgm.y1 - sgm.y0 + 1 > (long && sgm.x1 - sgm.x0 + 1 >= long && sgm.ink / ((sgm.x1 - sgm.x0 + 1) * sgm.rows) > 0.8 ? fat : maxThick)) continue;
     if (sgm.cut && (sgm.y1 - sgm.y0 + 1 > 0.65 * maxThick || sgm.x1 - sgm.x0 + 1 > 3.6 * trim)) continue; // dicker oder länger: Teil einer Zeichnung
     // dünn: direkt darüber und darunter ist (fast) nichts
     const len = sgm.x1 - sgm.x0 + 1;
@@ -373,14 +377,27 @@ export function scanPage(gray, w, h, ptPerPx, { threshold = 228, occThreshold = 
   // Fotos: die lockere Schwelle macht helle Farbflächen (Lösungsspalte, getönte Zellen) zu „Tinte“ –
   // Flächen, die dicker als jede Linie sind und hell bleiben, sind Papierfarbe, keine Tinte
   const flat = threshold > 228 || thinLight ? lightFills(bin, gray, w, h, P(2)) : null;
+  // (Fotos: der Rahmen um eine graue Tabellenkopf-Zelle ist kaum dunkler als sie – was nach beiden Seiten heller wird, bleibt Linie)
+  if (flat && lineContrast) {
+    const r = P(1.4);
+    for (let y = r; y < h - r; y++) for (let x = r; x < w - r; x++) {
+      const i = y * w + x, v = gray[i] + 9;
+      if (flat[i] && ((gray[i - r * w] > v && gray[i + r * w] > v) || (gray[i - r] > v && gray[i + r] > v))) flat[i] = 0;
+    }
+  }
   if (flat) for (let i = 0; i < bin.length; i++) if (flat[i]) bin[i] = 0;
   const ctx = binarize(gray, w, h, Math.min(threshold, 200));
-  const opts = { minLen: P(6), maxGap: P(3.6), minFill: 0.28, maxThick: P(3.2), band: P(2.8), gray, maxMean: lineMean, minContrast: lineContrast, trim: lineContrast ? P(17) : 0 };
+  const opts = { minLen: P(6), maxGap: P(3.6), minFill: 0.28, maxThick: P(3.2), band: P(2.8), gray, maxMean: lineMean, minContrast: lineContrast, trim: lineContrast ? P(17) : 0, long: lineContrast ? P(60) : 0 };
   // Doppelte Rahmenlinie (zwei parallele Striche dicht beieinander): jeder Strich sieht den anderen als „dicht belegten“ Nachbarn
   // (nur PDFs: auf Fotos erzeugt Papierstruktur parallele Striche)
   const notText = (all) => all.filter((s) => {
     if (s.above < 0.45 && s.below < 0.45) return true;
-    if (!thinLight) return false;
+    // Linie dicht unter der Kopfzeile einer Tabelle: lang, durchgezogen und nur stellenweise steht Text darüber
+    if (s.fill > 0.9 && s.x1 - s.x0 >= P(100) && s.y1 - s.y0 < P(2) && Math.max(s.above, s.below) < 0.8 && Math.min(s.above, s.below) < 0.2) return true;
+    // Fotos: innere Linie eines doppelten Rahmens – daneben, durch Papier getrennt, liegt auf ganzer Länge die äußere Linie oder ihr Schatten (Text ist nie so dicht)
+    if (lineContrast && s.fill > 0.93 && s.x1 - s.x0 >= P(40) && Math.max(s.above, s.below) > 0.93 && (Math.min(s.above, s.below) < 0.2 || Math.min(s.above, s.below) > 0.97)) return true;
+    // (Fotos: nur lange, geschlossene Striche – die Tabellenlinie dicht unter der Punktlinie einer Zelle)
+    if (!thinLight && (s.fill < 0.8 || s.x1 - s.x0 < P(60))) return false;
     const side = s.above >= 0.45 ? 'above' : 'below';
     if (s[side === 'above' ? 'below' : 'above'] >= 0.45) return false;
     const len = s.x1 - s.x0 + 1;
@@ -481,7 +498,16 @@ export function scanPage(gray, w, h, ptPerPx, { threshold = 228, occThreshold = 
   }
   // Helligkeit direkt über und unter jeder Linie (ohne Text): unter einer Schreiblinie ist Papier wie darüber,
   // unter der Oberkante eines Bildes oder einer Farbfläche ist es dunkler
-  const merged = mergeSegs(hsegs);
+  // Fotos: „____ ____“ – zwei durchgezogene Striche mit Papier dazwischen sind zwei Lücken
+  const open = lineContrast && ((x0, x1, y, thick) => {
+    const mean = (a, b, d) => { let s = 0, n = 0; for (let x = a; x <= b; x++) { let v = 255; for (let q = Math.max(0, d - P(thick / 2)); q <= Math.min(h - 1, d + P(thick / 2)); q++) v = Math.min(v, sharp[q * w + x]); (s += v), n++; } return n ? s / n : 255; };
+    const a = Math.round(x0 * pxPerPt), b = Math.round(x1 * pxPerPt), d = Math.round(y * pxPerPt - 0.5), l = P(8);
+    const kern = (mean(Math.max(0, a - l), a - P(1.5), d) + mean(b + P(1.5), Math.min(w - 1, b + l), d)) / 2;
+    let frei = 0;
+    for (let x = a; x + 2 <= b; x++) frei = Math.max(frei, mean(x, x + 2, d));
+    return kern < 225 && frei > kern + 0.72 * (250 - kern);
+  });
+  const merged = mergeSegs(open ? hsegs.flatMap((s) => splitAtGap(s, sharp, w, h, ptPerPx, pxPerPt)) : hsegs, open);
   const tone = (s, d0, d1) => {
     let sum = 0, n = 0;
     const X0 = Math.max(0, Math.round((s.x0 + 2) * pxPerPt)), X1 = Math.min(w - 1, Math.round((s.x1 - 2) * pxPerPt));
@@ -626,16 +652,43 @@ function equalsAt(gray, w, h, ptPerPx, threshold) {
   return out;
 }
 
+/** Durchgezogener Strich mit ein bis drei klaren Unterbrechungen (Leerzeichen zwischen zwei Lücken) → Teilstriche; Punktlinien bleiben ganz */
+function splitAtGap(s, g, w, h, pt, px) {
+  const x0 = Math.round(s.x0 * px), x1 = Math.min(w - 1, Math.round(s.x1 * px)), yc = s.y * px - 0.5, r = Math.max(1, (s.thick * px) / 2), n = x1 - x0 + 1;
+  if (s.x1 - s.x0 < 40) return [s];
+  const m = new Uint8Array(n);
+  for (let i = 0; i < n; i++) { let v = 255; for (let y = Math.max(0, Math.floor(yc - r)); y <= Math.min(h - 1, Math.ceil(yc + r)); y++) v = Math.min(v, g[y * w + x0 + i]); m[i] = v; }
+  const kern = [...m].sort((a, b) => a - b)[Math.floor(n * 0.4)], hell = kern + 0.72 * (250 - kern);
+  if (kern > 225) return [s];
+  const cuts = [];
+  for (let i = 0, a = -1; i <= n; i++) {
+    if (i < n && m[i] > hell) { if (a < 0) a = i; continue; }
+    if (a > 0 && i < n) cuts.push([a, i]);
+    a = -1;
+  }
+  // (Punktlinie „……., ……“: die Abstände zwischen den Punkten sind gleich, der zwischen zwei Lücken ist doppelt so breit)
+  const typ = cuts.length > 5 ? cuts.map(([a, b]) => b - a).sort((a, b) => a - b)[cuts.length >> 1] : 0;
+  const wide = cuts.filter(([a, b]) => (typ ? b - a >= Math.max(1.85 * typ, typ + 3) : (b - a) * pt >= 1.3));
+  if (!wide.length || wide.length > 4 || (!typ && cuts.length > wide.length + 2)) return [s];
+  let parts = [], a = 0;
+  for (const [p, q] of [...wide, [n, n]]) (parts.push([a, p]), (a = q));
+  // (am Anfang, am Ende und dazwischen steht manchmal ein Komma oder Anführungszeichen)
+  parts = parts.filter(([a, b]) => (b - a) * pt >= 6);
+  if (!parts.length || parts.some(([a, b]) => (b - a) * pt < 18)) return [s];
+  return parts.map(([a, b]) => ({ ...s, x0: (x0 + a) * pt, x1: (x0 + b) * pt }));
+}
+
 /**
  * Unscharfe Linien (Fotos) zerfallen manchmal in mehrere fast deckungsgleiche Teilstriche, gestrichelte
  * in Stücke: was auf gleicher Höhe liegt und sich überlappt oder fortsetzt, ist eine Linie.
  */
-export function mergeSegs(segs) {
+export function mergeSegs(segs, open = null) {
   const out = [];
   for (const s of [...segs].sort((a, b) => a.x0 - b.x0)) {
     // (gleiche Höhe: auch über kleine Unterbrechungen hinweg, z. B. durch Rauschen zerrissene Linien)
     const m = out.find((o) => {
-      const dy = Math.abs(o.y - s.y);
+      const dy = Math.abs(o.y - s.y), gap = Math.max(s.x0 - o.x1, o.x0 - s.x1);
+      if (open && gap > 1.3 && Math.min(s.x1 - s.x0, o.x1 - o.x0) >= 18 && open(Math.min(o.x1, s.x1), Math.max(o.x0, s.x0), (o.y + s.y) / 2, Math.max(o.thick, s.thick))) return false;
       return (dy < Math.max(2.5, (o.thick + s.thick) / 2) && s.x0 <= o.x1 + 4 && s.x1 >= o.x0 - 4) || (dy < 1.2 && s.x0 <= o.x1 + 9 && s.x1 >= o.x0 - 9);
     });
     if (!m) {

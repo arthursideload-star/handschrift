@@ -130,16 +130,23 @@ function config() {
  * @param {{ onProgress?:(p:{phase:'load'|'init'|'read', loaded?:number, total?:number, cached?:boolean, progress?:number})=>void, signal?:AbortSignal, maxSide?:number }} [o]
  * @returns {Promise<{ lines:{text:string, conf:number, x0:number,y0:number,x1:number,y1:number, region:number, words:{text:string, conf:number}[]}[], ms:{det:number, rec:number} }>}
  */
-export async function readBoardLocal(canvas, { onProgress, signal, maxSide = 1600 } = {}) {
+export async function readBoardLocal(canvas, { onProgress, signal, maxSide = 1600, items = false } = {}) {
   if (!localOcrSupported()) throw Object.assign(new Error('Dieser Browser unterstützt die Erkennung auf dem Gerät nicht (WebAssembly SIMD fehlt – bitte Browser/iOS aktualisieren).'), { code: 'unsupported' });
   const release = takeProgress(onProgress);
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const im = ctx.getImageData(0, 0, canvas.width, canvas.height);
   try {
-    return await call({ type: 'read', cfg: config(), image: { buffer: im.data.buffer, width: im.width, height: im.height }, opts: { maxSide } }, [im.data.buffer], signal);
+    return await call({ type: 'read', cfg: config(), image: { buffer: im.data.buffer, width: im.width, height: im.height }, opts: { maxSide, items } }, [im.data.buffer], signal);
   } finally {
     release();
   }
+}
+
+/** Bekannte Ausschnitte lesen (Vierecke oben-links, oben-rechts, unten-rechts, unten-links in Bildpunkten) → [{ quad, text, conf, chars }] */
+export async function readQuadsLocal(canvas, quads, { signal } = {}) {
+  if (!quads.length) return [];
+  const im = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, canvas.width, canvas.height);
+  return call({ type: 'quads', cfg: config(), image: { buffer: im.data.buffer, width: im.width, height: im.height }, opts: { quads } }, [im.data.buffer], signal);
 }
 
 /**

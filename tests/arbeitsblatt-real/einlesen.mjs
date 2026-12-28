@@ -1,7 +1,7 @@
 // Liest die echten Blätter einmal im Browser ein (pdf.js + Seitenauswertung bzw. Foto-Erkennung) und legt die Seitendaten
 // als seiten/<name>.json.gz ab. Damit läuft die Zuordnung danach ohne Browser in Sekunden (zuordnung.mjs, npm test).
 // Nur nötig, wenn sich js/pdfimport.js, js/ws-scan.js oder die Blätter ändern:
-//   OCR_LIB=… node tests/arbeitsblatt-real/einlesen.mjs [Name,Name] [--photo|--hard] [--bilder Ordner]
+//   OCR_LIB=… node tests/arbeitsblatt-real/einlesen.mjs [Name,Name] [--photo|--hard|--handy] [--bilder Ordner]
 import { spawn, execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
@@ -9,14 +9,14 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { gzipSync } from 'node:zlib';
-import { alleBlaetter, cutPdf, cdnFile, toPhoto } from './gemeinsam.mjs';
+import { alleBlaetter, cutPdf, cdnFile, toPhoto, toHandy } from './gemeinsam.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), REPO = resolve(HERE, '..', '..');
 const { chromium } = createRequire(join(REPO, 'package.json'))('playwright');
 const args = process.argv.slice(2);
 const val = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null; };
 const filter = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--bilder' && args[i - 1] !== '--ziel');
-const HARD = args.includes('--hard'), PHOTO = HARD || args.includes('--photo');
+const HARD = args.includes('--hard'), HANDY = args.includes('--handy'), PHOTO = HARD || HANDY || args.includes('--photo');
 const ziel = val('--ziel') || join(HERE, 'seiten'), bilder = val('--bilder');
 const PORT = Number(process.env.WS_PORT) || 4332, BASE = `http://localhost:${PORT}/`;
 mkdirSync(ziel, { recursive: true });
@@ -55,13 +55,18 @@ try {
     if (!existsSync(src)) { console.log(`${sh.name}: ${sh.src} fehlt`); continue; }
     const pdf = join(tmp, `${sh.name}.pdf`);
     cutPdf(src, sh.pages, pdf, tmp);
-    let b64 = readFileSync(pdf).toString('base64'), type = 'application/pdf', ext = 'pdf';
+    let r;
     if (PHOTO) {
-      execFileSync('pdftoppm', ['-r', '150', '-png', '-singlefile', '-f', '1', '-l', '1', pdf, join(tmp, 'raw')]);
-      b64 = await page.evaluate(toPhoto, [readFileSync(join(tmp, 'raw.png')).toString('base64'), HARD]);
-      (type = 'image/jpeg'), (ext = 'jpg');
-    }
-    const r = await page.evaluate(([b, n, t, i]) => window.lies(b, n, t, i), [b64, `${sh.name}.${ext}`, type, !!bilder]);
+      // jede Seite einzeln fotografieren und als mehrseitiges Blatt zusammenlegen
+      const n = sh.pages.length;
+      for (let i = 1; i <= n; i++) {
+        execFileSync('pdftoppm', ['-r', HANDY ? '270' : '150', '-png', '-singlefile', '-f', String(i), '-l', String(i), pdf, join(tmp, 'raw')]);
+        const b64 = await page.evaluate(HANDY ? toHandy : toPhoto, [readFileSync(join(tmp, 'raw.png')).toString('base64'), HANDY ? i : HARD]);
+        const q = await page.evaluate(([b, n, t, i]) => window.lies(b, n, t, i), [b64, `${sh.name}.jpg`, 'image/jpeg', !!bilder]);
+        if (bilder) writeFileSync(join(bilder, `${sh.name}-foto-${i}.jpg`), Buffer.from(b64, 'base64'));
+        if (!r) r = q; else (r.pages.push(...q.pages), r.bilder && r.bilder.push(...q.bilder));
+      }
+    } else r = await page.evaluate(([b, n, t, i]) => window.lies(b, n, t, i), [readFileSync(pdf).toString('base64'), `${sh.name}.pdf`, 'application/pdf', !!bilder]);
     if (bilder) r.bilder.forEach((x, i) => writeFileSync(join(bilder, `${sh.name}-${i + 1}.png`), Buffer.from(x, 'base64')));
     delete r.bilder;
     const rund = (k, v) => (typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 100) / 100 : v);

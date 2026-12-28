@@ -126,6 +126,8 @@ export function sheetTokens(page, gaps, charsOf) {
   };
   const rows = split(items, 0);
   const out = [];
+  // (Foto: Bildchen in der Zeile machen sie zu hoch)
+  const hs = page.lines.map((l) => l.h).sort((a, b) => a - b), hm = page.ocr && hs.length ? 1.4 * hs[hs.length >> 1] : 1e9;
   rows.forEach((r, ri) => {
     r.gaps.sort((a, b) => a.x0 - b.x0);
     const ch = r.its.sort((a, b) => a.x - b.x).flatMap((it) => [...it.ch, { ch: ' ', x: it.x1 }]).filter((c) => !/[_…]/.test(c.ch));
@@ -133,7 +135,7 @@ export function sheetTokens(page, gaps, charsOf) {
     let gi = 0, cur = null, paren = false;
     const from = out.length;
     const flush = () => { if (cur) { cur.n = norm(cur.w); if (cur.n) { if (/[.!?;:]\W*$/.test(cur.w)) cur.brk = 2; if (/:\W*$/.test(cur.w)) cur.colon = true; out.push(cur); } else if (out.length > from && /[.!?;:]/.test(cur.w)) { out[out.length - 1].brk = 2; if (/:/.test(cur.w)) out[out.length - 1].colon = true; } } cur = null; };
-    const gap = () => { const g = r.gaps[gi++]; const glue = cur && g.x0 - cur.x1 < 0.8 * r.h && /[\p{L}]$/u.test(cur.w) ? cur : null; flush(); const lt = out[out.length - 1]; const near = !glue && page.ocr && out.length > from && lt && !lt.gap && !lt.brk && g.x0 - lt.x1 < 0.45 * r.h && /\p{L}$/u.test(lt.w) ? lt : null; out.push({ gap: g, pre: glue ? out[out.length - 1] : near, soft: !!near, row: ri, y: r.y, eq }); };
+    const gap = () => { const g = r.gaps[gi++]; const glue = cur && g.x0 - cur.x1 < 0.8 * Math.min(hm, r.h) && /[\p{L}]$/u.test(cur.w) ? cur : null; flush(); const lt = out[out.length - 1]; const near = !glue && page.ocr && out.length > from && lt && !lt.gap && !lt.brk && g.x0 - lt.x1 < 0.45 * Math.min(hm, r.h) && /\p{L}$/u.test(lt.w) ? lt : null; out.push({ gap: g, pre: glue ? out[out.length - 1] : near, soft: !!near, row: ri, y: r.y, eq }); };
     for (const c of ch) {
       while (gi < r.gaps.length && c.x > (r.gaps[gi].x0 + r.gaps[gi].x1) / 2) gap();
       if (/\s/.test(c.ch)) { flush(); continue; }
@@ -462,6 +464,8 @@ export function matchGaps(sheet, gapsOf, raw, charsOf, fixed = []) {
       for (const f of al.fills) {
         const g = S[f.i];
         if (f.b <= f.a || res.has(g.gap)) continue;
+        // (lange Schreiblinie hinter dem Wort: „er kle_t → ________“ – dorthin gehört die ganze Antwort, nicht der fehlende Buchstabe)
+        if (f.cut && page.ocr && g.gap.x1 - g.gap.x0 > 85) continue;
         if (f.cut) {
           const w = A[f.a].w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
           let v = w.slice(f.cut[0], w.length - f.cut[1]).replace(/[-/]$/, '');
@@ -589,24 +593,36 @@ function tablesOf(cells) {
 }
 
 /** Beschriftung steht nicht in einer Zelle, sondern direkt links neben den leeren Zellen („N | ____“ mit grauem Feld) */
-function sideLabels(page, cells) {
+function sideLabels(page, cells0) {
+  // Foto: kurze Beschriftung in einem grauen Feld ohne eigenen Rahmen, auch zwischen zwei Spalten („NO | ____“)
+  const add = [];
+  const rand = (s) => /^\s*[Il|]\s*$/.test(s); // (Feldrand als „I“ gelesen: „I N“)
+  const ohneRand = (s) => s.trim().replace(/^[Il|]\s+(?=\S)/, '');
+  if (page.ocr) for (const c of cells0.filter((q) => q.empty)) {
+    if (cells0.some((d) => d !== c && Math.min(d.y1, c.y1) - Math.max(d.y0, c.y0) > 0.6 * (c.y1 - c.y0) && d.x1 <= c.x0 + 3 && d.x1 > c.x0 - 45)) continue;
+    const near = page.lines.flatMap((l) => (l.parts && l.parts.length ? l.parts.map((q) => ({ ...q, h: l.h })) : [{ x0: l.x0, x1: l.x1, y0: l.y0, y1: l.y1, str: l.text, h: l.h }]))
+      .filter((q) => (q.y0 + q.y1) / 2 > c.y0 && (q.y0 + q.y1) / 2 < c.y1 && q.x1 <= c.x0 + 2 && q.x1 > c.x0 - 30 && /[\p{L}\p{N}]/u.test(q.str)).filter((q, _, all) => all.length < 2 || !rand(q.str));
+    if (near.length === 1 && near[0].str.trim().length <= 12) add.push({ ...c, x0: near[0].x0 - 2, x1: c.x0, empty: false, text: ohneRand(near[0].str), ptext: ohneRand(near[0].str) });
+  }
+  const beside = (q) => cells0.filter((d) => !d.empty && Math.abs(d.x1 - q.x1) < 4 && (d.text || '').trim().length <= 12).length >= 2; // (in den anderen Zeilen ist sie schon eine Zelle)
+  const more = (add.length >= 2 || (add.length === 1 && beside(add[0]))) && cells0.some((c) => !c.empty), cells = more ? [...cells0, ...add] : cells0;
   const x0 = Math.min(...cells.map((c) => c.x0)), extra = [];
   if (cells.some((c) => !c.empty)) {
     // Spalte mit den Beschriftungen nicht als Zellen erkannt (Fotos, doppelter Rahmen): in ganz leeren Zeilen steht der Text links daneben
     const free = cells.filter((c) => c.empty && c.x0 < x0 + 4 && !cells.some((d) => !d.empty && Math.abs(d.y0 - c.y0) < 4));
     if (!page.ocr || free.length < 2) return cells;
     for (const c of free) {
-      const ws = page.lines.filter((q) => (q.y0 + q.y1) / 2 > c.y0 && (q.y0 + q.y1) / 2 < c.y1).flatMap((q) => (q.parts && q.parts.length ? q.parts : [{ x0: q.x0, x1: q.x1, str: q.text }]).map((o) => ({ x0: o.x0, x1: o.x1, t: o.str, h: q.h }))).filter((q) => q.x1 <= c.x0 + 2 && q.x1 > c.x0 - 110).sort((a, b) => b.x1 - a.x1);
+      const ws = page.lines.filter((q) => (q.y0 + q.y1) / 2 > c.y0 && (q.y0 + q.y1) / 2 < c.y1).flatMap((q) => (q.parts && q.parts.length ? q.parts : [{ x0: q.x0, x1: q.x1, str: q.text }]).map((o) => ({ x0: o.x0, x1: o.x1, t: o.str, h: q.h }))).filter((q) => q.x1 <= c.x0 + 2 && q.x1 > c.x0 - 110).sort((a, b) => b.x1 - a.x1).filter((q, _, all) => all.length < 2 || !rand(q.t));
       const run = [];
       for (const w of ws) { if (run.length && run[run.length - 1].x0 - w.x1 > 1.1 * w.h) break; run.push(w); }
-      const text = run.reverse().map((w) => w.t).join(' ').trim();
+      const text = ohneRand(run.reverse().map((w) => w.t).join(' '));
       if (text && text.length <= 30) extra.push({ ...c, x0: run[0].x0 - 2, x1: c.x0, empty: false, text, ptext: text });
     }
     return extra.length >= 2 && extra.length >= 0.6 * free.length ? [...cells, ...extra] : cells;
   }
   for (const c of cells.filter((q) => q.x0 < x0 + 4)) {
     const l = page.lines.find((q) => q.x1 <= c.x0 + 2 && q.x1 > c.x0 - 45 && q.text.length <= 30 && (q.y0 + q.y1) / 2 > c.y0 && (q.y0 + q.y1) / 2 < c.y1);
-    if (l) extra.push({ ...c, x0: Math.min(l.x0 - 2, c.x0 - 10), x1: c.x0, empty: false, text: l.text, ptext: l.text });
+    if (l) extra.push({ ...c, x0: Math.min(l.x0 - 2, c.x0 - 10), x1: c.x0, empty: false, text: ohneRand(l.text), ptext: ohneRand(l.text) });
   }
   return extra.length >= 2 ? [...cells, ...extra] : cells;
 }
@@ -782,6 +798,30 @@ function pairUp(T, m) {
     }
     const need = Math.max(2, 0.6 * Math.min(labelled, m.rows.length));
     if (rowsUsed.length >= need && rowsUsed.length >= 0.5 * m.rows.length && fills.length) tries.push({ fills, rowsUsed, score: sc + rowsUsed.length / Math.max(1, labelled) + (m.kind === 'md' ? 0.5 : 0) });
+  }
+  // A2) Zeilen der Reihe nach, schon ausgefüllte Zellen als Halt („ | netter | “, dann drei leere Zeilen, dann „kalt | | “):
+  // die Zeilen dazwischen auffüllen, überzählige bleiben leer
+  if (m.head && m.rows.length >= 3 && eRows.length >= m.rows.length && eRows.every((r) => r.cells.length === m.head.length) && m.rows.every((mr) => mr.length === m.head.length)) {
+    const n = eRows.length, k = m.rows.length;
+    const fit = eRows.map((r) => m.rows.map((mr) => {
+      const pr = r.cells.map((c, j) => [c, mr[j]]).filter(([c]) => !c.empty && nt(txt(c)));
+      return !pr.length ? 0 : pr.every(([c, v]) => nt(txt(c)) === nt(v) || (nt(v).length >= 4 && sameLabel(txt(c), v) >= 1.5)) ? 3 : -9;
+    }));
+    // D[i][j] = bester Wert für die ersten i Zeilen des Blatts und j der Antwort; freie Zeilen lieber weiter unten lassen
+    const D = Array.from({ length: n + 1 }, () => new Array(k + 1).fill(-1e9)), B = Array.from({ length: n + 1 }, () => new Array(k + 1).fill(0));
+    for (let i = 0; i <= n; i++) D[i][0] = 0;
+    for (let i = 1; i <= n; i++) for (let j = 1; j <= k; j++) {
+      const a = D[i - 1][j - 1] + fit[i - 1][j - 1], b = D[i - 1][j];
+      if (fit[i - 1][j - 1] >= 0 && a > b) (D[i][j] = a), (B[i][j] = 1);
+      else D[i][j] = b;
+    }
+    const pair = [];
+    for (let i = n, j = k; i > 0 && j > 0; i--) if (B[i][j]) pair.unshift([i - 1, --j]);
+    const anchors = pair.filter(([i, j]) => fit[i][j] === 3).length, printed = eRows.filter((r) => r.cells.some((c) => !c.empty && nt(txt(c)))).length;
+    if (pair.length === k && anchors >= 3 && anchors === printed && anchors < k) {
+      const fills = pair.flatMap(([i, j]) => eRows[i].cells.map((c, x) => ({ cell: c, value: val(m.rows[j][x]) })).filter((f) => f.cell.empty && f.value));
+      tries.push({ fills, rowsUsed: m.rows.map((_, i) => i), score: 2 * anchors + (k - anchors) + 1.5 });
+    }
   }
   // B) gekippt: Spaltenköpfe des Blatts ↔ erste Spalte der Antwort
   {

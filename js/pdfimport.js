@@ -1,11 +1,13 @@
 // Arbeitsblatt laden: PDF (Text mit Position + Seitenbild über pdf.js) oder Foto/Bild (Texterkennung).
 // pdf.js wird erst bei Bedarf geladen: von der eigenen Adresse (/lib/…, scripts/libs.mjs), sonst vom CDN.
-import { groupLines, dropOcrNoise, PT_MM } from './worksheet.js';
+import { groupLines, dropOcrNoise, fixLabels, PT_MM } from './worksheet.js';
 import { normalizeBackground, binarize, estimateSkew, scanPage, paperBlocks, findSheetQuad, warpPerspective } from './ws-scan.js';
 import { prepareImage, recognizeCanvas, recognizeLabels, recognizeParts } from './ocr.js';
 import { labelBoxes } from './ws-eq.js';
 import { partBoxes, shortLines } from './ws-wort.js';
 import { refineLines } from './blatt-api.js';
+import { readBoardLocal, readQuadsLocal, localOcrSupported } from './local-ocr.js';
+import { readSheet, readBoxes } from './ws-lesen.js';
 
 const PDFJS = '3.11.174';
 // Nacheinander versucht. Die zweite Adresse braucht nur, wer /lib/ nicht hat (GitHub Pages, lokal).
@@ -123,12 +125,27 @@ function ocrItems(lines, k) {
     for (const w of ws) {
       const t = (w.text || '').trim();
       // Erkennungsmüll aus Bildern und Rahmen: „|“, „}“, „—“, unsichere Buchstabenfetzen („ED“, „N|“)
+      if (l.sicher && /^[=+:\-–−·×÷<>/]$/.test(t) && w.conf >= 60) { items.push({ str: t, x0: w.x0 * k, x1: w.x1 * k, y0: w.y0 * k, y1: w.y1 * k, conf: w.conf, sure: w.conf >= 70 }); continue; }
       if (/^[|}{)(\][\\/_~—–\-=:;'"`´^°*,.]+$/.test(t) && !(/^[.,;:!?]$/.test(t) && (w.conf ?? 0) >= 50)) continue;
       if (w.conf != null && w.conf < 45 && !/[A-Za-zÄÖÜäöüß]{3}/.test(t) && !/^\(?\d{1,2}[.)]?$/.test(t) && !/^[a-z]\)$/.test(t)) continue;
-      items.push({ str: w.text, x0: w.x0 * k, x1: w.x1 * k, y0: w.y0 * k, y1: w.y1 * k, conf: w.conf });
+      items.push({ str: w.text, x0: w.x0 * k, x1: w.x1 * k, y0: w.y0 * k, y1: w.y1 * k, conf: w.conf, ...(l.sicher && w.conf >= 55 && /\p{L}{2}|\d{2}/u.test(t) ? { keep: true } : {}), ...(l.sicher && w.conf >= 70 ? { sure: true } : {}) });
     }
   }
   return items;
+}
+
+/** Die Teile eines Strichs, über denen nichts steht (unter Wörtern bleibt er zum Lesen stehen, sonst fehlen ihnen die Unterkanten) */
+function bareParts(s, dark) {
+  if (!dark || !dark.data) return [s];
+  const a = Math.max(0, Math.round(s.x0)), b = Math.min(dark.w - 1, Math.round(s.x1)), out = [];
+  const ink = (x) => { for (let y = Math.max(0, Math.round(s.y - 6)); y <= s.y - 1.6; y++) if (dark.data[y * dark.w + x]) return true; return false; };
+  // Wörter: Tinte mit Abständen bis 5 pt, zusammen mindestens 8 pt breit
+  const words = [];
+  for (let x = a; x <= b; x++) if (ink(x)) { const w = words[words.length - 1]; if (w && x - w[1] <= 5) w[1] = x; else words.push([x, x]); }
+  let at = s.x0;
+  for (const [p, q] of words.filter(([p, q]) => q - p >= 8)) { if (p - 1 - at > 3) out.push({ ...s, x0: at, x1: p - 1 }); at = q + 2; }
+  if (s.x1 - at > 3) out.push({ ...s, x0: at });
+  return out;
 }
 
 /** Kopie des Bildes, in der alle gefundenen Linien und Rahmen weiß übermalt sind (nur für die Texterkennung) */
@@ -178,11 +195,12 @@ function unwarp(canvas, extra = []) {
 }
 
 /** Foto: die Buchstaben a), b), c) vor den Rechnungen einzeln nachlesen → scan.marks [{ k, x, y }] (pt) */
-async function readMarks(canvas, scan, wPt) {
+async function readMarks(canvas, scan, wPt, lies) {
   const boxes = labelBoxes(scan.eq, scan.dark), k = canvas.width / wPt;
   if (boxes.length < 2) return;
   try {
-    const got = await recognizeLabels(canvas, boxes.map((b) => ({ x0: b.x0 * k, x1: b.x1 * k, y0: b.y0 * k, y1: b.y1 * k })));
+    const px = boxes.map((b) => ({ x0: b.x0 * k, x1: b.x1 * k, y0: b.y0 * k, y1: b.y1 * k }));
+    const got = lies ? (await lies(canvas, px)).map((q) => { const m = q.conf > 0.5 && q.text.replace(/\s/g, '').match(/^\(?([a-p])\)$/); return m ? m[1] : null; }) : await recognizeLabels(canvas, px);
     scan.marks = boxes.map((b, i) => ({ k: got[i] ? got[i].charCodeAt(0) - 97 : null, x: b.x0, y: (b.y0 + b.y1) / 2 }));
   } catch (_) {
     // ohne Nachlesen: es gilt, was die normale Erkennung gefunden hat
@@ -190,7 +208,7 @@ async function readMarks(canvas, scan, wPt) {
 }
 
 /** Foto: die Wortstücke neben Lücken mitten im Wort („Wei__en“) einzeln nachlesen und vermessen → scan.parts (pt), siehe ws-wort.js */
-async function readParts(canvas, scan, wPt) {
+async function readParts(canvas, scan, wPt, lies) {
   const segs = shortLines(scan), clean = withoutLines(canvas, { ...scan, hsegs: [...scan.hsegs, ...(scan.wordLines || [])] }, wPt);
   if (segs.length < 4 || segs.length > 80) return;
   const k = canvas.width / wPt, W = canvas.width, H = canvas.height;
@@ -203,9 +221,9 @@ async function readParts(canvas, scan, wPt) {
     const jobs = [];
     for (const p of parts) {
       for (const q of [p.pre, p.post]) if (q) jobs.push({ b: [box(p, q)], put: (t) => (q.t = t) });
-      if (p.pre && p.post) jobs.push({ b: [box(p, p.pre), box(p, p.post)], put: (t) => (p.j = t) });
+      if (p.pre && p.post && !lies) jobs.push({ b: [box(p, p.pre), box(p, p.post)], put: (t) => (p.j = t) });
     }
-    const got = await recognizeParts(canvas, jobs.map((j) => j.b));
+    const got = lies ? (await lies(canvas, jobs.map((j) => j.b[0]))).map((q) => q.text.replace(/\s+/g, '')) : await recognizeParts(canvas, jobs.map((j) => j.b));
     jobs.forEach((j, i) => j.put(got[i]));
     scan.parts = parts;
   } catch (_) {
@@ -243,6 +261,44 @@ function straighten(canvas, extra = []) {
 export async function loadWorksheet(file, onProgress = () => {}, opts = {}) {
   const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
   return isPdf ? loadPdf(file, onProgress, opts) : loadPhoto(file, onProgress, opts);
+}
+
+// Lesen auf dem Gerät mit PP-OCRv6 (ws-lesen.js). Schlägt es einmal fehl (alter Browser, zu wenig Speicher, kein Netz), liest Tesseract.
+const PADDLE = {
+  read: (canvas, onProgress) => readBoardLocal(canvas, { maxSide: 1600, items: true, onProgress: (p) => onProgress && onProgress(p.phase === 'load' ? { status: p.cached ? 'Texterkennung startet' : 'Texterkennung wird einmalig geladen', progress: p.total ? (0.3 * p.loaded) / p.total : 0 } : { status: 'Text wird gelesen', progress: p.phase === 'read' ? 0.35 + 0.6 * (p.progress || 0) : 0.3 }) }),
+  quads: (canvas, quads) => readQuadsLocal(canvas, quads),
+};
+let paddleOk = true;
+
+/**
+ * Text einer Foto-Seite lesen → { lines, unread?, boxes: Funktion zum Nachlesen einzelner Ausschnitte | null }
+ * color = entzerrtes Foto, ocr = dasselbe in kontrastreichen Graustufen (für Tesseract)
+ */
+async function readPhoto(color, ocr, scan, wPt, onProgress, opts) {
+  if (paddleOk && !opts.soft && localOcrSupported()) {
+    try {
+      // (Striche unter Wörtern bleiben zum Lesen im Bild, sonst fehlen den Wörtern die Unterkanten; nur für die Wortgrenzen sind sie weg)
+      const r = await readSheet(evenCanvas(withoutLines(color, { ...scan, hsegs: scan.hsegs.flatMap((s) => bareParts(s, scan.dark)) }, wPt)).canvas, evenCanvas(withoutLines(color, scan, wPt)).gray, PADDLE, onProgress);
+      if (r.lines.length) return { ...r, boxes: (c, boxes) => readBoxes(c, boxes, PADDLE) };
+    } catch (err) {
+      console.warn('PP-OCR ging nicht, Tesseract übernimmt', err?.message);
+      paddleOk = false;
+    }
+  }
+  return { ...(await read(withoutLines(ocr, scan, wPt), onProgress, opts)), boxes: null };
+}
+
+/** Licht und Schatten ausgeglichen (Papier = weiß) → { canvas, gray } in voller Größe */
+function evenCanvas(src) {
+  const W = src.width, H = src.height, im = src.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H), d = im.data;
+  const g = new Uint8Array(W * H);
+  for (let i = 0; i < g.length; i++) g[i] = (d[i * 4] * 299 + d[i * 4 + 1] * 587 + d[i * 4 + 2] * 114) / 1000;
+  const n = normalizeBackground(g, W, H), c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  for (let i = 0; i < n.length; i++) d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = n[i];
+  c.getContext('2d').putImageData(im, 0, 0);
+  return { canvas: c, gray: n };
 }
 
 /** Text im Bild lesen; mit opts.soft höchstens 75 Sekunden und ohne Fehler → { lines, unread? } */
@@ -299,14 +355,14 @@ async function loadPdf(file, onProgress, opts = {}) {
       const st = straighten(canvas);
       (bg = st.canvas), (skew = st.angle);
       const scan0 = scanOf(bg, wPt, true);
-      const r = await read(withoutLines(bg, scan0, wPt), (p) => onProgress({ status: p.status, progress: ((i - 1) + (p.progress || 0)) / n }), opts);
-      lines = dropOcrNoise(groupLines(ocrItems(r.lines, wPt / bg.width)), scan0);
+      const r = await readPhoto(bg, bg, scan0, wPt, (p) => onProgress({ status: p.status, progress: ((i - 1) + (p.progress || 0)) / n }), opts);
+      lines = fixLabels(dropOcrNoise(groupLines(ocrItems(r.lines, wPt / bg.width)), scan0));
       if (!r.unread) {
-        await readMarks(bg, scan0, wPt);
-        await readParts(bg, scan0, wPt);
+        await readMarks(bg, scan0, wPt, r.boxes);
+        await readParts(bg, scan0, wPt, r.boxes);
       }
       usedOcr = true;
-      pages.push({ wPt, hPt, canvas: bg, lines, scan: scan0, rules: scan0.hsegs.map((s) => s.y), ocr: true, deskew: skew });
+      pages.push({ wPt, hPt, canvas: bg, lines, scan: scan0, rules: scan0.hsegs.map((s) => s.y), ocr: r.boxes ? 'pp' : true, deskew: skew });
       continue;
     }
     const scan = scanOf(bg, wPt, false);
@@ -330,7 +386,7 @@ async function loadPhoto(file, onProgress, opts = {}) {
   // erst Linien/Rahmen finden und für die Texterkennung wegradieren (Tesseract liest sonst Tabellen
   // schlecht und macht aus Schreiblinien „Wörter“)
   const scan = scanOf(color, wPt, true);
-  const r = await read(withoutLines(ocrCanvas, scan, wPt), onProgress, opts);
+  const r = await readPhoto(color, ocrCanvas, scan, wPt, onProgress, opts);
   // Wunsch des Nutzers: KI auf dem Server liest die Wörter gegen das Foto nach (nur Korrekturen, Positionen bleiben).
   // Jeder Fehler → die Erkennung auf dem Gerät gilt.
   let ai = null;
@@ -345,10 +401,10 @@ async function loadPhoto(file, onProgress, opts = {}) {
       ai = { used: false, code: err.code || 'error', message: err.message };
     }
   }
-  const lines = dropOcrNoise(groupLines(ocrItems(r.lines, k)), scan);
+  const lines = fixLabels(dropOcrNoise(groupLines(ocrItems(r.lines, k)), scan));
   if (!r.unread) {
-    await readMarks(ocrCanvas, scan, wPt);
-    await readParts(ocrCanvas, scan, wPt);
+    await readMarks(ocrCanvas, scan, wPt, r.boxes);
+    await readParts(ocrCanvas, scan, wPt, r.boxes);
   }
   const mmW = wPt / PT_MM;
   return {
@@ -356,7 +412,7 @@ async function loadPhoto(file, onProgress, opts = {}) {
     kind: 'photo',
     ai,
     unread: !!r.unread,
-    pages: [{ wPt, hPt, canvas: color, lines, scan, rules: scan.hsegs.map((s) => s.y), ocr: true, deskew: st.angle, unwarped: !!uw, map: uw || st.angle ? { quad: !!uw, angle: st.angle, cx: mmW / 2, cy: hPt / PT_MM / 2 } : null }],
+    pages: [{ wPt, hPt, canvas: color, lines, scan, rules: scan.hsegs.map((s) => s.y), ocr: r.boxes ? 'pp' : true, deskew: st.angle, unwarped: !!uw, map: uw || st.angle ? { quad: !!uw, angle: st.angle, cx: mmW / 2, cy: hPt / PT_MM / 2 } : null }],
   };
 }
 
