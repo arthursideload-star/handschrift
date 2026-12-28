@@ -251,6 +251,19 @@ export function fixLabels(lines) {
     const L = [...l.parts.slice(0, k), ...(q[1] ? [{ ...p, str: q[1], x1: cut }] : [])], R = [{ ...p, str: `${w})`, x0: cut }, ...l.parts.slice(k + 1)];
     return [{ ...l, ...makeLine(L.map(h)) }, { ...l, ...makeLine(R.map(h)) }];
   });
+  // „2,76 € ..... 4 Joghurts“: Punktlücken stehen untereinander, in den Zeilen darüber und darunter wurden die Punkte nicht gelesen
+  for (const l0 of lines) for (const d of l0.parts && l0.parts.length > 2 ? l0.parts.slice(1, -1) : []) {
+    if (!/^[.…·]{3,}$|^…+$/.test(d.str.trim()) || d.x1 - d.x0 < 10) continue;
+    let y = l0.y0;
+    for (const dir of [-1, 1]) for (let i = lines.indexOf(l0) + dir; lines[i]; i += dir) {
+      const l = lines[i], ps = l.parts || [], k = ps.findIndex((p, j) => j > 0 && Math.abs(p.x0 - (l0.parts[l0.parts.indexOf(d) + 1] || {}).x0) < 4 && ps[j - 1].x1 <= d.x0 + 1 && ps[j - 1].x1 > d.x0 - 14);
+      if (dir < 0 ? y - l.y0 > 30 : l.y0 - y > 30) break;
+      if (k < 1) break;
+      y = l.y0;
+      lines[i] = { ...l, ...makeLine([...ps.slice(0, k), { ...ps[k - 1], str: d.str, x0: d.x0, x1: d.x1 }, ...ps.slice(k)].map((q) => ({ ...q, h: l.h }))) };
+    }
+    break;
+  }
   // „5) …, 6) …, 7 kiTrniedre“: die Klammer hinter der nächsten Nummer wurde nicht gelesen
   {
     const nr = lines.map((l) => { const m = /^\(?(\d{1,2})([.)])/.exec(l.raw || ''); return m && { x: l.x0, y: l.y0, n: +m[1], end: m[2] }; }).filter(Boolean);
@@ -828,13 +841,13 @@ function writeSegments(page) {
     const ch = charsOf(l);
     let s = -1;
     for (let i = 0; i <= ch.length; i++) {
-      const on = i < ch.length && /[_…]/.test(ch[i].ch) || (i < ch.length && ch[i].ch === '.' && ((ch[i + 1] && ch[i + 1].ch === '.') || (ch[i - 1] && ch[i - 1].ch === '.')));
+      const on = i < ch.length && /[_…]/.test(ch[i].ch) || (i < ch.length && ch[i].ch === '.' && ((ch[i + 1] && /[.…]/.test(ch[i + 1].ch)) || (ch[i - 1] && /[.…]/.test(ch[i - 1].ch))));
       if (on && s < 0) s = i;
       if (!on && s >= 0) {
         if (i - s >= 4) {
           const x0 = ch[s].x - 2, x1 = ch[i - 1].x + 2;
           const y = /_/.test(ch[s].ch) ? l.y1 - 0.12 * l.h : l.y1 - 0.24 * l.h;
-          if (x1 - x0 >= 16) textSegs.push({ x0, x1, y, src: 'text' });
+          if (x1 - x0 >= (i - s >= 5 ? 14 : 16)) textSegs.push({ x0, x1, y, src: 'text' });
         }
         s = -1;
       }
@@ -901,9 +914,9 @@ function classifySegment(seg, lines, contentW, tol = 2) {
       const leftText = textBefore(l, seg.x0);
       const long = seg.x1 - seg.x0 > 0.35 * contentW;
       // Text direkt hinter der Linie steht in einem eigenen Zeilenstück („Klaus ______ mit dem Roller.“): Lücke im Satz
-      const R2 = lines.find((o) => o !== l && o.x0 >= seg.x1 - tol && o.x0 < seg.x1 + 40 && o.y0 < seg.y + 2 && o.y1 > seg.y - 0.9 * o.h && hasLetters(o.text));
+      const R2 = lines.find((o) => o !== l && o.x0 >= seg.x1 - tol && o.x0 < seg.x1 + 40 && o.y0 < seg.y + 2 && o.y1 > seg.y - 0.9 * o.h && (hasLetters(o.text) || /^\s*[€$%°]\s*[.,;]?\s*$/.test(o.text)));
       // („Anne: ____ are American.“ – ein Satz nach dem Namen; „Länge: ____ cm“ ist eine beschriftete Linie)
-      if (R2 && (!/:\s*$/.test(leftText) || /^\p{Ll}{2,}\s+\p{L}{3}.*[.!?]$/u.test(R2.text.trim()))) return { kind: 'blank', line: l, left: leftText, right: textAfter(R2, seg.x1) };
+      if (R2 && (!/:\s*$/.test(leftText) || /^\p{Ll}{2,}\s+\p{L}{3}.*[.!?]$/u.test(R2.text.trim()) || /^[-–]\p{Ll}{4,}\s+\p{L}{3}/u.test(R2.text.trim()))) return { kind: 'blank', line: l, left: leftText, right: textAfter(R2, seg.x1) };
       if (/:\s*$/.test(leftText) || (long && leftText.split(/\s+/).length <= 3)) return { kind: 'line', label: leftText.trim(), line: l };
       return { kind: 'blank', line: l, left: leftText, right: '' };
     }
@@ -4665,6 +4678,7 @@ function contentMatch(sheet, analysis, raw) {
     for (const i of new Set(frag.map((q) => q.line))) { const v = frag.filter((q) => q.line === i).map((q) => normT(q.value)).join(''); if (frag.some((q) => q.line === i && q.exact) || v.length >= 0.45 * normT(stripMd(rl[i]).replace(/^[^:]{0,40}:\s+/, '')).length) m.used.add(lineKey(rl[i])); }
   }
   equalLines(sheet, raw, m, inTable, tables);
+  nextLine(sheet, m, inTable, tables);
   wordRuns(sheet, raw, m, inTable, tables);
   const cross = crosswords(sheet, raw), links = connections(sheet, raw);
   if (!m.fills.size && !tables.length && !cross.length && !links.length) return null;
@@ -4783,6 +4797,25 @@ function withWordGaps(sheet, raw) {
     return { ...page, _fields: null, _lineBoxes: null, _lineTables: null, wordParts: parts, rules: hsegs.map((s) => s.y), scan: { ...scan, hsegs, occ: free(scan.occ), dark: free(scan.dark) } };
   });
   return any ? { ...sheet, pages } : null;
+}
+
+/** Foto: „… temperatur der ____- / ________.“: die Lücke geht in der nächsten Zeile weiter. Passt das Wort nicht auf das kurze Stück, kommt es auf die Linie darunter. */
+function nextLine(sheet, m, inTable, tables) {
+  sheet.pages.forEach((page, pi) => {
+    if (!page.ocr) return;
+    const segs = pageFields(page).segs;
+    for (const s of segs) {
+      const f = m.fills.get(s), w = s.x1 - s.x0;
+      if (!f || f.partial || f.value.length * 5.2 < w || page.lines.some((l) => hasLetters(l.text) && l.x0 > s.x1 - 2 && l.x0 < s.x1 + 60 && l.y0 < s.y && l.y1 > s.y - 6)) continue;
+      const t = segs.find((o) => o.y - s.y > 12 && o.y - s.y < 36 && o.x0 < s.x0 - 40 && o.x1 - o.x0 > 1.2 * w && f.value.length * 5.2 < o.x1 - o.x0 + 6 && !m.fills.has(o) && !inTable.has(o) && !page.lines.some((l) => hasLetters(l.text) && l.y0 < o.y && l.y1 > o.y - 6 && l.x0 < o.x1 + 30 && l.x0 > o.x0 - 60));
+      if (!t || segs.some((o) => o !== s && o !== t && o.y > s.y + 4 && o.y < t.y - 4)) continue;
+      m.fills.delete(s);
+      m.empty.add(s);
+      const cell = { x0: t.x0, x1: t.x1, y0: t.y - 18, y1: t.y, w: t.x1 - t.x0, h: 18, empty: true, text: '', y: t.y, seg: t };
+      tables.push({ page: pi, cells: [cell], fills: [{ cell, value: f.value }], lines: [] });
+      inTable.add(t);
+    }
+  });
 }
 
 /**
