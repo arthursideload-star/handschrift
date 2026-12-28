@@ -236,6 +236,44 @@ export function fixLabels(lines) {
     if (/^Aufgabe?$/.test(p.str) && l.parts[1] && /^\d{1,2}\s*[:.)]/.test(l.parts[1].str)) return { ...l, ...makeLine([{ ...p, str: 'Aufgabe', x1: Math.min(p.x1, l.parts[1].x0 - 2) }, ...l.parts.slice(1)].map((q) => ({ ...q, h: l.h }))) };
     return head(p.str) !== p.str || l.parts.length === 1 ? { ...l, ...makeLine([{ ...p, str: head(p.str) }, ...l.parts.slice(1)].map((q) => ({ ...q, h: l.h }))) } : l;
   });
+  // „lch“, „lm“, „lst“: kein Wort beginnt mit l und einem Mitlaut – es ist ein großes I
+  const gI = (t) => t.replace(/(^|[^\p{L}\d])l(?=[bcdfghkmnpqrstvwxz]\p{L}*(?![\p{L}\d]))(?![bn](?!\p{L}))/gu, '$1I');
+  lines = lines.map((l) => (l.parts && l.parts.some((p) => gI(p.str) !== p.str) ? { ...l, ...makeLine(l.parts.map((p) => ({ ...p, str: gI(p.str), h: l.h }))) } : l));
+  // „Aufgabe Ergänze die Verben …“: die Nummer wurde nicht gelesen, davor und dahinter steht sie
+  {
+    const kopf = lines.map((l, i) => { const m = /^Aufgabe(?:\s*(\d{1,2})\s*[:.)]|\s|$)/.exec(l.text); return m && { i, n: m[1] ? +m[1] : null }; }).filter(Boolean), da = kopf.filter((q) => q.n != null);
+    kopf.forEach((q, k) => {
+      const l = lines[q.i], [p, r] = l.parts, v = kopf[k - 1], n = kopf[k + 1];
+      if (q.n != null || !da.length || p.str !== 'Aufgabe' || !r || r.x0 - p.x1 < 0.7 * l.h) return;
+      const w = v && v.n != null ? v.n + 1 : n && n.n > 1 ? n.n - 1 : null;
+      if (w == null || (n && n.n != null && n.n !== w + 1) || da.some((o) => o.n === w)) return;
+      q.n = w;
+      lines[q.i] = { ...l, ...makeLine([p, { ...p, str: `${w}:`, x0: p.x1 + 3, x1: r.x0 - 3 }, ...l.parts.slice(1)].map((o) => ({ ...o, h: l.h }))) };
+    });
+  }
+  // „|14“, „114Du“, „1Du“: Tabellenrand vor der Nummer als „1“ gelesen, Wort dahinter klebt – darüber steht 13 oder darunter 15
+  {
+    const nr = lines.map((l) => { const p = (l.parts || [])[0], m = p && /^(\d{1,2})$/.exec(p.str); return { l, n: m ? +m[1] : null }; });
+    nr.forEach((q, k) => {
+      const [p, r] = q.l.parts || [], neben = (w) => nr.some((o, j) => j !== k && o.n != null && Math.abs(o.l.x0 - q.l.x0) < 8 && Math.abs(o.l.y0 - q.l.y0) < 45 && o.n - w === (o.l.y0 < q.l.y0 ? -1 : 1));
+      let ps = null;
+      if (p && r && /^[1lI|]$/.test(p.str) && /^\d{1,2}$/.test(r.str) && r.x0 - p.x1 < 2 && neben(+r.str) && !neben(1)) ps = q.l.parts.slice(1);
+      const v = p && /^[1lI|](\d{1,2})$/.exec(p.str);
+      if (v && r && !neben(+p.str) && neben(+v[1])) ps = [{ ...p, str: v[1], x0: p.x0 + (p.x1 - p.x0) / p.str.length }, ...q.l.parts.slice(1)];
+      // (Rand und „14Du“ als zwei Stücke)
+      const rand = p && r && /^[1lI|]$/.test(p.str) && r.x0 - p.x1 < 2 && /^\d{1,2}\p{Lu}/u.test(r.str), k0 = rand ? 1 : 0, c = q.l.parts && q.l.parts[k0];
+      const m = c && /^([1lI|]?)(\d{1,2})(\p{Lu}.*)$/u.exec(c.str);
+      if (m) for (const [vor, z] of [[m[1], m[2]], ['', m[1] + m[2]]]) {
+        if (ps || !/^\d+$/.test(z) || !neben(+z)) continue;
+        const e = (c.x1 - c.x0) / c.str.length, x = c.x0 + e * vor.length;
+        ps = [{ ...c, str: z, x0: x, x1: x + e * z.length }, { ...c, str: m[3], x0: x + e * (z.length + 0.4) }, ...q.l.parts.slice(k0 + 1)];
+      }
+      if (!ps) return;
+      const l = { ...q.l, ...makeLine(ps.map((o) => ({ ...o, h: q.l.h }))) };
+      lines[lines.indexOf(q.l)] = l;
+      (q.l = l), (q.n = +ps[0].str);
+    });
+  }
   // Bunte Bildchen („?“ im grünen Kreis) liest die Texterkennung als „③“: Zahlen im Kreis zählen nur, wenn sie auf dem Blatt fortlaufen (①, ②, …)
   const kreis = lines.map((l) => { const m = /^\s*([①-⑳])\s*(\S?)/u.exec(l.text); return m && { l, n: m[1].codePointAt(0) - 0x245f, solo: !m[2] }; }).filter(Boolean);
   if (kreis.length && kreis.some((q, i) => q.n !== i + 1)) { const weg = new Set(kreis.filter((q) => q.solo).map((q) => q.l)); lines = lines.filter((l) => !weg.has(l)); }
@@ -849,6 +887,13 @@ function writeSegments(page) {
       else scanSegs.push({ x0: s.x0, x1: s.x1, y: s.y, src: 'scan' });
     }
   }
+  // Fotos: ein einzelner kurzer Strich ohne Text auf seiner Höhe und ohne gleich lange Linien daneben oder darunter gehört zu einer Zeichnung (Uhr, Maschine)
+  if (page.ocr) for (let i = scanSegs.length - 1; i >= 0; i--) {
+    const s = scanSegs[i], w = s.x1 - s.x0;
+    if (s.word || s.box || w >= 40 || page.lines.some((l) => /[\p{L}\d]/u.test(l.text) && l.y0 < s.y + 2 && l.y1 > s.y - 4 && l.x1 > s.x0 - 150 && l.x0 < s.x1 + 150)) continue;
+    const g = page.scan && page.scan.hsegs.find((o) => Math.abs(o.y - s.y) < 0.1 && Math.abs(o.x0 - s.x0) < 1);
+    if ((g && Math.max(g.above, g.below) > 0.2) || !scanSegs.some((o) => o !== s && Math.abs(o.x1 - o.x0 - w) < 0.25 * w && (Math.abs(o.y - s.y) < 3 || Math.abs(o.x0 - s.x0) < 6))) scanSegs.splice(i, 1);
+  }
   // Unterstriche/Punkte im Text („_____“, „Antwort: ______“, „im Jahr ____ begann“)
   const textSegs = [];
   for (const l of page.lines) {
@@ -1036,7 +1081,7 @@ export function pageFields(page) {
       }
       return s;
     })
-    .filter((s) => s.src === 'text' || s.box || ((s.kind === 'blank' || roomAbove(page, s.x0, s.x1, s.y, 12) >= 7) && (!filledBelow(page, s) || (s.label && /[=:]$/.test(s.label)))))
+    .filter((s) => s.src === 'text' || s.box || ((s.kind === 'blank' || roomAbove(page, s.x0, s.x1, s.y, 12) >= 7) && (!filledBelow(page, s) || /[=:]\s*$/.test(s.label || s.left || ''))))
     // Trennlinie über der Fußzeile („Seite 1 – © …“) ist keine Schreiblinie
     .filter((s) => !(s.kind === 'line' && s.src !== 'text' && s.y > page.hPt * 0.9 && lines.some((l) => l.y0 > s.y && l.y0 < s.y + 30 && hasLetters(l.text))
       // (gleich breit wie die Schreiblinie darüber: letzte Antwortzeile, keine Trennlinie)

@@ -749,7 +749,24 @@ export function matchTables(sheet, cellsOf, raw, lineCells = () => []) {
     fills.forEach((f) => usedCell.add(f.cell));
     rows.forEach((r) => usedM.add(M[c.mi].kind === 'md' ? `${c.mi}:${r}` : `L${M[c.mi].lines[r]}`));
     const m = M[c.mi];
-    out.push({ page: c.page, cells: c.cells, fills, lines: m.kind === 'md' ? m.lines : rows.map((r) => m.lines[r]) });
+    out.push({ page: c.page, cells: c.cells, fills, lines: m.kind === 'md' ? m.lines : rows.map((r) => m.lines[r]), mi: c.mi, rows });
+  }
+  // Foto: „N, O, S, W“ in den grauen Zellen links nicht gelesen, die Tabelle daneben („NO, SO, …“) schon: die übrigen Zeilen der Liste kommen
+  // der Reihe nach in die Spalte mit genau so vielen freien Zellen, vor denen kein Text zu lesen ist
+  for (const o of out.filter((q) => sheet.pages[q.page].ocr && M[q.mi].kind === 'key' && q.rows.length >= 2)) {
+    const m = M[o.mi], page = sheet.pages[o.page], a = Math.min(...o.rows), z = Math.max(...o.rows);
+    const frei = m.rows.map((_, i) => i).filter((i) => !usedM.has(`L${m.lines[i]}`)), vor = frei.every((i) => i < a);
+    if (frei.length < 2 || !(vor || frei.every((i) => i > z)) || z - a + 1 !== o.rows.length || frei[frei.length - 1] - frei[0] + 1 !== frei.length) continue;
+    const box = o.fills.map((f) => f.cell), X = Math.min(...box.map((c) => c.x0)), Y0 = Math.min(...box.map((c) => c.y0)), Y1 = Math.max(...box.map((c) => c.y1));
+    const cols = [];
+    for (const c of cellsOf(page).filter((q) => q.empty && !usedCell.has(q) && q.y0 > Y0 - 4 && q.y1 < Y1 + 4 && (vor ? q.x1 <= X : q.x0 >= X))) {
+      const k = cols.find((q) => Math.abs(q[0].x0 - c.x0) < 4 && Math.abs(q[0].x1 - c.x1) < 4);
+      if (k) k.push(c); else cols.push([c]);
+    }
+    const col = cols.filter((k) => k.length === frei.length && !k.some((c) => page.lines.some((l) => l.parts.some((p) => p.x1 <= c.x0 + 2 && p.x1 > c.x0 - 60 && (l.y0 + l.y1) / 2 > c.y0 && (l.y0 + l.y1) / 2 < c.y1))));
+    if (col.length !== 1) continue;
+    col[0].sort((p, q) => p.y0 - q.y0).forEach((c, i) => { usedCell.add(c); usedM.add(`L${m.lines[frei[i]]}`); o.fills.push({ cell: c, value: String(m.rows[frei[i]][1]).trim() }); o.lines.push(m.lines[frei[i]]); });
+    o.cells = [...o.cells, ...col[0]];
   }
   return out;
 }
