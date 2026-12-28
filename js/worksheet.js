@@ -786,6 +786,15 @@ function writeSegments(page) {
   const throughText = (s) =>
     !(page.ocr && page.scan && page.scan.dark && roomAbove(page, s.x0 + 3, s.x1 - 3, s.y, 12) >= 7) &&
     page.lines.some((l) => s.y > l.y0 - 1 && s.y < l.y1 + 1 && l.x1 > s.x0 && l.x0 < s.x1 && charsOf(l).filter((c) => c.x > s.x0 + 2 && c.x < s.x1 - 2 && !/[\s_.…·\-–—]/.test(c.ch)).length >= 2);
+  // Oberkante eines (auch schief liegenden) Wortkärtchens: gleich darunter steht ein Wort, unter dem Wort die Unterkante
+  const cards = scan ? page.lines.flatMap((l) => {
+    const ps = (l.parts && l.parts.length ? l.parts : [l]).map((p) => ({ x0: p.x0, x1: p.x1, y0: l.y0, y1: l.y1 }));
+    // (mehrere Kärtchen nebeneinander, ihre Kanten sind auf dem Foto eine Linie)
+    const run = [];
+    for (const p of ps) { const q = run[run.length - 1]; if (q && p.x0 - q.x1 < 26) q.x1 = Math.max(q.x1, p.x1); else run.push({ ...p }); }
+    return ps.length > 1 ? [...ps, ...run] : ps;
+  }) : [];
+  const wordCard = (s) => cards.some((p) => s.y > p.y0 - 5 && s.y < p.y0 + 5 && Math.min(p.x1 + 6, s.x1) - Math.max(p.x0 - 6, s.x0) > 0.6 * (s.x1 - s.x0) && scan.hsegs.some((o) => o.y > p.y1 - 5 && o.y < p.y1 + 5 && Math.min(p.x1, o.x1) - Math.max(p.x0, o.x0) > 0.4 * Math.min(p.x1 - p.x0, o.x1 - o.x0) && o.x1 - o.x0 > 0.3 * (s.x1 - s.x0) && Math.min(s.x1, o.x1) - Math.max(s.x0, o.x0) >= 0));
   const boxes = lineBoxes(page);
   const inBox = (s) => boxes.some((b) => s.x0 > b.x0 - 4 && s.x1 < b.x1 + 4 && s.y > b.y0 - 3 && s.y < b.y1 + 3);
   const scanSegs = boxes.map((b) => ({ x0: b.x0, x1: b.x1, y: b.y, src: 'scan', box: true }));
@@ -806,8 +815,11 @@ function writeSegments(page) {
           else if (p.x0 < s.x1 - 1 && p.x1 > s.x1 - 1 && p.x0 > s.x1 - 30 && p.x0 > s.x0 + 14) (s.x1 = p.x0 - 0.5), (trimmed = true);
         }
       }
-      if (s.x1 - s.x0 < (trimmed ? 24 : 16) || throughText(s)) continue;
-      scanSegs.push({ x0: s.x0, x1: s.x1, y: s.y, src: 'scan' });
+      if (s.x1 - s.x0 < (trimmed ? 24 : 16) || throughText(s) || wordCard(s)) continue;
+      // „______ . ______, il demande“: der Punkt zwischen zwei Lücken sitzt auf der Linie
+      const dot = s.x1 - s.x0 > 80 && page.lines.find((l) => /^\s*[.,;:]\s*$/.test(l.text) && l.x0 > s.x0 + 30 && l.x1 < s.x1 - 30 && l.y0 < s.y && l.y1 > s.y - 6);
+      if (dot) scanSegs.push({ x0: s.x0, x1: dot.x0 - 2, y: s.y, src: 'scan' }, { x0: dot.x1 + 3, x1: s.x1, y: s.y, src: 'scan' });
+      else scanSegs.push({ x0: s.x0, x1: s.x1, y: s.y, src: 'scan' });
     }
   }
   // Unterstriche/Punkte im Text („_____“, „Antwort: ______“, „im Jahr ____ begann“)
@@ -968,6 +980,9 @@ export function pageFields(page) {
     .map((s, i, all) => {
       const q = page.ocr && s.kind === 'line' && !s.label && s.x1 - s.x0 < 0.4 * contentW && all.find((o) => o !== s && o.kind === 'blank' && Math.abs(o.y - s.y) < 3 && s.x0 - o.x1 > -1 && s.x0 - o.x1 < 14);
       if (q) return { ...s, kind: 'blank', line: q.line, left: q.left, right: '' };
+      // „____ . ____, il demande“: die erste von zwei Lücken am Zeilenanfang (der Punkt dazwischen ist nicht gelesen)
+      const nb = s.kind === 'line' && !s.label && s.x1 - s.x0 < 0.4 * contentW && all.find((o) => o !== s && o.kind === 'blank' && o.right && !o.left && Math.abs(o.y - s.y) < 3 && o.x0 > s.x1 && o.x0 - s.x1 < 16);
+      if (nb) return { ...s, kind: 'blank', line: nb.line, left: '', right: '.' };
       // „Lenis Füße sind ❄❄❄ ______“: Bildchen zwischen Satzanfang und Lücke (nur wenn das Blatt schon Lücken im Satz hat)
       if (!page.ocr || s.kind !== 'line' || s.label || s.x1 - s.x0 > 0.62 * contentW) return s;
       // „Welches ist der kälteste Monat?      ………“: Fragen links, die Linien rechts beginnen und enden untereinander
@@ -1762,6 +1777,14 @@ function layoutLines(region, text, o0, cap0) {
     const res = write(text, o, { slots, spacing: extraSpacing, left: slots[0].left, right: slots[0].right, firstBaseline: slots[0].y }, c, { calm: 0.4 });
     best = { res, c, f };
     if (res.lines <= slots.length) break;
+  }
+  // Eine einzige Linie und die Antwort passt auch klein nicht darauf: zweizeilig schreiben, die erste Zeile in den freien Platz darüber
+  if (best.res.lines > slots.length && slots.length === 1 && region.room >= 20 && !region.pitch && !region.fills) {
+    const step = Math.min(room / 2, 6), up = [{ ...slots[0], y: slots[0].y - step }, slots[0]], c0 = Math.min(cap0, 0.6 * step);
+    for (const f of fitSteps(c0, o0.tight)) {
+      const c = c0 * f, res = write(text, o, { slots: up, spacing: step, left: up[0].left, right: up[0].right, firstBaseline: up[0].y }, c, { calm: 0.4 });
+      if (res.lines <= 2) return { strokes: strokesOf(res), cap: c, rows: res.rows, lines: res.lines, overflow: false, missing: res.missing, extraRows: 0, pitch: null };
+    }
   }
   const over = best.res.lines > slots.length;
   const lastY = best.res.rows.length ? best.res.rows[best.res.rows.length - 1].y : 0;
@@ -4423,6 +4446,45 @@ function photoLabels(page, raw) {
   }
   return got.length >= 3 && got.length >= 0.6 * Math.min(uniq.length, spots.length) ? [{ fills: got.map((q) => ({ seg: q.seg, value: q.it.v })), lines: got.map((q) => q.it.i) }] : [];
 }
+/**
+ * Foto: „h) you and your friends / do / sports together?  ________“ ↔ „h) Do you and your friends do sports together?“: Stichwörter links, der ganze Satz
+ * gehört auf die Linie rechts. Geht der Stichwort-Text über zwei Zeilen, gehört auch die zweite Linie dazu.
+ */
+function promptSentences(page, raw) {
+  const segs = pageFields(page).segs.filter((s) => s.x1 - s.x0 >= 120), out = [];
+  if (segs.length < 4) return out;
+  const wl = (t) => t.toLowerCase().split(/[^\p{L}\p{N}']+/u).filter(Boolean), LAB = /^\s*\(?([a-z]|\d{1,2})\s?[.)]\s*(?=\S)/;
+  const ans = rawRows(raw).map((l, i) => { const m = l.replace(/^[-*•]\s*/, '').match(LAB); return m && { i, k: m[1], v: l.replace(/^[-*•]\s*/, '').slice(m[0].length).trim() }; }).filter((q) => q && q.v.split(/\s+/).length >= 3 && /[.!?]$/.test(q.v));
+  if (ans.length < 3) return out;
+  const col = segs.filter((s) => segs.filter((o) => Math.abs(o.x0 - s.x0) < 5).length >= 4);
+  const rows = col.map((s) => ({ s, l: page.lines.filter((l) => l.x0 < s.x0 - 30 && s.y > l.y0 && s.y < l.y1 + 0.45 * l.h).sort((a, b) => a.x0 - b.x0)[0] })).filter((q) => q.l).sort((a, b) => a.s.y - b.s.y);
+  const items = [];
+  for (const { s, l } of rows) {
+    const t = charsOf(l).filter((c) => c.x < s.x0 + 2).map((c) => c.ch).join('').replace(/[_…]+/g, ' ').trim(), m = t.match(LAB), last = items[items.length - 1];
+    if (m) items.push({ k: m[1], t: t.slice(m[0].length), segs: [s], x: l.x0 });
+    else if (last && s.y - last.segs[last.segs.length - 1].y < 34 && last.segs.length < 3) (last.t += ' ' + t), last.segs.push(s);
+  }
+  const got = [];
+  for (const q of items) {
+    const p = wl(q.t);
+    if (p.length < 3) continue;
+    const c = ans.filter((a) => a.k === q.k).map((a) => {
+      const w = wl(a.v), hit = p.filter((x) => w.some((y) => x === y || (x.length >= 4 && y.length >= 4 && x.slice(0, 4) === y.slice(0, 4)))).length;
+      return { a, w, r: hit / p.length };
+    }).filter((o) => o.r >= 0.7 && (/\s\/\s|\s\/$/.test(q.t) || o.w[0] !== p[0])).sort((a, b) => b.r - a.r)[0];
+    if (c && !got.some((o) => o.a === c.a)) got.push({ a: c.a, segs: q.segs });
+  }
+  if (got.length < 3) return out;
+  for (const { a, segs: ss } of got) {
+    // passt der Satz auf die erste Linie, bleibt die zweite frei; sonst am Wort umbrechen
+    const w0 = ss[0].x1 - ss[0].x0, per = 6.2, ws = a.v.split(/\s+/);
+    let first = a.v, rest = '';
+    if (ss.length > 1 && a.v.length * per > w0) { let k = ws.length; while (k > 1 && ws.slice(0, k).join(' ').length * per > w0) k--; (first = ws.slice(0, k).join(' ')), (rest = ws.slice(k).join(' ')); }
+    out.push({ fills: [{ seg: ss[0], value: first }, ...(rest ? [{ seg: ss[1], value: rest }] : [])], lines: [a.i], also: ss.slice(1) });
+  }
+  return out;
+}
+
 /** Foto: Überschrift steht auf dem Blatt, darunter genau so viele gleich endende Linien wie die Antwort nummerierte Zeilen hat (Nummern fehlen auf dem Blatt) */
 function photoColumns(page, raw) {
   const ls = rawRows(raw), out = [], segs = pageFields(page).segs.filter((s) => s.x1 - s.x0 >= 40);
@@ -4593,6 +4655,7 @@ function contentMatch(sheet, analysis, raw) {
       if (got) for (let k = tables.length - 1; k >= 0; k--) if (tables[k].page === pi && tables[k].cells.some((c) => cells.includes(c))) tables.splice(k, 1);
       if (got) tables.push({ page: pi, cells, fills: got, lines: String(raw).replace(/\r/g, '').split('\n').map((l, i) => (eqTokens(normalizeText(l.replace(/^\s*(?:[-*•]|\(?\d{1,2}[.)])\s+/, ''), { stripMd: true })) ? i : -1)).filter((i) => i >= 0) });
     }
+    for (const q of promptSentences(page, raw)) if (!q.fills.some((f) => inTable.has(f.seg))) (put(q), q.also.forEach((s) => inTable.add(s)));
     [...photoLetters(page, raw), ...photoTasks(page, raw), ...photoLabels(page, raw), ...photoColumns(page, raw)].forEach(put);
   });
   const m = matchGaps(sheet, (pg) => blanksOf(pg).filter((s) => !inTable.has(s) && !(pg.ocr && cueLine(pg, s))), raw, charsOf, frag.filter((q) => q.seg.kind === 'blank' && !inTable.has(q.seg)));

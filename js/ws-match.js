@@ -553,6 +553,8 @@ export function matchGaps(sheet, gapsOf, raw, charsOf, fixed = []) {
           const pr = nx.w.replace(/^-/, '').replace(/[^\p{L}\p{N}]+$/u, ''), low = value.toLowerCase();
           if (pr.length >= 2 && low.endsWith(pr.toLowerCase()) && low.length > pr.length && !/\s/.test(low[low.length - pr.length - 1])) value = value.slice(0, value.length - pr.length).replace(/[-/]$/, '');
         }
+        // („envoyer ____ àsa“: was gleich hinter der Lücke gedruckt steht, auf dem Foto zusammengeklebt gelesen)
+        if (page.ocr && nx && !nx.gap && !nx.paren && !nx.hint && nx.row === g.row && nx.n.length >= 3 && norm(value.replace(/\s+/g, '')) === nx.n) { empty.add(g.gap); continue; }
         if (!value) continue;
         res.set(g.gap, { value, sure });
         for (let j = f.a; j < f.b; j++) lineHit.add(A[j].line);
