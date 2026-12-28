@@ -56,6 +56,16 @@ test('Kästen, Tabellenzellen und Ankreuzkästchen werden als Zellen erkannt', (
   assert.ok(has(200, 430, 340, 460), 'Tabellenzelle');
 });
 
+test('Tabelle: die Linie dicht unter der Kopfzeile wird gefunden (sonst rutscht alles eine Zeile tiefer)', () => {
+  const c = canvas();
+  for (const y of [200, 216, 240, 264]) hline(c, 60, 500, y, { v: 0, thick: 0.5 });
+  for (const x of [60, 280, 500]) vline(c, x, 200, 264, { v: 0, thick: 0.5 });
+  text(c, 130, 225, 203, 213), text(c, 350, 445, 203, 213);
+  const s = scanOf(c);
+  assert.ok(s.hsegs.some((q) => Math.abs(q.y - 216) < 1 && q.x1 - q.x0 > 420), s.hsegs.map((q) => Math.round(q.y)).join());
+  assert.equal(s.cells.length, 6);
+});
+
 test('Teilstriche einer Linie werden zusammengefasst', () => {
   const m = mergeSegs([{ x0: 50, x1: 120, y: 100, thick: 1, above: 0, below: 0 }, { x0: 126, x1: 300, y: 100.6, thick: 1, above: 0, below: 0 }, { x0: 50, x1: 300, y: 140, thick: 1, above: 0, below: 0 }]);
   assert.equal(m.length, 2);

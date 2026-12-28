@@ -157,7 +157,12 @@ self.onmessage = async (e) => {
         maxSide: opts.maxSide,
         onProgress: (p) => post({ type: 'progress', phase: 'read', progress: p }),
       });
-      return post({ id, ok: true, result: { lines: r.lines, ms: r.ms, boxes: r.boxes.length } });
+      return post({ id, ok: true, result: { lines: r.lines, ms: r.ms, boxes: r.boxes.length, ...(opts.items ? { items: r.items.map((q) => ({ quad: q.quad, text: q.text, conf: q.conf, chars: q.chars })) } : {}) } });
+    }
+    if (type === 'quads') {
+      const img = { data: new Uint8ClampedArray(image.buffer), width: image.width, height: image.height };
+      const r = await engine.recognize(img, opts.quads, {});
+      return post({ id, ok: true, result: r.map((q) => ({ quad: q.quad, text: q.text, conf: q.conf, chars: q.chars })) });
     }
     throw new Error('Unbekannter Auftrag');
   } catch (err) {

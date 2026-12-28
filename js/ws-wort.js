@@ -58,10 +58,13 @@ export function partBoxes(ink, full, W, H, segs, k) {
  */
 export function textParts(lines, gaps, charsOf, ocr) {
   const out = [];
+  // (Foto: Bildchen in der Zeile machen sie zu hoch)
+  const hs = lines.map((l) => l.h).sort((p, q) => p - q), hm = ocr && hs.length ? 1.4 * hs[hs.length >> 1] : 1e9;
   for (const g of gaps) {
     const mid = (g.x0 + g.x1) / 2;
     let best = null;
     for (const l of lines) {
+      const lh = Math.min(l.h, hm);
       if (g.y < l.y0 || g.y > l.y1 + 0.35 * l.h || l.x1 < g.x0 - l.h || l.x0 > g.x1 + l.h) continue;
       // („R____ber“ mit getippten Unterstrichen: der Buchstabe gehört dazu, auch wenn seine Stelle nur geschätzt ist)
       const all = charsOf(l), dran = new Set(all.filter((c, i) => (all[i - 1] && all[i - 1].ch === '_') || (all[i + 1] && all[i + 1].ch === '_'))), ch = all.filter((c) => !/[_…]/.test(c.ch));
@@ -71,8 +74,8 @@ export function textParts(lines, gaps, charsOf, ocr) {
         let end = edge;
         for (const c of list) {
           if (!t.length && /\s/.test(c.ch)) continue;
-          const w = breite(c.ch) * l.h;
-          if (!/\p{L}/u.test(c.ch) || (c.x - end) * dir - w / 2 > (t.length ? 0.22 : dran.has(c) ? 0.8 : 0.17) * l.h) break;
+          const w = breite(c.ch) * lh;
+          if (!/\p{L}/u.test(c.ch) || (c.x - end) * dir - w / 2 > (t.length ? 0.22 : dran.has(c) ? 0.8 : 0.17) * lh) break;
           if (!t.length) t.x = c.x - (dir * w) / 2;
           t.push(c.ch);
           end = c.x + (dir * w) / 2;
@@ -80,7 +83,7 @@ export function textParts(lines, gaps, charsOf, ocr) {
         return t;
       };
       const L = take(ch.filter((c) => c.x < mid).reverse(), g.x0, -1), R = take(ch.filter((c) => c.x > mid), g.x1, 1), pre = L.reverse().join(''), post = R.join('');
-      if (!best) best = { pre, post, a: L.x, b: R.x, h: l.h };
+      if (!best) best = { pre, post, a: L.x, b: R.x, h: lh };
       else {
         if (!best.pre && pre) (best.pre = pre), (best.a = L.x);
         if (!best.post && post) (best.post = post), (best.b = R.x);
@@ -89,6 +92,26 @@ export function textParts(lines, gaps, charsOf, ocr) {
     if (best && (best.pre || best.post)) out.push({ g, x0: g.x0, x1: g.x1, y: g.y, em: best.h, pre: best.pre ? { t: best.pre, x0: best.a, x1: best.a } : null, post: best.post ? { t: best.post, x0: best.b, x1: best.b } : null, exact: !ocr });
   }
   return out;
+}
+
+/**
+ * „der Sta“ vor der Lücke, „win –(2)“ dahinter: das Nachbarwort wurde mitgelesen → nur das Stück direkt am Strich, der Kasten entsprechend schmaler
+ * @param t gelesener Text mit Leerzeichen, seite 'pre' | 'post'
+ */
+const KLEIN = /^(?:der|die|das|den|dem|ein|eine|einen|er|sie|es|wir|ihr|ich|du|zu|im|am|in|an|und|the|an?|to|he|she|it|we|you|they|i|is|ist|sind|hat|war|le|la|les|un|une|des|il|elle)$/i;
+export function nurWort(q, seite) {
+  const t = String(q.t || '').trim(), pre = seite === 'pre';
+  let w = t;
+  if (pre) {
+    const m = t.match(/^(.*?[^\s])(?:\s+|(?<=\p{Ll})(?=\p{Lu}))(\p{L}+)$/u);
+    if (m && (/[^\p{L}]$/u.test(m[1]) || KLEIN.test(m[1].split(/[^\p{L}]+/u).pop()))) w = m[2];
+  } else {
+    const m = t.match(/^(\p{L}+)(?=[^\p{L}])/u);
+    if (m && (/^\s*[^\p{L}\s]/u.test(t.slice(m[1].length)) || KLEIN.test((t.slice(m[1].length).match(/\p{L}+/u) || [''])[0]))) w = m[1];
+  }
+  if (w === t) return { ...q, t: t.replace(/\s+/g, '') };
+  const s = (q.x1 - q.x0) * Math.min(1, breite(w) / breite(t));
+  return { ...q, t: w, ...(pre ? { x0: q.x1 - s } : { x1: q.x0 + s }) };
 }
 
 /** Kurze Striche der Seite; auf Fotos gilt die genauere Suche (scan.wordLines) vor dem, was die Liniensuche an derselben Stelle fand */

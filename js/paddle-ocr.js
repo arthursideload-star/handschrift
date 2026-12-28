@@ -476,7 +476,7 @@ export function createEngine({ ort, det, rec, dict, detOpts = {}, recBatch = 8, 
         const d = ctcDecode(out.data, T, C, dict, k * T * C, mask && mask.length === C ? mask : null);
         // Zeitschritte beziehen sich auf die aufgefüllte Breite maxW → auf die eigene Breite umrechnen
         const Tc = (T * c.W) / maxW;
-        results[c.i] = { quad: c.q, text: d.text, conf: d.conf, words: charsToWords(d.chars, Tc) };
+        results[c.i] = { quad: c.q, text: d.text, conf: d.conf, words: charsToWords(d.chars, Tc), chars: d.chars.map((x) => ({ c: x.c, p: x.p, f: (x.t + 0.5) / Tc })) };
       });
       if (out.dispose) out.dispose();
       onProgress && onProgress(Math.min(1, (s + batch.length) / order.length));
