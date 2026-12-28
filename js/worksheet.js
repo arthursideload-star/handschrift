@@ -4652,6 +4652,15 @@ function contentMatch(sheet, analysis, raw) {
   if (!sheet || !String(raw || '').trim()) return null;
   const tables = [...matchTables(sheet, (pg) => pageFields(pg).cells, raw, lineTables), ...pictureLabels(sheet, analysis, raw), ...sectionLists(sheet, analysis, raw), ...pictureLines(sheet, analysis, raw), ...tallColumns(sheet, raw)];
   const inTable = new Set(tables.flatMap((t) => t.cells.map((c) => c.seg).filter(Boolean)));
+  const zelle = (s) => ({ x0: s.x0, x1: s.x1, y0: s.y - 18, y1: s.y, w: s.x1 - s.x0, h: 18, empty: true, text: '', y: s.y, seg: s });
+  sheet.pages.forEach((page, pi) => {
+    if (page.ocr) for (const q of promptSentences(page, raw)) {
+      if (q.fills.some((f) => inTable.has(f.seg))) continue;
+      const cells = q.fills.map((f) => zelle(f.seg));
+      tables.push({ page: pi, cells, fills: q.fills.map((f, i) => ({ cell: cells[i], value: f.value })), lines: q.lines });
+      [...q.fills.map((f) => f.seg), ...q.also].forEach((s) => inTable.add(s));
+    }
+  });
   const frag = wordFragments(sheet, raw).filter((q) => !inTable.has(q.seg));
   sheet.pages.forEach((_, pi) => {
     const own = frag.filter((q) => q.page === pi && (q.seg.kind === 'line' || (q.exact && q.seg.x1 - q.seg.x0 > 85)));
@@ -4682,7 +4691,6 @@ function contentMatch(sheet, analysis, raw) {
       if (got) for (let k = tables.length - 1; k >= 0; k--) if (tables[k].page === pi && tables[k].cells.some((c) => cells.includes(c))) tables.splice(k, 1);
       if (got) tables.push({ page: pi, cells, fills: got, lines: String(raw).replace(/\r/g, '').split('\n').map((l, i) => (eqTokens(normalizeText(l.replace(/^\s*(?:[-*•]|\(?\d{1,2}[.)])\s+/, ''), { stripMd: true })) ? i : -1)).filter((i) => i >= 0) });
     }
-    for (const q of promptSentences(page, raw)) if (!q.fills.some((f) => inTable.has(f.seg))) (put(q), q.also.forEach((s) => inTable.add(s)));
     [...photoLetters(page, raw), ...photoTasks(page, raw), ...photoLabels(page, raw), ...photoColumns(page, raw)].forEach(put);
   });
   const m = matchGaps(sheet, (pg) => blanksOf(pg).filter((s) => !inTable.has(s) && !(pg.ocr && cueLine(pg, s))), String(raw).split('\n').map((l) => (OUTRO.test(l) && !/^\s*(?:\||\(?(?:\d{1,2}|[a-z])[.)])|[_=]/i.test(l) ? '' : l)).join('\n'), charsOf, frag.filter((q) => q.seg.kind === 'blank' && !inTable.has(q.seg)));

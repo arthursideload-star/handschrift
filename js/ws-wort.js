@@ -98,7 +98,7 @@ export function textParts(lines, gaps, charsOf, ocr) {
  * „der Sta“ vor der Lücke, „win –(2)“ dahinter: das Nachbarwort wurde mitgelesen → nur das Stück direkt am Strich, der Kasten entsprechend schmaler
  * @param t gelesener Text mit Leerzeichen, seite 'pre' | 'post'
  */
-const KLEIN = /^(?:der|die|das|den|dem|ein|eine|einen|er|sie|es|wir|ihr|ich|du|zu|im|am|in|an|und|the|an?|to|he|she|it|we|you|they|i|is|le|la|les|un|une|des|il|elle)$/i;
+const KLEIN = /^(?:der|die|das|den|dem|ein|eine|einen|er|sie|es|wir|ihr|ich|du|zu|im|am|in|an|und|the|an?|to|he|she|it|we|you|they|i|is|ist|sind|hat|war|le|la|les|un|une|des|il|elle)$/i;
 export function nurWort(q, seite) {
   const t = String(q.t || '').trim(), pre = seite === 'pre';
   let w = t;
@@ -107,7 +107,7 @@ export function nurWort(q, seite) {
     if (m && (/[^\p{L}]$/u.test(m[1]) || KLEIN.test(m[1].split(/[^\p{L}]+/u).pop()))) w = m[2];
   } else {
     const m = t.match(/^(\p{L}+)(?=[^\p{L}])/u);
-    if (m && (/^\S*[^\p{L}\s]/u.test(t.slice(m[1].length)) || KLEIN.test((t.slice(m[1].length).match(/\p{L}+/u) || [''])[0]))) w = m[1];
+    if (m && (/^\s*[^\p{L}\s]/u.test(t.slice(m[1].length)) || KLEIN.test((t.slice(m[1].length).match(/\p{L}+/u) || [''])[0]))) w = m[1];
   }
   if (w === t) return { ...q, t: t.replace(/\s+/g, '') };
   const s = (q.x1 - q.x0) * Math.min(1, breite(w) / breite(t));

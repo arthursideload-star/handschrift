@@ -540,6 +540,8 @@ export function matchGaps(sheet, gapsOf, raw, charsOf, fixed = []) {
         if (bf && !bf.gap && bf.row === g.row && (!af || af.row !== g.row) && (bf.paren || (bf.brk === 2 && !bf.colon && f.a > 0 && A[f.a - 1].brk !== 2))) continue;
         // „die Lieder ____ | 2. das Ba…“: links ist die Zeile der Antwort zu Ende, dahinter beginnt eine neue – hier bleibt nichts zu schreiben
         if (f.a > 0 && A[f.a - 1].eol && mA.has(f.a - 1) && A[f.a].line !== A[f.a - 1].line && bf && !bf.gap && bf.row === g.row && (!af || af.row !== g.row)) continue;
+        // „der ____ / ____.“: die erste Lücke hat das letzte Wort der Antwortzeile, die zweite direkt dahinter bekommt nicht den Anfang der nächsten Antwort
+        if (f.a > 0 && A[f.a - 1].eol && A[f.a].line !== A[f.a - 1].line && bf && bf.gap && al.fills.some((o) => S[o.i] === bf && o.b === f.a)) continue;
         const weak = L.hit + R.hit >= 3 && f.b - f.a <= 2;
         if (!sure && !weak) continue;
         let ws = A.slice(f.a, f.b);
