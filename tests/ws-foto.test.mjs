@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { groupLines, fixLabels, analyzeSheet, fillSheet, lineBoxes, pageFields, PT_MM } from '../js/worksheet.js';
 import { matchTables } from '../js/ws-match.js';
+import { splitLike } from '../js/ws-scan.js';
 import { makeFont } from './fixtures.mjs';
 
 const W = 6; // Zeichenbreite
@@ -108,4 +109,51 @@ test('Schlusssatz des Chats („Super gemacht!“) wird nicht geschrieben', () =
   const s = foto([t('1. Hauptstadt:', 60, 200), t('2. Fluss:', 60, 230)], [a, b]);
   const r = schreibe(s, '1. Berlin\n2. Rhein\n\nSuper gemacht!');
   assert.deepEqual(r.map((q) => q.t).sort(), ['Berlin', 'Rhein']);
+});
+
+test('Zeilennummern: Tabellenrand als „1“ mitgelesen, Wort klebt, „lch“ statt „Ich“', () => {
+  const l = fixLabels(groupLines([t('13 Peter', 60, 100), { ...t('114Was', 60, 130) }, t('15 Er', 60, 160), t('1Du', 60, 260), t('2 Er', 60, 290), t('3 lch', 60, 320)])).map((q) => q.text);
+  assert.deepEqual(l.map((q) => q.replace(/\s+/g, ' ').trim()), ['13 Peter', '14 Was', '15 Er', '1 Du', '2 Er', '3 Ich']);
+  // echte Zahlen bleiben
+  assert.deepEqual(fixLabels(groupLines([t('100 Cent', 60, 100), t('114 Euro', 60, 130), t('20 l Milch', 60, 160)])).map((q) => q.text.trim()), ['100 Cent', '114 Euro', '20 l Milch']);
+});
+
+test('„Aufgabe Ergänze …“: die nicht gelesene Nummer ergibt sich aus den anderen Überschriften', () => {
+  const l = fixLabels(groupLines([t('Aufgabe 2: Ergänze die Verben.', 60, 100), t('Aufgabe', 60, 300), t('Ergänze die Verben.', 125, 300)]));
+  assert.match(l[l.length - 1].text, /^Aufgabe 3: Ergänze/);
+});
+
+test('Schreiblinien in Tabellenspalten: eine Spalte in Zellen geteilt, die daneben nicht → gleich teilen', () => {
+  const z = (x0, x1, y0, y1) => ({ x0, x1, y0, y1 }), ys = [100, 130, 160, 190];
+  const c = splitLike([z(60, 200, 100, 190), z(200, 340, 100, 130), z(200, 340, 130, 160), z(200, 340, 160, 190)], [h(66, 192, 130), h(66, 192, 160), h(205, 335, 130), h(205, 335, 160)]);
+  assert.deepEqual(c.filter((q) => q.x0 === 60).map((q) => [q.y0, q.y1]), ys.slice(0, 3).map((y, i) => [y, ys[i + 1]]));
+  // ein einzelner Strich in der Zelle teilt nicht
+  assert.equal(splitLike([z(60, 200, 100, 160), z(200, 340, 100, 130), z(200, 340, 130, 160)], [h(66, 192, 130)]).length, 3);
+});
+
+test('Doppelrahmen: Zwischenlinie nicht erkannt → die doppelt hohe Zelle wird geteilt', () => {
+  const z = (y0, y1) => ({ x0: 480, x1: 530, y0, y1 }), s = foto([t('A-F, X', 484, 118)], [], { cells: [z(100, 124), z(124, 172), z(172, 196), z(196, 220), z(220, 244)] });
+  for (const y of [147, 148, 149]) s.pages[0].scan.dark.data.fill(1, y * 595 + 482, y * 595 + 528);
+  assert.deepEqual(pageFields(s.pages[0]).cells.map((c) => Math.round(c.y0)), [100, 124, 148, 172, 196, 220]);
+});
+
+test('Beschriftungen links nicht gelesen (N, O, S, W), rechts schon: die übrigen Zeilen kommen in die Spalte links', () => {
+  const cells = [], c = (x0, x1, i, text, empty = !text) => cells.push({ x0, x1, y0: 100 + 20 * i, y1: 120 + 20 * i, table: true, empty, text: text || '' });
+  ['NO', 'SO', 'SW', 'NW'].forEach((w, i) => (c(60, 90, i, '', false), c(90, 200, i), c(260, 290, i, w), c(290, 400, i)));
+  const raw = 'N: Norden\nO: Osten\nS: Süden\nW: Westen\nNO: Nordosten\nSO: Südosten\nSW: Südwesten\nNW: Nordwesten';
+  const f = matchTables({ pages: [{ ocr: 'pp', wPt: 595, lines: groupLines(['NO', 'SO', 'SW', 'NW'].map((w, i) => t(w, 265, 114 + 20 * i))) }] }, () => cells, raw).flatMap((q) => q.fills);
+  assert.deepEqual(f.filter((q) => q.cell.x0 === 90).sort((a, b) => a.cell.y0 - b.cell.y0).map((q) => q.value), ['Norden', 'Osten', 'Süden', 'Westen']);
+  assert.equal(f.length, 8);
+});
+
+test('Gitterlinien eines Diagramms neben „300, 200, 100“ sind keine Lücken', () => {
+  const s = foto([t('300', 60, 200), t('200', 60, 240), t('100', 60, 280), t('1. Preis:', 60, 400), t('Euro', 260, 400)], [h(85, 160, 198), h(85, 160, 238), h(85, 160, 278), h(120, 250, 400)]);
+  assert.deepEqual(pageFields(s.pages[0]).segs.map((q) => q.y), [400]);
+});
+
+test('Wortliste ohne Nummern: Lücken in zwei Gruppen (durch Bilder getrennt) zählen zusammen', () => {
+  const y = [100, 140, 180, 220, 480], l = y.map((v) => h(100, 200, v));
+  const s = foto(y.flatMap((v, i) => [t('Der', 60, v), t(['trägt ein Geweih.', 'ruft im Wald.', 'schläft lange.', 'klettert gut.', 'fliegt leise.'][i], 210, v)]), l);
+  const r = schreibe(s, 'Hirsch\nKuckuck\nIgel\nMarder\nSchmetterling');
+  ['Hirsch', 'Kuckuck', 'Igel', 'Marder', 'Schmetterling'].forEach((w, i) => assert.ok(auf(r, w, l[i]), zeig(r)));
 });

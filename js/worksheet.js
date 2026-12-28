@@ -253,7 +253,7 @@ export function fixLabels(lines) {
   }
   // „|14“, „114Du“, „1Du“: Tabellenrand vor der Nummer als „1“ gelesen, Wort dahinter klebt – darüber steht 13 oder darunter 15
   {
-    const nr = lines.map((l) => { const p = (l.parts || [])[0], m = p && /^(\d{1,2})$/.exec(p.str); return { l, n: m ? +m[1] : null }; });
+    const nr = lines.map((l) => { const p = (l.parts || [])[0], m = p && /^(\d{1,2})(?=\s|$)/.exec(p.str); return { l, n: m ? +m[1] : null }; });
     nr.forEach((q, k) => {
       const [p, r] = q.l.parts || [], neben = (w) => nr.some((o, j) => j !== k && o.n != null && Math.abs(o.l.x0 - q.l.x0) < 8 && Math.abs(o.l.y0 - q.l.y0) < 45 && o.n - w === (o.l.y0 < q.l.y0 ? -1 : 1));
       let ps = null;
@@ -1041,6 +1041,36 @@ function frameInset(m, c, ins) {
   return [side(c.y0, 1), side(c.y1 - 1, -1)];
 }
 
+/**
+ * Foto: In einer Spalte gleich hoher Zellen ist eine doppelt oder dreimal so hoch, weil die Liniensuche eine Zwischenlinie (Doppelrahmen)
+ * übersehen hat. Ist an der erwarteten Stelle durchgehend Tinte, wird die Zelle dort geteilt.
+ */
+function splitTall(page) {
+  const { cells, dark: D } = page.scan;
+  if (!page.ocr || !D || !D.data) return cells;
+  const kx = D.w / (page.wPt || D.w), ky = D.h / (page.hPt || D.h);
+  const strich = (c, y) => {
+    const x0 = Math.round((c.x0 + 4) * kx), x1 = Math.round((c.x1 - 4) * kx);
+    let n = 0;
+    for (let x = x0; x < x1; x++) n += D.data[Math.round(y * ky) * D.w + x] ? 1 : 0;
+    return n >= 0.85 * (x1 - x0);
+  };
+  return cells.flatMap((c) => {
+    if (c.ring || c.x1 - c.x0 < 20) return [c];
+    const hs = cells.filter((d) => d !== c && !d.ring && Math.abs(d.x0 - c.x0) < 3 && Math.abs(d.x1 - c.x1) < 3).map((d) => d.y1 - d.y0).sort((a, b) => a - b), h = hs[hs.length >> 1];
+    const n = h >= 12 && hs.length >= 3 ? Math.round((c.y1 - c.y0) / h) : 1;
+    if (n < 2 || n > 3 || Math.abs(c.y1 - c.y0 - n * h) > 0.12 * h) return [c];
+    const ys = [];
+    for (let k = 1; k < n; k++) {
+      const m = c.y0 + (k * (c.y1 - c.y0)) / n, hit = [];
+      for (let d = -4; d <= 4; d++) if (strich(c, m + d)) hit.push(m + d);
+      if (!hit.length || hit.length > 6) return [c];
+      ys.push((hit[0] + hit[hit.length - 1]) / 2);
+    }
+    return [c.y0, ...ys].map((y, i) => ({ ...c, y0: y, y1: ys[i] ?? c.y1 }));
+  });
+}
+
 /** Ganze Seite vorbereiten: Linien, Kästen, Ankreuzkästchen */
 export function pageFields(page) {
   if (page._fields) return page._fields;
@@ -1104,7 +1134,7 @@ export function pageFields(page) {
     const keep = segs.filter((s) => s.src === 'text' || s.box || s.x1 - s.x0 >= 45 || segs.filter((o) => o.kind === 'blank' && Math.abs(o.x1 - o.x0 - s.x1 + s.x0) < 4).length >= 3 || (s.kind === 'blank' && /\p{Ll}{3}/u.test(`${s.left || ''} ${s.right || ''}`)));
     segs.splice(0, segs.length, ...keep);
   }
-  const cells = (page.scan ? page.scan.cells : []).map((c) => {
+  const cells = (page.scan ? splitTall(page) : []).map((c) => {
     const w = c.x1 - c.x0, h = c.y1 - c.y0;
     // Fotos: Texterkennung liest in leeren/getönten Zellen Krümel („T“, „ETN“) – ohne Ziffer und mit ≤3 Zeichen kein Inhalt
     const junk = (l) => page.ocr && page.ocr !== 'pp' && !/\d/.test(l.text) && l.text.replace(/[^\p{L}\p{N}]/gu, '').length <= 3;
