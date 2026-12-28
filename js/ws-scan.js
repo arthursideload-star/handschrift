@@ -448,6 +448,16 @@ export function scanPage(gray, w, h, ptPerPx, { threshold = 228, occThreshold = 
     if (c.x1 - c.x0 <= 12 && rings.some((r) => c.x0 >= r.x0 - 1 && c.x1 <= r.x1 + 1 && c.y0 >= r.y0 - 1 && c.y1 <= r.y1 + 1)) cells.splice(i, 1);
   }
   for (const r of rings) cells.push(r);
+  // Fotos: „o“, „ä“ oder „e“ aus hellgrauer Schrift sieht aus wie ein winziges Kästchen – daneben steht aber gleich der nächste Buchstabe
+  if (lineContrast) {
+    const ink = (x0, x1, y0, y1) => { for (let y = Math.max(0, Math.round(y0)); y <= Math.min(h - 1, y1); y++) for (let x = Math.max(0, Math.round(x0)); x <= Math.min(w - 1, x1); x++) if (gray[y * w + x] < 222) return true; return false; };
+    for (let i = cells.length - 1; i >= 0; i--) {
+      const c = cells[i], ch = c.y1 - c.y0;
+      if (c.x1 - c.x0 > 10.5 || ch > 10.5 || cells.some((d) => d !== c && (Math.abs(d.x0 - c.x1) < 1.5 || Math.abs(d.x1 - c.x0) < 1.5) && Math.abs(d.y0 - c.y0) < 1.5)) continue;
+      const y0 = c.y0 * pxPerPt, y1 = c.y1 * pxPerPt;
+      if (ink((c.x0 - 2.4) * pxPerPt, (c.x0 - 1) * pxPerPt, y0, y1) || ink((c.x1 + 1) * pxPerPt, (c.x1 + 2.4) * pxPerPt, y0, y1)) cells.splice(i, 1);
+    }
+  }
   const onCell = (s, vertical) =>
     cells.some((c) =>
       vertical
@@ -455,7 +465,15 @@ export function scanPage(gray, w, h, ptPerPx, { threshold = 228, occThreshold = 
         : (Math.abs(s.y - c.y0) < 2.5 || Math.abs(s.y - c.y1) < 2.5) && s.x0 < c.x1 + 2 && s.x1 > c.x0 - 2,
     );
   // echte Linien: lang oder Rand eines Kastens (kurze Striche sind Teile von Buchstaben)
-  const hsegs = hAll.filter((s) => s.x1 - s.x0 >= 18 || onCell(s, false));
+  // (Fotos: Mittellänge hellgrauer Silben – „Vergleichsstufe“ – sieht aus wie ein kurzer Strich: dicht darunter gehen die Buchstaben weiter)
+  const grayText = (s) => {
+    if (!lineContrast || s.x1 - s.x0 > 48 || onCell(s, false)) return false;
+    const a = Math.round(s.x0 * pxPerPt), b = Math.round(s.x1 * pxPerPt), y = (s.y + s.thick / 2) * pxPerPt;
+    let n = 0;
+    for (let x = a; x < b; x++) for (let v = Math.round(y + P(0.7)); v <= Math.min(h - 1, y + P(3.4)); v++) if (gray[v * w + x] < 226) { n++; break; }
+    return n >= 0.4 * (b - a);
+  };
+  const hsegs = hAll.filter((s) => (s.x1 - s.x0 >= 18 && !grayText(s)) || onCell(s, false));
   const vsegs = vAll.filter((s) => s.y1 - s.y0 >= 18 || onCell(s, true));
   // Lücken mitten im Wort genauer suchen. Eigene Liste: ob es wirklich welche sind, zeigt erst die Lösung (worksheet.js: withWordGaps)
   const wordLines = findWordLines(sharp, w, h, ptPerPx).map((t) => toPt({ ...t, fill: 1, above: 0, below: 0 }, false)).filter((s) => !onCell(s, false));

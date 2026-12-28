@@ -120,17 +120,22 @@ function boxBlur3(g, W, H) {
 /** Texterkennung → Textstücke je Wort (genaue x-Positionen), Koordinaten × k */
 function ocrItems(lines, k) {
   const items = [];
+  // Schriftgröße der Seite (Höhe der Wörter mit Oberlänge, ohne Unterlänge) und Grundlinie je Wort aus dem Wortkasten
+  const hs = lines.filter((l) => l.sicher).flatMap((l) => l.words).filter((w) => /[A-ZÄÖÜbdfhkl]/.test(w.text) && !/[gjpqyQ,;()ß]/.test(w.text) && w.text.length > 2).map((w) => w.y1 - w.y0).sort((a, b) => a - b);
+  const em = hs.length ? hs[hs.length >> 1] * 1.38 : 0;
+  const base = (w) => (em ? { base: (w.y1 - (/[gjpqyQ,;()ß]/.test(w.text) && w.y1 - w.y0 > 0.6 * em ? 0.2 * Math.min(1.6 * em, Math.max(em, w.y1 - w.y0)) : 0)) * k, em: em * k } : {});
   for (const l of lines) {
+    const wb = (w) => (l.sicher ? base(/^[\p{L}\p{N}\p{P}]*[\p{L}\p{N}]/u.test(w.text) ? w : l.words.find((o) => /[\p{L}\p{N}]/u.test(o.text)) || w) : {});
     const ws = l.words && l.words.length ? l.words : [{ text: l.text, x0: l.x0, y0: l.y0, x1: l.x1, y1: l.y1, conf: l.conf }];
     for (const w of ws) {
       const t = (w.text || '').trim();
       // Zeichen in Rechenkästchen („9 3 6 : 4 =“): als Reihe gelesen, alle behalten
-      if (l.reihe) { items.push({ str: t, x0: w.x0 * k, x1: w.x1 * k, y0: l.y0 * k, y1: l.y1 * k, conf: w.conf, sure: true, keep: true }); continue; }
+      if (l.reihe) { items.push({ str: t, x0: w.x0 * k, x1: w.x1 * k, y0: l.y0 * k, y1: l.y1 * k, conf: w.conf, sure: true, keep: true, ...wb(w) }); continue; }
       // Erkennungsmüll aus Bildern und Rahmen: „|“, „}“, „—“, unsichere Buchstabenfetzen („ED“, „N|“)
-      if (l.sicher && /^[=+:\-–−·×÷<>/]$/.test(t) && w.conf >= 60) { items.push({ str: t, x0: w.x0 * k, x1: w.x1 * k, y0: w.y0 * k, y1: w.y1 * k, conf: w.conf, sure: w.conf >= 70 }); continue; }
+      if (l.sicher && /^[=+:\-–−·×÷<>/]$/.test(t) && w.conf >= 60) { items.push({ str: t, x0: w.x0 * k, x1: w.x1 * k, y0: w.y0 * k, y1: w.y1 * k, conf: w.conf, sure: w.conf >= 70, ...wb(w) }); continue; }
       if (/^[|}{)(\][\\/_~—–\-=:;'"`´^°*,.]+$/.test(t) && !(/^[.,;:!?]$/.test(t) && (w.conf ?? 0) >= 50)) continue;
       if (w.conf != null && w.conf < 45 && !/[A-Za-zÄÖÜäöüß]{3}/.test(t) && !/^\(?\d{1,2}[.)]?$/.test(t) && !/^[a-z]\)$/.test(t)) continue;
-      items.push({ str: w.text, x0: w.x0 * k, x1: w.x1 * k, y0: w.y0 * k, y1: w.y1 * k, conf: w.conf, ...(l.sicher && w.conf >= 55 && /\p{L}{2}|\d{2}/u.test(t) ? { keep: true } : {}), ...(l.sicher && w.conf >= 70 ? { sure: true } : {}) });
+      items.push({ str: w.text, x0: w.x0 * k, x1: w.x1 * k, y0: w.y0 * k, y1: w.y1 * k, conf: w.conf, ...(l.sicher && w.conf >= 55 && /\p{L}{2}|\d{2}/u.test(t) ? { keep: true } : {}), ...(l.sicher && w.conf >= 70 ? { sure: true } : {}), ...wb(w) });
     }
   }
   return items;
@@ -280,7 +285,8 @@ async function readPhoto(color, ocr, scan, wPt, onProgress, opts) {
   if (paddleOk && !opts.soft && localOcrSupported()) {
     try {
       // (Striche unter Wörtern bleiben zum Lesen im Bild, sonst fehlen den Wörtern die Unterkanten; nur für die Wortgrenzen sind sie weg)
-      const r = await readSheet(evenCanvas(withoutLines(color, { ...scan, hsegs: scan.hsegs.flatMap((s) => bareParts(s, scan.dark)) }, wPt)).canvas, evenCanvas(withoutLines(color, scan, wPt)).gray, PADDLE, onProgress);
+      const roh = evenCanvas(color); // (erst Licht ausgleichen, dann übermalen: sonst wäre das Papier im Schatten dunkler als die übermalten Linien)
+      const r = await readSheet(eraseLines(roh, { ...scan, hsegs: scan.hsegs.flatMap((s) => bareParts(s, scan.dark)) }, wPt), grayOnly(eraseLines(roh, scan, wPt)), PADDLE, onProgress, roh);
       if (r.lines.length) return { ...r, boxes: (c, boxes) => readBoxes(c, boxes, PADDLE) };
     } catch (err) {
       console.warn('PP-OCR ging nicht, Tesseract übernimmt', err?.message);
@@ -290,7 +296,44 @@ async function readPhoto(color, ocr, scan, wPt, onProgress, opts) {
   return { ...(await read(withoutLines(ocr, scan, wPt), onProgress, opts)), boxes: null };
 }
 
-/** Licht und Schatten ausgeglichen (Papier = weiß) → { canvas, gray } in voller Größe */
+/**
+ * Wie withoutLines, für das ausgeglichene Graubild: Schrift, die über eine hellere Linie läuft (Karopapier), bleibt stehen –
+ * übermalt wird nur, was höchstens so dunkel ist wie die Linie selbst.
+ */
+function eraseLines(roh, scan, wPt) {
+  const W = roh.width, H = roh.height, k = W / wPt, im = roh.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H), d = im.data, src = grayOnly(roh), pad = 1.2;
+  const wipe = (x0, y0, x1, y1, axis) => {
+    x0 = Math.max(0, Math.round(x0 * k)), x1 = Math.min(W, Math.round(x1 * k)), y0 = Math.max(0, Math.round(y0 * k)), y1 = Math.min(H, Math.round(y1 * k));
+    let keep = -1;
+    if (axis) {
+      // Grau der Linie: dunkelster Punkt quer zur Linie, Mitte aller Stellen
+      const v = [];
+      if (axis === 'h') for (let x = x0; x < x1; x += 2) { let m = 255; for (let y = y0; y < y1; y++) m = Math.min(m, src[y * W + x]); v.push(m); }
+      else for (let y = y0; y < y1; y += 2) { let m = 255; for (let x = x0; x < x1; x++) m = Math.min(m, src[y * W + x]); v.push(m); }
+      v.sort((a, b) => a - b);
+      const m = v[v.length >> 1];
+      if (m > 105) keep = m - 38;
+    }
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = y * W + x; if (src[i] > keep) d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 255; }
+  };
+  for (const s of scan.hsegs) wipe(s.x0 - pad, s.y - s.thick / 2 - pad, s.x1 + pad, s.y + s.thick / 2 + pad, 'h');
+  for (const s of scan.vsegs) wipe(s.x - s.thick / 2 - pad, s.y0 - pad, s.x + s.thick / 2 + pad, s.y1 + pad, 'v');
+  for (const c of scan.cross || []) wipe(c.x0 - pad, c.y0 - pad, c.x1 + pad, c.y1 + pad);
+  const out = document.createElement('canvas');
+  out.width = W;
+  out.height = H;
+  out.getContext('2d', { willReadFrequently: true }).putImageData(im, 0, 0);
+  return out;
+}
+
+/** Graustufen eines schon grauen Bildes */
+function grayOnly(c) {
+  const d = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, c.width, c.height).data, g = new Uint8Array(c.width * c.height);
+  for (let i = 0; i < g.length; i++) g[i] = d[i * 4];
+  return g;
+}
+
+/** Licht und Schatten ausgeglichen (Papier = weiß), in voller Größe */
 function evenCanvas(src) {
   const W = src.width, H = src.height, im = src.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H), d = im.data;
   const g = new Uint8Array(W * H);
@@ -299,8 +342,8 @@ function evenCanvas(src) {
   c.width = W;
   c.height = H;
   for (let i = 0; i < n.length; i++) d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = n[i];
-  c.getContext('2d').putImageData(im, 0, 0);
-  return { canvas: c, gray: n };
+  c.getContext('2d', { willReadFrequently: true }).putImageData(im, 0, 0);
+  return c;
 }
 
 /** Text im Bild lesen; mit opts.soft höchstens 75 Sekunden und ohne Fehler → { lines, unread? } */

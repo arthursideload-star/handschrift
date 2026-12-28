@@ -34,9 +34,10 @@ export function inkOf(g, W, H = 1) {
 /**
  * Zeichen (Mitte x grob bekannt) auf die Tintenstücke einer Zeile verteilen, sodass Breite und Lage am besten passen.
  * Ein Stück kann mehrere Zeichen enthalten (berühren sich), ein Zeichen aus mehreren Stücken bestehen.
+ * spaced = Zeichenstellen, vor denen ein Leerzeichen gelesen wurde: dort muss auch im Bild etwas frei sein
  * @returns freie Stellen zwischen zwei Zeichen [{ i, w, at }]: vor Zeichen i, w breit
  */
-export function gapsBetween(ch, runs, em) {
+export function gapsBetween(ch, runs, em, spaced = new Set()) {
   const n = ch.length, m = runs.length, wd = ch.map((c) => Math.max(120, charWidth(c.c) - 80));
   const k = runs.reduce((a, r) => a + r.x1 - r.x0, 0) / wd.reduce((a, b) => a + b, 0), N = m + 1;
   const best = new Float64Array((n + 1) * N).fill(Infinity), from = new Int32Array((n + 1) * N).fill(-1);
@@ -45,24 +46,28 @@ export function gapsBetween(ch, runs, em) {
   for (let i = 0; i <= n; i++) {
     for (let j = 0; j <= m; j++) {
       if (best[i * N + j] === Infinity) continue;
-      if (j < m) step(i, j, 0, 1, 0.5 + (runs[j].x1 - runs[j].x0) / em); // Fleck ohne Zeichen
+      if (j < m) step(i, j, 0, 1, (i > 0 && i < n ? 0.5 : 0.1) + Math.min(1, (runs[j].x1 - runs[j].x0) / em) * (i > 0 && i < n ? 1 : 0.3)); // Fleck ohne Zeichen (am Rand der Zeile oft: Bildchen, Rahmen)
       if (i < n) step(i, j, 1, 0, 1.2); // Zeichen ohne Tinte
+      const eng = spaced.has(i) && j > 0 && j < m && runs[j].x0 - runs[j - 1].x1 < 0.16 * em ? 0.8 : 0;
       for (let a = 1, w = 0, x = 0; a <= 6 && i + a <= n && j < m; a++) {
+        if (a > 1 && spaced.has(i + a - 1)) break;
         (w += wd[i + a - 1] * k), (x += ch[i + a - 1].x);
         for (let b = 1; b <= (a > 1 ? 1 : 3) && j + b <= m; b++) {
           const x0 = runs[j].x0, x1 = runs[j + b - 1].x1;
           if (b > 1 && x1 - x0 > 1.1 * em) break;
-          step(i, j, a, b, Math.abs(x1 - x0 - w) / em + (0.8 * Math.abs((x0 + x1) / 2 - x / a)) / em + 0.08 * (a - 1) + 0.12 * (b - 1));
+          step(i, j, a, b, Math.abs(x1 - x0 - w) / em + (0.8 * Math.abs((x0 + x1) / 2 - x / a)) / em + 0.08 * (a - 1) + 0.12 * (b - 1) + eng);
         }
       }
     }
   }
   const out = [];
+  out.spans = []; // Tinte je Zeichengruppe: { i, n, x0, x1 }
   for (let i = n, j = m, next = null; i > 0 || j > 0; ) {
     const f = from[i * N + j], a = f >> 3, b = f & 7;
     if (f < 0) break;
     if (a && b) {
       const x1 = runs[j - 1].x1;
+      out.spans.push({ i: i - a, n: a, x0: runs[j - b].x0, x1 });
       if (next) out.push({ i: next.i, w: next.x0 - x1, at: (next.x0 + x1) / 2 });
       next = { i: i - a, x0: runs[j - b].x0 };
     } else if (a && next) next = { i: i - 1, x0: next.x0 };
@@ -111,16 +116,27 @@ export function wordsFromInk(items, ink, W, H) {
     const ch = [], spaced = new Set();
     for (const c of cs) c.c === ' ' ? spaced.add(ch.length) : ch.push({ ...c, x: px(c) });
     if (!ch.length || !runs.length) continue;
-    const gaps = gapsBetween(ch, runs, em), cut = new Map();
+    const gaps = gapsBetween(ch, runs, em, spaced), cut = new Map();
     const inner = gaps.filter((g) => !spaced.has(g.i)).map((g) => g.w).sort((p, q) => p - q), ws = gaps.filter((g) => spaced.has(g.i)).map((g) => g.w).sort((p, q) => p - q);
     // fehlende Leerzeichen: Lücken, die deutlich breiter sind als zwischen den Buchstaben dieser Zeile und so breit wie die anderen Wortabstände
     const min = Math.max((ws.length || ch.length > 8 ? 0.22 : 0.33) * em, inner.length > 1 ? 2.4 * inner[Math.floor(inner.length * 0.6)] : 0, ws.length ? 0.7 * ws[ws.length >> 1] : 0);
-    for (const g of gaps) if (g.w >= min || spaced.has(g.i)) cut.set(g.i, g);
+    // (vor Klammer zu und Satzzeichen nur, wenn ein Leerzeichen gelesen wurde: „a  )“ in zwei Kästchen bleibt „a)“)
+    for (const g of gaps) if (spaced.has(g.i) || (g.w >= min && !/[).,;?!]/.test(ch[g.i].c))) cut.set(g.i, g);
     // Leerzeichen gelesen, aber keine freie Stelle gefunden (Fleck dazwischen): in der Mitte trennen
     for (const i of spaced) if (i > 0 && i < ch.length && !cut.has(i)) cut.set(i, { i, w: 0, at: (ch[i - 1].x + ch[i].x) / 2 });
     const words = [], at = [...cut.keys()].sort((p, q) => p - q);
     [0, ...at].forEach((i, n) => {
-      const q = ch.slice(i, at[n] ?? ch.length), b = box(n ? cut.get(i).at : X0, n < at.length ? cut.get(at[n]).at : X1);
+      let end = at[n] ?? ch.length;
+      const own = () => gaps.spans.filter((o) => o.i >= i && o.i + o.n <= end), rect = (s) => box(Math.min(...s.map((o) => o.x0)), Math.max(...s.map((o) => o.x1)) - 1);
+      // „sindK“: ein Bildchen direkt hinter dem Wort als Großbuchstabe gelesen – es ist viel höher als die Schrift
+      const z = gaps.spans.find((o) => o.i === end - 1 && o.n === 1);
+      if (z && end - i >= 3 && /\p{Ll}/u.test(ch[end - 2].c) && /[\p{Lu}\d]/u.test(ch[end - 1].c)) {
+        const r = own().filter((o) => o !== z), a = r.length && rect(r), b = rect([z]);
+        if (a && b && b.y1 - b.y0 > 1.3 * (a.y1 - a.y0)) end--;
+      }
+      const q = ch.slice(i, end), sp = own();
+      // (nur die Tinte der eigenen Zeichen: neben dem Wort kann ein Bildchen stehen)
+      const b = sp.length && sp.reduce((k, o) => k + o.n, 0) >= 0.6 * q.length ? rect(sp) : box(n ? cut.get(i).at : X0, n < at.length ? cut.get(at[n]).at : X1);
       if (b && q.length) words.push({ text: q.map((c) => c.c).join(''), conf: Math.round(1000 * Math.min(...q.map((c) => c.p))) / 10, ...b });
     });
     if (words.length) out.push({ sicher: true, text: words.map((w) => w.text).join(' '), conf: Math.round(1000 * it.conf) / 10, x0: Math.min(...words.map((w) => w.x0)), y0: Math.min(...words.map((w) => w.y0)), x1: Math.max(...words.map((w) => w.x1)), y1: Math.max(...words.map((w) => w.y1)), words });
@@ -177,6 +193,17 @@ export function spacedRuns(rest, em) {
   return runs.filter((r) => r.length >= 4);
 }
 
+/** Dicht nebeneinander stehende Stücke auf gleicher Höhe → Reihen, die zusammen eine Textzeile sein können */
+export function textRows(rest, em) {
+  const rows = [];
+  for (const b of [...rest].sort((a, c) => a.x0 - c.x0)) {
+    const r = rows.find((q) => { const l = q[q.length - 1]; return b.x0 - l.x1 < 0.9 * em && Math.min(b.y1, q.y1) - Math.max(b.y0, q.y0) > 0.4 * Math.min(b.y1 - b.y0, q.y1 - q.y0); });
+    if (r) r.push(b), (r.y0 = Math.min(r.y0, b.y0)), (r.y1 = Math.max(r.y1, b.y1));
+    else rows.push(Object.assign([b], { y0: b.y0, y1: b.y1 }));
+  }
+  return rows.filter((r) => r.length >= 3 && r[r.length - 1].x1 - r[0].x0 > 3 * em && r.y1 - r.y0 < 1.7 * em);
+}
+
 /** Zeichen einer Reihe eng nebeneinander auf ein eigenes Bild kopieren und als eine Zeile lesen: so stimmen „:“, „=“ und „)“ */
 async function readRuns(canvas, runs, em, quads) {
   const H = Math.round(1.5 * em), pad = Math.round(0.5 * em), c = document.createElement('canvas'), place = [];
@@ -227,11 +254,15 @@ const quadOf = (b, dx, dy) => [[b.x0 - dx, b.y0 - dy], [b.x1 + dx, b.y0 - dy], [
 
 /**
  * Seite lesen. canvas = Bild, gray = Graustufen ohne Linien und mit ausgeglichenem Grund (Uint8Array, gleiche Größe).
+ * roh = Bild mit allen Linien (Text auf Karopapier ist darin besser zu lesen als mit herausgeschnittenen Linien).
  * read/quads: Aufrufe der Erkennung (local-ocr.js), austauschbar für Tests.
  */
-export async function readSheet(canvas, gray, { read, quads }, onProgress) {
+export async function readSheet(canvas, gray, { read, quads }, onProgress, roh = null) {
   const W = canvas.width, H = canvas.height, ink = inkOf(gray, W, H);
   const r = await read(canvas, onProgress);
+  // unsicher gelesene Zeilen noch einmal im Bild mit allen Linien lesen, das bessere Ergebnis gilt
+  const weak = roh ? r.items.filter((q) => q.text && q.conf < 0.93) : [];
+  if (weak.length) (await quads(roh, weak.map((q) => q.quad))).forEach((o, i) => { if (o && o.text && o.conf > weak[i].conf + 0.03) Object.assign(weak[i], { text: o.text, conf: o.conf, chars: o.chars }); });
   let lines = wordsFromInk(r.items, ink, W, H);
   if (!lines.length) return { lines };
   const hs = lines.filter((l) => l.text.length > 6).map((l) => l.y1 - l.y0).sort((a, b) => a - b), em = hs.length ? hs[hs.length >> 1] : 30;
@@ -242,9 +273,30 @@ export async function readSheet(canvas, gray, { read, quads }, onProgress) {
     lines = lines.concat(got.filter(Boolean));
     rest = rest.filter((b) => !done.has(b) && !b.low);
   } else rest = rest.filter((b) => !b.low);
+  // Reihen aus vielen Stücken: eine Textzeile, die beim Suchen übersehen wurde (Schrift auf Karopapier)
+  const rows = textRows(rest, em);
+  if (rows.length && rows.length <= 40) {
+    const q = rows.map((r) => around({ x0: r[0].x0, x1: Math.max(...r.map((b) => b.x1)), y0: Math.min(...r.map((b) => b.y0)), y1: Math.max(...r.map((b) => b.y1)) }, em));
+    const a = await quads(canvas, q), b = roh ? await quads(roh, q) : a, done = new Set();
+    const best = a.map((o, i) => (b[i] && (!o || b[i].conf > o.conf) ? b[i] : o));
+    best.forEach((o, i) => { if (o && o.text && o.conf >= 0.7) rows[i].forEach((x) => done.add(x)); else best[i] = null; });
+    lines = lines.concat(wordsFromInk(best.filter(Boolean), ink, W, H));
+    rest = rest.filter((x) => !done.has(x));
+  }
   if (rest.length && rest.length <= 160) {
     const got = await quads(canvas, rest.map((b) => around(b, em)));
-    lines = lines.concat(wordsFromInk(got.filter((q) => q && q.text && q.conf >= 0.6), ink, W, H));
+    // „a  )“ in zwei Kästchen: Beschriftung zusammensetzen, unlesbarer Buchstabe → „!)“ (siehe fixLabels)
+    const lab = [];
+    rest.forEach((b, i) => {
+      if (!got[i] || got[i].text.trim() !== ')') return;
+      const j = rest.findIndex((o) => o !== b && b.x0 - o.x1 > 0 && b.x0 - o.x1 < 1.1 * em && Math.min(o.y1, b.y1) - Math.max(o.y0, b.y0) > 0.6 * (o.y1 - o.y0) && o.x1 - o.x0 < 0.9 * em);
+      if (j < 0) return;
+      const t = ((got[j] && got[j].text) || '').trim(), text = `${/^[a-zA-Z0-9]$/.test(t) ? t : '!'})`, o = rest[j];
+      const box = { text, conf: 80, x0: o.x0, x1: b.x1, y0: Math.min(o.y0, b.y0), y1: Math.max(o.y1, b.y1) };
+      lab.push({ sicher: true, reihe: true, ...box, words: [box] });
+      got[i] = got[j] = null;
+    });
+    lines = lines.concat(lab, wordsFromInk(got.filter((q) => q && q.text && q.conf >= 0.6), ink, W, H));
   }
   return { lines };
 }

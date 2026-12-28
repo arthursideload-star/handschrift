@@ -45,7 +45,18 @@ export function groupLines(items) {
     .map((i) => ({ ...i, h: Math.max(1, i.y1 - i.y0), cy: (i.y0 + i.y1) / 2 }))
     .sort((a, b) => a.cy - b.cy || a.x0 - b.x0);
   const rows = [];
-  for (const it of its) {
+  // Foto mit genauen Wortkästen: nach der Grundlinie ordnen (Bildchen und Wahlsymbole in der Zeile sind höher und tiefer als die Schrift)
+  const base = its.filter((i) => i.base != null).length > 0.6 * its.length, em = base ? median(its.filter((i) => i.em).map((i) => i.em)) : 0;
+  if (base) for (const it of its.sort((a, b) => a.x0 - b.x0)) {
+    const y = it.base ?? it.y1;
+    let row = null, best = 1e9;
+    for (const r of rows) {
+      const l = r.ref || r.items[r.items.length - 1], d = Math.abs((l.base ?? l.y1) - y) + 0.004 * Math.max(0, it.x0 - l.x1);
+      if (d < best && d < 0.42 * em + 0.1 * Math.max(0, Math.min(l.h, it.h) - em)) (best = d), (row = r);
+    }
+    if (row) row.items.push(it); else rows.push((row = { items: [it] }));
+    if (/[\p{L}\p{N}]{2}/u.test(it.str)) row.ref = it; // (einzelne Zeichen eines Bildchens geben keine Grundlinie vor)
+  } else for (const it of its) {
     const row = rows.find((r) => Math.abs(r.cy - it.cy) < 0.5 * Math.max(r.h, it.h));
     if (row) {
       row.items.push(it);
@@ -130,7 +141,7 @@ function makeLine(parts) {
     text: text.replace(/\s+/g, ' ').trim(),
     raw: text,
     spans,
-    parts: parts.map((p) => ({ str: p.str, x0: p.x0, x1: p.x1, y0: p.y0, y1: p.y1, ...(p.keep ? { keep: true } : {}), ...(p.sure ? { sure: true } : {}) })),
+    parts: parts.map((p) => ({ str: p.str, x0: p.x0, x1: p.x1, y0: p.y0, y1: p.y1, ...(p.keep ? { keep: true } : {}), ...(p.sure ? { sure: true } : {}), ...(p.base != null ? { base: p.base, em: p.em } : {}) })),
     x0: Math.min(...parts.map((p) => p.x0)),
     x1: Math.max(...parts.map((p) => p.x1)),
     y0: Math.min(...parts.map((p) => p.y0)),
@@ -191,6 +202,8 @@ export function dropOcrNoise(lines, scan) {
   if (!scan) return lines;
   const segs = scan.hsegs.filter((s) => s.x1 - s.x0 >= 14);
   const boxes = scan.cells.filter((c) => c.x1 - c.x0 <= 24 && c.y1 - c.y0 <= 24);
+  // Rechenkästchen („9 3 6 : 4 =“, jede Ziffer in ihrem Kästchen): viele gleiche Kästchen ringsum, das sind keine Ankreuzfelder
+  const karo = (p, y) => boxes.length >= 40 && boxes.filter((c) => Math.abs((c.x0 + c.x1) / 2 - p.x0) < 45 && Math.abs((c.y0 + c.y1) / 2 - y) < 45).length >= 15;
   const items = [];
   let dropped = 0;
   for (const l of lines) {
@@ -199,12 +212,11 @@ export function dropOcrNoise(lines, scan) {
       // (sicher gelesenes Wort, das auf der Linie steht: „klug____“ als Beispiel)
       const onLine = !p.keep && segs.some((s) => s.y > y0 + 0.3 * h && s.y < y1 + 0.15 * h && Math.min(s.x1, p.x1) - Math.max(s.x0, p.x0) > 0.55 * w);
       const inBox = boxes.some((c) => Math.min(c.x1, p.x1) - Math.max(c.x0, p.x0) > 0.5 * w && Math.min(c.y1, y1) - Math.max(c.y0, y0) > 0.5 * h);
-      // (Rechenkästchen: „9 3 6 : 4 =“, jede Ziffer in ihrem Kästchen – das sind keine Ankreuzfelder)
-      if (onLine || (inBox && !(p.sure && l.parts.filter((o) => o.sure && Math.abs((o.x0 + o.x1) / 2 - (p.x0 + p.x1) / 2) < 75).length >= 4))) {
+      if ((onLine || inBox) && !((p.sure || /^[a-z\d]\)$/.test(p.str.trim())) && karo(p, (y0 + y1) / 2))) {
         dropped++;
         continue;
       }
-      items.push({ str: p.str, x0: p.x0, x1: p.x1, y0, y1, ...(p.keep ? { keep: true } : {}), ...(p.sure ? { sure: true } : {}) });
+      items.push({ str: p.str, x0: p.x0, x1: p.x1, y0, y1, ...(p.keep ? { keep: true } : {}), ...(p.sure ? { sure: true } : {}), ...(p.base != null ? { base: p.base, em: p.em } : {}) });
     }
   }
   return dropped ? groupLines(items) : lines;
