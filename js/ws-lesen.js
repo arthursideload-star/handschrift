@@ -31,6 +31,25 @@ export function inkOf(g, W, H = 1) {
   return a;
 }
 
+/** Unterstreichungen aus der Tinte nehmen (sie verbinden die Wörter „Miss Miller“ zu einem Stück); Buchstaben, die darauf stehen, bleiben ganz */
+export function ohneStriche(ink, W, H, em) {
+  const lang = Math.round(1.7 * em), dick = Math.max(3, Math.round(0.17 * em)), weg = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (!ink[y * W + x]) continue;
+    const a = x;
+    while (x < W && ink[y * W + x]) x++;
+    if (x - a < lang) continue;
+    for (let u = a; u < x; u++) {
+      let n = 1;
+      for (let v = y - 1; v >= 0 && n <= dick && ink[v * W + u]; v--) n++;
+      for (let v = y + 1; v < H && n <= dick && ink[v * W + u]; v++) n++;
+      if (n <= dick) weg.push(y * W + u);
+    }
+  }
+  for (const i of weg) ink[i] = 0;
+  return ink;
+}
+
 /**
  * Zeichen (Mitte x grob bekannt) auf die Tintenstücke einer Zeile verteilen, sodass Breite und Lage am besten passen.
  * Ein Stück kann mehrere Zeichen enthalten (berühren sich), ein Zeichen aus mehreren Stücken bestehen.
@@ -127,7 +146,7 @@ export function wordsFromInk(items, ink, W, H) {
     // fehlende Leerzeichen: Lücken, die deutlich breiter sind als zwischen den Buchstaben dieser Zeile und so breit wie die anderen Wortabstände
     const min = Math.max((ws.length || ch.length > 8 ? 0.22 : 0.33) * em, inner.length > 1 ? Math.min(ch.length > 14 ? 0.6 * em : 1e9, 2.4 * inner[Math.floor(inner.length * 0.6)]) : 0, ws.length ? 0.7 * ws[ws.length >> 1] : 0);
     // (vor Klammer zu und Satzzeichen nur, wenn ein Leerzeichen gelesen wurde: „a  )“ in zwei Kästchen bleibt „a)“)
-    for (const g of gaps) if (spaced.has(g.i) || (g.w >= min && !/[).,;?!]/.test(ch[g.i].c))) cut.set(g.i, g);
+    for (const g of gaps) if (spaced.has(g.i) || (g.w >= min && !/[).,;?!_]/.test(ch[g.i].c) && ch[g.i - 1].c !== '_')) cut.set(g.i, g);
     // Leerzeichen gelesen, aber keine freie Stelle gefunden (Fleck dazwischen): in der Mitte trennen
     for (const i of spaced) if (i > 0 && i < ch.length && !cut.has(i)) cut.set(i, { i, w: 0, at: (ch[i - 1].x + ch[i].x) / 2 });
     const words = [], at = [...cut.keys()].sort((p, q) => p - q);
@@ -276,6 +295,8 @@ export async function readSheet(canvas, gray, { read, quads }, onProgress, roh =
   // unsicher gelesene Zeilen noch einmal im Bild mit allen Linien lesen, das bessere Ergebnis gilt
   const weak = roh ? r.items.filter((q) => q.text && q.conf < 0.93) : [];
   if (weak.length) (await quads(roh, weak.map((q) => q.quad))).forEach((o, i) => { if (o && o.text && o.conf > weak[i].conf + 0.03 && !punkte(o.text, weak[i].text)) Object.assign(weak[i], { text: o.text, conf: o.conf, chars: o.chars }); });
+  const hq = r.items.map((q) => Math.hypot(q.quad[3][0] - q.quad[0][0], q.quad[3][1] - q.quad[0][1])).sort((a, b) => a - b);
+  if (hq.length) ohneStriche(ink, W, H, 0.7 * hq[hq.length >> 1]);
   let lines = wordsFromInk(r.items, ink, W, H);
   if (!lines.length) return { lines };
   const hs = lines.filter((l) => l.text.length > 6).map((l) => l.y1 - l.y0).sort((a, b) => a - b), em = hs.length ? hs[hs.length >> 1] : 30;

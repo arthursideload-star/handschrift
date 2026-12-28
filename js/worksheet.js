@@ -240,6 +240,17 @@ export function fixLabels(lines) {
   const kreis = lines.map((l) => { const m = /^\s*([①-⑳])\s*(\S?)/u.exec(l.text); return m && { l, n: m[1].codePointAt(0) - 0x245f, solo: !m[2] }; }).filter(Boolean);
   if (kreis.length && kreis.some((q, i) => q.n !== i + 1)) { const weg = new Set(kreis.filter((q) => q.solo).map((q) => q.l)); lines = lines.filter((l) => !weg.has(l)); }
   const SIEHT = { b: '6', c: 'eo', d: '03', g: '9aq8', i: '1l!|', j: 'i;', l: '1I|!i', o: '0', q: '9g', s: '5', z: '2', 1: 'lI|!i', 5: 's', 6: 'b', 9: 'gq', 0: 'o' };
+  // „k) Tony and I play football together.l) Sally is …“: die nächste Teilaufgabe klebt am Satzende
+  lines = lines.flatMap((l) => {
+    const m = /^\(?([a-y])\)/.exec(l.raw || '');
+    if (!m || !l.parts || l.parts.length < 3) return [l];
+    const w = String.fromCharCode(m[1].charCodeAt(0) + 1);
+    const k = l.parts.findIndex((p, i) => { const q = i > 0 && i < l.parts.length - 1 && /^(.*[.!?])?\(?(\S)\)$/.exec(p.str); return q && (q[1] || /[.!?]$/.test(l.parts[i - 1].str)) && (q[2] === w || (SIEHT[w] || '').includes(q[2])); });
+    if (k < 0) return [l];
+    const p = l.parts[k], q = /^(.*[.!?])?\(?\S\)$/.exec(p.str), cut = p.x0 + ((p.x1 - p.x0) * (q[1] || '').length) / p.str.length, h = (o) => ({ ...o, h: l.h });
+    const L = [...l.parts.slice(0, k), ...(q[1] ? [{ ...p, str: q[1], x1: cut }] : [])], R = [{ ...p, str: `${w})`, x0: cut }, ...l.parts.slice(k + 1)];
+    return [{ ...l, ...makeLine(L.map(h)) }, { ...l, ...makeLine(R.map(h)) }];
+  });
   const at = lines.map((l, i) => { const m = /^\(?(\d{1,2}|[a-zA-Z|!;])([.)])(?=\s|\S)/.exec(l.raw); return m && { i, x: l.x0, y: l.y0, c: m[1], end: m[2], pos: m[0].indexOf(m[1]) }; }).filter(Boolean);
   const val = (c) => (/^\d+$/.test(c) ? +c : /^[a-z]$/.test(c) ? 100 + c.charCodeAt(0) : null), str = (v) => (v > 100 ? String.fromCharCode(v - 100) : String(v));
   const like = (c, w) => c !== w && ((SIEHT[w] || '').includes(c) || c === '!');
@@ -718,6 +729,8 @@ export function lineBoxes(page) {
     if (chain.length < 3 || chain.length > 5) continue;
     const y0 = chain[0].y, y1 = chain[chain.length - 1].y;
     if (y1 - y0 > 55) continue;
+    // (die letzten Zeilen eines Karofelds sind keine Lineatur)
+    if ((scan.cells || []).filter((c) => c.x1 - c.x0 < 24 && c.y1 - c.y0 < 24 && c.y0 > y0 - 3 && c.y1 < y1 + 3 && c.x0 > a.x0 - 4 && c.x1 < a.x1 + 4).length >= 12) continue;
     // Text auf gleicher Höhe, links oder rechts direkt daneben
     const inline = page.lines.some((l) => l.y0 < y1 && l.y1 > y0 + 3 && l.y1 < y1 + 8 && ((l.x1 <= a.x0 + 2 && l.x1 > a.x0 - 40) || (l.x0 >= a.x1 - 2 && l.x0 < a.x1 + 40)) && !/[_…]{3,}/.test(l.text));
     // Schreiblineatur (4 Linien im Abstand von ~9–11 pt, Grundlinie = dritte): auch ohne Text daneben
@@ -856,7 +869,8 @@ function classifySegment(seg, lines, contentW, tol = 2) {
       const long = seg.x1 - seg.x0 > 0.35 * contentW;
       // Text direkt hinter der Linie steht in einem eigenen Zeilenstück („Klaus ______ mit dem Roller.“): Lücke im Satz
       const R2 = lines.find((o) => o !== l && o.x0 >= seg.x1 - tol && o.x0 < seg.x1 + 40 && o.y0 < seg.y + 2 && o.y1 > seg.y - 0.9 * o.h && hasLetters(o.text));
-      if (R2 && !/:\s*$/.test(leftText)) return { kind: 'blank', line: l, left: leftText, right: textAfter(R2, seg.x1) };
+      // („Anne: ____ are American.“ – ein Satz nach dem Namen; „Länge: ____ cm“ ist eine beschriftete Linie)
+      if (R2 && (!/:\s*$/.test(leftText) || /^\p{Ll}{2,}\s+\p{L}{3}.*[.!?]$/u.test(R2.text.trim()))) return { kind: 'blank', line: l, left: leftText, right: textAfter(R2, seg.x1) };
       if (/:\s*$/.test(leftText) || (long && leftText.split(/\s+/).length <= 3)) return { kind: 'line', label: leftText.trim(), line: l };
       return { kind: 'blank', line: l, left: leftText, right: '' };
     }
