@@ -859,7 +859,9 @@ function writeSegments(page) {
     for (const p of ps) { const q = run[run.length - 1]; if (q && p.x0 - q.x1 < 26) q.x1 = Math.max(q.x1, p.x1); else run.push({ ...p }); }
     return ps.length > 1 ? [...ps, ...run] : ps;
   }) : [];
-  const wordCard = (s) => cards.some((p) => s.y > p.y0 - 5 && s.y < p.y0 + 5 && Math.min(p.x1 + 6, s.x1) - Math.max(p.x0 - 6, s.x0) > 0.6 * (s.x1 - s.x0) && scan.hsegs.some((o) => o.y > p.y1 - 5 && o.y < p.y1 + 5 && Math.min(p.x1, o.x1) - Math.max(p.x0, o.x0) > 0.4 * Math.min(p.x1 - p.x0, o.x1 - o.x0) && o.x1 - o.x0 > 0.3 * (s.x1 - s.x0) && Math.min(s.x1, o.x1) - Math.max(s.x0, o.x0) >= (p.x1 - p.x0 < 80 ? -0.3 * (p.x1 - p.x0) : 0)));
+  const wordCard1 = (s) => cards.some((p) => s.y > p.y0 - 5 && s.y < p.y0 + 5 && Math.min(p.x1 + 6, s.x1) - Math.max(p.x0 - 6, s.x0) > 0.6 * (s.x1 - s.x0) && scan.hsegs.some((o) => o.y > p.y1 - 5 && o.y < p.y1 + 5 && Math.min(p.x1, o.x1) - Math.max(p.x0, o.x0) > 0.4 * Math.min(p.x1 - p.x0, o.x1 - o.x0) && o.x1 - o.x0 > 0.3 * (s.x1 - s.x0) && Math.min(s.x1, o.x1) - Math.max(s.x0, o.x0) >= (p.x1 - p.x0 < 80 ? -0.3 * (p.x1 - p.x0) : 0)));
+  // (ein höher sitzendes Kärtchen in der Reihe: seine Unterkante ist auf dem Foto manchmal nicht zu sehen)
+  const wordCard = (s) => wordCard1(s) || (!!page.ocr && s.x1 - s.x0 < 70 && cards.some((p) => s.y > p.y0 - 5 && s.y < p.y0 + 5 && Math.min(p.x1 + 6, s.x1) - Math.max(p.x0 - 6, s.x0) > 0.6 * (s.x1 - s.x0)) && scan.hsegs.some((o) => Math.abs(o.y - s.y) < 6 && o.x1 < s.x0 + 6 && o.x1 > s.x0 - 40 && wordCard1(o)));
   const boxes = lineBoxes(page);
   const inBox = (s) => boxes.some((b) => s.x0 > b.x0 - 4 && s.x1 < b.x1 + 4 && s.y > b.y0 - 3 && s.y < b.y1 + 3);
   const scanSegs = boxes.map((b) => ({ x0: b.x0, x1: b.x1, y: b.y, src: 'scan', box: true }));
@@ -1044,6 +1046,13 @@ export function pageFields(page) {
   if (page._fields) return page._fields;
   const lines = page.lines;
   const contentW = (page.wPt || 595) * 0.7;
+  // Zahlen einer senkrechten Achse: untereinander, von oben nach unten im gleichen Schritt kleiner („300, 200, 100“)
+  const zahl = lines.flatMap((l) => (l.parts && l.parts.length ? l.parts : [{ str: l.text, x0: l.x0, x1: l.x1 }]).filter((p) => /^\d+([.,]\d+)?$/.test(p.str.trim())).map((p) => ({ n: +p.str.replace(',', '.'), x1: p.x1, y: (l.y0 + l.y1) / 2 }))).sort((a, b) => a.y - b.y);
+  const achse = (s) => zahl.some((z) => {
+    if (Math.abs(z.y - s.y) > 9 || z.x1 > s.x0 + 2 || z.x1 < s.x0 - 200) return false;
+    const c = zahl.filter((o) => Math.abs(o.x1 - z.x1) < 4), i = c.indexOf(z), d = (k) => (c[k] && c[k + 1] ? c[k].n - c[k + 1].n : null);
+    return [i - 2, i - 1, i].some((k) => k >= 0 && d(k) > 0 && Math.abs(d(k) - d(k + 1)) < 1e-6 && Math.abs(c[k + 1].y * 2 - c[k].y - c[k + 2].y) < 8);
+  });
   // Schreiblinie = über ihr ist Platz zum Schreiben und unter ihr keine gefüllte Fläche (sonst: Oberkante
   // eines Bildes, Tabellenstrich …); Punktefelder am Rand („___ / 3 P.“) sind keine Antwortfelder
   const segs = writeSegments(page)
@@ -1064,6 +1073,10 @@ export function pageFields(page) {
       if (!l || all.some((o) => o !== s && Math.abs(o.y - s.y) < 4 && o.x0 >= l.x1 - 2 && o.x0 < s.x0)) return s;
       return { ...s, kind: 'blank', line: l, left: textBefore(l, s.x0), right: '' };
     })
+    // Gitterlinie eines Diagramms: links steht nur die Zahl der Achse („300“, darunter „200“, „100“)
+    .filter((s) => !(s.kind === 'blank' && s.src === 'scan' && /^\d+([.,]\d+)?$/.test((s.left || '').trim()) && achse(s)))
+    // (Foto: ein einzelner großer Buchstabe hinter einer Linie ohne Text davor ist ein verlesenes Bildchen)
+    .map((s) => (page.ocr && s.kind === 'blank' && !s.word && !s.box && !(s.left || '').trim() && /^\p{Lu}$/u.test((s.right || '').trim()) ? { ...s, kind: 'line', label: null } : s))
     .filter((s) => !(s.kind === 'blank' && (POINTS.test(s.right || '') || /(punkte|pkt\.?|p\.)\s*:?\s*$/i.test(s.left || ''))))
     .filter((s) => !(s.kind === 'blank' && s.x1 - s.x0 > 0.6 * (page.wPt || 595) && !/=\s*$/.test(s.left || ''))) // Trennlinie unter einer Überschrift
     .filter((s) => !(s.kind === 'blank' && s.src === 'scan' && !s.box && (s.x1 - s.x0 < 70 || page.ocr === 'pp') && roomAbove(page, s.x0, s.x1, s.y, 12) < (page.ocr === 'pp' ? 5.5 : 4))) // kurze Linie unten in einer Abbildung (Foto-Rauschen), kein Platz darüber
@@ -3509,6 +3522,15 @@ function fillSheetCore(sheet, analysis, raw, base, pending, match) {
         const n = big.region.blanks.length;
         const items = String(raw).replace(/\r/g, '').split('\n').map((l) => stripMd(l).trim()).filter((l) => l && !CHAT_LINE(l)).map((l) => l.replace(/^\s*(?:[-*•]|\d{1,2}[.)]|\(?[a-z]\))\s+/, '').trim()).filter(Boolean);
         const flat = items.length >= 2 ? items : String(raw).split(/\s*[,;]\s*/).filter(Boolean);
+        // (weitere Lücken weiter unten, durch Bilder getrennt: zusammen genau so viele wie Wörter)
+        const cl = blocks.filter((b) => b.region.kind === 'cloze'), total = cl.reduce((a, b) => a + b.region.blanks.length, 0);
+        if (cl.length > 1 && flat.length === total && flat.length !== n) {
+          blocks.forEach((b) => { if (!cl.includes(b)) b.region.done = true; });
+          let at = 0;
+          for (const b of cl) { const t = flat.slice(at, (at += b.region.blanks.length)).join('\n'); put(b.region.id, t, t); }
+          notes.push(`Auf dem Blatt stehen keine Aufgabennummern – die Wortliste steht in den ${total} Lücken.`);
+          return out;
+        }
         if (flat.length >= n * 0.6 && flat.length <= n * 1.5) {
           blocks.forEach((b) => { if (b !== big) b.region.done = true; });
           put(big.region.id, items.join('\n'), String(raw));
@@ -3548,6 +3570,8 @@ function fillSheetCore(sheet, analysis, raw, base, pending, match) {
       order = assign.map((a) => (a >= 0 ? a : rest.shift() ?? -1));
     }
     blocks.forEach((b, i) => { const p = parts[order[i]]; if (p) put(b.region.id, p.text, blocks.length === 1 ? String(raw) : p.raw); });
+    // (die „Lücke“ war keine – ein Text zum Abschreiben passt nicht hinein: auf die Schreiblinien)
+    if (!layouts.size) blocks.filter((b) => b.region.kind === 'lines').forEach((b, i) => { if (parts[i]) put(b.region.id, parts[i].text, parts[i].raw); });
     notes.push(blocks.length === 1
       ? 'Auf dem Blatt stehen keine Aufgabennummern – die Lösung steht im erkannten Antwortfeld.'
       : `Auf dem Blatt stehen keine Aufgabennummern – die Antworten stehen der Reihe nach in den ${blocks.length} erkannten Antwortfeldern.`);

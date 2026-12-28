@@ -456,7 +456,7 @@ export function matchGaps(sheet, gapsOf, raw, charsOf, fixed = []) {
   const owner = new Array(A.length).fill(null); // Wort der Antwort → Lücke/Textstelle, zu der es gehört
   if (A.length < 3) return { fills: res, used: new Set(), lineShare: () => 0 };
   const blocked = new Uint8Array(A.length);
-  const lineHit = new Set(), empty = new Set();
+  const lineHit = new Set(), empty = new Set(), gefuellt = new Map();
   // schon über Wortbausteine gefunden („(er_te) ____“ → „erbte“)
   for (const q of fixed) res.set(q.seg, { value: q.value, sure: true });
   wordParts(sheet, gapsOf, res, A, blocked, owner, charsOf, lineHit, raw);
@@ -559,7 +559,7 @@ export function matchGaps(sheet, gapsOf, raw, charsOf, fixed = []) {
         if (page.ocr && nx && !nx.gap && !nx.paren && !nx.hint && nx.row === g.row && nx.n.length >= 3 && norm(value.replace(/\s+/g, '')) === nx.n) { empty.add(g.gap); continue; }
         if (!value) continue;
         res.set(g.gap, { value, sure });
-        for (let j = f.a; j < f.b; j++) lineHit.add(A[j].line);
+        for (let j = f.a; j < f.b; j++) lineHit.add(A[j].line), gefuellt.set(A[j].line, (gefuellt.get(A[j].line) || 0) + 1);
         ok++;
       }
       // „Hör mal zu __“: schmale Lücke am Satzende, in der Antwort steht dort nur das Satzzeichen
@@ -587,7 +587,9 @@ export function matchGaps(sheet, gapsOf, raw, charsOf, fixed = []) {
   const per = new Map();
   A.forEach((t, j) => { const q = per.get(t.line) || [0, 0]; q[1]++; if (owner[j]) q[0]++; per.set(t.line, q); });
   const used = new Set(), done = String(raw).replace(/\r/g, '').split('\n');
-  for (const [li, q] of per) if (q[0] / q[1] >= 0.7 && lineHit.has(li)) used.add(lineKey(done[li]));
+  // (ein langer Text, der bis auf eine einzige „Lücke“ schon gedruckt dasteht, soll abgeschrieben werden: Foto, falscher Strich am Bildrand)
+  const foto = sheet.pages.some((p) => p.ocr);
+  for (const [li, q] of per) if (q[0] / q[1] >= 0.7 && lineHit.has(li) && !(foto && q[1] >= 25 && gefuellt.get(li) <= 2)) used.add(lineKey(done[li]));
   return { fills: res, empty, used, lineShare: (li) => { const q = per.get(li); return q ? q[0] / q[1] : 0; } };
 }
 
