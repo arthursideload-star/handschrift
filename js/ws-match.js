@@ -370,6 +370,15 @@ function wordList(raw, A, blocked) {
     if (w.length >= 2 && /^\p{L}+$/u.test(w)) W.push({ w, seg: bold.get(w) || null, js });
     j += js.length - 1;
   }
+  // Tabelle „| der Za__fen | p | der Zapfen |“: die Lücke steht dabei
+  const tab = [];
+  for (const l of String(raw).split('\n')) {
+    if (!/^\s*\|/.test(l)) continue;
+    const c = l.split('|').map((q) => q.replace(/\*\*/g, '').trim()).filter(Boolean), m = c.map((q) => q.match(/(\p{L}*)[_…]+(\p{L}*)/u)).find((q) => q && (q[1] || q[2]));
+    const ein = m && c.find((q) => /^\p{L}{1,4}$/u.test(q) && c.some((o) => o !== q && o.toLowerCase().split(/[^\p{L}]+/u).includes((m[1] + q + m[2]).toLowerCase())));
+    if (ein) tab.push({ w: m[1] + ein + m[2], seg: [m[1], ein, m[2]], js: [] });
+  }
+  if (tab.length >= 3) W.push(...tab);
   return W;
 }
 
@@ -389,6 +398,9 @@ function fitWords(page, parts, raw, A, blocked, teil) {
     let sum = 0, from = 0, best = { v: 0 };
     parts.forEach((_, i) => { sum += hit.has(i) ? 1 : -1.5; if (sum <= 0) (sum = 0), (from = i + 1); else if (sum > best.v) best = { v: sum, a: from, b: i }; });
     if (best.v < 5) return [];
+    // (vorn und hinten noch einzelne sichere Treffer dicht daneben: „1. das Lie__ → die Lieder“ mit gedrucktem Beispiel in der ersten Zeile)
+    for (let i = best.a - 1; i >= Math.max(0, best.a - 3); i--) if (hit.has(i) && parts[best.a].y - parts[i].y < 45) best.a = i;
+    for (let i = best.b + 1; i <= Math.min(parts.length - 1, best.b + 3); i++) if (hit.has(i) && parts[i].y - parts[best.b].y < 45) best.b = i;
     const r = fitWords(page, parts.slice(best.a, best.b + 1), raw, A, blocked, true);
     return r.length >= 6 ? Object.assign(r, { zone: parts.slice(best.a, best.b + 1) }) : [];
   }
@@ -412,7 +424,10 @@ export function wordPartsFor(page, raw, charsOf) {
   const all = page.ocr ? page.scan.parts || [] : textParts(page.lines, shortLines(page.scan), charsOf, false);
   if (!all.length) return [];
   const A = answerTokens(raw), got = fitWords(page, all, raw, A);
-  return got.length ? got.zone || all : [];
+  if (!got.length) return [];
+  // (nur der Bereich, in dem Wörter der Lösung stehen: ein Strich in einer Zeichnung weiter oben ist keine Lücke)
+  const ys = got.map((q) => q.part.y), y0 = Math.min(...ys) - 12, y1 = Math.max(...ys) + 12;
+  return (got.zone || all).filter((p) => p.y >= y0 && p.y <= y1);
 }
 
 function wordParts(sheet, gapsOf, res, A, blocked, owner, charsOf, lineHit, raw) {
@@ -523,6 +538,8 @@ export function matchGaps(sheet, gapsOf, raw, charsOf, fixed = []) {
         const bf = S[f.i - 1], af = S[f.i + 1];
         // „Wir (verpassen) den Zug. ______“: hinter dem fertigen Satz steht der umgeformte ganze Satz, kein einzelnes Wort
         if (bf && !bf.gap && bf.row === g.row && (!af || af.row !== g.row) && (bf.paren || (bf.brk === 2 && !bf.colon && f.a > 0 && A[f.a - 1].brk !== 2))) continue;
+        // „die Lieder ____ | 2. das Ba…“: links ist die Zeile der Antwort zu Ende, dahinter beginnt eine neue – hier bleibt nichts zu schreiben
+        if (f.a > 0 && A[f.a - 1].eol && mA.has(f.a - 1) && A[f.a].line !== A[f.a - 1].line && bf && !bf.gap && bf.row === g.row && (!af || af.row !== g.row)) continue;
         const weak = L.hit + R.hit >= 3 && f.b - f.a <= 2;
         if (!sure && !weak) continue;
         let ws = A.slice(f.a, f.b);

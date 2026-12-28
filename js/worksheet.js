@@ -3289,6 +3289,12 @@ function fillSheetCore(sheet, analysis, raw, base, pending, match) {
       return out;
     }
   }
+  // Hat über den Inhalt schon jede Zeile ihren Platz, bleibt nichts mehr der Reihe nach zu verteilen
+  if (!ids.length && match && match.used.size >= 3) {
+    const ls = String(raw).replace(/\r/g, '').split('\n');
+    const offen = ls.filter((l, i) => l.trim() && !/^\s*\|[\s:|-]+$/.test(l) && !(/^\s*\|/.test(l) && /^\s*\|[\s:|-]+$/.test(ls[i + 1] || '')) && !CHAT_LINE(l) && !/:\W*$/.test(l) && !/^\W*(?:merke|tipp|hinweis|erklärung|regel|note|tip)\b/i.test(l) && !match.used.has(lineKey(l)));
+    if (!offen.length) return out;
+  }
   if (!ids.length && analysis.blocks && analysis.blocks.length) {
     // keine Aufgabennummern auf dem Blatt: Antworten der Reihe nach in die Antwortfelder
     const blocks = analysis.blocks;
@@ -3306,7 +3312,8 @@ function fillSheetCore(sheet, analysis, raw, base, pending, match) {
     }
     // Tabelle „Lücke | Buchstabe | Wort“: die erste Spalte wiederholt die gedruckten Lückenwörter – jeder Lückenblock holt sich seine Zeilen
     {
-      const tl = String(raw).replace(/\r/g, '').split('\n').filter((l) => /^\s*\|/.test(l));
+      // (Zeilen, die schon über den Inhalt ihren Platz haben, zählen nicht mehr)
+      const tl = String(raw).replace(/\r/g, '').split('\n').filter((l) => /^\s*\|/.test(l) && !(match && /_{2}|…/.test(l) && match.used.has(lineKey(l))));
       const keyedRows = tl.filter((l) => /^\s*\|[^|]*(_{2,}|…|\.{3})/.test(l)).length;
       const clz = blocks.filter((b) => b.region.kind === 'cloze' && !b.region.table);
       if (clz.length && keyedRows >= 3 && keyedRows >= (tl.length - 2) * 0.6) {
@@ -4518,7 +4525,7 @@ function contentMatch(sheet, analysis, raw) {
   const inTable = new Set(tables.flatMap((t) => t.cells.map((c) => c.seg).filter(Boolean)));
   const frag = wordFragments(sheet, raw).filter((q) => !inTable.has(q.seg));
   sheet.pages.forEach((_, pi) => {
-    const own = frag.filter((q) => q.page === pi && q.seg.kind === 'line');
+    const own = frag.filter((q) => q.page === pi && (q.seg.kind === 'line' || (q.exact && q.seg.x1 - q.seg.x0 > 85)));
     if (!own.length) return;
     const cells = own.map(({ seg: s }) => ({ x0: s.x0, x1: s.x1, y0: s.y - 18, y1: s.y, w: s.x1 - s.x0, h: 18, empty: true, text: '', y: s.y, seg: s }));
     tables.push({ page: pi, cells, fills: own.map((q, i) => ({ cell: cells[i], value: q.value })), lines: [] });
@@ -4548,7 +4555,7 @@ function contentMatch(sheet, analysis, raw) {
     }
     [...photoLetters(page, raw), ...photoTasks(page, raw), ...photoLabels(page, raw), ...photoColumns(page, raw)].forEach(put);
   });
-  const m = matchGaps(sheet, (pg) => blanksOf(pg).filter((s) => !inTable.has(s) && !(pg.ocr && cueLine(pg, s))), raw, charsOf, frag.filter((q) => q.seg.kind === 'blank'));
+  const m = matchGaps(sheet, (pg) => blanksOf(pg).filter((s) => !inTable.has(s) && !(pg.ocr && cueLine(pg, s))), raw, charsOf, frag.filter((q) => q.seg.kind === 'blank' && !inTable.has(q.seg)));
   // Zeilen, deren Wörter alle verteilt sind, nicht noch einmal schreiben
   {
     const rl = String(raw).replace(/\r/g, '').split('\n');
