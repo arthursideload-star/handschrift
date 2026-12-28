@@ -813,7 +813,7 @@ function writeSegments(page) {
     for (const p of ps) { const q = run[run.length - 1]; if (q && p.x0 - q.x1 < 26) q.x1 = Math.max(q.x1, p.x1); else run.push({ ...p }); }
     return ps.length > 1 ? [...ps, ...run] : ps;
   }) : [];
-  const wordCard = (s) => cards.some((p) => s.y > p.y0 - 5 && s.y < p.y0 + 5 && Math.min(p.x1 + 6, s.x1) - Math.max(p.x0 - 6, s.x0) > 0.6 * (s.x1 - s.x0) && scan.hsegs.some((o) => o.y > p.y1 - 5 && o.y < p.y1 + 5 && Math.min(p.x1, o.x1) - Math.max(p.x0, o.x0) > 0.4 * Math.min(p.x1 - p.x0, o.x1 - o.x0) && o.x1 - o.x0 > 0.3 * (s.x1 - s.x0) && Math.min(s.x1, o.x1) - Math.max(s.x0, o.x0) >= 0));
+  const wordCard = (s) => cards.some((p) => s.y > p.y0 - 5 && s.y < p.y0 + 5 && Math.min(p.x1 + 6, s.x1) - Math.max(p.x0 - 6, s.x0) > 0.6 * (s.x1 - s.x0) && scan.hsegs.some((o) => o.y > p.y1 - 5 && o.y < p.y1 + 5 && Math.min(p.x1, o.x1) - Math.max(p.x0, o.x0) > 0.4 * Math.min(p.x1 - p.x0, o.x1 - o.x0) && o.x1 - o.x0 > 0.3 * (s.x1 - s.x0) && Math.min(s.x1, o.x1) - Math.max(s.x0, o.x0) >= (p.x1 - p.x0 < 80 ? -0.3 * (p.x1 - p.x0) : 0)));
   const boxes = lineBoxes(page);
   const inBox = (s) => boxes.some((b) => s.x0 > b.x0 - 4 && s.x1 < b.x1 + 4 && s.y > b.y0 - 3 && s.y < b.y1 + 3);
   const scanSegs = boxes.map((b) => ({ x0: b.x0, x1: b.x1, y: b.y, src: 'scan', box: true }));
