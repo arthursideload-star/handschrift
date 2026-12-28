@@ -1229,7 +1229,13 @@ export function computeRegions(page, anchors) {
       if (gridOf(own)) tcells = own;
     }
     // Kästchenraster (Rechenkästchen): wie im Heft auf jeder zweiten Kästchenlinie schreiben
-    const gridR = gridOf(tcells);
+    let gridR = gridOf(tcells);
+    // Im Raster steht schon eine fertige Rechnung, daneben sind Schreiblinien („Erkläre, wie Lara gerechnet hat“): auf die Linien schreiben
+    if (gridR) {
+      const beside = F.segs.filter((s) => s.kind === 'line' && s.x1 - s.x0 >= 120 && inZone(s.y) && (s.x0 > gridR.x1 - 4 || s.x1 < gridR.x0 + 4));
+      const drin = lines.filter((l) => /\d/.test(l.text) && l.y0 > gridR.ys[0] - 2 && l.y1 < gridR.ys[gridR.ys.length - 1] + 4 && l.x0 > gridR.x0 - 4 && l.x0 < gridR.x1);
+      if (beside.length >= 3 && drin.length >= 3) (gridR = null), (tcells = []);
+    }
     if (gridR) {
       const step = gridR.ch < 17 ? 2 : 1;
       const slots = [];
@@ -4728,6 +4734,8 @@ function wordRuns(sheet, raw, m, inTable, tables) {
     if (!l || /^\|/.test(l) || /[.!?]\s+\p{L}/u.test(l) || m.used.has(lineKey(l0)) || tables.some((t) => t.lines.includes(i))) return;
     const it = l.replace(/^[^:]{3,40}:\s+/, '').replace(/^\(?(?:\d{1,2}|[a-z])[.)]\s+/i, '').replace(/\.$/, '').split(/\s*[,;|]\s*/).filter(Boolean);
     if (it.length < 4 || it.some((q) => q.split(/\s+/).length > 3 || q.length > 32 || /[:=]/.test(q))) return;
+    // (die Wörter stehen gedruckt da, nur einzelne Buchstaben fehlen: schon über die Wortstücke gefüllt)
+    if ([...m.fills].filter(([s, f]) => (s.word || f.partial) && it.some((q) => q.length > f.value.length && q.toLowerCase().includes(f.value.toLowerCase()))).length >= 4) return;
     const hits = [];
     for (const page of sheet.pages) {
       const free = blanksOf(page).filter((s) => !inTable.has(s) && !m.fills.has(s)).sort((a, b) => (Math.abs(a.y - b.y) < 4 ? a.x0 - b.x0 : a.y - b.y));

@@ -545,7 +545,7 @@ export function matchGaps(sheet, gapsOf, raw, charsOf, fixed = []) {
         let ws = A.slice(f.a, f.b);
         if (ws.some((t) => t.bold) && ws.some((t) => !t.bold) && ws.length > 2) ws = ws.filter((t) => t.bold);
         if (ws.slice(0, -1).filter((t) => t.brk === 1).length >= 3) continue; // Aufzählung, keine Füllung
-        let value = ws.map((t) => t.w + (t === ws[ws.length - 1] ? '' : t.tail)).join(' ');
+        let value = ws.map((t) => t.w + (t === ws[ws.length - 1] ? '' : t.tail)).join(' ').replace(/^[.,;:]\s+/, '');
         value = value.replace(/^["„“»«‚‘'(]+(?=[\p{L}\p{N}])/u, '').replace(/(?<=[\p{L}\p{N}%€°])[.,;:!?"“”»«')]+$/u, (m0) => (/^\.$/.test(m0) && /^\d+\.$/.test(ws[ws.length - 1].w) && !ws[ws.length - 1].eol ? m0 : ''));
         // der Rest des Worts ist gedruckt („____-temperatur“, „__/10“)
         const nx = S[f.i + 1];
@@ -626,12 +626,12 @@ function tablesOf(cells) {
 }
 
 /** Beschriftung steht nicht in einer Zelle, sondern direkt links neben den leeren Zellen („N | ____“ mit grauem Feld) */
-function sideLabels(page, cells0) {
+function sideLabels(page, cells0, grau = true) {
   // Foto: kurze Beschriftung in einem grauen Feld ohne eigenen Rahmen, auch zwischen zwei Spalten („NO | ____“)
   const add = [];
   const rand = (s) => /^\s*[Il|]\s*$/.test(s); // (Feldrand als „I“ gelesen: „I N“)
   const ohneRand = (s) => s.trim().replace(/^[Il|]\s+(?=\S)/, '');
-  if (page.ocr) for (const c of cells0.filter((q) => q.empty)) {
+  if (page.ocr && grau) for (const c of cells0.filter((q) => q.empty)) {
     if (cells0.some((d) => d !== c && Math.min(d.y1, c.y1) - Math.max(d.y0, c.y0) > 0.6 * (c.y1 - c.y0) && d.x1 <= c.x0 + 3 && d.x1 > c.x0 - 45)) continue;
     const near = page.lines.flatMap((l) => (l.parts && l.parts.length ? l.parts.map((q) => ({ ...q, h: l.h })) : [{ x0: l.x0, x1: l.x1, y0: l.y0, y1: l.y1, str: l.text, h: l.h }]))
       .filter((q) => (q.y0 + q.y1) / 2 > c.y0 && (q.y0 + q.y1) / 2 < c.y1 && q.x1 <= c.x0 + 2 && q.x1 > c.x0 - 30 && /[\p{L}\p{N}]/u.test(q.str)).filter((q, _, all) => all.length < 2 || !rand(q.str));
@@ -721,14 +721,21 @@ export function matchTables(sheet, cellsOf, raw, lineCells = () => []) {
   const cand = [];
   sheet.pages.forEach((page, pi) => {
     photo = !!page.ocr;
-    for (const cells of [...tablesOf(cellsOf(page)).map((c) => sideLabels(page, lastRow(page, c))), ...lineCells(page)]) {
-      if (!cells.some((c) => c.empty) || !cells.some((c) => !c.empty)) continue;
-      const T = model(cells);
+    const pair = (cells) => {
+      if (!cells.some((c) => c.empty) || !cells.some((c) => !c.empty)) return 0;
+      const T = model(cells), n = cand.length;
       M.forEach((m, mi) => {
         const f = pairUp(T, m);
         if (f) cand.push({ page: pi, cells, T, mi, ...f });
       });
+      return cand.length - n;
+    };
+    for (const c of tablesOf(cellsOf(page))) {
+      const base = lastRow(page, c), side = sideLabels(page, base);
+      // (Text neben der Tabelle war doch keine Beschriftung)
+      if (!pair(side) && page.ocr && side !== base) pair(sideLabels(page, base, false));
     }
+    lineCells(page).forEach(pair);
   });
   photo = false;
   cand.sort((a, b) => b.score - a.score);

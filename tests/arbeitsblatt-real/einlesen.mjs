@@ -1,7 +1,7 @@
 // Liest die echten Blätter einmal im Browser ein (pdf.js + Seitenauswertung bzw. Foto-Erkennung) und legt die Seitendaten
 // als seiten/<name>.json.gz ab. Damit läuft die Zuordnung danach ohne Browser in Sekunden (zuordnung.mjs, npm test).
 // Nur nötig, wenn sich js/pdfimport.js, js/ws-scan.js oder die Blätter ändern:
-//   OCR_LIB=… node tests/arbeitsblatt-real/einlesen.mjs [Name,Name] [--photo|--hard|--handy] [--bilder Ordner]
+//   OCR_LIB=… node tests/arbeitsblatt-real/einlesen.mjs [Name,Name] [--photo|--hard|--handy] [--saat N] [--bilder Ordner]
 import { spawn, execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
@@ -15,9 +15,9 @@ const HERE = dirname(fileURLToPath(import.meta.url)), REPO = resolve(HERE, '..',
 const { chromium } = createRequire(join(REPO, 'package.json'))('playwright');
 const args = process.argv.slice(2);
 const val = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null; };
-const filter = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--bilder' && args[i - 1] !== '--ziel');
+const filter = args.find((a, i) => !a.startsWith('--') && !['--bilder', '--ziel', '--saat'].includes(args[i - 1]));
 const HARD = args.includes('--hard'), HANDY = args.includes('--handy'), PHOTO = HARD || HANDY || args.includes('--photo');
-const ziel = val('--ziel') || join(HERE, 'seiten'), bilder = val('--bilder');
+const ziel = val('--ziel') || join(HERE, 'seiten'), bilder = val('--bilder'), saat = +val('--saat') || 0; // --saat: andere Verzerrung und anderes Rauschen (Gegenprobe)
 const PORT = Number(process.env.WS_PORT) || 4332, BASE = `http://localhost:${PORT}/`;
 mkdirSync(ziel, { recursive: true });
 if (bilder) mkdirSync(bilder, { recursive: true });
@@ -61,7 +61,7 @@ try {
       const n = sh.pages.length;
       for (let i = 1; i <= n; i++) {
         execFileSync('pdftoppm', ['-r', HANDY ? '270' : '150', '-png', '-singlefile', '-f', String(i), '-l', String(i), pdf, join(tmp, 'raw')]);
-        const b64 = await page.evaluate(HANDY ? toHandy : toPhoto, [readFileSync(join(tmp, 'raw.png')).toString('base64'), HANDY ? i : HARD]);
+        const b64 = await page.evaluate(HANDY ? toHandy : toPhoto, [readFileSync(join(tmp, 'raw.png')).toString('base64'), HANDY ? i + saat : HARD]);
         const q = await page.evaluate(([b, n, t, i]) => window.lies(b, n, t, i), [b64, `${sh.name}.jpg`, 'image/jpeg', !!bilder]);
         if (bilder) writeFileSync(join(bilder, `${sh.name}-foto-${i}.jpg`), Buffer.from(b64, 'base64'));
         if (!r) r = q; else (r.pages.push(...q.pages), r.bilder && r.bilder.push(...q.bilder));
