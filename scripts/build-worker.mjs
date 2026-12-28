@@ -16,7 +16,7 @@ import { inlineScriptHashes } from './csp-hash.mjs';
 import { headersFile, headersFor, ICON_COPIES, isThema, LIMITS, SITE } from './statik.mjs';
 import { LIBS } from './libs.mjs';
 import { checkStand } from './sw-stand.mjs';
-import { widgetHtml } from './chat/build.mjs';
+import { sheetHtml, widgetHtml } from './chat/build.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url)); // .pathname ging unter Windows schief („/C:/…“)
 const outArg = process.argv.indexOf('--out');
@@ -82,9 +82,12 @@ import { handleMcp } from '${SCRIPTS}/mcp-handler.mjs';
 import { handleChat } from '${SCRIPTS}/chat-handler.mjs';
 import { handleChatBild } from '${SCRIPTS}/chat-bilder.mjs';
 import { handleChatDatei, handleChatZahlen } from '${SCRIPTS}/chat-export.mjs';
+import { handleChatBlatt, sweep } from '${SCRIPTS}/chat-arbeitsblatt.mjs';
 import { handleSeite, handleDatei } from '${SCRIPTS}/seiten-handler.mjs';
 import { secure } from '${SCRIPTS}/security-headers.mjs';
 const CHAT_WIDGET = ${JSON.stringify(widgetHtml())}; // Ansicht im Chat (scripts/chat/)
+let geputzt = 0;
+const CHAT_BLATT = ${JSON.stringify(sheetHtml())}; // Karte für Arbeitsblätter
 const BASE_CSP = ${JSON.stringify(BASE_CSP)};
 const PAGES = ${JSON.stringify(pages)};
 const FILES = ${JSON.stringify(inline)}; // leer, außer im Bau mit --im-worker
@@ -99,13 +102,19 @@ async function handle(req, env, ctx) {
     if (url.pathname === '/api/besucher') return handleBesucher(req);
     if (url.pathname === '/api/chat') return handleChat(req, env); // persönliche Adresse für den Chat
     if (url.pathname.startsWith('/api/chat-bild')) return handleChatBild(req, env); // Bilder für den Chat (1 Stunde) und von Wikimedia Commons
+    if (url.pathname.startsWith('/api/chat-blatt/')) return handleChatBlatt(req, env); // Arbeitsblätter im Chat (1 Stunde)
     if (url.pathname === '/api/chat-datei') return handleChatDatei(req, env); // Dateien aus dem Chat (js/datei.js)
     if (url.pathname === '/api/chat-zahlen') return handleChatZahlen(req, env); // Exporte im Chat für die Zentrale
-    if (url.pathname === '/mcp' || url.pathname.startsWith('/mcp/')) return handleMcp(req, env, CHAT_WIDGET); // ChatGPT und Claude verbinden (scripts/mcp-handler.mjs)
+    if (url.pathname === '/mcp' || url.pathname.startsWith('/mcp/')) return handleMcp(req, env, CHAT_WIDGET, fetch, CHAT_BLATT); // ChatGPT und Claude verbinden (scripts/mcp-handler.mjs)
     return handleDatei(req, FILES) || handleSeite(req, ctx, { pages: PAGES, baseCsp: BASE_CSP });
 }
 export default {
   async fetch(req, env, ctx) {
+    // Abgelaufene Arbeitsblätter löschen: beim nächsten Besuch auf der Seite, höchstens alle zehn Minuten
+    if (Date.now() - geputzt > 600_000) {
+      geputzt = Date.now();
+      ctx?.waitUntil?.(Promise.resolve(sweep(env)).catch((err) => console.error('Aufräumen', err?.message)));
+    }
     // secure() setzt nur fehlende Header: Seiten haben ihre eigene CSP (mit Hashes), alles andere bekommt die Grundregel.
     const res = secure(await handle(req, env, ctx), BASE_CSP);
     if (new URL(req.url).hostname.startsWith('test.')) res.headers.set('x-robots-tag', 'noindex, nofollow'); // Testseite nicht in Suchmaschinen

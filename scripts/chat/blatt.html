@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dein Arbeitsblatt</title>
+<style>
+:root{color-scheme:light;--fg:#1c2030;--mu:#6a6f7d;--li:#dcdfe8;--bg:#fff;--on:#e8ecfd;--ac:#2948cc}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--fg:#f0f1f5;--mu:#a5aab8;--li:#454a58;--bg:#2a2d36;--on:#3a4470;--ac:#5b78f0}}
+:root[data-theme=dark]{color-scheme:dark;--fg:#f0f1f5;--mu:#a5aab8;--li:#454a58;--bg:#2a2d36;--on:#3a4470;--ac:#5b78f0}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;background:transparent}
+body{font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--fg);padding:2px}
+#warten{margin:0;padding:28px 12px;text-align:center;color:var(--mu)}
+button{font:inherit;font-size:14px;color:var(--fg);background:var(--bg);border:1px solid var(--li);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer}
+button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+.haupt{font-weight:600;background:var(--ac);border-color:var(--ac);color:#fff}
+#knopf{display:block;margin:0 auto 24px}
+</style>
+</head>
+<body>
+<p id="warten" role="status">…</p>
+<button type="button" id="knopf" class="haupt" hidden></button>
+<div id="karte" hidden></div>
+<script>%SKRIPT%</script>
+</body>
+</html>

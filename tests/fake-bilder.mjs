@@ -23,6 +23,8 @@ export async function fakeFetch(url) {
   calls.push(u);
   if (u.startsWith('https://commons.wikimedia.org/w/api.php')) return Response.json(/nichts/.test(u) ? {} : COMMONS);
   if (u.startsWith(`${T}/`)) return new Response(file(u.includes('Zweites') ? 'icon-180.png' : 'icon-512.png'));
+  const pdf = /^https:\/\/files\.oaiusercontent\.com\/blatt\/([\w-]+)$/.exec(u); // Arbeitsblätter: tests/chat-blatt.spec.mjs
+  if (pdf) return new Response(file(`tests/arbeitsblatt-real/pdfs/${pdf[1]}.pdf`));
   if (u.startsWith('https://files.oaiusercontent.com/')) return new Response(u.endsWith('kein-bild') ? '<html>' : file('icon-512.png'));
   return new Response('', { status: 404 });
 }

@@ -21,11 +21,11 @@ export const MAX_PAGES = 8; // jede Seite ist ein großes Bild im Speicher (iPad
 
 let libPromise = null;
 
-const loadLib = (src) =>
+const loadLib = (src, integrity = PDF_SRI.lib) =>
   new Promise((resolve, reject) => {
     const s = document.createElement('script');
     s.src = src;
-    s.integrity = PDF_SRI.lib;
+    s.integrity = integrity;
     s.crossOrigin = 'anonymous';
     s.onload = resolve;
     s.onerror = () => (s.remove(), reject(new Error('Der PDF-Leser konnte nicht geladen werden. Prüf deine Internetverbindung.')));
@@ -37,8 +37,26 @@ async function loadPdfjs(base) {
   // Ein Worker darf nicht direkt von einer anderen Adresse starten: Code holen und lokal starten.
   // Der Worker-Code wird vor dem Start gegen die Prüfsumme geprüft (fetch bricht bei Abweichung ab).
   const code = await (await fetch(base + 'pdf.worker.min.js', { integrity: PDF_SRI.worker })).text();
-  window.pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+  // In der Karte eines Chats (js/chat-arbeitsblatt.js) kann der Chat Worker verbieten: dann rechnet pdf.js ohne
+  if (new URL(import.meta.url).origin !== location.origin && !(await workerAllowed())) await loadLib(base + 'pdf.worker.min.js', PDF_SRI.worker);
+  else window.pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
   return window.pdfjsLib;
+}
+
+/** Dürfen hier Worker aus einem Blob starten? */
+function workerAllowed() {
+  return new Promise((ok) => {
+    let w = null;
+    const done = (v) => (w?.terminate(), ok(v));
+    try {
+      w = new Worker(URL.createObjectURL(new Blob(['postMessage(1)'], { type: 'text/javascript' })));
+      w.onmessage = () => done(true);
+      w.onerror = () => done(false);
+      setTimeout(done, 3000, false);
+    } catch (_) {
+      done(false);
+    }
+  });
 }
 
 export async function getPdfjs() {
@@ -218,13 +236,29 @@ function straighten(canvas, extra = []) {
   return { canvas: rot(canvas), extra: extra.map(rot), angle };
 }
 
-/** → { name, kind, pages: [{ wPt, hPt, canvas, lines, rules }] } */
+/**
+ * → { name, kind, pages: [{ wPt, hPt, canvas, lines, rules }], unread? }
+ * opts.soft: Geht die Texterkennung nicht (im Chat verboten, zu langsam), kommt das Blatt trotzdem, nur ohne gelesenen Text (unread).
+ */
 export async function loadWorksheet(file, onProgress = () => {}, opts = {}) {
   const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
-  return isPdf ? loadPdf(file, onProgress) : loadPhoto(file, onProgress, opts);
+  return isPdf ? loadPdf(file, onProgress, opts) : loadPhoto(file, onProgress, opts);
 }
 
-async function loadPdf(file, onProgress) {
+/** Text im Bild lesen; mit opts.soft höchstens 75 Sekunden und ohne Fehler → { lines, unread? } */
+async function read(canvas, onProgress, opts) {
+  if (!opts.soft) return recognizeCanvas(canvas, onProgress);
+  if (opts.unread) return { lines: [], unread: true };
+  try {
+    return await Promise.race([recognizeCanvas(canvas, onProgress), new Promise((_, no) => setTimeout(() => no(new Error('Zeit')), 75_000))]);
+  } catch (err) {
+    console.warn('Texterkennung ging nicht', err?.message);
+    opts.unread = true;
+    return { lines: [], unread: true };
+  }
+}
+
+async function loadPdf(file, onProgress, opts = {}) {
   onProgress({ status: 'PDF wird gelesen', progress: 0 });
   const pdfjs = await getPdfjs();
   // isEvalSupported:false: pdf.js darf Schriftcode nie per new Function ausführen. Sonst konnte ein präpariertes PDF
@@ -265,10 +299,12 @@ async function loadPdf(file, onProgress) {
       const st = straighten(canvas);
       (bg = st.canvas), (skew = st.angle);
       const scan0 = scanOf(bg, wPt, true);
-      const r = await recognizeCanvas(withoutLines(bg, scan0, wPt), (p) => onProgress({ status: p.status, progress: ((i - 1) + (p.progress || 0)) / n }));
+      const r = await read(withoutLines(bg, scan0, wPt), (p) => onProgress({ status: p.status, progress: ((i - 1) + (p.progress || 0)) / n }), opts);
       lines = dropOcrNoise(groupLines(ocrItems(r.lines, wPt / bg.width)), scan0);
-      await readMarks(bg, scan0, wPt);
-      await readParts(bg, scan0, wPt);
+      if (!r.unread) {
+        await readMarks(bg, scan0, wPt);
+        await readParts(bg, scan0, wPt);
+      }
       usedOcr = true;
       pages.push({ wPt, hPt, canvas: bg, lines, scan: scan0, rules: scan0.hsegs.map((s) => s.y), ocr: true, deskew: skew });
       continue;
@@ -277,7 +313,7 @@ async function loadPdf(file, onProgress) {
     pages.push({ wPt, hPt, canvas: bg, lines, scan, rules: scan.hsegs.map((s) => s.y), ocr: usedOcr, deskew: skew });
   }
   onProgress({ status: 'Fertig', progress: 1 });
-  return { name: file.name, kind: 'pdf', pages, truncated: doc.numPages > n };
+  return { name: file.name, kind: 'pdf', pages, truncated: doc.numPages > n, unread: !!opts.unread };
 }
 
 async function loadPhoto(file, onProgress, opts = {}) {
@@ -294,7 +330,7 @@ async function loadPhoto(file, onProgress, opts = {}) {
   // erst Linien/Rahmen finden und für die Texterkennung wegradieren (Tesseract liest sonst Tabellen
   // schlecht und macht aus Schreiblinien „Wörter“)
   const scan = scanOf(color, wPt, true);
-  const r = await recognizeCanvas(withoutLines(ocrCanvas, scan, wPt), onProgress);
+  const r = await read(withoutLines(ocrCanvas, scan, wPt), onProgress, opts);
   // Wunsch des Nutzers: KI auf dem Server liest die Wörter gegen das Foto nach (nur Korrekturen, Positionen bleiben).
   // Jeder Fehler → die Erkennung auf dem Gerät gilt.
   let ai = null;
@@ -310,13 +346,16 @@ async function loadPhoto(file, onProgress, opts = {}) {
     }
   }
   const lines = dropOcrNoise(groupLines(ocrItems(r.lines, k)), scan);
-  await readMarks(ocrCanvas, scan, wPt);
-  await readParts(ocrCanvas, scan, wPt);
+  if (!r.unread) {
+    await readMarks(ocrCanvas, scan, wPt);
+    await readParts(ocrCanvas, scan, wPt);
+  }
   const mmW = wPt / PT_MM;
   return {
     name: file.name || 'Foto',
     kind: 'photo',
     ai,
+    unread: !!r.unread,
     pages: [{ wPt, hPt, canvas: color, lines, scan, rules: scan.hsegs.map((s) => s.y), ocr: true, deskew: st.angle, unwarped: !!uw, map: uw || st.angle ? { quad: !!uw, angle: st.angle, cx: mmW / 2, cy: hPt / PT_MM / 2 } : null }],
   };
 }

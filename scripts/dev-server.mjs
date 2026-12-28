@@ -38,7 +38,23 @@ const sec = (h, csp = BASE_CSP) => {
 
 // Ersatz für den Cloudflare-KV-Speicher (persönliche Adressen für den Chat), nur im Arbeitsspeicher
 const kv = new Map();
-const chatStore = { get: async (k, o) => (kv.has(k) ? ((o?.type || o) === 'json' ? JSON.parse(kv.get(k)) : kv.get(k)) : null), put: async (k, v) => void kv.set(k, v), delete: async (k) => void kv.delete(k) };
+// … und für die Datenbank D1 (Arbeitsblätter im Chat, Zähler): SQLite im Arbeitsspeicher
+const chatDb = async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(':memory:');
+  const all = (sql, args) => ({ results: db.prepare(sql).all(...args) });
+  return { prepare: (sql) => ({ run: async () => all(sql, []), all: async () => all(sql, []), bind: (...args) => ({ run: async () => all(sql, args), all: async () => all(sql, args) }) }) };
+};
+let chatDbReady = null;
+const chatStore = {
+  delete: async (k) => void kv.delete(k),
+  get: async (k, o) => {
+    const v = kv.get(k), type = o?.type || o;
+    return v === undefined ? null : type === 'json' ? JSON.parse(v.value ?? v) : type === 'arrayBuffer' ? new Uint8Array(v.value ?? v).slice().buffer : (v.value ?? v);
+  },
+  getWithMetadata: async (k, o) => ({ value: await chatStore.get(k, o), metadata: kv.get(k)?.metadata || null }),
+  put: async (k, v, o) => void kv.set(k, { value: v, metadata: o?.metadata }),
+};
 
 http
   .createServer(async (req, res) => {
@@ -79,12 +95,12 @@ http
         res.end(Buffer.from(await r.arrayBuffer()));
         return;
       }
-      if (apiPath === '/api/chat' || apiPath === '/api/chat-datei' || apiPath.startsWith('/api/chat-bild') || apiPath.startsWith('/mcp/') || apiPath === '/mcp') {
+      if (apiPath === '/api/chat' || apiPath === '/api/chat-datei' || apiPath.startsWith('/api/chat-bild') || apiPath.startsWith('/api/chat-blatt/') || apiPath.startsWith('/mcp/') || apiPath === '/mcp') {
         const chunks = [];
         for await (const c of req) chunks.push(c);
         const origin = `http://localhost:${port}`;
         const request = new Request(origin + req.url, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks), duplex: 'half' });
-        const env = { SITE_ORIGIN: origin, CHAT: chatStore };
+        const env = { SITE_ORIGIN: origin, CHAT: chatStore, DB: await (chatDbReady ||= chatDb()) };
         const net = process.env.FAKE_BILDER ? (await import('../tests/fake-bilder.mjs')).fakeFetch : fetch;
         let r;
         if (apiPath === '/api/chat') {
@@ -93,10 +109,12 @@ http
           r = await (await import('./chat-handler.mjs')).handleChat(request, env, auth);
         } else if (apiPath === '/api/chat-datei') {
           r = await (await import('./chat-export.mjs')).handleChatDatei(request, env);
+        } else if (apiPath.startsWith('/api/chat-blatt/')) {
+          r = await (await import('./chat-arbeitsblatt.mjs')).handleChatBlatt(request, env);
         } else if (apiPath.startsWith('/api/chat-bild')) {
           r = await (await import('./chat-bilder.mjs')).handleChatBild(request, env, net);
         } else {
-          r = await (await import('./mcp-handler.mjs')).handleMcp(request, env, (await import('./chat/build.mjs')).widgetHtml(), net);
+          r = await (await import('./mcp-handler.mjs')).handleMcp(request, env, (await import('./chat/build.mjs')).widgetHtml(), net, (await import('./chat/build.mjs')).sheetHtml());
         }
         res.writeHead(r.status, sec(Object.fromEntries(r.headers)));
         res.end(Buffer.from(await r.arrayBuffer()));
@@ -117,7 +135,9 @@ http
       const buf = await readFile(file);
       const type = types[extname(file)] || 'application/octet-stream';
       const csp = type.startsWith('text/html') ? buildCsp({ scriptHashes: inlineScriptHashes(buf.toString('utf8')), upgrade: false, ...own }) : BASE_CSP;
-      res.writeHead(200, sec({ 'content-type': type, 'cache-control': 'no-store' }, csp));
+      // Wie auf der echten Seite (scripts/statik.mjs): Die Karte im Chat lädt das Programm von hier
+      const foreign = /^\/(js|lib|templates)\//.test(path) ? { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' } : {};
+      res.writeHead(200, sec({ 'content-type': type, 'cache-control': 'no-store', ...foreign }, csp));
       res.end(buf);
     } catch {
       // wie im Worker: Seiten bekommen 404.html, alles andere kurzen Text

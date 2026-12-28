@@ -62,7 +62,8 @@ test('Fremdcode: Supabase-Client selbst gehostet; pdf.js und Tesseract nur mit I
   const pdf = read('js/pdfimport.js');
   // zuerst die eigene Adresse (/lib/), jsDelivr nur als Ersatz (GitHub Pages)
   assert.match(pdf, /PDF_BASES = \[new URL\(`\.\.\/lib\//);
-  assert.match(pdf, /s\.integrity = PDF_SRI\.lib/);
+  assert.match(pdf, /loadLib = \(src, integrity = PDF_SRI\.lib\)[\s\S]{0,160}s\.integrity = integrity;/);
+  assert.match(pdf, /loadLib\(base \+ 'pdf\.worker\.min\.js', PDF_SRI\.worker\)/);
   assert.match(pdf, /integrity: PDF_SRI\.worker/);
   assert.match(pdf, /isEvalSupported: false/);
   const ocr = read('js/ocr.js');

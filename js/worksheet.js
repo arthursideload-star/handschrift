@@ -816,7 +816,7 @@ function textAfter(l, x) {
 }
 
 // freie Höhe über einer Linie/Lücke (bis zum nächsten Text/Bild darüber), höchstens `max` pt
-function roomAbove(page, x0, x1, y, max = 40) {
+export function roomAbove(page, x0, x1, y, max = 40) {
   const occ = page.scan && page.scan.occ;
   // Ränder nicht mitzählen (Satzzeichen direkt hinter einer Lücke, Beschriftung davor)
   const pad = Math.min(6, (x1 - x0) * 0.15);
@@ -1228,7 +1228,7 @@ function region(r, rects) {
 }
 
 // Beschriftung rechts neben einem Kästchen
-function labelRight(lines, c) {
+export function labelRight(lines, c) {
   for (const l of lines) {
     if (l.y1 < c.y0 - 2 || l.y0 > c.y1 + 2) continue;
     if (l.x1 < c.x1) continue;
@@ -2337,7 +2337,7 @@ export function pickChecks(text, checks) {
   });
 }
 
-function cross(c, o, i) {
+export function cross(c, o, i) {
   const rng = mulberry32((o.seed || 1) + 77 * (i + 1) + Math.round(c.x0 * 10));
   const x0 = mm(c.x0), x1 = mm(c.x1), y0 = mm(c.y0), y1 = mm(c.y1);
   const w = x1 - x0, h = y1 - y0;
@@ -3448,7 +3448,7 @@ function fillSheetCore(sheet, analysis, raw, base, pending, match) {
 /** In Silben zerfallen: viele Zeilen mit nur ein paar Zeichen (Feld viel zu schmal für die Antwort) */
 const shredded = (lay) => { const n = (lay.rows || []).length; return n >= 4 && String(lay.text).replace(/\s+/g, '').length / n < 6 && String(lay.text).split(/\n/).length < n * 0.7; };
 /** Anteil der Schrift, der auf gedrucktem Text oder Bildern liegt */
-function onPrint(page, strokes) {
+export function onPrint(page, strokes) {
   const dark = page.scan && (page.scan.dark || page.scan.occ);
   const boxes = page.lines.flatMap((l) => (isWriteLine(l.text) ? [] : l.parts && l.parts.length ? l.parts.filter((q) => /[\p{L}\p{N}]/u.test(q.str) && !/[_…]{3,}|\.{4,}/.test(q.str)).map((q) => ({ x0: q.x0, x1: q.x1, y0: l.y0 + 1.5, y1: l.y1 - 2 })) : [{ x0: l.x0, x1: l.x1, y0: l.y0 + 1.5, y1: l.y1 - 2 }]));
   let n = 0, hit = 0;
@@ -3485,7 +3485,7 @@ function rowsOnPrint(page, lay) {
 }
 
 /** Gedruckter Text genau in diesem Rechteck (Zeilen über mehrere Spalten werden an der Zellgrenze getrennt) */
-function textIn(page, c) {
+export function textIn(page, c) {
   return page.lines.filter((l) => (l.y0 + l.y1) / 2 > c.y0 && (l.y0 + l.y1) / 2 < c.y1 && l.x1 > c.x0 && l.x0 < c.x1).map((l) => {
     const ps = l.parts && l.parts.length ? l.parts : [{ x0: l.x0, x1: l.x1, str: l.text }];
     return ps.filter((q) => (q.x0 + q.x1) / 2 > c.x0 && (q.x0 + q.x1) / 2 < c.x1).map((q) => q.str).join(' ');

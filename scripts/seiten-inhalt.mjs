@@ -51,7 +51,7 @@ export const PAGES = [
     ],
   },
   {
-    path: '/chatgpt', lang: 'de', pair: '/en/chatgpt', group: 'weg', stand: '2026-12-26', nav: 'ChatGPT',
+    path: '/chatgpt', lang: 'de', pair: '/en/chatgpt', group: 'weg', stand: '2026-12-28', nav: 'ChatGPT',
     title: 'ChatGPT in Handschrift: Antworten in deiner Schrift',
     description: 'ChatGPT-Antwort in deiner eigenen Handschrift: kopieren und einfügen oder direkt im Chat schreiben lassen. Anleitung mit Bildern für iPad und Computer.',
     h1: 'Aus ChatGPT in deine *Handschrift*',
@@ -78,6 +78,16 @@ export const PAGES = [
         'Ob du eigene Adressen hinzufügen kannst, hängt von deinem Tarif ab. Das entscheidet der Anbieter. Fehlt das Plus bei dir, nimm kopieren und einfügen.',
         'Alter: ChatGPT darfst du laut [OpenAI](https://openai.com/policies/eu-terms-of-use/) frühestens ab 13 nutzen, unter 18 nur mit Erlaubnis deiner Eltern. Claude ist laut [Anthropic](https://www.anthropic.com/legal/consumer-terms) erst ab 18. Kopieren und einfügen geht mit jedem Text, auch ohne eines der beiden Konten.',
         'Dein Text geht dafür kurz durch unseren Server und wird dort nicht gespeichert. Eine Kopie deiner Schrift liegt dort, bis du die Verbindung löschst.',
+      ] },
+      { h: 'Arbeitsblätter im Chat ausfüllen', id: 'arbeitsblatt', body: [
+        'Schick ChatGPT oder Claude dein Arbeitsblatt als PDF oder Foto und schreib dazu „Füll das aus“. Die Antworten stehen dann in deiner Handschrift in den Lücken, auf den Linien und in den Tabellen.',
+        { ol: [
+          'Verbinde die App mit deiner eigenen Adresse (siehe oben).',
+          'Schick das Blatt. In Claude wählst du es danach in der Karte noch einmal aus.',
+          'Die KI schaut sich das ausgefüllte Blatt selbst noch einmal an und verbessert, was nicht passt.',
+          'Tipp auf eine Antwort, um sie zu ändern, zu verschieben oder zu löschen. Danach sicherst du das Blatt.',
+        ] },
+        'Lies alles durch, bevor du es abgibst: KI macht Fehler. Das Blatt und die Antworten löschen wir nach einer Stunde.',
       ] },
       { h: 'Fertiger Prompt', id: 'prompt', body: [
         'Damit passt die Antwort direkt zur App. Kopieren und unten dein Thema ergänzen.',
@@ -194,7 +204,7 @@ export const PAGES = [
     ],
   },
   {
-    path: '/arbeitsblatt', lang: 'de', pair: '/en/worksheet', group: 'form', stand: '2026-12-26', nav: 'Arbeitsblatt',
+    path: '/arbeitsblatt', lang: 'de', pair: '/en/worksheet', group: 'form', stand: '2026-12-28', nav: 'Arbeitsblatt',
     title: 'Arbeitsblatt in deiner Handschrift ausfüllen | Handschrift',
     description: 'Arbeitsblatt als PDF oder Foto laden, deine Lösung mit Aufgabennummern einfügen: Jede Antwort landet in ihrem Feld, in deiner Handschrift.',
     h1: 'Arbeitsblatt sauber *ausfüllen*',
@@ -207,7 +217,8 @@ export const PAGES = [
           'Füg deine Lösung ein. Vor jeder Antwort steht die Aufgabennummer.',
           'Die App sucht Aufgaben und Antwortfelder und setzt die Antworten ein.',
           'Verschiebe oder vergrößere Antworten, die nicht gut sitzen, und speichere das Blatt.',
-        ] },
+          'Noch schneller: [Arbeitsblatt direkt in ChatGPT oder Claude ausfüllen](/chatgpt#arbeitsblatt).',
+      ] },
         'So kann die Lösung aussehen:',
         { pre: '1. Berlin\n2. Der Rhein fließt in die Nordsee.\n3a) 24 cm²\n3b) Umfang: 20 cm' },
       ] },
@@ -668,7 +679,7 @@ export const PAGES = [
     ],
   },
   {
-    path: '/en/chatgpt', lang: 'en', pair: '/chatgpt', group: 'weg', stand: '2026-12-26', nav: 'ChatGPT',
+    path: '/en/chatgpt', lang: 'en', pair: '/chatgpt', group: 'weg', stand: '2026-12-28', nav: 'ChatGPT',
     title: 'ChatGPT Text in Your Own Handwriting | Handschrift',
     description: 'ChatGPT answers in your own handwriting: copy and paste, or let it write right in the chat. Picture guide for iPad and computer.',
     h1: 'ChatGPT in your *handwriting*',
@@ -685,16 +696,26 @@ export const PAGES = [
         'Read it first: AI makes mistakes, and your study notes should only contain what is true.',
       ] },
       { h: 'Handwriting right in the chat', id: 'connect', body: [
-        'You connect the app to ChatGPT or Claude once. After that, answers appear in the chat in your handwriting. Below them you save a GoodNotes file, a PDF or a picture. In GoodNotes the writing is real ink that you can erase and move. Messiness, line spacing, text size and margin are right next to it. Pictures work too: write “with a picture of a volcano” or tap “Add a picture”.',
+        'You connect the app to ChatGPT or Claude once. After that, answers appear in the chat in your handwriting. Below them you save a GoodNotes file (real ink that you can erase and move), a PDF or a picture. Messiness, line spacing, text size and margin are right next to it. Pictures work too: write “with a picture of a volcano” or tap “Add a picture”.',
         { bilder: [
           ['adresse', 'Get your address', 'In the app, tap “Account”, then “Connect to ChatGPT”. Copy your address.'],
           ['hinzufuegen', 'Add it to the chat', 'ChatGPT: chatgpt.com/plugins, plus button, “Add custom MCP server”. Claude: Settings, Connectors.'],
           ['imchat', 'Ask', '“Write me study notes on volcanoes in my handwriting.”'],
         ] },
         '[Get your address in the app](/?lang=en&verbinden)',
-        'Whether you can add your own address depends on your plan, and the provider decides that. If you do not see the plus button, use copy and paste.',
+        'Whether you can add an address depends on your plan. No plus button? Use copy and paste.',
         'Age: according to [OpenAI](https://openai.com/policies/eu-terms-of-use/), you must be at least 13 to use ChatGPT, and under 18 you need a parent’s permission. Claude is for adults of 18 and over, says [Anthropic](https://www.anthropic.com/legal/consumer-terms). Copy and paste works with any text, without either account.',
         'Your text passes through our server for this and is not stored there. A copy of your handwriting stays there until you delete the connection.',
+      ] },
+      { h: 'Fill in worksheets in the chat', id: 'worksheet', body: [
+        'Send ChatGPT or Claude your worksheet (PDF or photo) and write “Fill this in”. The answers appear on the sheet in your handwriting.',
+        { ol: [
+          'Connect the app with your own address (see above).',
+          'Send the sheet. In Claude, choose it once more in the card.',
+          'The AI checks the filled sheet itself and corrects it.',
+          'Tap an answer to change or move it, then save.',
+        ] },
+        'Read it before you hand it in. We delete it after an hour.',
       ] },
       { h: 'Ready prompt', id: 'prompt', body: [
         'With this, the answer fits the app straight away. Copy it and add your topic at the end.',
@@ -804,7 +825,7 @@ export const PAGES = [
     ],
   },
   {
-    path: '/en/worksheet', lang: 'en', pair: '/arbeitsblatt', group: 'form', stand: '2026-12-26', nav: 'Worksheets',
+    path: '/en/worksheet', lang: 'en', pair: '/arbeitsblatt', group: 'form', stand: '2026-12-28', nav: 'Worksheets',
     title: 'Fill In a Worksheet in Your Handwriting | Handschrift',
     description: 'Load a worksheet as PDF or photo and paste your numbered answers. Each one lands in its field, written in your own handwriting.',
     h1: 'A clean copy of your *worksheet*',
@@ -817,7 +838,8 @@ export const PAGES = [
           'Paste your solutions, with the task number before each answer.',
           'The app looks for tasks and answer fields and places the answers.',
           'Move or resize any answer that does not sit well, then save the page.',
-        ] },
+          'Even quicker: [fill in a worksheet right in ChatGPT or Claude](/en/chatgpt#worksheet).',
+      ] },
         'Your solutions can look like this:',
         { pre: '1. Paris\n2. The Thames flows into the North Sea.\n3a) 24 cm²\n3b) perimeter: 20 cm' },
       ] },
