@@ -273,9 +273,9 @@ function checkPicture(page, code, width) {
     if (p.page !== page) continue;
     const w = ctx.measureText(String(p.n)).width + 5;
     const b = p.box;
-    // unter dem Anfang der Linie, damit weder Schrift noch Aufgabe verdeckt ist; in Tabellen und Kästen in die Ecke
+    // unter dem Anfang der Linie, damit weder Schrift noch Aufgabe verdeckt ist; in Tabellen und Kästen oben rechts
     const corner = ['cell', 'box', 'grid', 'free'].includes(p.kind);
-    const x = Math.max(0, p.kind === 'tick' ? b.x0 * k - w - 1 : b.x0 * k + 1), y = Math.max(0, corner ? b.y0 * k + 1 : p.kind === 'tick' ? b.y0 * k : (b.y1 - 3) * k + 2) + head;
+    const x = Math.max(0, p.kind === 'tick' ? b.x0 * k - w - 1 : corner ? b.x1 * k - w - 1 : b.x0 * k + 1), y = Math.max(0, corner ? b.y0 * k + 1 : p.kind === 'tick' ? b.y0 * k : (b.y1 - 3) * k + 2) + head;
     ctx.globalAlpha = 0.86;
     ctx.fillStyle = TAG;
     ctx.fillRect(x, y, w, 13);
