@@ -25,6 +25,8 @@ export async function fakeFetch(url) {
   if (u.startsWith(`${T}/`)) return new Response(file(u.includes('Zweites') ? 'icon-180.png' : 'icon-512.png'));
   const pdf = /^https:\/\/files\.oaiusercontent\.com\/blatt\/([\w-]+)$/.exec(u); // Arbeitsblätter: tests/chat-blatt.spec.mjs
   if (pdf) return new Response(file(`tests/arbeitsblatt-real/pdfs/${pdf[1]}.pdf`));
+  const shot = /^https:\/\/files\.oaiusercontent\.com\/foto\/([\w-]+\.(?:png|jpg))$/.exec(u); // Screenshots, die der Test selbst macht
+  if (shot) return new Response(readFileSync(`${process.env.FAKE_BILDER}/${shot[1]}`));
   if (u.startsWith('https://files.oaiusercontent.com/')) return new Response(u.endsWith('kein-bild') ? '<html>' : file('icon-512.png'));
   return new Response('', { status: 404 });
 }

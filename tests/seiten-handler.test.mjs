@@ -40,6 +40,7 @@ test('_headers: dieselben Sicherheits-Header wie im Worker, Grenzen von Cloudfla
   assert.match(block('/*'), /content-security-policy: default-src 'self'/);
   assert.doesNotMatch(block('/*'), /cache-control/i, 'CSS und JS: Nachfrage beim Server (Standard von Cloudflare)');
   assert.match(block('/dashboard/*'), /! referrer-policy\n {2}referrer-policy: no-referrer\n {2}x-robots-tag: noindex, nofollow/);
+  assert.match(block('/models/*'), /access-control-allow-origin: \*/i, 'die Karte im Chat lädt die Texterkennung von hier');
   assert.match(block('/models/*'), /! content-security-policy\n {2}content-security-policy: default-src 'none'/);
   assert.match(block('https://test.deinehandschrift.com/*'), /x-robots-tag: noindex, nofollow/);
   assert.ok(text.split('\n').every((l) => l.length <= LIMITS.line));
@@ -87,7 +88,7 @@ test('Eine Adresse je Seite: 301 für .html, Schrägstrich und index, Abfrage bl
     ['/index.html', '/'], ['/index', '/'], ['/index.html?lang=en', '/?lang=en'], ['/en', '/en/'], ['/en/index.html', '/en/'], ['/en/chatgpt.html', '/en/chatgpt'], ['/en/chatgpt/', '/en/chatgpt'],
     ['/dashboard', '/dashboard/'], ['/dashboard/index.html', '/dashboard/'], ['/apple-touch-icon-120x120.png', '/icon-180.png'], ['/apple-touch-icon-167x167-precomposed.png', '/icon-180.png'],
   ]) assert.deepEqual(await to(from), [301, at(target)], from);
-  for (const p of ['/', '/goodnotes', '/en/', '/en/chatgpt', '/impressum', '/datei', '/dashboard/']) assert.equal((await get(p)).status, 200, p);
+  for (const p of ['/', '/goodnotes', '/en/', '/en/chatgpt', '/impressum', '/datei', '/blatt', '/dashboard/']) assert.equal((await get(p)).status, 200, p);
   // nie auf eine fremde Adresse
   for (const p of ['//evil.example/goodnotes.html', '//evil.example/', '/goodnotes.html/', '/../goodnotes.html.html', '/__proto__', '/constructor']) {
     const [status, loc] = await to(p);
@@ -100,7 +101,7 @@ test('www: Themenseiten auf die Adresse ohne www, App und Rechtsseiten bleiben (
   assert.deepEqual(await to('/goodnotes?k=a', { host }), [301, 'https://deinehandschrift.com/goodnotes?k=a']);
   assert.deepEqual(await to('/goodnotes.html', { host }), [301, 'https://deinehandschrift.com/goodnotes'], 'in einem Schritt');
   assert.deepEqual(await to('/en/', { host }), [301, 'https://deinehandschrift.com/en/']);
-  for (const p of ['/', '/?lang=en', '/datei', '/impressum', '/kontakt', '/dashboard/']) assert.equal((await get(p, { host })).status, 200, p);
+  for (const p of ['/', '/?lang=en', '/datei', '/blatt', '/impressum', '/kontakt', '/dashboard/']) assert.equal((await get(p, { host })).status, 200, p);
   assert.deepEqual(await to('/index.html', { host }), [301, 'https://www.deinehandschrift.com/']);
   assert.notEqual((await get('/mcp', { host, headers: { accept: 'application/json' } })).status, 301);
   assert.equal((await get('/goodnotes', { host: 'test.deinehandschrift.com' })).status, 200);
@@ -132,9 +133,13 @@ test('CSP: jsDelivr und Hugging Face nur, wenn die Dateien beim Bauen fehlten, u
   assert.equal(/jsdelivr\.net\/npm\/pdfjs/.test(built), !existsSync(join(ROOT, 'lib')));
 });
 
-test('--im-worker: CSS, JS und Bilder kommen aus dem Worker, mit denselben Headern, 304 und ohne /lib/', async () => {
-  const klein = await bauen('--im-worker');
-  assert.deepEqual(walk(join(klein.dir, 'static')).filter((f) => !f.startsWith('/models/')), ['/_headers']);
+test('--im-worker: CSS, JS und Bilder kommen aus dem Worker, mit denselben Headern, 304; Modelle und /lib/ bleiben statisch', async () => {
+  const klein = await bauen('--im-worker', '--ohne-modelle');
+  assert.deepEqual(walk(join(klein.dir, 'static')), ['/_headers']);
+  // Ohne pdf.js von unserer Adresse kann die Karte im Chat keine PDFs lesen (dort ist jsDelivr verboten)
+  const live = walk(join((await bauen('--im-worker')).dir, 'static'));
+  assert.ok(live.every((f) => /^\/(?:_headers$|models\/|lib\/)/.test(f)));
+  assert.equal(live.includes('/lib/pdfjs-3.11.174/pdf.min.js'), existsSync(join(ROOT, 'lib')));
   const hol = (path, headers = {}) => klein.worker.fetch(new Request(`https://deinehandschrift.com${path}`, { headers: { 'user-agent': 'curl/8', ...headers } }), {}, { waitUntil() {} });
   const css = await hol('/css/app.css');
   assert.equal(await css.text(), readFileSync(join(ROOT, 'css/app.css'), 'utf8'));

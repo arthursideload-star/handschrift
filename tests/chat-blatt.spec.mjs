@@ -3,7 +3,9 @@
 //   node tests/chat-blatt.spec.mjs [Ordner für Bilder]   (startet den Dev-Server selbst auf Port 4297)
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { startServer } from './server.mjs';
 import { readStrokes } from '../js/goodnotes.js';
 import { packGlyphs } from '../js/schriftformat.js';
@@ -11,7 +13,8 @@ import { buildFont } from './bots/lib/glyphs.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const PORT = Number(process.env.PORT || 4297), BASE = `http://localhost:${PORT}/`, SHOTS = process.argv[2];
-await startServer(PORT, { FAKE_BILDER: '1' });
+const FOTOS = mkdtempSync(join(tmpdir(), 'chat-blatt-')); // Dateispeicher von ChatGPT für Bilder
+await startServer(PORT, { FAKE_BILDER: FOTOS });
 const browser = await chromium.launch();
 let failed = 0;
 // Regel aus der MCP-Apps-Spezifikation mit unserer Adresse in connectDomains und resourceDomains; ohne WASM und ohne Worker
@@ -23,23 +26,24 @@ const font = { ...buildFont({ variants: 2 }) };
 const made = await (await fetch(`${BASE}api/chat`, { method: 'PUT', headers: { authorization: 'Bearer fake', 'content-type': 'application/json', origin: BASE.slice(0, -1) }, body: JSON.stringify({ font: { g: packGlyphs(font.glyphs), s: 'print', p: { type: 'ballpoint', color: '#1f2f6b', width: 0.4 } } }) })).json();
 assert.match(made.code || '', /^[\w-]{22}$/, 'Schrift angelegt');
 const PATH = `mcp/${made.code}`;
-const rpc = async (method, params, path = PATH) => (await (await fetch(BASE + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) })).json()).result;
-const call = (name, args, path) => rpc('tools/call', { name, arguments: args }, path);
+const rpc = async (method, params, path = PATH, agent = 'test') => (await (await fetch(BASE + path, { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': agent }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) })).json()).result;
+const call = (name, args, path, agent) => rpc('tools/call', { name, arguments: args }, path, agent);
+const GPT = 'openai-mcp/1.0.0';
 const answers = (name) => readFileSync(new URL(`./arbeitsblatt-real/answers/${name}.txt`, import.meta.url), 'utf8');
 const fileOf = (name) => ({ download_url: `https://files.oaiusercontent.com/blatt/${name}`, file_id: 'file_1', mime_type: 'application/pdf', file_name: `${name}.pdf` });
 
-async function chat({ name = 'de-06-artikel', file = true, openai = false, phone = 0, width = 700, locale = 'de-DE', caps = {}, result: given = null }) {
+async function chat({ name = 'de-06-artikel', file = true, openai = false, phone = 0, width = 700, locale = 'de-DE', caps = {}, result: given = null, args: own = null, more = '', ua }) {
   const max = phone ? phone - 210 : 0;
-  const args = { answers: answers(name), ...(file ? { worksheet: fileOf(name) } : {}) };
+  const args = own || { answers: answers(name), ...(file ? { worksheets: [fileOf(name)] } : {}) };
   const t = (await rpc('tools/list')).tools.find((x) => x.name === 'fill_worksheet');
   const html = (await rpc('resources/read', { uri: t._meta.ui.resourceUri })).contents[0].text;
-  const result = given || (await call('fill_worksheet', args));
-  const ctx = await browser.newContext({ viewport: { width: width + (phone ? 20 : 40), height: phone || 1300 }, deviceScaleFactor: 2, locale, hasTouch: !!phone, isMobile: !!phone });
+  const result = given || (await call('fill_worksheet', args, undefined, openai ? GPT : undefined));
+  const ctx = await browser.newContext({ viewport: { width: width + (phone ? 20 : 40), height: phone || 1300 }, deviceScaleFactor: 2, locale, hasTouch: !!phone, isMobile: !!phone, ...(ua ? { userAgent: ua } : {}) });
   const p = await ctx.newPage();
   p.errors = [];
   p.on('pageerror', (e) => p.errors.push(e.message));
   p.on('console', (m) => (m.type() === 'error' ? p.errors.push(m.text()) : process.env.LOG && console.log('   ', m.text())));
-  const fake = `<script>window.openai=${JSON.stringify({ toolOutput: result.structuredContent, toolInput: args, locale })};window.ups=[];Object.assign(openai,{uploadFile:async f=>{ups.push(f.size);return{fileId:'sediment://file_'+ups.length}},setWidgetState:async s=>{parent.postMessage({state:s},'*')},sendFollowUpMessage:async m=>{parent.postMessage({follow:m},'*')},openExternal:async o=>{parent.postMessage({method:'ui/open-link',params:{url:o.href}},'*')}});</script>`;
+  const fake = `<script>window.openai=${JSON.stringify({ toolOutput: result.structuredContent, toolInput: args, locale })};window.ups=[];Object.assign(openai,{uploadFile:async f=>{ups.push(f.size);return{fileId:'sediment://file_'+ups.length}},setWidgetState:async s=>{parent.postMessage({state:s},'*')},sendFollowUpMessage:async m=>{parent.postMessage({follow:m},'*')},openExternal:async o=>{parent.postMessage({method:'ui/open-link',params:{url:o.href}},'*')}});${more}</script>`;
   await p.route('http://chat.test/**', (r) => r.fulfill(r.request().url().endsWith('/blatt')
     ? { contentType: 'text/html; charset=utf-8', headers: { 'content-security-policy': openai ? OPENAI : STRICT }, body: openai ? html.replace('<script>', () => `${fake}<script>`) : html }
     : { contentType: 'text/html; charset=utf-8', body: phone
@@ -92,6 +96,20 @@ async function photo(name) {
   return { name: 'IMG_1.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(data.split(',')[1], 'base64') };
 }
 
+/** Screenshot vom iPhone: Statusleiste, dunkler Rand, darin das Blatt */
+async function screenshot(name, to) {
+  const { buffer } = await photo(name), p = await browser.newPage({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 3 });
+  await p.setContent(`<body style="margin:0;background:#1c1c1e;height:852px;font:600 16px system-ui;color:#fff"><div style="display:flex;justify-content:space-between;padding:16px 28px"><span>21:47</span><span>5G 82 %</span></div><div style="padding:8px 16px 60px">‹ Dateien</div><img style="width:393px;display:block" src="data:image/jpeg;base64,${buffer.toString('base64')}"></body>`);
+  await p.locator('img').evaluate((i) => i.decode());
+  writeFileSync(join(FOTOS, to), await p.screenshot());
+  await p.context().close();
+  return { download_url: `https://files.oaiusercontent.com/foto/${to}`, file_id: `file_${to.replace(/\W/g, '')}`, mime_type: 'image/png', file_name: to };
+}
+const count = (list) => (list.match(/«/g) || []).length;
+/** Zwei Blätter, beide mit Aufgabe 1: Antworten mit den Trennzeilen aus der Beschreibung des Werkzeugs */
+const ZWEI = ['de-06-artikel', 'de-07-praesens'];
+const zwei = () => ZWEI.map((n, i) => `=== ${i + 1}: Blatt ===\n${answers(n)}`).join('\n\n');
+
 async function check(name, fn) {
   try {
     const p = await fn();
@@ -107,6 +125,83 @@ async function check(name, fn) {
 const jpg = (r, n) => SHOTS && r.content.filter((c) => c.type === 'image').forEach((c, i) => writeFileSync(`${SHOTS}/${n}-${i + 1}.jpg`, Buffer.from(c.data, 'base64')));
 
 const alle = [
+  ['ChatGPT: zwei Screenshots auf einmal, jedes Blatt bekommt seine Antworten', async () => {
+    const worksheets = [await screenshot(ZWEI[0], 'eins.png'), await screenshot(ZWEI[1], 'zwei.png')];
+    const { p, f, result, id } = await chat({ openai: true, args: { answers: zwei(), worksheets } });
+    assert.equal(result.structuredContent.status, 'filling', result.content[0].text);
+    await f.locator('#blatt').waitFor({ state: 'visible', timeout: 150_000 });
+    const r = await call('check_worksheet', { sheet_id: id });
+    jpg(r, 'zwei');
+    const list = r.content[0].text;
+    if (SHOTS) writeFileSync(`${SHOTS}/zwei.txt`, list);
+    assert.equal(r.content.filter((c) => c.type === 'image').length, 2, 'beide Seiten im Prüfbild');
+    assert.match(list, /Worksheet 1 = page 1, Worksheet 2 = page 2/);
+    const [eins, two] = list.split(/^Page 2:$/m);
+    console.log('   Antworten auf den Blättern:', count(eins), count(two), '· auffällig:', (list.match(/!!/g) || []).length);
+    assert.ok(count(eins) >= 12 && count(two) >= 8, list.slice(0, 3000));
+    // Statusleiste und schwarze Ränder gehören nicht auf das fertige Blatt
+    const form = await f.locator('#blatt').evaluate((c) => c.height / c.width);
+    assert.ok(form < 1.5, `Seitenverhältnis ${form}`);
+    await f.locator('#vor').click();
+    return p;
+  }],
+  ['ChatGPT schickt nur die Kennung der Datei: die Karte holt sie selbst', async () => {
+    const { p, f, result, id, ready } = await chat({ openai: true, args: { answers: answers(ZWEI[0]), worksheets: ['file_abc123'] }, more: `openai.getFileDownloadUrl=async o=>({downloadUrl:o.fileId==='file_abc123'?'https://files.oaiusercontent.com/blatt/${ZWEI[0]}':''});` });
+    assert.equal(result.structuredContent.status, 'filling');
+    await ready();
+    assert.ok(count((await call('check_worksheet', { sheet_id: id })).content[0].text) >= 12);
+    return p;
+  }],
+  ['iPhone, Bild kommt nicht an: auf der Website auswählen (verkehrte Reihenfolge), die Karte im Chat holt es sich', async () => {
+    const args = { answers: zwei() };
+    const first = await call('fill_worksheet', args, undefined, GPT);
+    assert.match(first.content[0].text, /exactly one more time/);
+    const iPhone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
+    const { p, f, result, id, ready } = await chat({ openai: true, args, phone: 844, width: 370, ua: iPhone });
+    assert.equal(result.structuredContent.status, 'needs_file');
+    assert.doesNotMatch(result.content[0].text, /one more time/);
+    assert.match(result.content[0].text, new RegExp(`${BASE}blatt#${id}`));
+    await f.locator('#knopf', { hasText: 'Auf der Website auswählen' }).click();
+    assert.equal(await f.locator('#datei').count(), 0, 'keine tote Dateiauswahl');
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/iphone-ohne-bild.png` });
+    const url = await p.evaluate(() => got.find((m) => m.method === 'ui/open-link').params.url);
+    const web = await (await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'de-DE' })).newPage();
+    const bad = [];
+    web.on('pageerror', (e) => bad.push(e.message));
+    await web.goto(url);
+    await web.locator('#knopf', { hasText: 'Blatt auswählen' }).waitFor();
+    if (SHOTS) await web.screenshot({ path: `${SHOTS}/blatt-seite-1.png` });
+    await web.locator('#datei').setInputFiles([1, 0].map((i) => `tests/arbeitsblatt-real/pdfs/${ZWEI[i]}.pdf`));
+    await web.locator('#blatt').waitFor({ state: 'visible', timeout: 30_000 });
+    await ready();
+    await p.waitForFunction(() => got.some((m) => m.follow), null, { timeout: 25_000 });
+    const list = (await call('check_worksheet', { sheet_id: id })).content[0].text;
+    assert.match(list, /Wie «heißt» du/);
+    assert.match(list, /«Der» Freund/);
+    await web.waitForTimeout(2800);
+    if (SHOTS) await web.screenshot({ path: `${SHOTS}/blatt-seite-2.png`, fullPage: true });
+    await web.locator('[data-art=pdf]').click();
+    await web.waitForURL(/\/datei#blatt=/, { timeout: 25_000 });
+    assert.deepEqual(bad, []);
+    await web.context().close();
+    return p;
+  }],
+  ['Alte Verbindung ohne fill_worksheet: der Link im Ergebnis füllt das Blatt aus', async () => {
+    const shot = await screenshot(ZWEI[0], 'alt.png');
+    const r = await call('write_in_handwriting', { text: `# Lösung\n${answers(ZWEI[0])}`, images: [shot] }, undefined, GPT);
+    const link = r.content.map((c) => c.text).join('\n').match(/http\S+\/blatt#[\w-]{22}/)?.[0];
+    assert.ok(link, JSON.stringify(r.content));
+    const p = await (await browser.newContext({ viewport: { width: 900, height: 1200 }, locale: 'de-DE' })).newPage();
+    p.errors = [];
+    p.on('pageerror', (e) => p.errors.push(e.message));
+    await p.goto(link);
+    await p.locator('#blatt').waitFor({ state: 'visible', timeout: 90_000 });
+    const list = (await call('check_worksheet', { sheet_id: link.slice(-22) })).content[0].text;
+    assert.ok(count(list) >= 12, list.slice(0, 2000));
+    const plain = await call('write_in_handwriting', { text: '# Vulkane\n- Magma steigt auf' }, undefined, GPT);
+    assert.ok(!plain.content.some((c) => /blatt#/.test(c.text)), 'normale Texte ohne Hinweis');
+    return p;
+  }],
   ['ChatGPT: ausfüllen, ansehen, verbessern', async () => {
     const { p, f, result, id, ready } = await chat({ openai: true });
     assert.equal(result.structuredContent.status, 'filling');

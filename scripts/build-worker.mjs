@@ -3,9 +3,10 @@
 //   dist/static/     alles andere als statische Dateien (CSS, JS, Bilder, Schriften, /lib/, /models/), siehe scripts/statik.mjs
 // Hochladen: node scripts/fetch-models.mjs && node scripts/build-worker.mjs && npx wrangler deploy
 // Anderer Zielordner (Tests): node scripts/build-worker.mjs --out <Ordner>
-// Alles in den Worker packen, nur /models/ statisch: --im-worker. Für Umgebungen, die keine neuen statischen Dateien hochladen
+// Alles in den Worker packen, nur /models/ und /lib/ statisch: --im-worker. Für Umgebungen, die keine neuen statischen Dateien hochladen
 //   dürfen (Cloud-Sitzung: Der Proxy ersetzt den Upload-Schlüssel, Cloudflare antwortet mit 401). Jede Datei zählt dann als
-//   Worker-Anfrage; mit --ohne-modelle geht es auch für die Testseite, die noch keine Modelle hat. pdf.js und Tesseract kommen von jsDelivr. Der normale Bau ist besser, sobald er sich hochladen lässt.
+//   Worker-Anfrage; mit --ohne-modelle geht es auch für die Testseite, die beide Ordner noch nicht hat (pdf.js und Tesseract kommen dann von jsDelivr,
+//   Arbeitsblätter im Chat gehen dort deshalb nicht). Der normale Bau ist besser, sobald er sich hochladen lässt.
 // (GitHub Pages liefert dieselben Dateien als Ausweich-Adresse, siehe .github/workflows/deploy.yml.)
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
@@ -39,8 +40,9 @@ checkStand(); // sw.js muss zu den Dateien passen, sonst bekämen Nutzer mit Off
 
 // Erkennung auf dem Gerät (~46 MB), pdf.js und Tesseract (~11 MB): node scripts/fetch-models.mjs. Fehlen die Ordner,
 // lädt die App sie aus den öffentlichen Quellen, und nur dann erlaubt die CSP diese Quellen.
-const ownModels = !process.argv.includes('--ohne-modelle') && existsSync(join(ROOT, 'models')) && readdirSync(join(ROOT, 'models')).filter((n) => /\.(onnx|wasm|mjs)$/.test(n)).length === 4;
-const ownLibs = !IM_WORKER && LIBS.every((f) => existsSync(join(ROOT, 'lib', f.file)));
+const OHNE = process.argv.includes('--ohne-modelle');
+const ownModels = !OHNE && existsSync(join(ROOT, 'models')) && readdirSync(join(ROOT, 'models')).filter((n) => /\.(onnx|wasm|mjs)$/.test(n)).length === 4;
+const ownLibs = !(IM_WORKER && OHNE) && LIBS.every((f) => existsSync(join(ROOT, 'lib', f.file)));
 if (ownModels) collect('models', (f) => /\.(onnx|wasm|mjs|txt)$/.test(f));
 if (ownLibs) collect('lib');
 
@@ -61,7 +63,7 @@ for (const [to, from] of Object.entries(ICON_COPIES)) files[to] = files[from];
 const inline = {};
 if (IM_WORKER) {
   for (const [path, from] of Object.entries(files)) {
-    if (path.startsWith('/models/') && !path.endsWith('.txt')) continue; // die vier großen Dateien kennt Cloudflare schon, dann gibt es nichts hochzuladen
+    if (/^\/(?:models|lib)\//.test(path) && !path.endsWith('.txt')) continue; // die großen Dateien kennt Cloudflare schon, dann gibt es nichts hochzuladen
     const b = readFileSync(from);
     const h = headersFor(path, BASE_CSP);
     delete h['content-security-policy']; // setzt secure()
@@ -140,4 +142,4 @@ if (Object.keys(files).length > LIMITS.files) throw new Error('Mehr als 20.000 s
 writeFileSync(join(STATIC, '_headers'), headersFile(BASE_CSP));
 
 console.log(`Worker: ${Object.keys(pages).length} Seiten, ${(src.length / 1024).toFixed(0)} KB · statisch: ${Object.keys(files).length} Dateien, ${(bytes / 1e6).toFixed(1)} MB`);
-if (!ownModels || (!ownLibs && !IM_WORKER)) console.warn(`Hinweis: ${[!ownModels && 'models/', !ownLibs && !IM_WORKER && 'lib/'].filter(Boolean).join(' und ')} fehlt (node scripts/fetch-models.mjs) – die App lädt das dann von jsDelivr/Hugging Face.`);
+if (!ownModels || !ownLibs) console.warn(`Hinweis: ${[!ownModels && 'models/', !ownLibs && 'lib/'].filter(Boolean).join(' und ')} fehlt (node scripts/fetch-models.mjs) – die App lädt das dann von jsDelivr/Hugging Face.`);

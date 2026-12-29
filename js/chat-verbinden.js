@@ -104,6 +104,8 @@ const STEPS = {
       <li>Bestätige den Hinweis und installiere die Verbindung.</li>
       <li>Neuer Chat: „Schreib mir einen Lernzettel über Vulkane in meiner Handschrift.“</li>
     </ol>
+    <p class="muted small"><b>Arbeitsblatt:</b> Schick ein oder mehrere Fotos, Screenshots oder PDFs und schreib „Füll das aus“.</p>
+    <p class="muted small"><b>Schon länger verbunden?</b> Dann einmal aktualisieren: chatgpt.com im Browser, Einstellungen, Plugins, diese App, „Aktualisieren“. Danach einen neuen Chat anfangen.</p>
     <p class="muted small">Das Plus fehlt? OpenAI erlaubt eigene Adressen nicht in jedem Tarif. Dann kopier die Antwort einfach in die App.</p>
     <p class="muted small">ChatGPT gibt es ab 13, unter 18 nur mit Erlaubnis deiner Eltern.</p>`,
   claude: `<ol>

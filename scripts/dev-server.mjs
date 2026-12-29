@@ -110,7 +110,7 @@ http
         } else if (apiPath === '/api/chat-datei') {
           r = await (await import('./chat-export.mjs')).handleChatDatei(request, env);
         } else if (apiPath.startsWith('/api/chat-blatt/')) {
-          r = await (await import('./chat-arbeitsblatt.mjs')).handleChatBlatt(request, env);
+          r = await (await import('./chat-arbeitsblatt.mjs')).handleChatBlatt(request, env, undefined, net);
         } else if (apiPath.startsWith('/api/chat-bild')) {
           r = await (await import('./chat-bilder.mjs')).handleChatBild(request, env, net);
         } else {
@@ -136,7 +136,7 @@ http
       const type = types[extname(file)] || 'application/octet-stream';
       const csp = type.startsWith('text/html') ? buildCsp({ scriptHashes: inlineScriptHashes(buf.toString('utf8')), upgrade: false, ...own }) : BASE_CSP;
       // Wie auf der echten Seite (scripts/statik.mjs): Die Karte im Chat lädt das Programm von hier
-      const foreign = /^\/(js|lib|templates)\//.test(path) ? { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' } : {};
+      const foreign = /^\/(js|lib|models|templates)\//.test(path) ? { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' } : {};
       res.writeHead(200, sec({ 'content-type': type, 'cache-control': 'no-store', ...foreign }, csp));
       res.end(buf);
     } catch {

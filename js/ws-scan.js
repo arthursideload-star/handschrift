@@ -1095,3 +1095,33 @@ export function findWordLines(gray, w, h, ptPerPx) {
   }
   return best.length < 4 ? [] : best.map((t) => ({ x0: t.x0, x1: t.x1, y0: Math.round(t.a - 1), y1: Math.round(t.b + 1), y: t.y }));
 }
+
+/**
+ * Screenshot vom Handy: Das Blatt steht zwischen dunklen Balken (Statusleiste, Rand der Fotos-App). → { x0, y0, x1, y1 } des Blatts oder null.
+ * Nur wenn die Kante ganz gerade ist, also von dunkel auf Papier springt. Ein Blatt auf dunklem Tisch entzerrt findSheetQuad.
+ */
+export function screenshotCrop(g, W, H) {
+  // heller Anteil je Zeile bzw. Spalte (nur innerhalb des bisherigen Ausschnitts)
+  const share = (n, at) => Array.from({ length: n }, (_, i) => at(i));
+  const trim = (v) => {
+    const n = v.length, jump = Math.max(2, Math.round(n * 0.006)), run = Math.max(4, Math.round(n * 0.02));
+    const edge = (get) => {
+      if (get(0) > 0.25) return 0; // hell bis zum Rand
+      for (let i = 1; i < n * 0.6; i++) {
+        if (get(i) < 0.9) continue;
+        let k = 0;
+        while (k < run && get(i + k) >= 0.4) k++;
+        if (k < run) continue;
+        for (let j = 0; j < i - jump; j++) if (get(j) > 0.4) return 0; // davor war es nicht durchgehend dunkel
+        return get(Math.max(0, i - jump)) < 0.25 ? i : 0;
+      }
+      return 0;
+    };
+    return [edge((i) => v[i]), n - edge((i) => v[n - 1 - i])];
+  };
+  const bright = (x0, x1, y0, y1) => { let n = 0, c = 0; for (let y = y0; y < y1; y += y1 - y0 > 1 ? 2 : 1) for (let x = x0; x < x1; x += x1 - x0 > 1 ? 2 : 1) { n++; if (g[y * W + x] > 165) c++; } return n ? c / n : 0; };
+  const [y0, y1] = trim(share(H, (y) => bright(0, W, y, y + 1)));
+  const [x0, x1] = trim(share(W, (x) => bright(x, x + 1, y0, y1)));
+  if ((!x0 && !y0 && x1 === W && y1 === H) || (x1 - x0) * (y1 - y0) < 0.2 * W * H || x1 - x0 < 0.4 * W || y1 - y0 < 0.15 * H) return null;
+  return { x0, y0, x1, y1 };
+}
