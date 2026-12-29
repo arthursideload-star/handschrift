@@ -967,6 +967,10 @@ export const DICT = {
   'Kopiert. Öffne Safari oder Chrome und füg den Link oben ein.': 'Copied. Open Safari or Chrome and paste the link at the top.',
 
   // texte (v88)
+  'Arbeitsblatt:': 'Worksheet:',
+  'Schick ein oder mehrere Fotos, Screenshots oder PDFs und schreib „Füll das aus“.': 'Send one or more photos, screenshots or PDFs and write “Fill this in”.',
+  'Schon länger verbunden?': 'Connected for a while?',
+  'Dann einmal aktualisieren: chatgpt.com im Browser, Einstellungen, Plugins, diese App, „Aktualisieren“. Danach einen neuen Chat anfangen.': 'Then refresh once: chatgpt.com in the browser, Settings, Plugins, this app, “Refresh”. After that, start a new chat.',
   'ChatGPT gibt es ab 13, unter 18 nur mit Erlaubnis deiner Eltern.': 'ChatGPT is for ages 13 and up, and under 18 you need a parent’s permission.',
   'Claude ist erst ab 18.': 'Claude is for ages 18 and up.',
   'Das ist meine Handschrift': 'This is my handwriting',

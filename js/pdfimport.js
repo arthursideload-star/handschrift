@@ -1,12 +1,12 @@
 // Arbeitsblatt laden: PDF (Text mit Position + Seitenbild über pdf.js) oder Foto/Bild (Texterkennung).
 // pdf.js wird erst bei Bedarf geladen: von der eigenen Adresse (/lib/…, scripts/libs.mjs), sonst vom CDN.
 import { groupLines, dropOcrNoise, fixLabels, PT_MM } from './worksheet.js';
-import { normalizeBackground, binarize, estimateSkew, scanPage, paperBlocks, findSheetQuad, warpPerspective } from './ws-scan.js';
+import { normalizeBackground, binarize, estimateSkew, scanPage, paperBlocks, findSheetQuad, screenshotCrop, warpPerspective } from './ws-scan.js';
 import { prepareImage, recognizeCanvas, recognizeLabels, recognizeParts } from './ocr.js';
 import { labelBoxes } from './ws-eq.js';
 import { nurWort, partBoxes, shortLines } from './ws-wort.js';
 import { refineLines } from './blatt-api.js';
-import { readBoardLocal, readQuadsLocal, localOcrSupported } from './local-ocr.js';
+import { readBoardLocal, readQuadsLocal, localOcrSupported, stopWorker } from './local-ocr.js';
 import { readSheet, readBoxes } from './ws-lesen.js';
 
 const PDFJS = '3.11.174';
@@ -34,19 +34,24 @@ const loadLib = (src, integrity = PDF_SRI.lib) =>
     document.head.appendChild(s);
   });
 
+/** In der Karte eines Chats: Das Programm kommt von unserer Adresse, die Seite selbst nicht */
+const away = () => new URL(import.meta.url).origin !== location.origin;
+
 async function loadPdfjs(base) {
   if (!window.pdfjsLib) await loadLib(base + 'pdf.min.js');
   // Ein Worker darf nicht direkt von einer anderen Adresse starten: Code holen und lokal starten.
   // Der Worker-Code wird vor dem Start gegen die Prüfsumme geprüft (fetch bricht bei Abweichung ab).
   const code = await (await fetch(base + 'pdf.worker.min.js', { integrity: PDF_SRI.worker })).text();
   // In der Karte eines Chats (js/chat-arbeitsblatt.js) kann der Chat Worker verbieten: dann rechnet pdf.js ohne
-  if (new URL(import.meta.url).origin !== location.origin && !(await workerAllowed())) await loadLib(base + 'pdf.worker.min.js', PDF_SRI.worker);
+  if (away() && !(await workerAllowed())) await loadLib(base + 'pdf.worker.min.js', PDF_SRI.worker);
   else window.pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
   return window.pdfjsLib;
 }
 
 /** Dürfen hier Worker aus einem Blob starten? */
-function workerAllowed() {
+let allowed = null;
+const workerAllowed = () => (allowed ||= tryWorker());
+function tryWorker() {
   return new Promise((ok) => {
     let w = null;
     const done = (v) => (w?.terminate(), ok(v));
@@ -240,6 +245,20 @@ async function readParts(canvas, scan, wPt, lies) {
   }
 }
 
+/** Screenshot: dunkle Balken um das Blatt abschneiden → [Farbe, Grau] oder null */
+function cropBars(list) {
+  const { g, W, H } = grayOf(list[0], 900), b = screenshotCrop(g, W, H);
+  if (!b) return null;
+  const k = list[0].width / W, x = Math.ceil(b.x0 * k) + (b.x0 ? 1 : 0), y = Math.ceil(b.y0 * k) + (b.y0 ? 1 : 0), w = Math.floor(b.x1 * k) - x - (b.x1 < W ? 1 : 0), h = Math.floor(b.y1 * k) - y - (b.y1 < H ? 1 : 0);
+  return list.map((c) => {
+    const out = document.createElement('canvas');
+    out.width = w;
+    out.height = h;
+    out.getContext('2d', { willReadFrequently: true }).drawImage(c, -x, -y);
+    return out;
+  });
+}
+
 /** Schiefes Foto/Scan gerade drehen. → { canvas, angle } (angle = gemessene Schräglage in Grad) */
 function straighten(canvas, extra = []) {
   const { g, W, H } = grayOf(canvas, 900);
@@ -278,17 +297,23 @@ const PADDLE = {
   quads: (canvas, quads) => readQuadsLocal(canvas, quads),
 };
 let paddleOk = true;
+/** Im Chat (opts.soft) darf das Lesen nicht hängen: nach `ms` abbrechen, dann liest Tesseract */
+const inTime = (p, ms) => {
+  let timer;
+  return Promise.race([p, new Promise((_, no) => (timer = setTimeout(() => (no(new Error('Zeit')), stopWorker()), ms)))]).finally(() => clearTimeout(timer));
+};
 
 /**
  * Text einer Foto-Seite lesen → { lines, unread?, boxes: Funktion zum Nachlesen einzelner Ausschnitte | null }
  * color = entzerrtes Foto, ocr = dasselbe in kontrastreichen Graustufen (für Tesseract)
  */
 async function readPhoto(color, ocr, scan, wPt, onProgress, opts) {
-  if (paddleOk && !opts.soft && localOcrSupported()) {
+  if (paddleOk && opts.paddle !== false && !opts.unread && localOcrSupported() && (!away() || (await workerAllowed()))) {
     try {
       // (Striche unter Wörtern bleiben zum Lesen im Bild, sonst fehlen den Wörtern die Unterkanten; nur für die Wortgrenzen sind sie weg)
       const roh = evenCanvas(color); // (erst Licht ausgleichen, dann übermalen: sonst wäre das Papier im Schatten dunkler als die übermalten Linien)
-      const r = await readSheet(eraseLines(roh, { ...scan, hsegs: scan.hsegs.flatMap((s) => bareParts(s, scan.dark)) }, wPt), grayOnly(eraseLines(roh, scan, wPt)), PADDLE, onProgress, roh);
+      const lesen = readSheet(eraseLines(roh, { ...scan, hsegs: scan.hsegs.flatMap((s) => bareParts(s, scan.dark)) }, wPt), grayOnly(eraseLines(roh, scan, wPt)), PADDLE, onProgress, roh);
+      const r = await (opts.soft ? inTime(lesen, 120_000) : lesen);
       if (r.lines.length) return { ...r, boxes: (c, boxes) => readBoxes(c, boxes, PADDLE) };
     } catch (err) {
       console.warn('PP-OCR ging nicht, Tesseract übernimmt', err?.message);
@@ -426,6 +451,8 @@ async function loadPhoto(file, onProgress, opts = {}) {
   const prep = await prepareImage(file, { maxSide: 2400, minSide: 1600 });
   // schräg fotografiert? Erst gerade drehen – dann liegen Zeilen und Linien waagerecht
   onProgress({ status: 'Blatt wird entzerrt', progress: 0 });
+  const cut = cropBars([prep.color, prep.canvas]);
+  if (cut) [prep.color, prep.canvas] = cut;
   const uw = unwarp(prep.color, [prep.canvas]);
   const st = straighten(uw ? uw.canvas : prep.color, [uw ? uw.extra[0] : prep.canvas]);
   const color = st.canvas, ocrCanvas = st.extra[0];

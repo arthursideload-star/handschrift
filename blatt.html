@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Dein Arbeitsblatt</title>
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#f4f2ec">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <script src="./js/theme.js"></script>
+  <link rel="stylesheet" href="./css/seiten.css">
+  <style>
+    :root { --fg: var(--ink); --mu: var(--muted); --li: var(--line-strong, #cfccc0); --ac: var(--accent); }
+    .blatt { max-width: 760px; margin: 0 auto; padding: 16px 14px 56px; display: grid; gap: 14px; }
+    .blatt h1 { margin: 0; font-size: 30px; }
+    .blatt [hidden] { display: none !important; }
+    .blatt button { font: inherit; font-size: 15px; color: var(--ink); background: var(--panel); border: 1px solid var(--li); border-radius: 12px; min-height: 44px; padding: 0 16px; cursor: pointer; }
+    .blatt button:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
+    .blatt button:disabled { opacity: .5; cursor: default; }
+    .blatt .haupt { font-weight: 700; background: var(--ac); border-color: var(--ac); color: var(--accent-ink, #fff); }
+    #warten { margin: 0; font-size: 17px; }
+    #knopf { justify-self: start; min-height: 52px; padding: 0 24px; font-size: 17px; }
+  </style>
+</head>
+<body>
+  <header class="top"><nav><a class="brand" href="./">Handschrift</a></nav></header>
+  <main class="blatt">
+    <h1 id="titel">Dein Arbeitsblatt</h1>
+    <p id="warten" role="status">Einen Moment …</p>
+    <button type="button" id="knopf" class="haupt" hidden></button>
+    <div id="karte" hidden></div>
+  </main>
+  <script type="module" src="./js/blatt-seite.js"></script>
+</body>
+</html>

@@ -46,6 +46,14 @@ export async function localOcrCached() {
   }
 }
 
+/**
+ * Läuft das Programm auf einer fremden Seite (Karte im Chat, js/chat-arbeitsblatt.js)? Dann müssen alle Adressen vollständig sein, und ein
+ * Worker darf nicht direkt von unserer Adresse starten: ein kleiner lokaler Worker lädt ihn als Modul nach.
+ */
+const HOME = new URL(import.meta.url).origin;
+const AWAY = typeof location !== 'undefined' && /^https?:/.test(HOME) && HOME !== location.origin;
+export const absoluteUrls = (files, home = HOME) => Object.fromEntries(Object.entries(files).map(([k, f]) => [k, f && f.urls ? { ...f, urls: f.urls.map((u) => new URL(u, home).href) } : f]));
+
 let worker = null;
 let seq = 0;
 const pending = new Map();
@@ -63,7 +71,14 @@ function takeProgress(cb) {
 
 function getWorker() {
   if (worker) return worker;
-  worker = new Worker(new URL('./local-ocr-worker.js', import.meta.url), { type: 'module' });
+  const program = new URL('./local-ocr-worker.js', import.meta.url);
+  if (AWAY) {
+    // Aufträge, die vor dem Laden des Moduls ankommen, gingen sonst verloren: erst sammeln, dann weitergeben
+    const code = `const q = []; const keep = (e) => { e.stopImmediatePropagation(); q.push(e.data); }; addEventListener('message', keep);
+import(${JSON.stringify(program.href)}).then(() => { removeEventListener('message', keep); for (const data of q) dispatchEvent(new MessageEvent('message', { data })); }, (err) => setTimeout(() => { throw err; }));`;
+    const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+    worker = new Worker(url); // klassisch: Ein Modul-Worker startet in einer abgeschotteten Karte (iframe mit sandbox) nicht
+  } else worker = new Worker(program, { type: 'module' });
   worker.onmessage = (e) => {
     const m = e.data || {};
     if (m.type === 'progress') return progressCb && progressCb(m);
@@ -121,7 +136,7 @@ function call(msg, transfer, signal) {
 
 function config() {
   const threads = self.crossOriginIsolated ? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)) : 1;
-  return { ...LOCAL_OCR, threads };
+  return { ...(AWAY ? absoluteUrls(LOCAL_OCR) : LOCAL_OCR), threads };
 }
 
 /**

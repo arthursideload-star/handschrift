@@ -38,7 +38,7 @@ for (const [path, type, cache] of [['/js/main.js', /javascript/, /max-age=0, mus
 console.log('✓ Statische Dateien: Typ, Cache, Sicherheits-Header, 304');
 
 // ------------------------------------------------------------------ Seiten kommen aus dem Worker
-for (const path of ['/', '/goodnotes', '/en/', '/dashboard/', '/datei', '/impressum']) {
+for (const path of ['/', '/goodnotes', '/en/', '/dashboard/', '/datei', '/blatt', '/impressum']) {
   const r = await get(path);
   assert.equal(r.status, 200, path);
   assert.match(r.headers.get('etag'), /^W\//, `${path} kommt aus dem Worker`);

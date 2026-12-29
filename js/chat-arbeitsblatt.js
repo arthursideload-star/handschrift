@@ -1,6 +1,7 @@
 // Arbeitsblatt im Chat (ChatGPT, Claude): liest das Blatt, schreibt die Antworten der KI in der eigenen Handschrift hinein,
 // zeigt der KI das Ergebnis mit nummerierten Stellen und übernimmt ihre Verbesserungen. Läuft in der Karte des Chats; die Hülle mit
 // der Verbindung zum Chat ist scripts/chat/blatt.js, vermittelt wird über scripts/chat-arbeitsblatt.mjs.
+// Dasselbe Programm läuft auf der Seite /blatt (js/blatt-seite.js, card.page): für Chats, in denen das Bild nicht ankommt.
 // Achtung: ohne localStorage und mit fremder Adresse, alles muss über import.meta.url oder card.base geladen werden.
 import { analyzeSheet, fillSheet, PT_MM } from './worksheet.js';
 import { loadWorksheet } from './pdfimport.js';
@@ -11,10 +12,11 @@ import { analyzeTemplate } from './goodnotes.js';
 import { drawStrokes } from './render.js';
 import { inkOf, loadSample, sampleGlyphs } from './ausgabe.js';
 import { tidy } from './ersatz.js';
+import { assignAnswers, shareRoom, splitAnswers } from './ws-blaetter.js';
 
 const T = {
   de: {
-    load: 'Ich lade dein Blatt …', read: 'Ich lese das Blatt …', write: 'Ich schreibe …', pick: 'Blatt auswählen', pickInfo: 'Die Antworten sind fertig. Wähl dein Arbeitsblatt noch einmal aus (PDF oder Foto), dann trage ich sie ein.', again: 'Dieses Blatt lag eine Stunde bereit und ist jetzt gelöscht. Wähl es noch einmal aus, dann trage ich die Antworten wieder ein.',
+    load: 'Ich lade dein Blatt …', read: 'Ich lese das Blatt …', write: 'Ich schreibe …', pick: 'Blatt auswählen', pickInfo: 'Die Antworten sind fertig. Wähl dein Arbeitsblatt hier aus (Foto, Screenshot oder PDF, auch mehrere), dann trage ich sie ein.', web: 'Auf der Website auswählen', webInfo: 'Die Antworten sind fertig, nur dein Bild kam hier nicht an. Tipp auf den Knopf und wähl dein Blatt auf unserer Website aus.', one: (a, b) => `Blatt ${a} von ${b}`, again: 'Dieses Blatt lag eine Stunde bereit und ist jetzt gelöscht. Wähl es noch einmal aus, dann trage ich die Antworten wieder ein.',
     gone: 'Dieses Blatt lag eine Stunde bereit und ist jetzt gelöscht. Schick es im Chat noch einmal.', bad: 'Diese Datei ließ sich nicht lesen. Nimm ein PDF, JPG oder PNG.', net: 'Keine Verbindung. Prüf dein Internet.', retry: 'Nochmal versuchen', nofont: 'Diese Verbindung gibt es nicht mehr. Hol dir in der App deine neue Adresse und füg sie im Chat neu hinzu.', renew: 'Neue Adresse holen',
     prev: 'Zurück', next: 'Weiter', page: (a, b) => `${a} von ${b}`, save: 'Sichern', pen: 'Schrift', gn: 'GoodNotes', pdf: 'PDF', png: 'Bild', check: 'Nochmal prüfen', checkTab: 'Prüfen', tipShort: 'Tipp auf eine Antwort, um sie zu ändern.', color: 'Farbe', custom: 'Eigene Farbe', colors: ['Blau', 'Schwarz', 'Hellblau', 'Rot', 'Grün', 'Lila'], gross: 'Schriftgröße', chaos: 'Unordentlichkeit',
     tip: 'Tipp auf eine Antwort, um sie zu ändern oder zu verschieben. Tipp auf eine leere Stelle, um dort zu schreiben.', text: 'Text an dieser Stelle', smaller: 'Kleiner', bigger: 'Größer', del: 'Löschen', done: 'Fertig', move: 'Ausgewählte Antwort. Mit den Pfeiltasten verschieben.', alt: 'Dein ausgefülltes Arbeitsblatt',
@@ -22,7 +24,7 @@ const T = {
     msgFirst: 'Das Blatt ist ausgefüllt. Prüf bitte, ob alles an der richtigen Stelle steht.', msgAgain: 'Prüf das ausgefüllte Blatt bitte nochmal und verbessere, was nicht passt.',
   },
   en: {
-    load: 'Loading your sheet …', read: 'Reading the sheet …', write: 'Writing …', pick: 'Choose the sheet', pickInfo: 'The answers are ready. Choose your worksheet once more (PDF or photo) and I will write them in.', again: 'This sheet was kept for one hour and is now deleted. Choose it once more and I will write the answers in again.',
+    load: 'Loading your sheet …', read: 'Reading the sheet …', write: 'Writing …', pick: 'Choose the sheet', pickInfo: 'The answers are ready. Choose your worksheet here (photo, screenshot or PDF, several are fine) and I will write them in.', web: 'Choose on the website', webInfo: 'The answers are ready, but your picture did not arrive here. Tap the button and choose your sheet on our website.', one: (a, b) => `Sheet ${a} of ${b}`, again: 'This sheet was kept for one hour and is now deleted. Choose it once more and I will write the answers in again.',
     gone: 'This sheet was kept for one hour and is now deleted. Send it in the chat again.', bad: 'This file could not be read. Use a PDF, JPG or PNG.', net: 'No connection. Check your internet.', retry: 'Try again', nofont: 'This connection no longer exists. Get your new address in the app and add it to the chat again.', renew: 'Get a new address',
     prev: 'Back', next: 'Next', page: (a, b) => `${a} of ${b}`, save: 'Save', pen: 'Writing', gn: 'GoodNotes', pdf: 'PDF', png: 'Picture', check: 'Check again', checkTab: 'Check', tipShort: 'Tap an answer to change it.', color: 'Colour', custom: 'Custom colour', colors: ['Blue', 'Black', 'Light blue', 'Red', 'Green', 'Purple'], gross: 'Text size', chaos: 'Messiness',
     tip: 'Tap an answer to change or move it. Tap an empty place to write there.', text: 'Text in this place', smaller: 'Smaller', bigger: 'Larger', del: 'Delete', done: 'Done', move: 'Selected answer. Move it with the arrow keys.', alt: 'Your filled worksheet',
@@ -84,7 +86,9 @@ let t = T.de;
 const st = {
   local: false, // Server kennt das Blatt nicht mehr: nur anzeigen, ändern und sichern
   answers: '', name: 'Arbeitsblatt', ticket: '', raw: null, pen: null, gross: 100, chaos: 35,
-  sheet: null, analysis: null, base: [], places: [], pageOpts: null, numbers: new Map(), missing: [],
+  sheet: null, // alle Blätter hintereinander, wie ein Blatt mit mehreren Seiten
+  groups: [], // [{ sheet, analysis, text, from }]: Blätter mit eigenen Antworten; from = Seiten davor
+  base: [], places: [], pageOpts: null, numbers: new Map(), missing: [],
   edits: {}, // Verbesserungen der KI und von Hand, siehe applyEdits
   round: 0, // so viele Verbesserungen der KI sind drin
   blick: 0, view: 0, sel: null, active: Date.now(),
@@ -115,14 +119,39 @@ async function load() {
     Object.assign(st, { gross: d.stand.gross ?? st.gross, chaos: d.stand.chaos ?? st.chaos });
     if (d.stand.color) st.pen.color = d.stand.color;
   }
-  if (!d.file) return choose(t.pickInfo);
+  const types = d.files || [];
+  if ((!types.length || types.includes('')) && !(await fetchLost(types, d.ids || []))) return choose();
   try {
-    const f = await late(fetch(api('/datei')), 60_000);
-    if (!f.ok) return choose(t.again);
-    await open(new File([await f.blob()], st.name, { type: d.file }));
+    const list = [];
+    for (let i = 0; i < Math.max(1, types.length); i++) {
+      const f = await late(fetch(api(`/datei?n=${i}`)), 60_000);
+      if (!f.ok) return choose(t.again);
+      list.push(new File([await f.blob()], st.name, { type: f.headers.get('content-type') || types[i] }));
+    }
+    await open(list);
+    if (later) (later = false), await call();
   } catch (err) {
     console.error('Arbeitsblatt', err);
     choose(t.bad);
+  }
+}
+
+/** ChatGPT hat nur die Kennung einer Datei geschickt: Adresse hier in der Karte erfragen, der Server holt sie dann. → alle da? */
+async function fetchLost(types, ids) {
+  const ask = window.openai?.getFileDownloadUrl;
+  if (!ask || !ids.length || ids.some((id, i) => !id && !types[i])) return false;
+  try {
+    for (const [i, fileId] of ids.entries()) {
+      if (types[i]) continue;
+      const got = await late(ask.call(window.openai, { fileId }), 15_000);
+      const r = await late(post(`/datei?n=${i}&von=${ids.length}&art=adresse`, { url: got?.downloadUrl || got?.download_url }), 40_000);
+      if (!r.ok) return false;
+      types[i] = 'da';
+    }
+    return true;
+  } catch (err) {
+    console.warn('Datei nicht nachgeladen', err?.message);
+    return false;
   }
 }
 
@@ -163,12 +192,19 @@ function wait(text) {
   $('warten').hidden = false;
   $('warten').textContent = text;
   $('karte').hidden = true;
+  $('knopf2')?.remove();
   card.button('');
   card.size();
 }
-function stop(text, label = '', run) {
+function stop(text, label = '', run, label2 = '', run2 = null) {
   wait(text);
   card.button(label, run);
+  if (label2) {
+    const b = document.createElement('button');
+    Object.assign(b, { type: 'button', id: 'knopf2', textContent: label2, onclick: run2 });
+    b.style.cssText = 'display:block;margin:-14px auto 24px';
+    $('knopf').after(b);
+  }
   card.size();
 }
 let sayTimer = 0;
@@ -180,41 +216,73 @@ function say(text, ms = 0) {
   fit();
 }
 
-function choose(text) {
+/** In der ChatGPT-App auf iPhone und iPad öffnet sich in der Karte keine Dateiauswahl: dort geht es nur über unsere Seite */
+const noPicker = () => !!window.openai && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+let later = false; // das Blatt kam erst nach der Antwort der KI: danach im Chat zum Prüfen rufen
+
+function choose(text = '') {
+  const web = !card.page && !st.local, toWeb = () => (card.open(`${card.base}/blatt#${card.sheet_id}`), watch());
+  if (web) watch();
+  if (web && noPicker()) return stop(t.webInfo, t.web, toWeb);
   const input = document.createElement('input');
   input.type = 'file';
+  input.multiple = true;
   input.accept = 'application/pdf,image/jpeg,image/png,image/webp,image/heic,.pdf';
   input.hidden = true;
   input.id = 'datei';
   $('datei')?.remove();
   document.body.append(input);
   input.onchange = async () => {
-    const file = input.files[0];
-    if (!file) return;
-    const sent = st.local ? null : post(`/datei?name=${encodeURIComponent(file.name)}`, file).catch(() => null); // für ein erneutes Öffnen
-    if (st.name === 'Arbeitsblatt') st.name = file.name.replace(/\.\w+$/, '').slice(0, 60) || st.name;
+    const files = [...input.files].slice(0, 6);
+    if (!files.length) return;
+    watching++;
+    const sent = st.local ? null : upload(files).catch(() => null); // für ein erneutes Öffnen
+    if (st.name === 'Arbeitsblatt') st.name = files[0].name.replace(/\.\w+$/, '').slice(0, 60) || st.name;
     try {
-      await open(file);
+      await open(files);
     } catch (err) {
       console.error('Arbeitsblatt', err);
       return choose(t.bad);
     }
     await sent;
-    if (!st.local && st.blick < 3) ask(t.msgFirst); // Die KI ist mit ihrer Antwort schon fertig: im Chat zum Prüfen rufen
+    await call();
   };
-  stop(text, t.pick, () => input.click());
+  const pick = () => input.click();
+  if (web && phone.matches) stop(text || t.pickInfo, t.pick, pick, t.web, toWeb);
+  else stop(text || t.pickInfo, t.pick, pick);
+}
+async function upload(files) {
+  for (const [i, f] of files.entries()) await post(`/datei?n=${i}&von=${files.length}&name=${encodeURIComponent(files[0].name)}`, f);
+}
+/** Die KI ist mit ihrer Antwort schon fertig: im Chat zum Prüfen rufen */
+const call = async () => !st.local && !card.page && st.blick < 3 && ask(t.msgFirst);
+
+let watching = 0;
+/** Wartet, ob das Blatt auf unserer Seite ausgewählt wird */
+async function watch() {
+  const me = ++watching, end = Date.now() + 20 * 60_000;
+  while (Date.now() < end) {
+    await sleep(3500);
+    if (me !== watching) return;
+    if (document.hidden) continue;
+    const d = await late(fetch(api('/da'), { cache: 'no-store' }), 10_000).then((r) => r.json()).catch(() => null);
+    if (me !== watching) return;
+    if (!d?.da) continue;
+    watching++;
+    later = true;
+    return load();
+  }
 }
 
 // ------------------------------------------------------------------ Lesen und Schreiben
-async function open(file) {
+async function open(files) {
   wait(t.read);
   const samples = loadSample();
-  const sheet = await loadWorksheet(file, ({ progress }) => ($('warten').textContent = progress > 0.02 && progress < 1 ? `${t.read} ${Math.round(progress * 100)} %` : t.read), { soft: true });
+  const sheets = await read(files);
   $('warten').textContent = t.write;
   await samples;
   await sleep(20); // Text zeigen, bevor gerechnet wird
-  st.sheet = sheet;
-  st.analysis = analyzeSheet(sheet);
+  join(sheets);
   fill();
   takeRounds();
   build();
@@ -224,15 +292,60 @@ async function open(file) {
   if (!st.local) listen();
 }
 
+const MAX_PAGES = 8; // jede Seite ist ein großes Bild im Speicher
+/** Alle Dateien nacheinander lesen */
+async function read(files) {
+  // Reicht der Speicher eines Handys für die Texterkennung nicht, lädt der Chat die Karte neu: dann beim nächsten Mal die kleine nehmen
+  const mark = 'blatt-lesen', store = (f) => { try { return f(localStorage); } catch (_) { return null; } };
+  const opts = { soft: true, paddle: !store((l) => l.getItem(mark)) };
+  store((l) => l.setItem(mark, '1'));
+  const out = [];
+  try {
+    for (const [i, file] of files.entries()) {
+      const head = files.length > 1 ? `${t.read} ${t.one(i + 1, files.length)}` : t.read;
+      out.push(await loadWorksheet(file, ({ progress }) => ($('warten').textContent = progress > 0.02 && progress < 1 ? `${head} ${files.length > 1 ? '· ' : ''}${Math.round(progress * 100)} %` : head), opts));
+    }
+  } finally {
+    store((l) => l.removeItem(mark));
+  }
+  return out;
+}
+
+/** Blätter zusammenlegen und die Antworten verteilen: Jedes Blatt hat eigene Aufgabennummern */
+function join(sheets) {
+  let parts = sheets;
+  // Eine Datei, aber Antworten für jede Seite einzeln
+  const n = splitAnswers(st.answers).filter((p) => p.nr).length;
+  if (sheets.length === 1 && n > 1 && n === sheets[0].pages.length) parts = sheets[0].pages.map((pg) => ({ ...sheets[0], pages: [pg] }));
+  const room = shareRoom(parts.map((s) => s.pages.length), MAX_PAGES);
+  parts = parts.map((s, i) => ({ ...s, pages: s.pages.slice(0, room[i]), cut: s.pages.length > room[i] }));
+  st.sheet = { ...sheets[0], pages: parts.flatMap((s) => s.pages), unread: sheets.some((s) => s.unread), truncated: sheets.some((s) => s.truncated) || parts.some((s) => s.cut) };
+  const texts = assignAnswers(st.answers, parts.map((s) => s.pages.flatMap((pg) => pg.lines.map((l) => l.text)).join('\n')));
+  const list = texts ? parts.map((sheet, i) => ({ sheet, text: texts[i] })) : [{ sheet: st.sheet, text: st.answers }];
+  let from = 0;
+  st.groups = list.map((g) => {
+    const out = { ...g, from, analysis: analyzeSheet(g.sheet) };
+    from += g.sheet.pages.length;
+    return out;
+  });
+}
+
 /** Alles neu schreiben: aus den Antworten, mit den aktuellen Einstellungen */
 function fill() {
-  const m = st.raw.mein;
-  const res = fillSheet(st.sheet, st.analysis, tidy(st.answers).text, {
-    font: st.raw.font, cursive: st.raw.cursive, size: st.gross / 100, messiness: st.chaos / 100, slant: m.neigung, letterSpacing: m.buchstabe / 100, wordSpacing: m.wort / 100, seed: 7, stripMd: true, fallback: sampleGlyphs(),
+  const m = st.raw.mein, missing = new Set();
+  st.base = st.groups.flatMap((g, i) => {
+    const res = fillSheet(g.sheet, g.analysis, tidy(g.text).text, {
+      font: st.raw.font, cursive: st.raw.cursive, size: st.gross / 100, messiness: st.chaos / 100, slant: m.neigung, letterSpacing: m.buchstabe / 100, wordSpacing: m.wort / 100, seed: 7 + i, stripMd: true, fallback: sampleGlyphs(),
+    });
+    g.opts = res.pageOpts;
+    for (const c of res.missing || []) missing.add(c);
+    return placesOf(g.sheet, res, st.numbers, st.groups.length > 1 ? { prefix: `${i + 1}/`, from: g.from } : {});
   });
-  st.pageOpts = res.pageOpts;
-  st.missing = [...(res.missing || [])].filter((c) => c.trim());
-  st.base = placesOf(st.sheet, res, st.numbers);
+  st.pageOpts = (page) => {
+    const g = st.groups.filter((q) => q.from <= page).pop();
+    return g.opts(page - g.from);
+  };
+  st.missing = [...missing].filter((c) => c.trim());
   apply();
 }
 const apply = () => (st.places = applyEdits(st.sheet, st.base, st.edits, st.pageOpts, st.numbers));
@@ -310,7 +423,7 @@ function tell() {
   return (telling = telling.catch(() => {}).then(async () => {
     const code = Array.from(crypto.getRandomValues(new Uint8Array(4)), (v) => 'ACDEFHJKLMNPRTUVWXY34679'[v % 24]).join('');
     const nr = st.round;
-    const text = `${st.sheet.unread ? 'The printed text of this sheet could not be read here, so the answers may be in wrong places or missing. Place them yourself with the numbers or with page, x, y.\n' : ''}${report(st.sheet, st.places)}`;
+    const text = `${st.sheet.unread ? 'The printed text of this sheet could not be read here, so the answers may be in wrong places or missing. Place them yourself with the numbers or with page, x, y.\n' : ''}${st.groups.length > 1 ? `${st.groups.map((g, i) => `Worksheet ${i + 1} = page ${g.from + 1}${g.sheet.pages.length > 1 ? `–${g.from + g.sheet.pages.length}` : ''}`).join(', ')}.\n` : ''}${report(st.sheet, st.places)}`;
     st.pictures = await pictures(code);
     const bilder = await Promise.all(st.pictures.map((u) => base64(new Blob([u]))));
     const r = await post('', { nr, text, code, bilder });
@@ -321,6 +434,7 @@ function tell() {
 /** Die KI im Chat bitten, das Blatt anzusehen. ChatGPT bekommt das Bild mitgeschickt, Claude holt es über das Werkzeug. */
 async function ask(prompt) {
   st.active = Date.now();
+  if (card.page) return say(t.noask); // hier gibt es keinen Chat
   st.blick = 3;
   const sent = await askNow(prompt).catch((err) => (console.warn('Nachricht ging nicht', err?.message), false));
   if (!st.local) post('', { blick: 3 }).catch(() => {});
@@ -723,6 +837,7 @@ async function save(kind) {
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       keys.push((await r.json()).key);
     }
+    if (keepTimer) clearTimeout(keepTimer), st.flush();
     const p = new URLSearchParams({ blatt: keys.join('.'), art: kind, l: card.host.lang, name: st.name, ...(st.ticket ? { t: st.ticket } : {}) });
     await card.open(`${card.base}/datei#${String(p).replace(/\+/g, '%20')}`);
     say(t.opened, 8000);

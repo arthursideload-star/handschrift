@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { checkWorksheet, correctWorksheet, handleChatBlatt, sheetType, sweep } from '../scripts/chat-arbeitsblatt.mjs';
-import { handleMcp } from '../scripts/mcp-handler.mjs';
+import { checkWorksheet, correctWorksheet, filesOf, handleChatBlatt, MAX_SHEETS, sheetType, sweep } from '../scripts/chat-arbeitsblatt.mjs';
+import { handleMcp, INSTRUCTIONS } from '../scripts/mcp-handler.mjs';
 
 const CODE = 'AbCdEfGhIjKlMnOpQrSt-_', OTHER = 'BbCdEfGhIjKlMnOpQrSt-_';
 const FONT = JSON.stringify({ g: { a: [[[0, 0, 10, 10]]], z: [[[0, 0, 5, 5]]] }, s: 'print', p: { color: '#1f2f6b', width: 0.4 } });
@@ -25,8 +25,8 @@ function env() {
 }
 const net = async () => new Response(PDF);
 const cx = (e, code = CODE) => ({ env: e, code, base: 'https://deinehandschrift.com', fetch: net });
-const tool = async (e, name, args, path = `/${CODE}`, doFetch = net) => (await (await handleMcp(new Request(`https://deinehandschrift.com/mcp${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), e, 'W', doFetch, 'K')).json()).result;
-const api = (e, path, body, wait) => handleChatBlatt(new Request(`https://deinehandschrift.com/api/chat-blatt/${path}`, body === undefined ? {} : { method: 'POST', body: body instanceof Uint8Array ? body : JSON.stringify(body) }), e, wait);
+const tool = async (e, name, args, path = `/${CODE}`, doFetch = net, agent = 'Test') => (await (await handleMcp(new Request(`https://deinehandschrift.com/mcp${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': agent }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), e, 'W', doFetch, 'K')).json()).result;
+const api = (e, path, body, wait) => handleChatBlatt(new Request(`https://deinehandschrift.com/api/chat-blatt/${path}`, body === undefined ? {} : { method: 'POST', body: body instanceof Uint8Array ? body : JSON.stringify(body) }), e, wait, net);
 const FILE = { download_url: 'https://files.oaiusercontent.com/x', file_id: 'file_1', file_name: 'Blatt 1.pdf' };
 const fill = (e, more = {}) => tool(e, 'fill_worksheet', { answers: '1. geheim', worksheet: FILE, ...more });
 const report = (nr, over = {}) => ({ nr, text: `Page 1:\n1. gap: «Stand ${nr}»`, code: 'K7XM', bilder: [JPG], ...over });
@@ -121,4 +121,76 @@ test('Meldungen der Karte werden geprüft, fertige Dateien nur mit Schlüssel un
   assert.ok(Buffer.from(await (await api(e, `fertig/${two.key}`)).arrayBuffer()).equals(Buffer.from(big)));
   assert.equal(sheetType(new TextEncoder().encode('GIF89a......')), null);
   assert.equal((await handleChatBlatt(new Request('https://deinehandschrift.com/api/chat-blatt/x'), {})).status, 503);
+});
+
+const GPT = 'openai-mcp/1.0.0';
+const two = [FILE, { ...FILE, download_url: 'https://files.oaiusercontent.com/y', file_id: 'file_2', file_name: 'IMG_2.PNG' }];
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
+
+test('mehrere Blätter in einem Aufruf: jedes einzeln abholbar, in der Reihenfolge des Chats', async () => {
+  const e = env();
+  const r = await tool(e, 'fill_worksheet', { answers: '=== 1: A ===\n1. x\n=== 2: B ===\n1. y', worksheets: two }, undefined, async (u) => new Response(String(u?.url || u).endsWith('/y') ? PNG : PDF));
+  assert.equal(r.structuredContent.status, 'filling');
+  const id = r.structuredContent.sheet_id, s = await (await api(e, id)).json();
+  assert.deepEqual([s.files, s.ids, s.file], [['application/pdf', 'image/png'], ['file_1', 'file_2'], 'application/pdf']);
+  assert.deepEqual(new Uint8Array(await (await api(e, `${id}/datei?n=0`)).arrayBuffer()), PDF);
+  assert.deepEqual(new Uint8Array(await (await api(e, `${id}/datei?n=1`)).arrayBuffer()), PNG);
+  assert.equal((await api(e, `${id}/datei?n=2`)).status, 404);
+  assert.deepEqual(await (await api(e, `${id}/da`)).json(), { da: 2 });
+});
+
+test('Dateien so, wie die Chats sie wirklich schicken: Objekt, Liste, nur Kennung, doppelt, Unsinn', () => {
+  const ids = (v) => filesOf(v).map((f) => [f.url, f.id]);
+  assert.deepEqual(ids({ worksheets: ['file_abc', 'file-xyz', 'sediment://file_1'] }), [['', 'file_abc'], ['', 'file-xyz'], ['', 'sediment://file_1']]);
+  assert.deepEqual(ids({ worksheet: FILE }), [[FILE.download_url, 'file_1']]);
+  assert.deepEqual(ids({ worksheets: [], worksheet: FILE }), [[FILE.download_url, 'file_1']]);
+  assert.deepEqual(ids({ worksheets: [FILE, FILE] }), [[FILE.download_url, 'file_1']], 'dasselbe Bild nur einmal');
+  assert.deepEqual(ids({ worksheets: ['/mnt/data/bild.png', null] }), [['', ''], ['', '']]);
+  assert.deepEqual(ids({}), []);
+  assert.equal(filesOf({ worksheets: Array.from({ length: 20 }, (_, i) => `file_${i}`) }).length, MAX_SHEETS);
+});
+
+test('ChatGPT vergisst den Anhang: einmal neu versuchen, danach auswählen lassen; mit Kennung holt die Karte ihn selbst', async () => {
+  const e = env(), go = (args, agent = GPT) => tool(e, 'fill_worksheet', { answers: 'a', ...args }, undefined, net, agent);
+  const again = /one more time/;
+  const a = await go({}), b = await go({});
+  assert.match(a.content[0].text, again);
+  assert.doesNotMatch(b.content[0].text, again);
+  assert.ok(b.content[0].text.includes(`https://deinehandschrift.com/blatt#${b.structuredContent.sheet_id}`));
+  assert.deepEqual([a.structuredContent.status, b.structuredContent.status], ['needs_file', 'needs_file']);
+  assert.doesNotMatch((await tool(env(), 'fill_worksheet', { answers: 'a' }, undefined, net, 'Claude-User')).content[0].text, again, 'Claude schickt nie Dateien');
+  const known = await go({ worksheets: ['file_abc'] });
+  assert.equal(known.structuredContent.status, 'filling');
+  assert.deepEqual((await (await api(e, known.structuredContent.sheet_id)).json()).ids, ['file_abc']);
+  assert.equal((await go({ worksheets: ['file_abc'] }, 'Claude-User')).structuredContent.status, 'needs_file');
+});
+
+test('Blätter nachreichen: Nummern geprüft, erst vollständig gemeldet, Adressen nur vom Dateispeicher von OpenAI', async () => {
+  const e = env(), id = (await fill(e, { worksheet: undefined })).structuredContent.sheet_id;
+  const da = async () => (await (await api(e, `${id}/da`)).json()).da;
+  for (const q of ['n=1&von=1', 'n=-1&von=2', 'n=x', 'n=0&von=99']) assert.equal((await api(e, `${id}/datei?${q}`, PDF)).status, 400, q);
+  assert.equal(await da(), 0);
+  assert.equal((await api(e, `${id}/datei?n=0&von=2`, PDF)).status, 200);
+  assert.equal(await da(), 0, 'das zweite fehlt noch');
+  assert.equal((await api(e, `${id}/datei?n=1&von=2&art=adresse`, { url: 'https://boese.example/x' })).status, 400);
+  assert.equal((await api(e, `${id}/datei?n=1&von=2&art=adresse`, { url: FILE.download_url })).status, 200);
+  assert.equal(await da(), 2);
+  assert.equal((await api(e, `${id}/datei?n=0&von=1`, PNG)).status, 200);
+  assert.equal(await da(), 1, 'neu gewählt ersetzt alle');
+});
+
+test('alte Verbindung ohne fill_worksheet: Sieht der Text nach Arbeitsblatt aus, kommt der Link dazu', async () => {
+  const e = env(), write = async (args) => (await tool(e, 'write_in_handwriting', args)).content.map((c) => c.text).join('\n');
+  const hint = /\/blatt#([\w-]{22})/;
+  const t = await write({ title: 'Arbeitsblatt Präsens', text: '1. heißt\n2. kommt' });
+  const id = t.match(hint)[1];
+  assert.match(t, /Refresh/);
+  assert.equal((await (await api(e, id)).json()).answers, '1. heißt\n2. kommt');
+  assert.match(await write({ text: '# Aufgabe 1\nx\n\n# Aufgabe 2\ny' }), hint);
+  assert.doesNotMatch(await write({ title: 'Vulkane', text: '# Vulkane\n- Lava\n- Asche' }), hint);
+});
+
+test('Hinweise für die KI: Arbeitsblätter zuerst, kurz genug für ChatGPT', () => {
+  assert.ok(INSTRUCTIONS.length <= 512, String(INSTRUCTIONS.length));
+  assert.match(INSTRUCTIONS.slice(0, 200), /fill_worksheet/);
 });

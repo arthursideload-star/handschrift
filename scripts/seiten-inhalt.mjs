@@ -51,7 +51,7 @@ export const PAGES = [
     ],
   },
   {
-    path: '/chatgpt', lang: 'de', pair: '/en/chatgpt', group: 'weg', stand: '2026-12-28', nav: 'ChatGPT',
+    path: '/chatgpt', lang: 'de', pair: '/en/chatgpt', group: 'weg', stand: '2026-12-29', nav: 'ChatGPT',
     title: 'ChatGPT in Handschrift: Antworten in deiner Schrift',
     description: 'ChatGPT-Antwort in deiner eigenen Handschrift: kopieren und einfügen oder direkt im Chat schreiben lassen. Anleitung mit Bildern für iPad und Computer.',
     h1: 'Aus ChatGPT in deine *Handschrift*',
@@ -68,25 +68,26 @@ export const PAGES = [
         'Lies vorher drüber: KI macht Fehler, und auf deinem Lernzettel sollte nur stehen, was stimmt.',
       ] },
       { h: 'Handschrift direkt im Chat', id: 'verbinden', body: [
-        'Du verbindest die App einmal mit ChatGPT oder Claude. Danach steht die Antwort im Chat gleich in deiner Handschrift. Darunter sicherst du sie als GoodNotes-Datei, PDF oder Bild. In GoodNotes ist die Schrift echte Tinte, du kannst sie radieren und verschieben. Unordentlichkeit, Zeilenabstand, Schriftgröße und Rand stellst du direkt daneben ein. Auch Bilder gehen: Schreib „mit einem Bild vom Vulkan“ oder tipp auf „Bild einfügen“.',
+        'Du verbindest die App einmal mit ChatGPT oder Claude. Danach steht die Antwort im Chat gleich in deiner Handschrift. Darunter sicherst du sie als GoodNotes-Datei, PDF oder Bild. In GoodNotes kannst du die Schrift radieren und verschieben. Auch Bilder gehen: Schreib „mit einem Bild vom Vulkan“ oder tipp auf „Bild einfügen“.',
         { bilder: [
           ['adresse', 'Adresse holen', 'Tipp in der App auf „Konto“ und „Mit ChatGPT verbinden“. Kopier deine Adresse.'],
           ['hinzufuegen', 'Im Chat einfügen', 'ChatGPT: chatgpt.com/plugins, Plus, „Add custom MCP server“. Claude: Einstellungen, Connectors.'],
           ['imchat', 'Losfragen', '„Schreib mir einen Lernzettel über Vulkane in meiner Handschrift.“'],
         ] },
         '[Adresse in der App holen](/?verbinden)',
-        'Ob du eigene Adressen hinzufügen kannst, hängt von deinem Tarif ab. Das entscheidet der Anbieter. Fehlt das Plus bei dir, nimm kopieren und einfügen.',
+        'Ob du eigene Adressen hinzufügen kannst, hängt von deinem Tarif ab. Fehlt das Plus bei dir, nimm kopieren und einfügen.',
         'Alter: ChatGPT darfst du laut [OpenAI](https://openai.com/policies/eu-terms-of-use/) frühestens ab 13 nutzen, unter 18 nur mit Erlaubnis deiner Eltern. Claude ist laut [Anthropic](https://www.anthropic.com/legal/consumer-terms) erst ab 18. Kopieren und einfügen geht mit jedem Text, auch ohne eines der beiden Konten.',
         'Dein Text geht dafür kurz durch unseren Server und wird dort nicht gespeichert. Eine Kopie deiner Schrift liegt dort, bis du die Verbindung löschst.',
       ] },
       { h: 'Arbeitsblätter im Chat ausfüllen', id: 'arbeitsblatt', body: [
-        'Schick ChatGPT oder Claude dein Arbeitsblatt als PDF oder Foto und schreib dazu „Füll das aus“. Die Antworten stehen dann in deiner Handschrift in den Lücken, auf den Linien und in den Tabellen.',
+        'Schick ChatGPT oder Claude dein Arbeitsblatt als Foto, Screenshot oder PDF und schreib dazu „Füll das aus“. Auch mehrere Blätter auf einmal gehen. Die Antworten stehen dann in deiner Handschrift in den Lücken, auf den Linien und in den Tabellen.',
         { ol: [
           'Verbinde die App mit deiner eigenen Adresse (siehe oben).',
           'Schick das Blatt. In Claude wählst du es danach in der Karte noch einmal aus.',
           'Die KI schaut sich das ausgefüllte Blatt selbst noch einmal an und verbessert, was nicht passt.',
           'Tipp auf eine Antwort, um sie zu ändern, zu verschieben oder zu löschen. Danach sicherst du das Blatt.',
         ] },
+        'Klappt nicht in ChatGPT? Verbindung einmal aktualisieren: chatgpt.com im Browser, Einstellungen, Plugins, unsere App, „Aktualisieren“. Dann neuer Chat.',
         'Lies alles durch, bevor du es abgibst: KI macht Fehler. Das Blatt und die Antworten löschen wir nach einer Stunde.',
       ] },
       { h: 'Fertiger Prompt', id: 'prompt', body: [
@@ -94,7 +95,7 @@ export const PAGES = [
         { pre: 'Erstelle kurze Lernnotizen zum Thema unten.\nBenutze ausschließlich diese Formate:\n"# " für Überschriften\n"- " für Stichpunkte\nTabellen in der Form | Spalte | Spalte |\n$$ Formel $$ für Formeln\nKein Fettdruck, keine Emojis, keine Einleitung, kein Schlusssatz.\n\nThema: ' },
       ] },
       { h: 'Mit Kurzbefehl: kopieren, einmal tippen', id: 'kurzbefehl', body: [
-        'Nur wenn du das oft machst und dein iPad die App „Kurzbefehle“ hat. Sie braucht zwei Bausteine:',
+        'Dein iPad braucht die App „Kurzbefehle“. Zwei Bausteine reichen:',
         { bilder: [
           ['aktion1', 'Baustein 1', 'Neuer Kurzbefehl, „URL codieren“ suchen. Als Eingabe „Zwischenablage“ wählen.'],
           ['aktion2', 'Baustein 2', '„URLs öffnen“ suchen. Adresse von unten einfügen, dahinter das Ergebnis von Baustein 1.'],
@@ -679,7 +680,7 @@ export const PAGES = [
     ],
   },
   {
-    path: '/en/chatgpt', lang: 'en', pair: '/chatgpt', group: 'weg', stand: '2026-12-28', nav: 'ChatGPT',
+    path: '/en/chatgpt', lang: 'en', pair: '/chatgpt', group: 'weg', stand: '2026-12-29', nav: 'ChatGPT',
     title: 'ChatGPT Text in Your Own Handwriting | Handschrift',
     description: 'ChatGPT answers in your own handwriting: copy and paste, or let it write right in the chat. Picture guide for iPad and computer.',
     h1: 'ChatGPT in your *handwriting*',
@@ -696,7 +697,7 @@ export const PAGES = [
         'Read it first: AI makes mistakes, and your study notes should only contain what is true.',
       ] },
       { h: 'Handwriting right in the chat', id: 'connect', body: [
-        'You connect the app to ChatGPT or Claude once. After that, answers appear in the chat in your handwriting. Below them you save a GoodNotes file (real ink that you can erase and move), a PDF or a picture. Messiness, line spacing, text size and margin are right next to it. Pictures work too: write “with a picture of a volcano” or tap “Add a picture”.',
+        'You connect the app to ChatGPT or Claude once. After that, answers appear in the chat in your handwriting. Below them you save a GoodNotes file (real ink that you can erase and move), a PDF or a picture. Pictures work too: write “with a picture of a volcano” or tap “Add a picture”.',
         { bilder: [
           ['adresse', 'Get your address', 'In the app, tap “Account”, then “Connect to ChatGPT”. Copy your address.'],
           ['hinzufuegen', 'Add it to the chat', 'ChatGPT: chatgpt.com/plugins, plus button, “Add custom MCP server”. Claude: Settings, Connectors.'],
@@ -708,21 +709,22 @@ export const PAGES = [
         'Your text passes through our server for this and is not stored there. A copy of your handwriting stays there until you delete the connection.',
       ] },
       { h: 'Fill in worksheets in the chat', id: 'worksheet', body: [
-        'Send ChatGPT or Claude your worksheet (PDF or photo) and write “Fill this in”. The answers appear on the sheet in your handwriting.',
+        'Send ChatGPT or Claude your worksheet (photo, screenshot or PDF, several at once are fine) and write “Fill this in”. The answers appear on the sheet in your handwriting.',
         { ol: [
           'Connect the app with your own address (see above).',
           'Send the sheet. In Claude, choose it once more in the card.',
           'The AI checks the filled sheet itself and corrects it.',
           'Tap an answer to change or move it, then save.',
         ] },
+        'Not working in ChatGPT? Refresh the connection once: chatgpt.com in the browser, Settings, Plugins, our app, “Refresh”. Then start a new chat.',
         'Read it before you hand it in. We delete it after an hour.',
       ] },
       { h: 'Ready prompt', id: 'prompt', body: [
-        'With this, the answer fits the app straight away. Copy it and add your topic at the end.',
+        'Copy this and add your topic at the end.',
         { pre: 'Write short study notes on the topic below.\nUse only these formats:\n"# " for headings\n"- " for bullet points\ntables like | column | column |\n$$ formula $$ for formulas\nNo bold text, no emojis, no introduction, no closing line.\n\nTopic: ' },
       ] },
       { h: 'With a shortcut: copy, tap once', id: 'shortcut', body: [
-        'Only worth it if you do this often and your iPad has the Shortcuts app. It takes two actions:',
+        'Your iPad needs the Shortcuts app. It takes two actions:',
         { bilder: [
           ['aktion1', 'Action 1', 'Create a shortcut and search for “URL Encode”. Choose “Clipboard” as its input.'],
           ['aktion2', 'Action 2', 'Search for “Open URLs”. Paste the address below, followed by the result of action 1.'],

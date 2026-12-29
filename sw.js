@@ -2,12 +2,12 @@
 //
 // Grundsatz: Eine Seite läuft immer mit den Dateien EINER Version.
 //  - Installieren lädt die Version vollständig in einen eigenen Speicher. Klappt das nicht, bleibt die alte in Betrieb.
-//  - App (./ und /datei): HTML, CSS und JS kommen aus dem Speicher dieser Version, ohne auf das Netz zu warten.
+//  - App (./, /datei und /blatt): HTML, CSS und JS kommen aus dem Speicher dieser Version, ohne auf das Netz zu warten.
 //  - Die neue Version wartet, bis die Seite {type: 'SKIP_WAITING'} schickt oder keine Seite mehr offen ist.
 //  - Andere Seiten (Themen, Impressum …): zuerst Netz, nach 3 Sekunden der Speicher, falls die Seite dort liegt.
 // VERSION muss zu APP_VERSION in js/main.js passen. Vor dem Veröffentlichen: node scripts/sw-stand.mjs (setzt STAND).
-const VERSION = 'v93';
-const STAND = '177d46266b';
+const VERSION = 'v94';
+const STAND = '8b9d1ded6e';
 const CACHE = `handschrift-${VERSION}-${STAND}`; // (bis v87 hieß er nur „handschrift-v87“)
 const WARTEN_MS = 3000;
 const SHELL = [
@@ -75,6 +75,11 @@ const SHELL = [
   './js/chat-blatt.js',
   './js/datei.js',
   './datei.html',
+  './js/blatt-seite.js',
+  './js/chat-arbeitsblatt.js',
+  './js/ws-stellen.js',
+  './js/ws-blaetter.js',
+  './blatt.html',
   './js/geom.js',
   './js/fontcheck.js',
   './js/goodnotes.js',
@@ -130,7 +135,7 @@ const SHELL = [
 const LISTE = [...new Set(SHELL.map((n) => (n === './index.html' ? './' : n)))];
 const BEKANNT = new Set(LISTE);
 /** Seiten der App: laufen mit den Dateien ihrer Version. Alle anderen Seiten sind reine Textseiten. */
-const APP = new Set(['./', './datei.html']);
+const APP = new Set(['./', './datei.html', './blatt.html']);
 // Nie abfangen: Server-Antworten, die Zentrale, sw.js selbst. Die Modelle (~46 MB) speichert der Erkennungs-Worker
 // geprüft in „ocr-modelle-v1“, pdf.js und Tesseract (/lib/) bleiben dank Version im Namen im normalen Browser-Speicher.
 const OHNE = /^(?:api\/|mcp(?:\/|$)|models\/|lib\/|dashboard(?:\/|$)|_download$|zahlen\.json$|sw\.js$)/;

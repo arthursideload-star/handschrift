@@ -10,10 +10,10 @@
 import { SECURITY_HEADERS } from './security-headers.mjs';
 
 /** Einträge der Website (Dateien und Ordner im Projekt). HTML geht in den Worker, der Rest wird statisch. */
-export const SITE = ['index.html', '404.html', 'impressum.html', 'datenschutz.html', 'agb.html', 'kontakt.html', 'lernzettel.html', 'chatgpt.html', 'datei.html', 'goodnotes.html', 'mathe.html', 'arbeitsblatt.html', 'mindmap.html', 'eigene-handschrift.html', 'handschrift-generator.html', 'schreibschrift.html', 'abi-lernzettel.html', 'vergleich.html', 'wenn-schreiben-schwerfaellt.html', 'lehrkraefte.html', 'lizenzen.txt', 'en', 'sitemap.xml', 'robots.txt', 'dashboard', 'css', 'js', 'img', 'templates', 'icon.svg', 'icon-180.png', 'icon-512.png', 'favicon.ico', 'manifest.webmanifest', 'sw.js', '.well-known'];
+export const SITE = ['index.html', '404.html', 'impressum.html', 'datenschutz.html', 'agb.html', 'kontakt.html', 'lernzettel.html', 'chatgpt.html', 'datei.html', 'blatt.html', 'goodnotes.html', 'mathe.html', 'arbeitsblatt.html', 'mindmap.html', 'eigene-handschrift.html', 'handschrift-generator.html', 'schreibschrift.html', 'abi-lernzettel.html', 'vergleich.html', 'wenn-schreiben-schwerfaellt.html', 'lehrkraefte.html', 'lizenzen.txt', 'en', 'sitemap.xml', 'robots.txt', 'dashboard', 'css', 'js', 'img', 'templates', 'icon.svg', 'icon-180.png', 'icon-512.png', 'favicon.ico', 'manifest.webmanifest', 'sw.js', '.well-known'];
 
 /** Keine Themenseiten (werden auf www nicht umgeleitet und nicht einzeln gezählt); jede andere HTML-Datei ist eine. */
-const APP_PAGES = ['/index.html', '/404.html', '/impressum.html', '/datenschutz.html', '/agb.html', '/kontakt.html', '/en/contact.html', '/datei.html'];
+const APP_PAGES = ['/index.html', '/404.html', '/impressum.html', '/datenschutz.html', '/agb.html', '/kontakt.html', '/en/contact.html', '/datei.html', '/blatt.html'];
 export const isThema = (path) => !APP_PAGES.includes(path) && !path.startsWith('/dashboard/');
 
 /** Unter welchen Namen Geräte das Symbol sonst noch suchen (Rest: scripts/seiten-handler.mjs) */
@@ -50,7 +50,7 @@ function headerRules(csp) {
     '/img/*': cache(`public, max-age=${DAY}, stale-while-revalidate=${7 * DAY}`),
     // Version steht im Ordnernamen
     '/lib/*': { ...cache(`public, max-age=${365 * DAY}, immutable`), ...FOREIGN },
-    '/models/*': { ...cache(`public, max-age=${7 * DAY}`), '! content-security-policy': '', 'content-security-policy': "default-src 'none'; frame-ancestors 'none'" },
+    '/models/*': { ...cache(`public, max-age=${7 * DAY}`), ...FOREIGN, '! content-security-policy': '', 'content-security-policy': "default-src 'none'; frame-ancestors 'none'" },
     // Testseite nicht in Suchmaschinen (dieselben Dateien wie auf der echten Seite, wrangler.test.jsonc)
     'https://test.deinehandschrift.com/*': { 'x-robots-tag': NO_INDEX },
   };

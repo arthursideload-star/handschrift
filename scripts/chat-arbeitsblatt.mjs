@@ -13,8 +13,10 @@
 // beides speichern wir nicht (nur eine Prüfsumme). Auch aus einer Sicherung lässt sich also nichts lesen. Geloggt wird nie ein Inhalt.
 //
 //   GET  /api/chat-blatt/<id>            → Antworten, Schrift, Verbesserungen;  ?seit=<nr>.<blick> wartet auf Neues
-//   GET  /api/chat-blatt/<id>/datei      → das Blatt (PDF oder Bild)
-//   POST /api/chat-blatt/<id>/datei      Blatt aus der Karte ablegen (Claude gibt Dateien nicht weiter)
+//   GET  /api/chat-blatt/<id>/datei?n=0  → das erste Blatt (PDF oder Bild), n=1 das zweite …
+//   POST /api/chat-blatt/<id>/datei?n=0&von=2   Blatt aus der Karte oder von der Seite /blatt ablegen (Claude gibt Dateien nicht weiter,
+//                                        ChatGPT vergisst sie manchmal); mit &art=adresse steht im Inhalt { url } vom Dateispeicher von OpenAI
+//   GET  /api/chat-blatt/<id>/da         → { da: Anzahl } Blätter, 0 solange noch eins fehlt
 //   POST /api/chat-blatt/<id>            { nr, text, bilder, code } Ergebnis melden · { blick: 3 } Bild ist im Chat · { stand } von Hand Geändertes
 //   POST /api/chat-blatt/<id>/fertig     fertige Datei ablegen → { key };  GET /api/chat-blatt/fertig/<key> holt sie (js/datei.js)
 import { CODE_RE, fontFor } from './chat-handler.mjs';
@@ -25,6 +27,7 @@ export const LIFE = 3600; // Sekunden
 export const MAX_SHEET = 12 * 1024 * 1024;
 const MAX_REPORT = 1_300_000; // D1 erlaubt 2 MB je Zeile, verschlüsselt wird ein Drittel mehr daraus
 const MAX_ROUNDS = 8;
+export const MAX_SHEETS = 6; // Bilder oder PDFs je Aufruf
 const ID = /^[\w-]{22}$/;
 const ABC = 'abcdefghijklmnopqrstuvwxyzäöüßABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜéèàçñ?!„“"&%€§·×÷√²³°';
 
@@ -123,6 +126,7 @@ const cleanName = (s) => String(s || '').replace(/\.[A-Za-z0-9]{2,5}$/, '').repl
 
 const text = (t) => ({ type: 'text', text: t });
 const FORMAT = 'one block per task, starting with the task number exactly as printed on the sheet ("1.", "2a)"). '
+  + 'SEVERAL pictures or files: before the answers of each one put a line "=== 1: heading printed on it ===", "=== 2: heading printed on it ===" and so on, in the order of "worksheets"; below it only the answers that belong on that picture. '
   + 'Gap texts: write every sentence completely, with the missing words in **bold**, in the order of the sheet. '
   + 'Tick-box tasks: write the printed text of the option(s) to tick. '
   + 'Tables: repeat the whole table as "| a | b |" rows including its printed headers. '
@@ -130,12 +134,15 @@ const FORMAT = 'one block per task, starting with the task number exactly as pri
   + 'Questions with writing lines: only the answer, as short as the lines allow. '
   + 'Write what a student would write by hand: no explanations, no hints, no emoji.';
 
-const FILE = {
-  type: 'object',
-  description: 'The worksheet the user uploaded in this chat (PDF or photo). Always pass it if the user attached one. Leave it out only if this app cannot hand over files; the user then picks the sheet in the card.',
-  properties: { download_url: { type: 'string' }, file_id: { type: 'string' }, mime_type: { type: 'string' }, file_name: { type: 'string' } },
-  required: ['download_url', 'file_id'],
-  additionalProperties: false,
+const SHEETS = {
+  type: 'array', maxItems: MAX_SHEETS,
+  description: 'ALL worksheets the user attached in this chat (photos, screenshots, PDFs), each exactly once, in the order of the chat. Two pictures = two entries. Always pass the attachments themselves. Leave this out only if this app cannot hand over files.',
+  items: {
+    type: 'object',
+    properties: { download_url: { type: 'string' }, file_id: { type: 'string' }, mime_type: { type: 'string' }, file_name: { type: 'string' } },
+    required: ['download_url', 'file_id'],
+    additionalProperties: false,
+  },
 };
 const SHEET_ID = { type: 'string', pattern: '^[\\w-]{22}$', description: 'The sheet_id that fill_worksheet returned.' };
 
@@ -150,12 +157,12 @@ export const sheetTools = (uri, noauth, annotations) => [
   {
     name: 'fill_worksheet',
     title: 'Fill in a worksheet by hand',
-    description: `Solve a worksheet and write the answers INTO the sheet itself, in the user's own handwriting: into the gaps, onto the lines, into tables and tick boxes. Use this whenever the user sends a worksheet, exercise sheet, gap text or homework sheet (PDF or photo) and wants it solved, filled in or completed, even if they do not mention handwriting. First read the whole sheet and solve every task yourself, then call this once with all answers. If you are unsure about an answer, still give your best one and tell the user afterwards which ones to look at. Format of "answers": ${FORMAT} After this call, call check_worksheet with the returned sheet_id before you answer the user.`,
+    description: 'Solve worksheets and write the answers INTO the sheets themselves, in the user\'s own handwriting: into gaps, onto lines, into tables and tick boxes. Use this whenever the user sends one or more worksheets, exercise sheets, gap texts or homework sheets (photo, screenshot or PDF) and wants them solved, filled in, edited or completed, even if they do not mention handwriting. Never create or edit a picture of the sheet yourself (no image generation, no Python): only this tool has the user\'s handwriting. First read every sheet and solve all tasks yourself, then call this ONCE for all sheets together, with all attachments in "worksheets" and all answers in "answers". If you are unsure about an answer, give your best one and tell the user afterwards. Then call check_worksheet with the returned sheet_id before you answer.',
     inputSchema: {
       type: 'object',
       properties: {
-        answers: { type: 'string', minLength: 1, maxLength: SHEET_LIMITS.answers, description: `All answers for the sheet: ${FORMAT}` },
-        worksheet: FILE,
+        answers: { type: 'string', minLength: 1, maxLength: SHEET_LIMITS.answers, description: `All answers: ${FORMAT}` },
+        worksheets: SHEETS,
         title: { type: 'string', maxLength: 80, description: 'Short name of the sheet, used as file name.' },
       },
       required: ['answers'],
@@ -179,7 +186,7 @@ export const sheetTools = (uri, noauth, annotations) => [
       ui: { resourceUri: uri },
       'ui/resourceUri': uri,
       'openai/outputTemplate': uri,
-      'openai/fileParams': ['worksheet'],
+      'openai/fileParams': ['worksheets'],
       'openai/toolInvocation/invoking': 'Füllt das Blatt aus …',
       'openai/toolInvocation/invoked': 'Blatt ausgefüllt',
     },
@@ -237,27 +244,80 @@ export async function fillWorksheet(args, cx, { kind, hint }) {
   const no = (why, k = kind) => ({ content: [text(why)], structuredContent: { url, status: 'not_filled', handwriting: k }, isError: false });
   if (kind !== 'own') return no(hint);
   if (!cx.env.DB || !cx.env.CHAT) return no('The worksheet was NOT filled in: this is not available right now. Tell the user to try again later or to use the website.', 'error');
-  const given = args.worksheet && typeof args.worksheet === 'object' ? args.worksheet : null;
-  let file = null, bad = false;
-  if (given?.download_url) {
-    const u8 = await loadChatFile(given.download_url, cx.fetch, MAX_SHEET);
-    file = u8 && (await keepFile(cx.env, u8).catch((err) => (console.error('chat-arbeitsblatt: Datei', err?.name), null)));
-    bad = !file;
+  const given = filesOf(args);
+  const files = await Promise.all(given.map(async (g) => {
+    const u8 = g.url && (await loadChatFile(g.url, cx.fetch, MAX_SHEET));
+    return u8 ? keepFile(cx.env, u8).catch((err) => (console.error('chat-arbeitsblatt: Datei', err?.name), null)) : null;
+  }));
+  const lost = files.filter((f) => !f).length;
+  const id = await create(cx, { answers, name: cleanName(args.title) || cleanName(given[0]?.name) || 'Arbeitsblatt', files, ids: given.map((g) => g.id) });
+  const link = `${cx.base}/blatt#${id}`;
+  const done = (status, why) => ({ content: [text(why)], structuredContent: { url, sheet_id: id, status, handwriting: 'own' }, isError: false });
+  const gpt = /openai/i.test(cx.agent || '');
+  // Eine Kennung reicht der Karte in ChatGPT, um die Datei selbst zu holen (getFileDownloadUrl)
+  if (files.length && given.every((g, i) => files[i] || (gpt && g.id))) {
+    return done('filling', `The card is writing the answers into the sheet${files.length > 1 ? 's' : ''} now (sheet_id ${id}). Before you answer the user, call check_worksheet with this sheet_id and look at the result.`);
   }
+  const which = files.length > 1 && lost < files.length ? `${lost} of ${files.length} attachments` : 'The attachment';
+  const choose = `The user can choose the sheet${files.length > 1 ? 's' : ''} in the card above, or on this page, which already has all answers: [Arbeitsblatt ausfüllen](${link}). Tell them that in one or two short sentences, give them the link exactly as it is, and end your turn; do not call check_worksheet yet. The sheet_id is ${id}.`;
+  // ChatGPT vergisst Anhänge bei etwa jedem zehnten Aufruf, der zweite Versuch klappt meistens. Danach hilft nur noch Auswählen.
+  if (gpt && !(await triedBefore(cx, id))) {
+    return done('needs_file', `${which} did not reach the app (only PDF, JPG, PNG or WebP up to 12 MB work). Call fill_worksheet exactly one more time now, with the same answers and with every picture or PDF the user attached as an entry of "worksheets" (the attachments themselves, not a path or a description). If that is not possible: ${choose}`);
+  }
+  return done('needs_file', `${given.length ? `${which} could not be read here (only PDF, JPG, PNG or WebP up to 12 MB).` : 'This app did not hand over the file.'} ${choose}`);
+}
+
+/** Angehängte Dateien, so wie die Chats sie wirklich schicken: Objekt, Liste oder nur eine Kennung als Text (dann ohne Adresse) */
+export function filesOf(args) {
+  const raw = [args.worksheets, args.worksheet, args.images].find((v) => v && (!Array.isArray(v) || v.length)) || [];
+  const seen = new Set();
+  return (Array.isArray(raw) ? raw : [raw]).map((f) => {
+    const s = typeof f === 'string' ? f.trim() : '';
+    const id = s || (typeof f?.file_id === 'string' ? f.file_id : '');
+    return { url: /^https:/.test(s) ? s : typeof f?.download_url === 'string' ? f.download_url : '', id: /^(?:sediment:\/\/)?file[-_][\w-]{1,180}$/.test(id) ? id : '', name: typeof f?.file_name === 'string' ? f.file_name : '' };
+  }).filter((f) => {
+    const k = f.id || f.url;
+    return !k || (!seen.has(k) && seen.add(k));
+  }).slice(0, MAX_SHEETS);
+}
+
+/** Neues Blatt anlegen → Blatt-ID */
+async function create(cx, { answers, name, files = [], ids = [] }) {
   const id = id22();
   const ticket = await makeTicket(cx.env, cx.code);
-  const name = cleanName(args.title) || cleanName(given?.file_name) || 'Arbeitsblatt';
   await sweep(cx.env);
-  await sql(cx.env, 'insert into chat_blaetter (k, wer, bis, inhalt) values (?1, ?2, ?3, ?4)', await sha(id), await sha(cx.code), now() + LIFE,
-    await seal(id, { answers, name, ticket, file, file_id: typeof given?.file_id === 'string' ? given.file_id.slice(0, 200) : '' }));
-  const status = file ? 'filling' : 'needs_file';
-  return {
-    content: [text(file
-      ? `The card is writing the answers into the sheet now (sheet_id ${id}). Before you answer the user, call check_worksheet with this sheet_id and look at the result.`
-      : `${bad ? 'The file could not be read here (only PDF, JPG, PNG or WebP up to 12 MB). ' : 'This app does not hand over files. '}The user now has to choose the sheet once in the card above ("Blatt auswählen"). Tell them that in one short sentence and end your turn; do not call check_worksheet yet. The card sends a message as soon as the sheet is filled in (sheet_id ${id}).`)],
-    structuredContent: { url, sheet_id: id, status, handwriting: 'own' },
-    isError: false,
-  };
+  await sql(cx.env, 'insert into chat_blaetter (k, wer, bis, inhalt) values (?1, ?2, ?3, ?4)', await sha(id), await sha(cx.code), now() + LIFE, await seal(id, { answers, name, ticket, files, ids }));
+  return id;
+}
+
+/** Kam in den letzten drei Minuten schon ein Aufruf ohne Datei an? Merkt sich diesen. */
+async function triedBefore(cx, id) {
+  const [r] = await sql(cx.env, 'select count(*) n from chat_blaetter where wer = ?1 and bericht_nr = -2 and bis > ?2', await sha(cx.code), now() + LIFE - 180);
+  await set(cx.env, id, 'bericht_nr = -2');
+  return r.n > 0;
+}
+
+const SHEET_WORDS = /arbeitsbl[aä]tt|aufgabenbl[aä]tt|übungsbl[aä]tt|lückentext|hausaufgabe|worksheet|exercise sheet|gap text/i;
+/**
+ * Verbindungen von vor dem 28.12.2026 kennen fill_worksheet nicht, bis der Nutzer sie in ChatGPT aktualisiert: Die KI schreibt die Lösung dann
+ * mit write_in_handwriting auf eine leere Seite. Sieht der Text nach einem Arbeitsblatt aus, bekommt sie den Link, der das Blatt selbst ausfüllt.
+ */
+export async function sheetHint(args, cx) {
+  const t = String(args.text || ''), loose = Array.isArray(args.images) && args.images.length && !/\]\(\s*(?:file|datei)\s*:/i.test(t);
+  const tasks = (t.match(/^[\s#*]*(?:aufgabe|task|exercise|übung)\s*\d/gim) || []).length;
+  if (!cx.env.DB || !(SHEET_WORDS.test(`${args.title || ''} ${t.slice(0, 400)}`) || loose || tasks > 1 || (tasks && /lösung|solution/i.test(t)))) return '';
+  try {
+    const given = filesOf({ images: args.images });
+    const files = await Promise.all(given.map(async (g) => {
+      const u8 = g.url && (await loadChatFile(g.url, cx.fetch, MAX_SHEET));
+      return u8 ? keepFile(cx.env, u8) : null;
+    }));
+    const id = await create(cx, { answers: t.slice(0, SHEET_LIMITS.answers), name: cleanName(args.title) || 'Arbeitsblatt', files: files.every(Boolean) ? files : [], ids: [] });
+    return `Did the user want their own worksheet filled in? Then this page is not what they asked for. If you have the tool fill_worksheet, call it now. If you do not have it, their connection is outdated. Then tell them in short sentences: (1) This link writes the same answers into their own sheet, in their handwriting; they choose the photo or PDF there if it is not shown: [Arbeitsblatt ausfüllen](${cx.base}/blatt#${id}). (2) To get this right in the chat, they refresh the app once: open chatgpt.com in the browser, Settings, Plugins, this app, Refresh, then start a new chat. Say nothing about this if no worksheet is involved.`;
+  } catch (err) {
+    console.error('chat-arbeitsblatt: Hinweis', err?.name);
+    return '';
+  }
 }
 
 const own = async (args, cx, cols) => {
@@ -324,14 +384,18 @@ const json = (status, data) => new Response(JSON.stringify(data), { status, head
 const raw = (u8, type) => new Response(u8, { headers: { ...open, 'content-type': type, 'content-disposition': 'attachment', 'content-security-policy': "default-src 'none'; sandbox" } });
 const FERTIG = { pdf: 'application/pdf', png: 'image/png', goodnotes: 'application/octet-stream' };
 
+/** Blätter in der Reihenfolge des Chats; null = fehlt noch */
+const filesIn = (c) => c.files || (c.file ? [c.file] : []);
+
 async function state(env, id, r) {
   const c = await unseal(id, r.inhalt);
   const code = await readTicket(env, c.ticket);
   const font = code && CODE_RE.test(code) ? await env.CHAT.get(`font:${code}`, { type: 'json', cacheTtl: 60 }) : null;
-  return { answers: c.answers, name: c.name, file: c.file?.type || '', file_id: c.file_id, ticket: c.ticket, font: font && fontFor(`${c.answers}${ABC}`, font), fixes: (await unseal(id, r.fix)) || [], fix_nr: r.fix_nr, blick: r.blick, stand: await unseal(id, r.stand) };
+  const files = filesIn(c);
+  return { answers: c.answers, name: c.name, file: files[0]?.type || '', files: files.map((f) => f?.type || ''), ids: c.ids || [], ticket: c.ticket, font: font && fontFor(`${c.answers}${ABC}`, font), fixes: (await unseal(id, r.fix)) || [], fix_nr: r.fix_nr, blick: r.blick, stand: await unseal(id, r.stand) };
 }
 
-export async function handleChatBlatt(req, env = {}, wait = 20_000) {
+export async function handleChatBlatt(req, env = {}, wait = 20_000, doFetch = fetch) {
   const url = new URL(req.url);
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...open, 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400' } });
   if (!env.CHAT || !env.DB) return json(503, { error: 'not_configured' });
@@ -350,9 +414,13 @@ export async function handleChatBlatt(req, env = {}, wait = 20_000) {
     const r = await row(env, id);
     if (!r) return json(404, { error: 'gone' });
     if (req.method === 'GET' && part === 'datei') {
-      const c = await unseal(id, r.inhalt);
-      const got = c.file && (await getFile(env, c.file.key));
-      return got ? raw(got.data, c.file.type) : json(404, { error: 'file' });
+      const file = filesIn(await unseal(id, r.inhalt))[Number(url.searchParams.get('n')) || 0];
+      const got = file && (await getFile(env, file.key));
+      return got ? raw(got.data, file.type) : json(404, { error: 'file' });
+    }
+    if (req.method === 'GET' && part === 'da') {
+      const files = filesIn(await unseal(id, r.inhalt));
+      return json(200, { da: files.every(Boolean) ? files.length : 0 });
     }
     if (req.method === 'GET') {
       const since = url.searchParams.get('seit');
@@ -361,10 +429,23 @@ export async function handleChatBlatt(req, env = {}, wait = 20_000) {
       return q ? json(200, { fixes: (await unseal(id, q.fix)) || [], fix_nr: q.fix_nr, blick: q.blick }) : json(404, { error: 'gone' });
     }
     if (part === 'datei') {
-      const file = await keepFile(env, await readCapped(req.body, MAX_SHEET));
+      const n = Number(url.searchParams.get('n') || 0), von = Number(url.searchParams.get('von') || 1);
+      if (![n, von].every(Number.isInteger) || n < 0 || von < 1 || von > MAX_SHEETS || n >= von) return json(400, { error: 'number' });
+      let u8 = await readCapped(req.body, MAX_SHEET);
+      if (url.searchParams.get('art') === 'adresse') {
+        let from = '';
+        try {
+          from = JSON.parse(new TextDecoder().decode(u8)).url;
+        } catch {
+          /* unten */
+        }
+        u8 = typeof from === 'string' && from ? await loadChatFile(from, doFetch, MAX_SHEET) : null; // nur vom Dateispeicher von OpenAI
+      }
+      const file = await keepFile(env, u8);
       if (!file) return json(400, { error: 'file' });
       const c = await unseal(id, r.inhalt);
-      await set(env, id, 'inhalt = ?2', await seal(id, { ...c, file, name: c.name === 'Arbeitsblatt' ? cleanName(url.searchParams.get('name')) || c.name : c.name }));
+      const had = filesIn(c), files = Array.from({ length: von }, (_, i) => (i === n ? file : had.length === von ? had[i] : null));
+      await set(env, id, 'inhalt = ?2', await seal(id, { ...c, file: undefined, files, name: c.name === 'Arbeitsblatt' ? cleanName(url.searchParams.get('name')) || c.name : c.name }));
       return json(200, { ok: true });
     }
     if (part === 'fertig') {

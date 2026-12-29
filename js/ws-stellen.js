@@ -108,9 +108,10 @@ function lineField(slots, f) {
 /**
  * Alle Stellen eines ausgefüllten Blatts, in Lesereihenfolge.
  * @param numbers Map key → Nummer aus dem letzten Durchgang: Nummern bleiben, auch wenn neu gerechnet wurde
+ * @param part mehrere Blätter in einer Karte: prefix trennt gleiche Aufgabennummern, from = Seiten davor
  * @returns [{ n, key, page, kind, field, text, strokes, bb, box (pt) }]   strokes leer = noch nichts geschrieben
  */
-export function placesOf(sheet, res, numbers = new Map()) {
+export function placesOf(sheet, res, numbers = new Map(), { prefix = '', from = 0 } = {}) {
   const fields = sheet.pages.map((p) => writingFields(p));
   const all = written(res).map((w) => {
     const b = toPt(w.bb), cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
@@ -168,6 +169,8 @@ export function placesOf(sheet, res, numbers = new Map()) {
   all.sort((a, b) => a.row - b.row || a.box.x0 - b.box.x0);
   let next = Math.max(0, ...numbers.values());
   for (const q of all) {
+    q.key = prefix + q.key;
+    q.page += from;
     if (!numbers.has(q.key)) numbers.set(q.key, ++next);
     q.n = numbers.get(q.key);
     delete q.row;

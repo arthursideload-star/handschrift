@@ -77,7 +77,7 @@ export function handleSeite(req, ctx, { pages, baseCsp, count = countPageView })
   // Zählen kommt vor dem 304: Auch wer die Seite schon im Browser hat, ruft sie auf.
   if (path === '/' || page.thema) count(req, ctx, path, { search: url.search });
   const headers = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=0, must-revalidate', etag: `W/"${page.e}"` };
-  if (path === '/datei') headers['x-robots-tag'] = 'noindex, nofollow';
+  if (path === '/datei' || path === '/blatt') headers['x-robots-tag'] = 'noindex, nofollow';
   if (path.startsWith('/dashboard/')) Object.assign(headers, { 'x-robots-tag': 'noindex, nofollow', 'referrer-policy': 'no-referrer' });
   if (etagMatches(req.headers.get('if-none-match'), page.e)) {
     delete headers['content-type'];
