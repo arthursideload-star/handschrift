@@ -133,9 +133,13 @@ test('CSP: jsDelivr und Hugging Face nur, wenn die Dateien beim Bauen fehlten, u
   assert.equal(/jsdelivr\.net\/npm\/pdfjs/.test(built), !existsSync(join(ROOT, 'lib')));
 });
 
-test('--im-worker: CSS, JS und Bilder kommen aus dem Worker, mit denselben Headern, 304 und ohne /lib/', async () => {
-  const klein = await bauen('--im-worker');
-  assert.deepEqual(walk(join(klein.dir, 'static')).filter((f) => !f.startsWith('/models/')), ['/_headers']);
+test('--im-worker: CSS, JS und Bilder kommen aus dem Worker, mit denselben Headern, 304; Modelle und /lib/ bleiben statisch', async () => {
+  const klein = await bauen('--im-worker', '--ohne-modelle');
+  assert.deepEqual(walk(join(klein.dir, 'static')), ['/_headers']);
+  // Ohne pdf.js von unserer Adresse kann die Karte im Chat keine PDFs lesen (dort ist jsDelivr verboten)
+  const live = walk(join((await bauen('--im-worker')).dir, 'static'));
+  assert.ok(live.every((f) => /^\/(?:_headers$|models\/|lib\/)/.test(f)));
+  assert.equal(live.includes('/lib/pdfjs-3.11.174/pdf.min.js'), existsSync(join(ROOT, 'lib')));
   const hol = (path, headers = {}) => klein.worker.fetch(new Request(`https://deinehandschrift.com${path}`, { headers: { 'user-agent': 'curl/8', ...headers } }), {}, { waitUntil() {} });
   const css = await hol('/css/app.css');
   assert.equal(await css.text(), readFileSync(join(ROOT, 'css/app.css'), 'utf8'));
