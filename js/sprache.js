@@ -20,6 +20,12 @@ let dict = null;
 let patterns = [];
 
 export const lang = () => (dict ? 'en' : 'de');
+/** Wörterbuch eines Teils, der erst später lädt (js/pro-en.js). Bestehende Einträge gehen vor. */
+export function ergaenzen(mehr, muster) {
+  if (!dict) return;
+  dict = { ...mehr, ...dict };
+  patterns = [...patterns, ...muster];
+}
 const squash = (s) => s.replace(/\s+/g, ' ').trim();
 
 /** Deutscher Text → Text in der eingestellten Sprache (unbekannt: unverändert). */

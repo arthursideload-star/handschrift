@@ -148,6 +148,15 @@ Tests für die Startseite: `node tests/startseite.spec.mjs` (Playwright, Port 43
 
 Tests für den Login: `node tests/auth.spec.mjs` (Playwright, Supabase wird durch `tests/fake-supabase.js` ersetzt – kein Netz nötig; Screenshots in `tests/screenshots/`).
 
+### Pro und die großen Szenen (eingebaut, aber aus)
+
+Paywall, Limits, Pro im Konto und 13 Szenen mit Zack sind fertig eingebaut, aber für niemanden zu sehen. Die Schalter stehen in `js/pro-schalter.js`: `SZENEN_AN` (alle Zeichen fertig, erster Export, 10/50/100 Blätter, Internet weg und wieder da) und `PRO_AN` (alles mit Bezahlen).
+
+- **Ansehen:** `http://localhost:4200/#vorschau` oder `https://test.deinehandschrift.com/#vorschau`. Links erscheint der Knopf „Vorschau“ mit allen Szenen, der Paywall und jedem Stand im Konto. Auf der echten Seite gibt es die Vorschau nicht.
+- **Dateien:** `js/pro-anlaesse.js` (wann was kommt), `js/pro-paywall.js`, `js/pro-konto.js`, `js/pro-stand.js` (Preise, Limits, Rechnung), `js/szene.js` (spielt ab), `js/szenen/*.json` (gebaut von `python3 scripts/szenen/bauen.py`), `js/pro-en.js` (Englisch), `css/pro.css`.
+- **Vor `PRO_AN = true` fehlt noch:** Stripe Checkout und Webhook, der Stand je Konto auf dem Server (jetzt nur `localStorage`, also änderbar), die Prüfung der Limits auf dem Server, die Mails (Erinnerung, Kündigung), AGB und Widerruf.
+- **Tests:** `node tests/pro.test.mjs`, `node tests/pro.spec.mjs`.
+
 ### „Weiter mit Google“ einrichten (nur im Dashboard möglich)
 
 Der Knopf steht im Code (`signInWithGoogle()` in `js/cloud.js`, Oberfläche in `js/auth-gate.js`). Zum Einschalten einmalig:
