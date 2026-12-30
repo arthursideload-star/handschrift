@@ -30,23 +30,34 @@ export const currentApp = () => inApp(navigator.userAgent, {
   touch: navigator.maxTouchPoints > 1,
 });
 
-/** Text in die Zwischenablage, auch dort, wo die neue Schnittstelle gesperrt ist. → true, wenn es geklappt hat */
+/**
+ * Text sofort (ohne Warten) in die Zwischenablage, auch dort, wo die neue Schnittstelle gesperrt ist. → true, wenn es geklappt hat
+ * Nötig, wenn derselbe Tipp gleich danach eine andere Seite öffnet: Dann käme navigator.clipboard zu spät.
+ */
+export function copyNow(text) {
+  const ta = Object.assign(document.createElement('textarea'), { value: text, readOnly: true });
+  ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
+  const had = document.activeElement;
+  ([...document.querySelectorAll('dialog[open]')].pop() || document.body).append(ta); // hinter einem offenen Dialog lässt sich nichts auswählen
+  ta.select();
+  ta.setSelectionRange(0, text.length); // iPhone, iPad
+  let ok = false;
+  try {
+    ok = document.execCommand('copy');
+  } catch (_) {
+    /* dann eben von Hand */
+  }
+  ta.remove();
+  had?.focus?.({ preventScroll: true });
+  return ok;
+}
+
+/** Text in die Zwischenablage → true, wenn es geklappt hat */
 export async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
     return true;
   } catch (_) {
-    const ta = Object.assign(document.createElement('textarea'), { value: text, readOnly: true });
-    ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
-    document.body.append(ta);
-    ta.select();
-    let ok = false;
-    try {
-      ok = document.execCommand('copy');
-    } catch (_) {
-      /* dann eben von Hand */
-    }
-    ta.remove();
-    return ok;
+    return copyNow(text);
   }
 }

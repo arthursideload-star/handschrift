@@ -51,7 +51,7 @@ export const PAGES = [
     ],
   },
   {
-    path: '/chatgpt', lang: 'de', pair: '/en/chatgpt', group: 'weg', stand: '2026-12-29', nav: 'ChatGPT',
+    path: '/chatgpt', lang: 'de', pair: '/en/chatgpt', group: 'weg', stand: '2026-12-30', nav: 'ChatGPT',
     title: 'ChatGPT in Handschrift: Antworten in deiner Schrift',
     description: 'ChatGPT-Antwort in deiner eigenen Handschrift: kopieren und einfügen oder direkt im Chat schreiben lassen. Anleitung mit Bildern für iPad und Computer.',
     h1: 'Aus ChatGPT in deine *Handschrift*',
@@ -70,11 +70,11 @@ export const PAGES = [
       { h: 'Handschrift direkt im Chat', id: 'verbinden', body: [
         'Du verbindest die App einmal mit ChatGPT oder Claude. Danach steht die Antwort im Chat gleich in deiner Handschrift. Darunter sicherst du sie als GoodNotes-Datei, PDF oder Bild. In GoodNotes kannst du die Schrift radieren und verschieben. Auch Bilder gehen: Schreib „mit einem Bild vom Vulkan“ oder tipp auf „Bild einfügen“.',
         { bilder: [
-          ['adresse', 'Adresse holen', 'Tipp in der App auf „Konto“ und „Mit ChatGPT verbinden“. Kopier deine Adresse.'],
-          ['hinzufuegen', 'Im Chat einfügen', 'ChatGPT: chatgpt.com/plugins, Plus, „Add custom MCP server“. Claude: Einstellungen, Connectors.'],
+          ['adresse', 'ChatGPT oder Claude wählen', 'Tipp in der App auf „Konto“, „Mit ChatGPT verbinden“ und deinen Chat.'],
+          ['hinzufuegen', 'Hinzufügen', 'ChatGPT: Adresse bei „Server URL“ einfügen, sie ist schon kopiert. Claude: nur bestätigen.'],
           ['imchat', 'Losfragen', '„Schreib mir einen Lernzettel über Vulkane in meiner Handschrift.“'],
         ] },
-        '[Adresse in der App holen](/?verbinden)',
+        '[Jetzt verbinden](/?verbinden)',
         'Ob du eigene Adressen hinzufügen kannst, hängt von deinem Tarif ab. Fehlt das Plus bei dir, nimm kopieren und einfügen.',
         'Alter: ChatGPT darfst du laut [OpenAI](https://openai.com/policies/eu-terms-of-use/) frühestens ab 13 nutzen, unter 18 nur mit Erlaubnis deiner Eltern. Claude ist laut [Anthropic](https://www.anthropic.com/legal/consumer-terms) erst ab 18. Kopieren und einfügen geht mit jedem Text, auch ohne eines der beiden Konten.',
         'Dein Text geht dafür kurz durch unseren Server und wird dort nicht gespeichert. Eine Kopie deiner Schrift liegt dort, bis du die Verbindung löschst.',
@@ -680,7 +680,7 @@ export const PAGES = [
     ],
   },
   {
-    path: '/en/chatgpt', lang: 'en', pair: '/chatgpt', group: 'weg', stand: '2026-12-29', nav: 'ChatGPT',
+    path: '/en/chatgpt', lang: 'en', pair: '/chatgpt', group: 'weg', stand: '2026-12-30', nav: 'ChatGPT',
     title: 'ChatGPT Text in Your Own Handwriting | Handschrift',
     description: 'ChatGPT answers in your own handwriting: copy and paste, or let it write right in the chat. Picture guide for iPad and computer.',
     h1: 'ChatGPT in your *handwriting*',
@@ -699,11 +699,11 @@ export const PAGES = [
       { h: 'Handwriting right in the chat', id: 'connect', body: [
         'You connect the app to ChatGPT or Claude once. After that, answers appear in the chat in your handwriting. Below them you save a GoodNotes file (real ink that you can erase and move), a PDF or a picture. Pictures work too: write “with a picture of a volcano” or tap “Add a picture”.',
         { bilder: [
-          ['adresse', 'Get your address', 'In the app, tap “Account”, then “Connect to ChatGPT”. Copy your address.'],
-          ['hinzufuegen', 'Add it to the chat', 'ChatGPT: chatgpt.com/plugins, plus button, “Add custom MCP server”. Claude: Settings, Connectors.'],
+          ['adresse', 'Pick ChatGPT or Claude', 'In the app, tap “Account”, “Connect to ChatGPT” and your chat. It opens straight away.'],
+          ['hinzufuegen', 'Add it', 'ChatGPT: paste the address under “Server URL”, it is already copied. Claude: just confirm.'],
           ['imchat', 'Ask', '“Write me study notes on volcanoes in my handwriting.”'],
         ] },
-        '[Get your address in the app](/?lang=en&verbinden)',
+        '[Connect now](/?lang=en&verbinden)',
         'Whether you can add an address depends on your plan. No plus button? Use copy and paste.',
         'Age: according to [OpenAI](https://openai.com/policies/eu-terms-of-use/), you must be at least 13 to use ChatGPT, and under 18 you need a parent’s permission. Claude is for adults of 18 and over, says [Anthropic](https://www.anthropic.com/legal/consumer-terms). Copy and paste works with any text, without either account.',
         'Your text passes through our server for this and is not stored there. A copy of your handwriting stays there until you delete the connection.',
