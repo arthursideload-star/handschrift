@@ -411,7 +411,11 @@ body:has(> .fb-card) .zc, body:has(.done-zack) .zc { visibility: hidden; } /* Za
 .done-stay { min-height: 44px; }
 .gap-chars { padding: 10px 12px; border-radius: 10px; background: var(--soft, #eeebe3); font-weight: 700; font-size: 18px; word-spacing: .1em; overflow-wrap: anywhere; }
 .cloud-form > .check { margin-top: 0; min-height: 44px; }
-#chat-dialog .segmented { margin: 14px 0 6px; }
+.chat-frage { margin: 14px 0 8px; font-size: 17px; }
+.chat-wahl .btn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 50px; font-size: 16px; text-decoration: none; }
+#chat-dialog [data-body] > p, .chat-steps p { margin: 10px 0; }
+#chat-dialog .chat-wahl p { margin: 6px 0 16px; }
+.chat-steps h3 { margin: 4px 0; font-size: 16px; }
 .chat-url { display: block; }
 .chat-url span { display: block; font-weight: 600; font-size: 14px; margin-bottom: 4px; }
 .chat-url input { width: 100%; min-height: 44px; font: 14px ui-monospace, Menlo, Consolas, monospace; }

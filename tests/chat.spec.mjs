@@ -243,11 +243,38 @@ await Promise.all([
     await p.waitForFunction(() => document.body.dataset.auth === 'unlocked');
     assert.ok(!p.url().includes('verbinden'));
     await p.click('[data-make]');
-    await p.waitForSelector('[data-url]');
+    await p.waitForSelector('[data-go]');
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/dialog.png` });
-    await p.click('[data-copy]');
+    // Ein Tipp: Adresse kopieren und das Formular des Chats öffnen (fremde Seiten werden hier nur nachgestellt)
+    await ctx.route(/^https:\/\/(chatgpt\.com|claude\.ai)\//, (r) => r.fulfill({ contentType: 'text/html', body: 'Chat' }));
+    const open = async (which) => {
+      const [tab] = await Promise.all([ctx.waitForEvent('page'), p.click(`[data-go=${which}]`)]);
+      await tab.waitForLoadState();
+      const to = new URL(tab.url());
+      assert.equal(await tab.evaluate(() => document.referrer), '');
+      await tab.close();
+      return to;
+    };
+    const gpt = await open('chatgpt');
+    assert.equal(gpt.href, 'https://chatgpt.com/plugins?no_universal_links=1#settings/Connectors?create-connector=true&redirectAfter=%2Fplugins');
     const url = await p.evaluate(() => navigator.clipboard.readText());
     assert.match(url, /\/mcp\/[\w-]{22}$/);
+    assert.ok(!gpt.href.includes(url.slice(-22)), 'die Adresse steht nicht im Link zu ChatGPT');
+    assert.match(await p.textContent('[data-steps]'), /Server URL.*schon kopiert/);
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/dialog-chatgpt.png` });
+    const cl = await open('claude');
+    assert.deepEqual([cl.origin + cl.pathname, Object.fromEntries(cl.searchParams)], ['https://claude.ai/customize/connectors', { modal: 'add-custom-connector', connectorName: 'Handschrift', connectorUrl: url }]);
+    assert.match(await p.textContent('[data-steps]'), /stehen schon da/);
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/dialog-claude.png` });
+    await p.evaluate(() => navigator.clipboard.writeText('anderes'));
+    await p.click('[data-copy]');
+    await p.waitForFunction((u) => navigator.clipboard.readText().then((t) => t === u), url);
+    // Kopieren gesperrt: Die Adresse erscheint zum Kopieren von Hand
+    assert.ok(await p.locator('[data-url]').isHidden());
+    await p.evaluate(() => { document.execCommand = () => false; navigator.clipboard.writeText = () => Promise.reject(new Error('gesperrt')); });
+    await p.click('[data-copy]');
+    assert.equal(await p.locator('[data-url]').inputValue(), url);
+    assert.ok(await p.locator('[data-url]').isVisible());
     const { p: c, f } = await chat({ path: url.slice(BASE.length), args: { text: 'Hallo, das ist meine eigene Schrift.' } });
     assert.doesNotMatch(await f.locator('#hinweis').textContent(), /Beispielschrift|Fehlt/);
     await c.context().close();

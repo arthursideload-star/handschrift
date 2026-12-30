@@ -1,6 +1,7 @@
 // „Mit ChatGPT verbinden“: persönliche Adresse für ChatGPT/Claude anlegen, damit die eigene Schrift direkt im Chat steht.
 // Die Schrift geht nur auf ausdrücklichen Tipp an /api/chat (scripts/chat-handler.mjs) und wird danach still aktuell gehalten.
 import { getAccessToken, getUser } from './cloud.js';
+import { copyNow, copyText } from './inapp.js';
 import { countGlyphs, packGlyphs, packPressure, packSettings, thin } from './schriftformat.js';
 import { toast } from './util.js';
 
@@ -96,26 +97,39 @@ export async function syncChat(font, settings) {
   }
 }
 
+/**
+ * Öffnet beim Anbieter gleich das richtige Fenster zum Hinzufügen.
+ * ChatGPT: das leere Formular, ausfüllen lässt es sich per Link nicht. Wo es das Formular nicht gibt, erscheint die Plugin-Seite mit dem Plus.
+ *   no_universal_links hält iPhone und iPad im Browser, denn in der ChatGPT-App kann man keine eigenen Adressen hinzufügen (steht so in
+ *   chatgpt.com/.well-known/apple-app-site-association).
+ * Claude: Name und Adresse sind schon eingetragen (claude.com/docs/connectors/building/directory-vs-custom).
+ */
+export const addLinks = (url) => ({
+  chatgpt: 'https://chatgpt.com/plugins?no_universal_links=1#settings/Connectors?create-connector=true&redirectAfter=%2Fplugins',
+  claude: `https://claude.ai/customize/connectors?${new URLSearchParams({ modal: 'add-custom-connector', connectorName: 'Handschrift', connectorUrl: url })}`,
+});
+
 const STEPS = {
-  chatgpt: `<ol>
-      <li>Öffne <a href="https://chatgpt.com/plugins" target="_blank" rel="noopener">chatgpt.com/plugins</a> im Browser.</li>
-      <li>Tipp auf das Plus und dann auf „Add custom MCP server“.</li>
-      <li>Füg die Adresse ein. Bei der Anmeldung wählst du „Keine“.</li>
-      <li>Bestätige den Hinweis und installiere die Verbindung.</li>
+  chatgpt: `<h3>So geht es in ChatGPT weiter</h3>
+    <ol>
+      <li>Name: „Handschrift“.</li>
+      <li>Server URL: Adresse einfügen. Sie ist schon kopiert.</li>
+      <li>Authentifizierung: „Keine“ (No authentication).</li>
+      <li>Haken beim Hinweis setzen, erstellen und installieren.</li>
       <li>Neuer Chat: „Schreib mir einen Lernzettel über Vulkane in meiner Handschrift.“</li>
     </ol>
     <p class="muted small"><b>Arbeitsblatt:</b> Schick ein oder mehrere Fotos, Screenshots oder PDFs und schreib „Füll das aus“.</p>
-    <p class="muted small"><b>Schon länger verbunden?</b> Dann einmal aktualisieren: chatgpt.com im Browser, Einstellungen, Plugins, diese App, „Aktualisieren“. Danach einen neuen Chat anfangen.</p>
-    <p class="muted small">Das Plus fehlt? OpenAI erlaubt eigene Adressen nicht in jedem Tarif. Dann kopier die Antwort einfach in die App.</p>
-    <p class="muted small">ChatGPT gibt es ab 13, unter 18 nur mit Erlaubnis deiner Eltern.</p>`,
-  claude: `<ol>
-      <li>Öffne <a href="https://claude.ai/settings/connectors" target="_blank" rel="noopener">claude.ai/settings/connectors</a> im Browser.</li>
-      <li>Tipp auf „Eigenen Connector hinzufügen“.</li>
-      <li>Füg die Adresse ein und speichere.</li>
+    <p class="muted small"><b>Kein Formular zu sehen?</b> Tipp auf das Plus und dann auf „Add custom MCP server“. Es muss der Browser sein, nicht die ChatGPT-App.</p>
+    <p class="muted small"><b>Kein Plus?</b> OpenAI erlaubt eigene Adressen nicht in jedem Tarif. Dann kopier die Antwort einfach in die App.</p>
+    <p class="muted small"><b>Schon länger verbunden?</b> Dann einmal aktualisieren: chatgpt.com im Browser, Einstellungen, Plugins, diese App, „Aktualisieren“. Danach einen neuen Chat anfangen.</p>`,
+  claude: `<h3>So geht es in Claude weiter</h3>
+    <ol>
+      <li>Name und Adresse stehen schon da. Tipp auf „Hinzufügen“.</li>
       <li>Neuer Chat: „Schreib mir einen Lernzettel über Vulkane in meiner Handschrift.“</li>
     </ol>
-    <p class="muted small">Das geht auch im kostenlosen Tarif, dort mit einer eigenen Verbindung.</p>
-    <p class="muted small">Claude ist erst ab 18.</p>`,
+    <p class="muted small">Claude warnt, dass die Angaben von einem Link kommen. Das ist normal.</p>
+    <p class="muted small"><b>Felder leer?</b> Dann kopier die Adresse unten und füg sie ein.</p>
+    <p class="muted small">Das geht auch im kostenlosen Tarif, dort mit einer eigenen Verbindung.</p>`,
 };
 
 export async function openChatDialog(font, settings) {
@@ -148,7 +162,7 @@ export async function openChatDialog(font, settings) {
       return;
     }
     body.innerHTML = `<p class="muted small">Dafür speichern wir eine Kopie deiner Schrift und deiner Einstellungen (Farbe, Unordentlichkeit, Abstände) auf unserem Server. ChatGPT oder Claude bekommt daraus die Buchstaben, die dein Text braucht. Du kannst die Verbindung jederzeit löschen.</p>
-      <div class="cloud-actions"><button type="button" class="btn primary" data-make>Meine Adresse anlegen</button></div>`;
+      <div class="cloud-actions"><button type="button" class="btn primary" data-make>Verbindung anlegen</button></div>`;
     q('[data-make]').onclick = async (e) => {
       e.target.disabled = true;
       try {
@@ -161,29 +175,36 @@ export async function openChatDialog(font, settings) {
 
   const ready = (code) => {
     const url = new URL(`../mcp/${code}`, import.meta.url).href;
-    body.innerHTML = `<label class="chat-url"><span>Deine Adresse</span><input type="text" readonly data-url></label>
-      <div class="cloud-actions"><button type="button" class="btn primary" data-copy>Adresse kopieren</button></div>
-      <div class="segmented" role="group" aria-label="Womit verbinden?"><button type="button" data-v="chatgpt">ChatGPT</button><button type="button" data-v="claude">Claude</button></div>
-      <div data-steps class="chat-steps"></div>
+    const links = addLinks(url);
+    body.innerHTML = `<h3 class="chat-frage">Womit willst du schreiben?</h3>
+      <div class="chat-wahl">
+        <a class="btn primary" data-go="chatgpt" target="_blank" rel="noopener noreferrer">ChatGPT</a>
+        <p class="muted small">Kopiert deine Adresse und öffnet ChatGPT. Dort fügst du sie bei „Server URL“ ein und wählst bei Authentifizierung „Keine“. Ab 13, unter 18 nur mit Erlaubnis deiner Eltern.</p>
+        <a class="btn primary" data-go="claude" target="_blank" rel="noopener noreferrer">Claude</a>
+        <p class="muted small">Öffnet Claude, alles ist schon ausgefüllt. Du bestätigst nur noch. Erst ab 18.</p>
+      </div>
+      <div data-steps class="chat-steps" role="status"></div>
+      <p><button type="button" class="link" data-copy>Nur Adresse kopieren</button></p>
+      <label class="chat-url" hidden><span>Deine Adresse</span><input type="text" readonly data-url></label>
       <p class="muted small">Farbe, Unordentlichkeit und Abstände kommen aus deinen Einstellungen unter „Schreiben“. Änderst du dort etwas, gilt es kurz danach auch im Chat.</p>
       <p class="muted small">Gib die Adresse nicht weiter: Wer sie hat, kann mit deiner Schrift schreiben.</p>`;
-    q('[data-url]').value = url;
-    q('[data-url]').onfocus = (e) => e.target.select();
-    q('[data-copy]').onclick = async () => {
-      try {
-        await navigator.clipboard.writeText(url);
-        toast('Adresse kopiert.', 'ok');
-      } catch (_) {
-        q('[data-url]').focus();
-        toast('Kopier die Adresse aus dem Feld.');
-      }
+    const field = q('[data-url]');
+    field.value = url;
+    field.onfocus = (e) => e.target.select();
+    const byHand = () => {
+      field.closest('label').hidden = false;
+      toast('Kopier die Adresse aus dem Feld.');
     };
-    const pick = (v) => {
-      q('[data-steps]').innerHTML = STEPS[v];
-      body.querySelectorAll('.segmented button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
-    };
-    body.querySelector('.segmented').onclick = (e) => e.target.dataset.v && pick(e.target.dataset.v);
-    pick('chatgpt');
+    for (const a of body.querySelectorAll('[data-go]')) {
+      a.href = links[a.dataset.go];
+      // Der Link öffnet sich von selbst; vorher muss die Adresse schon in der Zwischenablage sein
+      a.onclick = () => {
+        if (a.dataset.go === 'chatgpt') copyNow(url) ? toast('Adresse kopiert.', 'ok') : byHand();
+        q('[data-steps]').innerHTML = STEPS[a.dataset.go];
+        q('[data-steps]').scrollIntoView({ block: 'nearest' });
+      };
+    }
+    q('[data-copy]').onclick = async () => ((await copyText(url)) ? toast('Adresse kopiert.', 'ok') : byHand());
     const del = q('[data-delete]');
     del.hidden = false;
     del.onclick = async () => {
