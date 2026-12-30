@@ -118,6 +118,7 @@ const STEPS = {
       <li>Haken beim Hinweis setzen, erstellen und installieren.</li>
       <li>Neuer Chat: „Schreib mir einen Lernzettel über Vulkane in meiner Handschrift.“</li>
     </ol>
+    <p class="muted small"><b>Arbeitsblatt:</b> Schick ein oder mehrere Fotos, Screenshots oder PDFs und schreib „Füll das aus“.</p>
     <p class="muted small"><b>Kein Formular zu sehen?</b> Tipp auf das Plus und dann auf „Add custom MCP server“. Es muss der Browser sein, nicht die ChatGPT-App.</p>
     <p class="muted small"><b>Kein Plus?</b> OpenAI erlaubt eigene Adressen nicht in jedem Tarif. Dann kopier die Antwort einfach in die App.</p>
     <p class="muted small"><b>Schon länger verbunden?</b> Dann einmal aktualisieren: chatgpt.com im Browser, Einstellungen, Plugins, diese App, „Aktualisieren“. Danach einen neuen Chat anfangen.</p>`,
