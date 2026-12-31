@@ -416,6 +416,22 @@ body:has(> .fb-card) .zc, body:has(.done-zack) .zc { visibility: hidden; } /* Za
 #chat-dialog [data-body] > p, .chat-steps p { margin: 10px 0; }
 #chat-dialog .chat-wahl p { margin: 6px 0 16px; }
 .chat-steps h3 { margin: 4px 0; font-size: 16px; }
+.chat-frage:focus { outline: none; }
+.chat-anleitung { list-style: none; counter-reset: schritt; margin: 14px 0; padding: 0; display: grid; gap: 22px; }
+.chat-anleitung li { counter-increment: schritt; }
+.chat-anleitung img { display: block; width: 100%; height: auto; margin-bottom: 8px; border-radius: 12px; }
+.chat-anleitung h4 { margin: 0 0 8px; font-size: 17px; }
+.chat-anleitung h4::before { content: counter(schritt) ". "; color: var(--accent); }
+.chat-anleitung p + p { margin-top: 6px; }
+.chat-anleitung dl { margin: 6px 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; }
+.chat-anleitung dt { font-weight: 600; }
+.chat-anleitung dd { margin: 0; }
+.chat-anleitung dd .link { min-height: 0; padding: 0; }
+.chat-hilfe summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; color: var(--accent); cursor: pointer; }
+.chat-hilfe p { margin: 0 0 10px; font-size: 14px; }
+/* Der Knopf bleibt beim Lesen sichtbar */
+.chat-los { position: sticky; bottom: 0; margin: 0 -20px 6px; padding: 12px 20px; background: var(--panel); border-top: 1px solid var(--line); }
+.chat-los .btn { display: flex; align-items: center; justify-content: center; min-height: 50px; font-size: 16px; text-decoration: none; text-align: center; }
 .chat-url { display: block; }
 .chat-url span { display: block; font-weight: 600; font-size: 14px; margin-bottom: 4px; }
 .chat-url input { width: 100%; min-height: 44px; font: 14px ui-monospace, Menlo, Consolas, monospace; }
