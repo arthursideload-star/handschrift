@@ -1,4 +1,4 @@
-// Zeichnet die Bilder für die Anleitung auf /chatgpt: node scripts/anleitung.mjs → img/anleitung/<name>-<de|en>.svg
+// Zeichnet die Bilder für die Anleitung auf /chatgpt und im Dialog „Mit ChatGPT verbinden“: node scripts/anleitung.mjs → img/anleitung/<name>-<de|en>.svg
 // Bewusst schematisch (keine Bildschirmfotos): Menüs ändern sich, und fremde Oberflächen bilden wir nicht nach.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { layoutNotes } from '../js/notes-layout.js';
@@ -17,6 +17,10 @@ const button = (x, y, w, s, main = true) => box(x, y, w, 34, { fill: main ? C.bl
 /** Fingertipp: zwei Ringe und ein Punkt */
 const tap = (cx, cy, x = cx + 12, y = cy + 12) => `<g fill="none" stroke="#e08e0b" stroke-width="3"><circle cx="${x}" cy="${y}" r="11"/><circle cx="${x}" cy="${y}" r="19" opacity=".45"/></g><circle cx="${x}" cy="${y}" r="5" fill="#e08e0b"/>`;
 
+/** Nummer, in welcher Reihenfolge man tippt */
+const step = (x, y, n) => `<circle cx="${x}" cy="${y}" r="11" fill="#e08e0b" stroke="#fff" stroke-width="2"/>` + text(x, y + 4.5, String(n), { size: 13, weight: 700, anchor: 'middle', fill: '#fff' });
+const field = (y, label, value, n) => text(38, y + 12, label, { size: 12, weight: 600 }) + box(38, y + 18, 248, 32, { r: 8, fill: '#fff', stroke: C.blue }) + text(56, y + 39, value, { size: 13, weight: 500 }) + step(38, y + 34, n);
+
 /** Echter Text aus der App, als Pfade */
 function sheet(x, y, w, h, markup, mm = 78) {
   const page = { w: mm, h: (mm * h) / w };
@@ -34,18 +38,21 @@ function sheet(x, y, w, h, markup, mm = 78) {
 }
 
 const T = {
-  de: { ask: 'Lernzettel über Vulkane', copy: 'Kopieren', paste: 'Einfügen', notes: '# Vulkane\n- Magma steigt auf\n- Asche und Lava', add: 'Hinzufügen', askHand: '… in meiner Handschrift', enc: 'URL codieren', clip: 'Zwischenablage', openU: 'URLs öffnen', encoded: 'Text', name: 'Handschrift', connect: 'Mit ChatGPT verbinden' },
-  en: { ask: 'Study notes on volcanoes', copy: 'Copy', paste: 'Paste', notes: '# Volcanoes\n- magma rises\n- ash and lava', add: 'Add', askHand: '… in my handwriting', enc: 'URL Encode', clip: 'Clipboard', openU: 'Open URLs', encoded: 'Text', name: 'Handschrift', connect: 'Connect to ChatGPT' },
+  de: { ask: 'Lernzettel über Vulkane', copy: 'Kopieren', paste: 'Einfügen', notes: '# Vulkane\n- Magma steigt auf\n- Asche und Lava', add: 'Hinzufügen', enc: 'URL codieren', clip: 'Zwischenablage', openU: 'URLs öffnen', encoded: 'Text', name: 'Handschrift', chip: '@Handschrift', short: 'Lernzettel über Vulkane', menu: ['Plugin erstellen', 'Plugin-Archiv hochladen', 'Benutzerdefinierten MCP-Server hinzufügen'], url: 'Server-URL', auth: 'Authentifizierung', noAuth: 'Keine Authentifizierung', ok: 'Ich habe das verstanden …', create: 'Als Plugin erstellen' },
+  en: { ask: 'Study notes on volcanoes', copy: 'Copy', paste: 'Paste', notes: '# Volcanoes\n- magma rises\n- ash and lava', add: 'Add', enc: 'URL Encode', clip: 'Clipboard', openU: 'Open URLs', encoded: 'Text', name: 'Handschrift', chip: '@Handschrift', short: 'Notes on volcanoes', menu: ['Create plugin', 'Upload plugin archive', 'Add custom MCP server'], url: 'Server URL', auth: 'Authentication', noAuth: 'No authentication', ok: 'I understand and want …', create: 'Create as a plugin' },
 };
 
-const chat = (t, ask) => box(16, 14, 288, 192) + box(118, 28, 172, 30, { r: 15, fill: C.soft, stroke: null }) + text(204, 48, ask, { size: 13, anchor: 'middle', weight: 500 });
+const chat = (ask) => box(16, 14, 288, 192) + box(118, 28, 172, 30, { r: 15, fill: C.soft, stroke: null }) + text(204, 48, ask, { size: 13, anchor: 'middle', weight: 500 });
 const PICS = {
-  kopieren: (t) => chat(t, t.ask) + bar(34, 80, 120) + bar(34, 100, 220) + bar(34, 118, 190) + bar(34, 136, 206) + button(34, 158, 104, t.copy, false) + tap(126, 180),
+  kopieren: (t) => chat(t.ask) + bar(34, 80, 120) + bar(34, 100, 220) + bar(34, 118, 190) + bar(34, 136, 206) + button(34, 158, 104, t.copy, false) + tap(126, 180),
   einfuegen: (t) => box(16, 14, 288, 192) + button(34, 30, 104, t.paste) + tap(126, 52) + box(34, 80, 252, 108, { fill: '#fff' }) + bar(48, 98, 90) + bar(48, 118, 200) + bar(48, 138, 170) + bar(48, 158, 186),
   fertig: (t) => sheet(16, 14, 288, 192, t.notes),
-  adresse: (t) => box(16, 14, 288, 192) + text(34, 46, t.connect, { size: 16 }) + button(34, 68, 252, 'ChatGPT') + tap(252, 90) + button(34, 126, 252, 'Claude') + bar(34, 178, 150),
-  hinzufuegen: (t) => box(16, 14, 288, 192) + `<g stroke="${C.blue}" stroke-width="4" stroke-linecap="round"><path d="M54 38v24M42 50h24"/></g>` + box(34, 80, 252, 34, { fill: '#fff', stroke: C.blue, sw: 2 }) + text(46, 102, 'deinehandschrift.com/mcp/…', { size: 13, weight: 500 }) + button(170, 136, 116, t.add) + tap(274, 158),
-  imchat: (t) => chat(t, t.askHand) + sheet(34, 72, 252, 122, t.notes, 82),
+  // Hinzufügen in ChatGPT: Beschriftungen wie in der deutschen und englischen Oberfläche (Stand Dezember 2026), sonst schematisch
+  gptmenue: (t) => box(16, 14, 288, 192) + text(32, 44, 'Plugins', { size: 17 }) + bar(32, 62, 90) + button(168, 26, 122, `${t.add} ▾`) + step(168, 43, 1)
+    + box(28, 76, 264, 112, { fill: '#fff' }) + text(42, 99, t.menu[0], { size: 12, weight: 500 }) + text(42, 129, t.menu[1], { size: 12, weight: 500 }) + box(33, 146, 254, 34, { r: 8, fill: C.soft, stroke: C.blue }) + text(42, 167, t.menu[2], { size: 10.6 }) + step(287, 146, 2),
+  gptformular: (t) => box(16, 14, 288, 192) + field(24, 'Name', 'Handschrift', 1) + field(83, t.url, 'deinehandschrift.com/mcp/…', 2) + field(142, t.auth, `${t.noAuth} ▾`, 3),
+  gpterstellen: (t) => box(16, 14, 288, 192) + bar(34, 34, 210) + bar(34, 52, 236) + bar(34, 70, 160) + box(34, 96, 26, 26, { r: 6, fill: C.blue, stroke: C.blue }) + `<path d="M41 109l5 6 9-12" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>` + text(70, 114, t.ok, { size: 13, weight: 500 }) + step(34, 96, 1) + button(94, 148, 192, t.create) + step(94, 148, 2),
+  gptchat: (t) => box(16, 14, 288, 192) + sheet(34, 26, 252, 108, t.notes, 125) + box(34, 148, 252, 42, { r: 21, fill: '#fff', sw: 2 }) + box(44, 156, 100, 26, { r: 13, fill: C.soft, stroke: null }) + text(94, 173, t.chip, { size: 12, anchor: 'middle', fill: C.blue }) + text(152, 173, t.short, { size: 11, weight: 500 }),
   aktion1: (t) => box(16, 14, 288, 192) + text(34, 44, t.name, { size: 16 }) + box(34, 66, 252, 58, { fill: '#fff' }) + text(50, 90, t.enc) + box(50, 97, 118, 20, { r: 6, fill: C.soft, stroke: null }) + text(109, 112, t.clip, { size: 12, anchor: 'middle', fill: C.blue }) + tap(268, 95),
   aktion2: (t) => box(16, 14, 288, 192) + box(34, 30, 252, 58, { fill: '#fff' }) + text(50, 54, t.enc) + box(50, 61, 118, 20, { r: 6, fill: C.soft, stroke: null }) + text(109, 76, t.clip, { size: 12, anchor: 'middle', fill: C.blue }) + `<path d="M160 90v14" stroke="${C.line}" stroke-width="3"/>` + box(34, 106, 252, 84, { fill: '#fff' }) + text(50, 130, t.openU) + text(50, 152, 'https://deinehandschrift.com/', { size: 13, weight: 500 }) + text(50, 173, '#text=', { size: 13, weight: 500 }) + box(93, 159, 52, 20, { r: 6, fill: C.soft, stroke: null }) + text(119, 174, t.encoded, { size: 12, anchor: 'middle', fill: C.blue }),
 };

@@ -243,9 +243,9 @@ await Promise.all([
     await p.waitForFunction(() => document.body.dataset.auth === 'unlocked');
     assert.ok(!p.url().includes('verbinden'));
     await p.click('[data-make]');
-    await p.waitForSelector('[data-go]');
+    await p.waitForSelector('[data-pick]');
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/dialog.png` });
-    // Ein Tipp: Adresse kopieren und das Formular des Chats öffnen (fremde Seiten werden hier nur nachgestellt)
+    // Fremde Seiten werden hier nur nachgestellt
     await ctx.route(/^https:\/\/(chatgpt\.com|claude\.ai)\//, (r) => r.fulfill({ contentType: 'text/html', body: 'Chat' }));
     const open = async (which) => {
       const [tab] = await Promise.all([ctx.waitForEvent('page'), p.click(`[data-go=${which}]`)]);
@@ -255,21 +255,34 @@ await Promise.all([
       await tab.close();
       return to;
     };
+    // ChatGPT: erst die Anleitung mit Bildern, dann mit einem Tipp Adresse kopieren und die Plugin-Seite öffnen
+    await p.click('[data-pick]');
+    assert.equal(await p.locator('.chat-anleitung > li').count(), 4);
+    for (const word of ['Benutzerdefinierten MCP-Server hinzufügen', 'Server-URL', 'Keine Authentifizierung', 'Handschrift']) assert.ok((await p.textContent('.chat-anleitung')).includes(word), word);
+    await p.waitForFunction(() => [...document.querySelectorAll('.chat-anleitung img')].every((i) => i.complete && i.naturalWidth === 320));
+    assert.ok(await p.locator('[data-go=chatgpt]').isVisible());
+    const box = await p.locator('[data-go=chatgpt]').boundingBox();
+    assert.ok(box.y + box.height <= 900, 'der Knopf ist ohne Scrollen zu sehen');
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/dialog-chatgpt.png` });
     const gpt = await open('chatgpt');
-    assert.equal(gpt.href, 'https://chatgpt.com/plugins?no_universal_links=1#settings/Connectors?create-connector=true&redirectAfter=%2Fplugins');
+    assert.equal(gpt.href, 'https://chatgpt.com/plugins?no_universal_links=1');
     const url = await p.evaluate(() => navigator.clipboard.readText());
     assert.match(url, /\/mcp\/[\w-]{22}$/);
-    assert.ok(!gpt.href.includes(url.slice(-22)), 'die Adresse steht nicht im Link zu ChatGPT');
-    assert.match(await p.textContent('[data-steps]'), /Server URL.*schon kopiert/);
-    if (SHOTS) await p.screenshot({ path: `${SHOTS}/dialog-chatgpt.png` });
+    const copyAgain = async () => {
+      await p.evaluate(() => navigator.clipboard.writeText('anderes'));
+      await p.click('[data-copy]');
+      await p.waitForFunction((u) => navigator.clipboard.readText().then((t) => t === u), url);
+    };
+    await copyAgain();
+    // Zurück zur Auswahl; Claude bekommt Name und Adresse gleich mit
+    await p.click('[data-back]');
     const cl = await open('claude');
     assert.deepEqual([cl.origin + cl.pathname, Object.fromEntries(cl.searchParams)], ['https://claude.ai/customize/connectors', { modal: 'add-custom-connector', connectorName: 'Handschrift', connectorUrl: url }]);
     assert.match(await p.textContent('[data-steps]'), /stehen schon da/);
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/dialog-claude.png` });
-    await p.evaluate(() => navigator.clipboard.writeText('anderes'));
-    await p.click('[data-copy]');
-    await p.waitForFunction((u) => navigator.clipboard.readText().then((t) => t === u), url);
+    await copyAgain();
     // Kopieren gesperrt: Die Adresse erscheint zum Kopieren von Hand
+    await p.click('[data-pick]');
     assert.ok(await p.locator('[data-url]').isHidden());
     await p.evaluate(() => { document.execCommand = () => false; navigator.clipboard.writeText = () => Promise.reject(new Error('gesperrt')); });
     await p.click('[data-copy]');
