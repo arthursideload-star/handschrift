@@ -2,10 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { chatErlaubt, handlePro, monatVon } from '../scripts/pro-handler.mjs';
+import { createHmac } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { chatErlaubt, erinnern, handlePro, monatVon } from '../scripts/pro-handler.mjs';
 import { handleChat } from '../scripts/chat-handler.mjs';
 import { form } from '../scripts/stripe.mjs';
-import { mail } from '../scripts/pro-mails.mjs';
+import { BELEHRUNG, FORMULAR, VERKAEUFER, mail } from '../scripts/pro-mails.mjs';
 import { fakeStripe } from './fake-stripe.mjs';
 
 const TAG = 86400e3;
@@ -13,7 +15,19 @@ const SITE = 'https://test.deinehandschrift.com';
 function d1() {
   const db = new DatabaseSync(':memory:');
   const all = (sql, args) => ({ results: db.prepare(sql).all(...args) });
-  return { prepare: (sql) => ({ run: async () => all(sql, []), all: async () => all(sql, []), bind: (...a) => ({ all: async () => all(sql, a), run: async () => all(sql, a) }) }) };
+  const frage = (sql, args) => ({ los: () => all(sql, args), all: async () => all(sql, args), run: async () => all(sql, args) });
+  const batch = async (fragen) => { // alles oder nichts, wie bei D1
+    db.exec('begin');
+    try {
+      const r = fragen.map((f) => f.los());
+      db.exec('commit');
+      return r;
+    } catch (err) {
+      db.exec('rollback');
+      throw err;
+    }
+  };
+  return { prepare: (sql) => ({ ...frage(sql, []), bind: (...args) => frage(sql, args) }), batch };
 }
 function aufbau(mehr = {}) {
   const t = { jetzt: Date.parse('2027-01-10T12:00:00Z') };
@@ -288,7 +302,128 @@ test('ChatGPT: nur mit Pro anlegen; läuft Pro ab, schreibt der Chat nicht mehr'
 test('Kleinkram: Formular und Mails', () => {
   assert.equal(decodeURIComponent(form({ a: { b: [{ c: 1 }] }, x: null, y: false }).toString()), 'a[b][0][c]=1&y=false');
   for (const sprache of ['de', 'en']) for (const art of ['test', 'gekauft', 'erinnerung', 'gekuendigt', 'widerrufen', 'fehlgeschlagen']) {
-    const m = mail(art, { sprache, plan: 'jahr', cent: 2499, bis: 1.8e12, jetzt: 1.8e12, widerruf: 1.8e12 });
+    const m = mail(art, { sprache, plan: 'jahr', cent: 2499, bis: 1.8e12, jetzt: 1.8e12, widerruf: 1.8e12, bestellt: 1.8e12 });
     assert.doesNotMatch([m.betreff, ...m.text].join(' '), /undefined|NaN|null/, art);
   }
+});
+
+test('zwei Meldungen gleichzeitig, und ein Fehler mitten beim Buchen: nie eine Zahlung ohne Pro', async () => {
+  const { ruf, fake, melden, kaufen, env } = aufbau();
+  const nr = await kaufen('immer');
+  const evt = fake.zahlen(nr);
+  const batch = env.DB.batch;
+  env.DB.batch = async () => { throw new Error('D1 weg'); };
+  assert.equal((await melden(evt)).status, 503, 'Stripe versucht es dann noch einmal');
+  assert.equal((await env.DB.prepare('select * from pro_zahlungen').all()).results.length, 0);
+  env.DB.batch = batch;
+  const alle = await Promise.all([melden(evt), ruf('POST', '/abholen', { sitzung: nr }), melden(evt)]);
+  assert.deepEqual([alle[0].status, alle[1].art, alle[2].status], [200, 'pro', 200]);
+  assert.equal((await env.DB.prepare('select * from pro_zahlungen').all()).results.length, 1);
+  assert.equal(fake.st.mails.length, 1, 'eine Mail');
+});
+test('Widerruf: Bestätigung nennt Vertrag, Konto, Name, Datum und Uhrzeit (§ 356a BGB)', async () => {
+  const { ruf, fake, melden, kaufen, t } = aufbau();
+  await melden(fake.zahlen(await kaufen('immer')));
+  assert.match(fake.st.mails[0].text, /Widerrufsbelehrung[\s\S]*binnen vierzehn Tagen[\s\S]*Muster-Widerrufsformular/, 'Belehrung steht in der Bestellbestätigung');
+  t.jetzt += TAG;
+  await ruf('POST', '/widerrufen', { name: '  Kim \n Test ' });
+  assert.match(fake.st.mails[1].text, /am 11\. Januar 2027 um 13:00 Uhr[\s\S]*für immer, bestellt am 10\. Januar 2027\. Konto: fake-a@example\.com\. Name: Kim Test\./i);
+  assert.match(fake.st.mails[1].text, /49,99 €/);
+});
+test('Widerrufsbelehrung: Seite und Mail haben denselben Wortlaut', () => {
+  const seite = readFileSync(new URL('../pro-bedingungen.html', import.meta.url), 'utf8').replace(/<[^>]+>/g, '');
+  for (const satz of [...BELEHRUNG(VERKAEUFER), ...FORMULAR(VERKAEUFER)]) assert.ok(seite.includes(satz), satz.slice(0, 60));
+});
+
+// ------------------------------------------------------------------ Testseite ohne Stripe-Schlüssel (scripts/pro-links.mjs)
+function ohneSchluessel(mehr = {}) {
+  const a = aufbau({ STRIPE_SECRET_KEY: undefined, RESEND_API_KEY: undefined, STRIPE_MELDUNG: 'whsec_test', PRO_WARTEN: 0, ...mehr });
+  let n = 0;
+  /** So schickt Stripe die Meldung selbst: ganzer Inhalt, mit Unterschrift */
+  a.post = async (type, object, { key = 'whsec_test', alt = 0, livemode = false } = {}) => {
+    const sek = Math.floor(a.t.jetzt / 1000);
+    const text = JSON.stringify({ id: `evt_links${++n}`, object: 'event', type, created: sek, livemode, data: { object } });
+    const v1 = createHmac('sha256', key).update(`${sek - alt}.${text}`).digest('hex');
+    return (await handlePro(new Request(`${SITE}/api/pro/stripe`, { method: 'POST', headers: { 'stripe-signature': `t=${sek - alt},v1=${v1},v0=abc` }, body: text }), a.env, a.fake.fetch, a.t.jetzt)).status;
+  };
+  /** Bestellen und über den Link bezahlen */
+  a.bezahlt = async (plan, teilen, wer) => {
+    const k = await a.ruf('POST', '/kasse', { plan, sofort: true, teilen }, wer);
+    assert.equal(k.status, 200, k.message);
+    const url = new URL(k.url);
+    const abo = /awo0[04]$/.test(url.pathname);
+    const cent = { jahr: 2499, monat: 499, immer: 4999 }[plan];
+    return { url, sitzung: { id: `cs_test_links${++n}`, object: 'checkout.session', mode: abo ? 'subscription' : 'payment', status: 'complete', payment_status: abo ? 'no_payment_required' : 'paid', client_reference_id: url.searchParams.get('client_reference_id'), metadata: { plan, ...(teilen ? { teilen: '1' } : {}) }, customer: 'cus_links', amount_total: abo ? 0 : cent, subscription: abo ? `sub_links${n}` : null, payment_intent: abo ? null : `pi_links${n}` } };
+  };
+  return a;
+}
+test('ohne Schlüssel: nur mit Meldungs-Geheimnis, nie mit echtem Geld', async () => {
+  for (const mehr of [{ STRIPE_MELDUNG: undefined }, { STRIPE_MELDUNG: 'quatsch!' }, { PRO_GELD: 'echt' }]) {
+    const { ruf, post } = ohneSchluessel(mehr);
+    assert.equal((await ruf('GET')).kasse, null);
+    assert.equal((await ruf('POST', '/kasse', { plan: 'jahr', sofort: true })).error, 'not_configured');
+    assert.equal(await post('invoice.paid', { id: 'in_1' }), 503);
+  }
+  assert.equal((await ohneSchluessel().ruf('GET')).kasse, 'test');
+});
+test('ohne Schlüssel: Testwoche, Abbuchung, Erinnerung genau einmal; keine Anfrage an die API von Stripe', async () => {
+  const briefe = [];
+  const { ruf, post, bezahlt, t, fake, env } = ohneSchluessel({ EMAIL: { send: async (m) => void briefe.push(m) } });
+  const { url, sitzung } = await bezahlt('jahr');
+  assert.deepEqual([url.host, url.searchParams.get('locale'), url.searchParams.get('prefilled_email')], ['buy.stripe.com', 'de', 'fake-a@example.com']);
+  assert.equal((await ruf('POST', '/abholen', { sitzung: sitzung.id })).art, 'gratis', 'Meldung noch nicht da');
+  assert.equal(await post('checkout.session.completed', sitzung), 200);
+  let s = await ruf('POST', '/abholen', { sitzung: sitzung.id });
+  assert.deepEqual([s.art, s.plan, s.bis, s.cent, s.momente, s.testFrei], ['test', 'jahr', '2027-01-17T12:00:00.000Z', 2499, ['testwoche'], false]);
+  const rechnung = (cent) => ({ id: `in_${cent}`, status: 'paid', amount_paid: cent, parent: { subscription_details: { subscription: sitzung.subscription } } });
+  await post('invoice.paid', rechnung(0));
+  assert.equal((await ruf('GET')).art, 'test', 'die 0-€-Rechnung zum Start ist keine Zahlung');
+  await erinnern(env, fake.fetch, t.jetzt);
+  t.jetzt += 5.2 * TAG;
+  await Promise.all([erinnern(env, fake.fetch, t.jetzt), erinnern(env, fake.fetch, t.jetzt)]);
+  await erinnern(env, fake.fetch, t.jetzt);
+  assert.deepEqual(briefe.map((b) => b.subject), ['[Test] Deine Testwoche läuft', '[Test] Noch 2 Tage testen']);
+  assert.deepEqual([briefe[0].to, briefe[0].from.email], ['fake-a@example.com', 'pro@deinehandschrift.com']);
+  t.jetzt += 1.9 * TAG;
+  await post('invoice.paid', rechnung(2499));
+  await post('invoice.paid', rechnung(2499));
+  s = await ruf('GET');
+  assert.deepEqual([s.art, s.bis, s.cent], ['pro', '2028-01-17T12:00:00.000Z', 2499]);
+  assert.deepEqual(fake.st.anfragen, []);
+});
+test('ohne Schlüssel: kündigen, für immer kaufen, widerrufen, Abbuchung geplatzt', async () => {
+  const { ruf, post, bezahlt, t, fake } = ohneSchluessel();
+  const a = await bezahlt('jahr');
+  await post('checkout.session.completed', a.sitzung);
+  assert.equal((await ruf('POST', '/kuendigen', {})).gekuendigt, true);
+  t.jetzt += 8 * TAG;
+  await post('invoice.paid', { id: 'in_spaet', status: 'paid', amount_paid: 2499, parent: { subscription_details: { subscription: a.sitzung.subscription } } });
+  assert.equal((await ruf('GET')).art, 'gratis', 'gekündigt bleibt gekündigt, auch wenn das Testabo bei Stripe weiterläuft');
+  const b = await bezahlt('immer', true);
+  assert.equal(b.url.searchParams.get('prefilled_email'), null, 'dort zahlt jemand anders');
+  await post('checkout.session.completed', b.sitzung);
+  assert.deepEqual([(await ruf('GET')).plan, (await ruf('POST', '/kasse', { plan: 'immer', sofort: true })).status], ['immer', 409]);
+  assert.equal((await ruf('POST', '/widerrufen', {})).art, 'gratis');
+  await post('charge.refunded', { refunded: true, payment_intent: b.sitzung.payment_intent });
+  const c = await bezahlt('jahr', false, 'fake-c');
+  await post('checkout.session.completed', c.sitzung);
+  t.jetzt += 7 * TAG;
+  await post('invoice.payment_failed', { id: 'in_c', status: 'open', attempted: true, parent: { subscription_details: { subscription: c.sitzung.subscription } } });
+  const s = await ruf('GET', '', undefined, 'fake-c');
+  assert.deepEqual([s.art, s.problem], ['gratis', true]);
+  assert.deepEqual(fake.st.anfragen, []);
+});
+test('ohne Schlüssel: falsche, alte und echte Meldungen bewirken nichts', async () => {
+  const { ruf, post, bezahlt, env, fake, t } = ohneSchluessel();
+  const { sitzung } = await bezahlt('immer');
+  assert.equal(await post('checkout.session.completed', sitzung, { key: 'whsec_falsch' }), 400);
+  assert.equal(await post('checkout.session.completed', sitzung, { alt: 301 }), 400);
+  assert.equal(await post('checkout.session.completed', sitzung, { livemode: true }), 400);
+  for (const kopf of ['', 't=1', `t=${Math.floor(t.jetzt / 1000)}`, `t=${Math.floor(t.jetzt / 1000)},v1=zz`]) {
+    const r = await handlePro(new Request(`${SITE}/api/pro/stripe`, { method: 'POST', headers: { 'stripe-signature': kopf }, body: JSON.stringify({ id: 'evt_12345', livemode: false, created: 1, type: 'checkout.session.completed', data: { object: sitzung } }) }), env, fake.fetch, t.jetzt);
+    assert.equal(r.status, 400, kopf);
+  }
+  assert.equal((await ruf('GET')).art, 'gratis');
+  assert.equal(await post('checkout.session.completed', { ...sitzung, client_reference_id: 'gibt es nicht' }), 200);
+  assert.equal((await ruf('GET')).art, 'gratis');
 });

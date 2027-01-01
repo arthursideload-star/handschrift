@@ -6,8 +6,8 @@
 //  - Die neue Version wartet, bis die Seite {type: 'SKIP_WAITING'} schickt oder keine Seite mehr offen ist.
 //  - Andere Seiten (Themen, Impressum …): zuerst Netz, nach 3 Sekunden der Speicher, falls die Seite dort liegt.
 // VERSION muss zu APP_VERSION in js/main.js passen. Vor dem Veröffentlichen: node scripts/sw-stand.mjs (setzt STAND).
-const VERSION = 'v98';
-const STAND = '2b68cc679c';
+const VERSION = 'v99';
+const STAND = '0146c321a1';
 const CACHE = `handschrift-${VERSION}-${STAND}`; // (bis v87 hieß er nur „handschrift-v87“)
 const WARTEN_MS = 3000;
 const SHELL = [

@@ -82,7 +82,7 @@ import { handleBesucher } from '${SCRIPTS}/besucher-api.mjs';
 import { handleZahlen } from '${SCRIPTS}/zahlen-handler.mjs';
 import { handleMcp } from '${SCRIPTS}/mcp-handler.mjs';
 import { handleChat } from '${SCRIPTS}/chat-handler.mjs';
-import { handlePro } from '${SCRIPTS}/pro-handler.mjs';
+import { erinnern, handlePro } from '${SCRIPTS}/pro-handler.mjs';
 import { handleChatBild } from '${SCRIPTS}/chat-bilder.mjs';
 import { handleChatDatei, handleChatZahlen } from '${SCRIPTS}/chat-export.mjs';
 import { handleChatBlatt, sweep } from '${SCRIPTS}/chat-arbeitsblatt.mjs';
@@ -93,6 +93,7 @@ let geputzt = 0;
 const CHAT_BLATT = ${JSON.stringify(sheetHtml())}; // Karte für Arbeitsblätter
 const BASE_CSP = ${JSON.stringify(BASE_CSP)};
 const PAGES = ${JSON.stringify(pages)};
+const OHNE_PRO = Object.fromEntries(Object.entries(PAGES).filter(([p]) => !p.startsWith('/pro-'))); // die Seiten zu Pro gibt es nur, wo Pro an ist
 const FILES = ${JSON.stringify(inline)}; // leer, außer im Bau mit --im-worker
 ${DOWNLOAD}
 async function handle(req, env, ctx) {
@@ -110,14 +111,14 @@ async function handle(req, env, ctx) {
     if (url.pathname === '/api/chat-datei') return handleChatDatei(req, env); // Dateien aus dem Chat (js/datei.js)
     if (url.pathname === '/api/chat-zahlen') return handleChatZahlen(req, env); // Exporte im Chat für die Zentrale
     if (url.pathname === '/mcp' || url.pathname.startsWith('/mcp/')) return handleMcp(req, env, CHAT_WIDGET, fetch, CHAT_BLATT); // ChatGPT und Claude verbinden (scripts/mcp-handler.mjs)
-    return handleDatei(req, FILES) || handleSeite(req, ctx, { pages: PAGES, baseCsp: BASE_CSP });
+    return handleDatei(req, FILES) || handleSeite(req, ctx, { pages: env.PRO === 'an' ? PAGES : OHNE_PRO, baseCsp: BASE_CSP });
 }
 export default {
   async fetch(req, env, ctx) {
     // Abgelaufene Arbeitsblätter löschen: beim nächsten Besuch auf der Seite, höchstens alle zehn Minuten
     if (Date.now() - geputzt > 600_000) {
       geputzt = Date.now();
-      ctx?.waitUntil?.(Promise.resolve(sweep(env)).catch((err) => console.error('Aufräumen', err?.message)));
+      ctx?.waitUntil?.(Promise.all([sweep(env), erinnern(env)]).catch((err) => console.error('Aufräumen', err?.message)));
     }
     // secure() setzt nur fehlende Header: Seiten haben ihre eigene CSP (mit Hashes), alles andere bekommt die Grundregel.
     const res = secure(await handle(req, env, ctx), BASE_CSP);

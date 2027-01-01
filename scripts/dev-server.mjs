@@ -43,7 +43,19 @@ const chatDb = async () => {
   const { DatabaseSync } = await import('node:sqlite');
   const db = new DatabaseSync(':memory:');
   const all = (sql, args) => ({ results: db.prepare(sql).all(...args) });
-  return { prepare: (sql) => ({ run: async () => all(sql, []), all: async () => all(sql, []), bind: (...args) => ({ run: async () => all(sql, args), all: async () => all(sql, args) }) }) };
+  const frage = (sql, args) => ({ los: () => all(sql, args), all: async () => all(sql, args), run: async () => all(sql, args) });
+  const batch = async (fragen) => { // alles oder nichts, wie bei D1
+    db.exec('begin');
+    try {
+      const r = fragen.map((f) => f.los());
+      db.exec('commit');
+      return r;
+    } catch (err) {
+      db.exec('rollback');
+      throw err;
+    }
+  };
+  return { prepare: (sql) => ({ ...frage(sql, []), bind: (...args) => frage(sql, args) }), batch };
 };
 let chatDbReady = null;
 let fakeStripe = null;

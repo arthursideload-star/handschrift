@@ -85,7 +85,7 @@ export async function paywall(grund = 'konto') {
         <label class="pw-haken"><input type="checkbox" data-sofort${s.sofort ? ' checked' : ''}><span>Pro soll sofort starten, nicht erst nach der Widerrufsfrist von 14 Tagen. Widerrufen kann ich trotzdem.</span></label>
         ${s.fehlt ? '<p role="alert" class="pw-fehlt">Setz das Häkchen, dann ist Pro gleich da.</p>' : ''}
         ${lesen().kasse === 'test' ? '<p class="pw-klein"><b>Testseite: Hier fließt kein echtes Geld.</b> Zahl mit der Testkarte 4242 4242 4242 4242, Datum in der Zukunft, beliebige Prüfnummer.</p>' : ''}
-        <p class="pw-klein">Es gelten die <a href="./agb.html" target="_blank" rel="noopener">AGB</a>. Lies auch die Widerrufsbelehrung darin und den <a href="./datenschutz.html" target="_blank" rel="noopener">Datenschutz</a>.</p></div>
+        <p class="pw-klein">Es gelten die <a href="./pro-bedingungen.html" target="_blank" rel="noopener">Bedingungen für Pro</a> und die <a href="./agb.html" target="_blank" rel="noopener">AGB</a>. Lies auch die <a href="./pro-bedingungen.html#widerruf" target="_blank" rel="noopener">Widerrufsbelehrung</a> und den <a href="./pro-bedingungen.html#datenschutz" target="_blank" rel="noopener">Datenschutz</a>.</p></div>
       <div class="pw-fuss"><button type="button" class="pw-haupt" data-bestellen${s.laeuft ? ' disabled' : ''}>${s.laeuft ? 'Einen Moment …' : 'Zahlungspflichtig bestellen'}</button>
         <button type="button" class="pw-link" data-teilen${s.laeuft ? ' disabled' : ''}>Jemand anders zahlt? Link kopieren</button></div></div>`;
   };

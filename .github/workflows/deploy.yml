@@ -53,7 +53,7 @@ jobs:
           cp -r index.html dashboard css js templates icon.svg icon-180.png icon-512.png favicon.ico manifest.webmanifest sw.js _site/
           [ -d img ] && cp -r img _site/ || true
           [ -f 404.html ] && cp 404.html _site/ || true
-          cp impressum.html datenschutz.html agb.html kontakt.html pro-danke.html _site/
+          cp impressum.html datenschutz.html agb.html kontakt.html _site/
           cp -r lernzettel.html chatgpt.html datei.html blatt.html goodnotes.html mathe.html arbeitsblatt.html mindmap.html eigene-handschrift.html en sitemap.xml robots.txt _site/
           cp handschrift-generator.html schreibschrift.html abi-lernzettel.html vergleich.html wenn-schreiben-schwerfaellt.html lehrkraefte.html lizenzen.txt _site/
           touch _site/.nojekyll

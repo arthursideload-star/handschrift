@@ -223,6 +223,8 @@ await check('Für immer kaufen: große Szene, dann Widerruf mit Geld zurück', a
   await p.click('[data-pro="widerrufen"]');
   await p.waitForSelector('#widerruf-dialog[open]');
   assert.match(await p.textContent('#widerruf-dialog'), /49,99 € zurück/);
+  assert.match(await p.textContent('#widerruf-dialog'), /Die Bestätigung geht an \S+@\S+\./);
+  await p.fill('#widerruf-dialog input', 'Kim Test');
   await bild(p, 'widerruf');
   await p.click('#widerruf-dialog .danger');
   await gemerkt(p, (d) => d.stand.art === 'gratis');

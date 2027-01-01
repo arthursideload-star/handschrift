@@ -92,7 +92,7 @@ export const kasse = {
   bestellen: async ({ plan, teilen = false }) => (await api('POST', '/kasse', { plan, teilen, sofort: true, sprache: lang() })).url,
   abholen: (sitzung) => api('POST', '/abholen', { sitzung }).then(uebernehmen),
   kuendigen: () => api('POST', '/kuendigen', {}).then(uebernehmen),
-  widerrufen: () => api('POST', '/widerrufen', {}).then(uebernehmen),
+  widerrufen: (name) => api('POST', '/widerrufen', { name }).then(uebernehmen),
   /** Konto wird gelöscht: laufende Testwoche beenden, Stand löschen */
   loeschen: () => api('DELETE'),
 };

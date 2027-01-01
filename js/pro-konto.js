@@ -5,6 +5,7 @@ import { toast } from './util.js';
 import { paywall, proStil } from './pro-paywall.js';
 import { sprache, szene, tag } from './szene.js';
 import { lang } from './sprache.js';
+import { getUser } from './cloud.js';
 
 const monat = (n = 0) => new Date(new Date().getFullYear(), new Date().getMonth() + n, 1).toLocaleDateString(lang() === 'en' ? 'en-GB' : 'de-DE', { month: 'long' });
 const datum = (iso, jahr = true) => tag(0, { day: 'numeric', month: 'long', ...(jahr ? { year: 'numeric' } : {}) }, new Date(iso));
@@ -83,15 +84,19 @@ export async function kuendigen() {
 /** Widerruf in der 14-Tage-Frist: Pro ist sofort aus, das Geld geht automatisch zurück */
 export async function widerrufen() {
   const s = lesen();
-  const ja = await ask({
+  const mail = getUser()?.email;
+  let name = '';
+  const antwort = ask({
     id: 'widerruf-dialog',
     title: 'Vertrag widerrufen?',
-    text: [`Handschrift Pro, ${PLAENE[s.plan].name}`, s.bezahltAm ? `Pro ist dann sofort aus, und du bekommst ${euro(s.cent)} zurück.` : 'Pro ist dann sofort aus, und es wird nichts abgebucht.', 'Deine Schrift und alle Blätter bleiben dir.'],
+    text: [`Handschrift Pro, ${PLAENE[s.plan].name}`, s.bezahltAm ? `Pro ist dann sofort aus, und du bekommst ${euro(s.cent)} zurück.` : 'Pro ist dann sofort aus, und es wird nichts abgebucht.', 'Deine Schrift und alle Blätter bleiben dir.',
+      { html: '<label class="pro-name">Dein Name (freiwillig)<input type="text" autocomplete="name" maxlength="100"></label>' }, ...(mail ? [`Die Bestätigung geht an ${mail}.`] : [])],
     buttons: [{ value: true, label: 'Widerruf bestätigen', kind: 'danger' }, { value: false, label: 'Abbrechen', kind: '' }],
   });
-  if (!ja) return;
+  document.querySelector('#widerruf-dialog .pro-name input').oninput = (e) => (name = e.target.value);
+  if (!(await antwort)) return;
   try {
-    await kasse.widerrufen();
+    await kasse.widerrufen(name);
     toast(s.bezahltAm ? 'Widerrufen. Das Geld ist in 5 bis 10 Tagen zurück.' : 'Widerrufen. Es wurde nichts abgebucht.', 'ok', 8000);
   } catch (err) {
     fehler(err);

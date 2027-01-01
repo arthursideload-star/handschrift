@@ -129,7 +129,7 @@ test('jede Seite wird ausgeliefert (Worker und GitHub Pages)', () => {
 });
 
 test('Rechts- und Kontaktseiten: nur relative Adressen, Ziele vorhanden', () => {
-  for (const f of ['impressum.html', 'datenschutz.html', 'agb.html', 'kontakt.html', 'en/contact.html']) {
+  for (const f of ['impressum.html', 'datenschutz.html', 'agb.html', 'pro-bedingungen.html', 'kontakt.html', 'en/contact.html']) {
     for (const [, ref] of read(f).matchAll(/(?:href|src)="(?!https:|mailto:)([^"]*)"/g)) {
       assert.ok(!ref.startsWith('/'), `${f}: ${ref} muss relativ sein (github.io/handschrift/)`);
       const [path, hash] = ref.split('#');
