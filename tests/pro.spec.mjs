@@ -179,7 +179,7 @@ for (const [g, size] of Object.entries(GROESSEN)) await check(`kaufen: Limit, Pa
   await p.click('[data-bestellen]');
   // Bezahlseite: erst zurück (nichts passiert), dann wirklich
   await p.waitForSelector('#zahlen');
-  assert.match(await p.textContent('body'), /Handschrift Pro, 1 Jahr.*Gratis bis zum .* dann einmal 24,99 €/s);
+  assert.match(await p.textContent('body'), /Handschrift Pro, 1 Jahr.*gratis bis zum .* dann einmal 24,99 €/s);
   await p.click('#zurueck');
   await bereit(p);
   await p.waitForFunction(() => /Nichts bestellt/.test(document.getElementById('toast').textContent));

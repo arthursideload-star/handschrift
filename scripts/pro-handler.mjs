@@ -11,9 +11,9 @@
 //
 // Wie bezahlt wird:
 //   30 Tage, Für immer und 1 Jahr ohne Testwoche: eine einzelne Zahlung.
-//   1 Jahr mit Testwoche: bei Stripe ein Abo mit 7 Tagen Testzeit, weil nur ein Abo später von selbst abbucht. Nach der
-//   ersten Abbuchung beenden wir es bei Stripe sofort. Es kann also nie ein zweites Mal abgebucht werden. Wie lange Pro
-//   läuft, steht nur hier in der Datenbank.
+//   1 Jahr mit Testwoche: Auf der Seite von Stripe wird nur die Karte hinterlegt. Dazu legen wir eine einzelne Rechnung an, die
+//   Stripe am Ende der Testwoche von selbst abbucht. Kündigen löscht sie. Es gibt bei Stripe kein Abo, also kann nie ein
+//   zweites Mal abgebucht werden. Wie lange Pro läuft, steht nur hier in der Datenbank (Spalte abo = Nummer der Rechnung).
 //
 // Einer Meldung an den Webhook glauben wir nichts außer ihrer Nummer: Was passiert ist, fragen wir bei Stripe nach.
 // Ausnahme: Testseite ohne Schlüssel (scripts/pro-links.mjs). Dort zählt die Unterschrift von Stripe.
@@ -136,12 +136,25 @@ async function buchen(env, { id, konto, plan, cent, am, bezug }, felder) {
   ]);
   return r.results?.[0] || null;
 }
+/** Karte ist hinterlegt: eine einzelne Rechnung anlegen, die Stripe am Ende der Testwoche abbucht → Nummer der Rechnung */
+async function vormerken(env, doFetch, s, cent, bis) {
+  // Meldung und Rückkehr in die App kommen oft gleichzeitig, und Stripe schickt Meldungen mehrfach: Es darf nur eine Rechnung geben.
+  const da = (await stripe(env, doFetch, 'GET', 'invoices', { customer: s.customer, limit: 20 })).data.find((r) => r.metadata?.sitzung === s.id);
+  const name = BESCHREIBUNG[s.metadata.sprache === 'en' ? 'en' : 'de'].jahr[0];
+  const r = da || (await stripe(env, doFetch, 'POST', 'invoices', {
+    customer: s.customer, currency: 'eur', default_payment_method: s.setup_intent.payment_method, description: name,
+    collection_method: 'charge_automatically', auto_advance: true, automatically_finalizes_at: Math.floor(bis / 1000),
+    metadata: { konto: s.client_reference_id, plan: 'jahr', sitzung: s.id },
+  }, `rechnung-${s.id}`));
+  if (!r.total) await stripe(env, doFetch, 'POST', 'invoiceitems', { customer: s.customer, invoice: r.id, amount: cent, currency: 'eur', description: name }, `posten-${s.id}`);
+  return r.id;
+}
 /**
  * Kasse abgeschlossen. Darf beliebig oft mit derselben Sitzung kommen: Die Zahlung zählt einmal.
  * @param gemeldet  Sitzung aus einer unterschriebenen Meldung, wenn wir nicht nachfragen können (nurLinks)
  */
 async function verbuchen(env, doFetch, sitzung, jetzt, gemeldet) {
-  const s = gemeldet || (await stripe(env, doFetch, 'GET', `checkout/sessions/${sitzung}`, { expand: ['subscription'] }));
+  const s = gemeldet || (await stripe(env, doFetch, 'GET', `checkout/sessions/${sitzung}`, { expand: ['setup_intent'] }));
   const wer = s.client_reference_id;
   const plan = s.metadata?.plan;
   const z = wer && Object.hasOwn(PLAENE, plan || '') ? await zeile(env, wer) : null;
@@ -153,20 +166,17 @@ async function verbuchen(env, doFetch, sitzung, jetzt, gemeldet) {
   if (await gebucht(env, s.id)) return z;
   const zahlung = { id: s.id, konto: wer, plan, am: jetzt };
 
-  if (s.mode === 'subscription') {
-    const abo = gemeldet ? { id: s.subscription, status: 'trialing', trial_end: Math.floor(jetzt / 1000) + PLAENE.jahr.test * 86400, cancel_at: 1 } : s.subscription;
-    const bis = abo.trial_end * 1000;
-    if (!['trialing', 'active'].includes(abo.status)) return aktuell ? setzen(env, wer, { sitzung: null, wartet: 0 }) : z;
-    // Sicherung, falls später alles ausfällt: Auch dann endet das Abo bei Stripe nach dem einen bezahlten Jahr.
-    if (!abo.cancel_at) await stripe(env, doFetch, 'POST', `subscriptions/${abo.id}`, { cancel_at: Math.floor(einJahrNach(bis) / 1000), proration_behavior: 'none' });
+  if (s.mode === 'setup' || (gemeldet && s.mode === 'subscription')) {
     const cent = preis('jahr', !!z.geschenk);
-    const neu = await buchen(env, { ...zahlung, cent: 0, bezug: abo.id }, { ...fertig, art: 'test', plan, bis, cent, bezahlt_am: null, vertrag_am: jetzt, vor: standVor(z), gekuendigt: 0, test_benutzt: 1, abo: abo.id, erinnerung: null, erinnert: 0, momente: mitMoment(z, 'testwoche') });
+    const bis = gemeldet ? jetzt + PLAENE.jahr.test * TAG : Number(s.metadata.bis);
+    const abo = gemeldet ? s.subscription : await vormerken(env, doFetch, s, cent, bis);
+    const neu = await buchen(env, { ...zahlung, cent: 0, bezug: abo }, { ...fertig, art: 'test', plan, bis, cent, bezahlt_am: null, vertrag_am: jetzt, vor: standVor(z), gekuendigt: 0, test_benutzt: 1, abo, erinnerung: null, erinnert: 0, momente: mitMoment(z, 'testwoche') });
     if (!neu) return zeile(env, wer); // jemand war schneller: Meldung von Stripe und Rückkehr in die App kommen oft gleichzeitig
     const [erinnerung] = await Promise.all([
       schicken(env, doFetch, z.mail, 'erinnerung', { sprache: z.sprache, plan, cent, bis }, bis - 2 * TAG),
       schicken(env, doFetch, z.mail, 'test', { sprache: z.sprache, plan, cent, bis, widerruf: jetzt + WIDERRUF_TAGE * TAG }),
     ]);
-    if (erinnerung) await sql(env, 'update pro_konten set erinnerung = ?3 where konto = ?1 and abo = ?2', wer, abo.id, erinnerung);
+    if (erinnerung) await sql(env, 'update pro_konten set erinnerung = ?3 where konto = ?1 and abo = ?2', wer, abo, erinnerung);
     return neu;
   }
   if (s.payment_status !== 'paid') return aktuell ? setzen(env, wer, { wartet: 1 }) : z; // Überweisung, Lastschrift: Geld ist noch unterwegs
@@ -183,25 +193,25 @@ const bezugVon = (rechnung) => {
   const p = rechnung.payments?.data?.find((x) => x.status === 'paid')?.payment;
   return (typeof p?.payment_intent === 'string' ? p.payment_intent : p?.payment_intent?.id) || null;
 };
-/** Abbuchung nach der Testwoche hat geklappt → ein Jahr Pro, und das Abo bei Stripe ist damit vorbei */
+/** Unter welcher Nummer die Rechnung in der Spalte abo steht: ihre eigene, bei Bezahl-Links (scripts/pro-links.mjs) die des Testabos */
+const vorgemerkt = (r) => {
+  const abo = r.parent?.subscription_details?.subscription;
+  return (typeof abo === 'string' ? abo : abo?.id) || r.id;
+};
+/** Abbuchung nach der Testwoche hat geklappt → ein Jahr Pro */
 async function rechnungBezahlt(env, doFetch, nr, jetzt, gemeldet) {
   const r = gemeldet || (await stripe(env, doFetch, 'GET', `invoices/${nr}`, { expand: ['payments'] }));
-  const abo = r.parent?.subscription_details?.subscription;
-  const aboNr = typeof abo === 'string' ? abo : abo?.id;
-  if (r.status !== 'paid' || !r.amount_paid || !aboNr) return;
-  const z = (await sql(env, 'select * from pro_konten where abo = ?1', aboNr))[0];
+  if (r.status !== 'paid' || !r.amount_paid) return;
+  const z = (await sql(env, 'select * from pro_konten where abo = ?1', vorgemerkt(r)))[0];
   if (!z) return;
-  if (!gemeldet) await stripe(env, doFetch, 'DELETE', `subscriptions/${aboNr}`, { prorate: false, invoice_now: false }).catch(weg);
   await buchen(env, { id: r.id, konto: z.konto, plan: 'jahr', cent: r.amount_paid, am: jetzt, bezug: bezugVon(r) }, { art: 'pro', plan: 'jahr', bis: einJahrNach(z.problem ? jetzt : z.bis), cent: r.amount_paid, bezahlt_am: jetzt, gekuendigt: 0, problem: 0, abo: null, erinnerung: null });
 }
 /** Abbuchung hat nicht geklappt: sagen, nicht weiter versuchen. Wer Pro will, bestellt neu. */
 async function rechnungOffen(env, doFetch, nr, jetzt, gemeldet) {
   const r = gemeldet || (await stripe(env, doFetch, 'GET', `invoices/${nr}`));
-  const abo = r.parent?.subscription_details?.subscription;
-  const z = r.status === 'open' && r.attempted ? (await sql(env, 'select * from pro_konten where abo = ?1 and problem = 0', typeof abo === 'string' ? abo : abo?.id || ''))[0] : null;
+  const z = r.status === 'open' && r.attempted ? (await sql(env, 'select * from pro_konten where abo = ?1 and problem = 0', vorgemerkt(r)))[0] : null;
   if (!z) return;
   if (!gemeldet) await stripe(env, doFetch, 'POST', `invoices/${nr}/void`).catch(weg);
-  await aboBeenden(env, doFetch, z);
   await setzen(env, z.konto, { problem: 1, abo: null, erinnerung: null, bis: Math.min(z.bis ?? jetzt, jetzt) });
   await schicken(env, doFetch, z.mail, 'fehlgeschlagen', { sprache: z.sprache, plan: 'jahr', cent: z.cent });
 }
@@ -209,8 +219,18 @@ async function rechnungOffen(env, doFetch, nr, jetzt, gemeldet) {
 const weg = (err) => {
   if (!(err instanceof StripeFehler) || ![400, 404].includes(err.status)) throw err;
 };
+/** Die vorgemerkte Abbuchung löschen. Ist sie gerade durchgegangen, scheitert das hier, und der nächste Versuch sieht die Zahlung (nachsehen). */
 async function aboBeenden(env, doFetch, z) {
-  if (z.abo && !nurLinks(env)) await stripe(env, doFetch, 'DELETE', `subscriptions/${z.abo}`, { prorate: false, invoice_now: false }).catch(weg);
+  if (z.abo?.startsWith('in_') && !nurLinks(env)) {
+    try {
+      await stripe(env, doFetch, 'DELETE', `invoices/${z.abo}`);
+    } catch (err) {
+      weg(err);
+      const r = err.status === 404 ? null : await stripe(env, doFetch, 'GET', `invoices/${z.abo}`);
+      if (r?.status === 'paid') throw new Error('Rechnung ist schon bezahlt');
+      if (r?.status === 'open') await stripe(env, doFetch, 'POST', `invoices/${z.abo}/void`);
+    }
+  }
   if (z.erinnerung) await zurueckziehen(env, doFetch, z.erinnerung);
 }
 /** Letzten Vertrag ungeschehen machen: zurück auf den Stand davor */
@@ -224,11 +244,10 @@ async function nachsehen(env, doFetch, z, jetzt) {
   if (!geld(env)) return z;
   try {
     if (z.sitzung) z = (await verbuchen(env, doFetch, z.sitzung, jetzt)) || z;
-    if (z.art === 'test' && z.abo && !z.gekuendigt && jetzt > z.bis) {
-      const abo = await stripe(env, doFetch, 'GET', `subscriptions/${z.abo}`, { expand: ['latest_invoice'] });
-      const r = abo.latest_invoice;
-      if (r?.status === 'paid' && r.amount_paid) await rechnungBezahlt(env, doFetch, r.id, jetzt);
-      else if (r?.status === 'open' && jetzt > z.bis + KULANZ_TAGE * TAG) await rechnungOffen(env, doFetch, r.id, jetzt);
+    if (z.art === 'test' && z.abo?.startsWith('in_') && !z.gekuendigt && jetzt > z.bis) {
+      const r = await stripe(env, doFetch, 'GET', `invoices/${z.abo}`);
+      if (r.status === 'paid') await rechnungBezahlt(env, doFetch, r.id, jetzt);
+      else if (r.status === 'open' && jetzt > z.bis + KULANZ_TAGE * TAG) await rechnungOffen(env, doFetch, r.id, jetzt);
       z = await zeile(env, z.konto);
     }
   } catch (err) {
@@ -240,7 +259,7 @@ async function nachsehen(env, doFetch, z, jetzt) {
 
 // ------------------------------------------------------------------ Kasse
 const herkunft = (req, env) => (env.SITE_ORIGIN || new URL(req.url).origin).replace(/\/$/, '');
-const MELDUNGEN = ['checkout.session.completed', 'checkout.session.async_payment_succeeded', 'checkout.session.async_payment_failed', 'checkout.session.expired', 'invoice.paid', 'invoice.payment_failed', 'customer.subscription.deleted', 'charge.refunded'];
+const MELDUNGEN = ['checkout.session.completed', 'checkout.session.async_payment_succeeded', 'checkout.session.async_payment_failed', 'checkout.session.expired', 'invoice.paid', 'invoice.payment_failed', 'invoice.deleted', 'customer.subscription.deleted', 'charge.refunded'];
 /** Stripe beim ersten Kauf sagen, wohin es Meldungen schickt. Klappt es nicht, geht der Kauf trotzdem (nachsehen). */
 async function meldungenEinrichten(env, doFetch, site) {
   if (!site.startsWith('https://')) return;
@@ -286,23 +305,28 @@ async function kasse(req, env, doFetch, nutzer, z, daten, jetzt) {
   await meldungenEinrichten(env, doFetch, site).catch((err) => console.error('pro: Meldungen', err?.message));
 
   const [name, description] = BESCHREIBUNG[en ? 'en' : 'de'][plan];
-  const am = datum(jetzt + PLAENE.jahr.test * TAG, en);
+  const bis = jetzt + (PLAENE.jahr.test + (teilen ? 1 : 0)) * TAG; // ein geschickter Link gilt einen Tag, die Testwoche soll trotzdem ganz sein
+  const am = datum(bis, en);
   const preisText = en ? `€${(cent / 100).toFixed(2)}` : `${(cent / 100).toFixed(2).replace('.', ',')} €`;
   const hinweis = test
-    ? en ? `Free until ${am}, then ${preisText} once. No renewal: Pro ends by itself after one year. Cancel before ${am} and you pay nothing.`
-      : `Gratis bis zum ${am}, dann einmal ${preisText}. Keine Verlängerung: Pro endet nach einem Jahr von selbst. Wer vor dem ${am} kündigt, zahlt nichts.`
+    ? en ? `${name}: free until ${am}, then ${preisText} once. No renewal: Pro ends by itself after one year. Cancel before ${am} and you pay nothing.`
+      : `${name}: gratis bis zum ${am}, dann einmal ${preisText}. Keine Verlängerung: Pro endet nach einem Jahr von selbst. Wer vor dem ${am} kündigt, zahlt nichts.`
     : en ? 'Paid once. No subscription, no renewal.' : 'Einmalige Zahlung. Kein Abo, keine Verlängerung.';
-  const meta = { konto: nutzer.id, plan, sofort: new Date(jetzt).toISOString(), ...(teilen ? { teilen: 1 } : {}) };
+  const meta = { konto: nutzer.id, plan, sofort: new Date(jetzt).toISOString(), sprache: en ? 'en' : 'de', ...(teilen ? { teilen: 1 } : {}), ...(test ? { bis } : {}) };
   const neu = (kunde) => stripe(env, doFetch, 'POST', 'checkout/sessions', {
-    mode: test ? 'subscription' : 'payment',
+    mode: test ? 'setup' : 'payment', // setup: nur die Karte hinterlegen. Ein Abo mit Testzeit ginge auch, aber dann steht bei Stripe „abonnieren“ und „pro Jahr“.
     client_reference_id: nutzer.id,
     metadata: meta,
     locale: en ? 'en' : 'de',
     ...(teilen ? {} : kunde ? { customer: kunde } : nutzer.mail ? { customer_email: nutzer.mail } : {}), // geteilter Link: Dort gibt jemand anders seine Adresse ein
-    line_items: [{ quantity: 1, price_data: { currency: 'eur', unit_amount: cent, product_data: { name, description }, ...(test ? { recurring: { interval: 'year' } } : {}) } }],
+    ...(kunde && !teilen ? {} : { customer_creation: 'always' }),
     ...(test
-      ? { subscription_data: { trial_period_days: PLAENE.jahr.test, metadata: meta, description: name }, payment_method_collection: 'always' }
-      : { ...(kunde && !teilen ? {} : { customer_creation: 'always' }), payment_intent_data: { metadata: meta, description: name } }),
+      ? { currency: 'eur', setup_intent_data: { metadata: meta, description: name } }
+      : {
+        line_items: [{ quantity: 1, price_data: { currency: 'eur', unit_amount: cent, product_data: { name, description } } }],
+        payment_intent_data: { metadata: meta, description: name },
+        adaptive_pricing: { enabled: false }, // immer genau der Preis aus der App, keine Umrechnung mit Aufschlag
+      }),
     excluded_payment_method_types: ['klarna'], // kein Kauf auf Rechnung oder Raten: Viele hier sind Schüler
     custom_text: { submit: { message: hinweis } },
     branding_settings: { display_name: 'Handschrift', background_color: '#f4f2ec', button_color: '#2b4acb', border_style: 'rounded', font_family: 'inter' },
@@ -369,8 +393,8 @@ async function meldung(req, env, doFetch, jetzt) {
     else await verbuchen(env, doFetch, o.id, jetzt, g);
   } else if (e.type === 'invoice.paid') await rechnungBezahlt(env, doFetch, o.id, jetzt, g);
   else if (e.type === 'invoice.payment_failed') await rechnungOffen(env, doFetch, o.id, jetzt, g);
-  else if (e.type === 'customer.subscription.deleted') {
-    // im Stripe-Dashboard beendet (wir selbst vergessen die Nummer vorher oder gleich danach): Die Testwoche läuft noch aus
+  else if (e.type === 'invoice.deleted' || e.type === 'customer.subscription.deleted') {
+    // im Stripe-Dashboard gelöscht (wir selbst vergessen die Nummer gleich danach): Die Testwoche läuft noch aus
     await sql(env, "update pro_konten set gekuendigt = 1, abo = null where abo = ?1 and art = 'test' and bis > ?2", o.id, jetzt);
   } else if (e.type === 'charge.refunded' && o.refunded) {
     const p = (await sql(env, 'update pro_zahlungen set zurueck = ?2 where bezug = ?1 and zurueck is null returning *', typeof o.payment_intent === 'string' ? o.payment_intent : o.payment_intent?.id || '', jetzt))[0];
@@ -421,6 +445,7 @@ export async function handlePro(req, env = {}, doFetch = fetch, jetzt = Date.now
     const daten = req.method === 'POST' ? (await req.json().catch(() => null)) || {} : {};
 
     if (req.method === 'DELETE') {
+      z = await nachsehen(env, doFetch, z, jetzt);
       await aboBeenden(env, doFetch, z);
       if (z.sitzung && geld(env)) await stripe(env, doFetch, 'POST', `checkout/sessions/${z.sitzung}/expire`).catch(weg);
       // Mail, Kunde, Plan und Verbindung weg. Übrig bleibt nur die zufällige Kontonummer mit „Testwoche benutzt“ und den Zahlen des
@@ -444,8 +469,8 @@ export async function handlePro(req, env = {}, doFetch = fetch, jetzt = Date.now
         for (let i = 0; i < 12 && !(await gebucht(env, daten.sitzung)); i++) await new Promise((r) => setTimeout(r, env.PRO_WARTEN ?? 700));
       } else await verbuchen(env, doFetch, daten.sitzung, jetzt); // bucht immer auf das Konto, das bestellt hat
       z = await zeile(env, nutzer.id);
-    } else if (pfad === 'kuendigen') z = await kuendigen(env, doFetch, z, jetzt);
-    else if (pfad === 'widerrufen') z = await widerrufen(env, doFetch, z, jetzt, nutzer, typeof daten.name === 'string' ? daten.name.replace(/\s+/g, ' ').trim().slice(0, 100) : '');
+    } else if (pfad === 'kuendigen') z = await kuendigen(env, doFetch, await nachsehen(env, doFetch, z, jetzt), jetzt); // nachsehen: vielleicht ist gerade abgebucht worden
+    else if (pfad === 'widerrufen') z = await widerrufen(env, doFetch, await nachsehen(env, doFetch, z, jetzt), jetzt, nutzer, typeof daten.name === 'string' ? daten.name.replace(/\s+/g, ' ').trim().slice(0, 100) : '');
     else if (pfad === 'gesehen') {
       z = await setzen(env, z.konto, daten.name === 'erinnerung' ? { erinnert: 1 } : { momente: JSON.stringify(JSON.parse(z.momente || '[]').filter((m) => m !== daten.name)) });
     } else return fail(404, 'weg', 'Nicht gefunden.');

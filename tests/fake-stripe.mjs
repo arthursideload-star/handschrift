@@ -59,7 +59,7 @@ function pruefen(methode, pfad, daten) {
 }
 
 export function fakeStripe(site = 'https://test.deinehandschrift.com', uhr = () => Date.now()) {
-  const st = { sitzungen: {}, abos: {}, rechnungen: {}, ereignisse: {}, kunden: new Set(), hooks: [], zurueck: [], mails: [], anfragen: [], erstellt: {}, kaputt: null };
+  const st = { sitzungen: {}, rechnungen: {}, doppelt: {}, ereignisse: {}, kunden: new Set(), hooks: [], zurueck: [], mails: [], anfragen: [], erstellt: {}, kaputt: null };
   let n = 0;
   const nr = (p) => `${p}_${String(++n).padStart(6, '0')}`;
   const ja = (d) => Response.json(d);
@@ -74,7 +74,7 @@ export function fakeStripe(site = 'https://test.deinehandschrift.com', uhr = () 
     if (was === 'sessions') {
       if (!id) {
         if (d.customer && !st.kunden.has(d.customer)) return nein(400, 'resource_missing', 'customer');
-        const s = { id: `cs_test_${nr('x')}`, object: 'checkout.session', status: 'open', payment_status: 'unpaid', mode: d.mode, client_reference_id: d.client_reference_id, metadata: d.metadata, customer: d.customer || null, amount_total: d.subscription_data ? 0 : Number(d.line_items[0].price_data.unit_amount), expires_at: Math.floor(uhr() / 1000) + 86400, success_url: d.success_url, cancel_url: d.cancel_url, d };
+        const s = { id: `cs_test_${nr('x')}`, object: 'checkout.session', status: 'open', payment_status: 'unpaid', mode: d.mode, client_reference_id: d.client_reference_id, metadata: d.metadata, customer: d.customer || null, amount_total: d.mode === 'setup' ? null : Number(d.line_items[0].price_data.unit_amount), expires_at: Math.floor(uhr() / 1000) + 86400, success_url: d.success_url, cancel_url: d.cancel_url, d };
         s.url = `${site}/fake-stripe/kasse/${s.id}`;
         st.sitzungen[s.id] = s;
         return ja(s);
@@ -85,18 +85,29 @@ export function fakeStripe(site = 'https://test.deinehandschrift.com', uhr = () 
         if (s.status !== 'open') return nein(400, 'not_open');
         s.status = 'expired';
       }
-      return ja({ ...s, subscription: s.subscription && d.expand ? st.abos[s.subscription] : s.subscription || null });
+      return ja({ ...s, setup_intent: s.pm && d.expand ? { id: 'seti_1', payment_method: s.pm } : null });
     }
-    if (was === 'subscriptions') {
-      const a = st.abos[id];
-      if (!a || (methode === 'DELETE' && a.status === 'canceled')) return nein(404, 'resource_missing');
-      if (methode === 'DELETE') a.status = 'canceled';
-      if (methode === 'POST' && d.cancel_at) a.cancel_at = Number(d.cancel_at);
-      return ja({ ...a, latest_invoice: d.expand ? st.rechnungen[a.latest_invoice] || null : a.latest_invoice });
+    if (was === 'invoiceitems') {
+      const r = st.rechnungen[d.invoice];
+      if (r?.status !== 'draft') return nein(400, 'invoice_not_editable');
+      r.total += Number(d.amount);
+      return ja({ id: nr('ii') });
     }
     if (was === 'invoices') {
+      if (!id && methode === 'GET') return ja({ data: Object.values(st.rechnungen).filter((r) => r.customer === d.customer).reverse() });
+      if (!id) {
+        if (!st.kunden.has(d.customer) || d.default_payment_method !== `pm_${d.customer}`) return nein(400, 'resource_missing', 'customer');
+        const r = { id: nr('in'), object: 'invoice', status: 'draft', customer: d.customer, total: 0, amount_paid: 0, attempted: false, parent: null, metadata: d.metadata, automatically_finalizes_at: Number(d.automatically_finalizes_at), d };
+        st.rechnungen[r.id] = r;
+        return ja(r);
+      }
       const r = st.rechnungen[id];
       if (!r) return nein(404, 'resource_missing');
+      if (methode === 'DELETE') {
+        if (r.status !== 'draft') return nein(400, 'invoice_not_editable');
+        delete st.rechnungen[id];
+        return ja({ id, deleted: true });
+      }
       if (tat === 'void') r.status = 'void';
       return ja(r);
     }
@@ -125,7 +136,11 @@ export function fakeStripe(site = 'https://test.deinehandschrift.com', uhr = () 
         return ja({ id: st.mails.at(-1).id });
       }
       if (u.host !== 'api.stripe.com') throw new Error(`unerwartet: ${url}`);
-      return api(o.method, u.pathname.replace('/v1/', ''), lesen(o.body ? new URLSearchParams(o.body) : u.searchParams));
+      const key = o.headers['idempotency-key'];
+      if (key && st.doppelt[key]) return ja(st.doppelt[key]);
+      const r = api(o.method, u.pathname.replace('/v1/', ''), lesen(o.body ? new URLSearchParams(o.body) : u.searchParams));
+      if (key && r.ok) st.doppelt[key] = await r.clone().json();
+      return r;
     },
     /** Auf der Bezahlseite bezahlen → Nummer der Meldung an den Webhook */
     zahlen(id, { spaeter = false } = {}) {
@@ -133,11 +148,8 @@ export function fakeStripe(site = 'https://test.deinehandschrift.com', uhr = () 
       if (s?.status !== 'open') throw new Error(`Kasse ${id} ist ${s?.status}`);
       s.status = 'complete';
       if (!s.customer) st.kunden.add((s.customer = nr('cus')));
-      if (s.mode === 'subscription') {
-        const a = { id: nr('sub'), status: 'trialing', trial_end: Math.floor(uhr() / 1000) + Number(s.d.subscription_data.trial_period_days) * 86400, cancel_at: null, latest_invoice: nr('in'), cent: Number(s.d.line_items[0].price_data.unit_amount) };
-        st.abos[a.id] = a;
-        st.rechnungen[a.latest_invoice] = { id: a.latest_invoice, status: 'paid', amount_paid: 0, parent: { subscription_details: { subscription: a.id } } };
-        s.subscription = a.id;
+      if (s.mode === 'setup') {
+        s.pm = `pm_${s.customer}`;
         s.payment_status = 'no_payment_required';
       } else {
         s.payment_intent = nr('pi');
@@ -146,14 +158,11 @@ export function fakeStripe(site = 'https://test.deinehandschrift.com', uhr = () 
       return ereignis('checkout.session.completed', { id });
     },
     geldDa: (id) => ((st.sitzungen[id].payment_status = 'paid'), ereignis('checkout.session.async_payment_succeeded', { id })),
-    /** Testwoche zu Ende: Stripe bucht ab (oder es klappt nicht) → Nummer der Meldung, null wenn das Abo schon weg ist */
-    abbuchen(abo, klappt = true) {
-      const a = st.abos[abo];
-      if (a.status === 'canceled') return null;
-      const r = { id: nr('in'), status: klappt ? 'paid' : 'open', attempted: true, amount_paid: klappt ? a.cent : 0, parent: { subscription_details: { subscription: abo } }, payments: { data: klappt ? [{ status: 'paid', payment: { payment_intent: nr('pi') } }] : [] } };
-      st.rechnungen[r.id] = r;
-      a.latest_invoice = r.id;
-      a.status = klappt ? 'active' : 'past_due';
+    /** Testwoche zu Ende: Stripe bucht die vorgemerkte Rechnung ab (oder es klappt nicht) → Nummer der Meldung, null wenn es keine gibt */
+    abbuchen(klappt = true) {
+      const r = Object.values(st.rechnungen).find((x) => x.status === 'draft' && x.automatically_finalizes_at * 1000 <= uhr());
+      if (!r) return null;
+      Object.assign(r, { status: klappt ? 'paid' : 'open', attempted: true, amount_paid: klappt ? r.total : 0, payments: { data: klappt ? [{ status: 'paid', payment: { payment_intent: nr('pi') } }] : [] } });
       return ereignis(klappt ? 'invoice.paid' : 'invoice.payment_failed', { id: r.id });
     },
     ereignis,
@@ -163,7 +172,7 @@ export function fakeStripe(site = 'https://test.deinehandschrift.com', uhr = () 
       const id = u.pathname.split('/').pop();
       const s = st.sitzungen[id];
       if (!s) return new Response('weg', { status: 404 });
-      if (!u.searchParams.has('zahlen')) return new Response(`<!doctype html><meta charset="utf-8"><title>Stripe (gespielt)</title><h1>${s.d.line_items[0].price_data.product_data.name}</h1><p>${s.d.custom_text.submit.message}</p><p>${s.d.customer_email || ''}</p><a id="zahlen" href="?zahlen">Bezahlen</a> <a id="zurueck" href="${s.cancel_url}">Zurück</a>`, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+      if (!u.searchParams.has('zahlen')) return new Response(`<!doctype html><meta charset="utf-8"><title>Stripe (gespielt)</title><h1>${(s.d.payment_intent_data || s.d.setup_intent_data).description}</h1><p>${s.d.custom_text.submit.message}</p><p>${s.d.customer_email || ''}</p><a id="zahlen" href="?zahlen">Bezahlen</a> <a id="zurueck" href="${s.cancel_url}">Zurück</a>`, { headers: { 'content-type': 'text/html; charset=utf-8' } });
       this.zahlen(id);
       return new Response(null, { status: 303, headers: { location: s.success_url.replace('{CHECKOUT_SESSION_ID}', id) } });
     },

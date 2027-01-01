@@ -28,8 +28,8 @@ export class StripeFehler extends Error {
   }
 }
 
-/** @param doppelt Idempotency-Key: dieselbe Anfrage zweimal geschickt wirkt nur einmal */
-export async function stripe(env, doFetch, methode, pfad, daten = {}, doppelt) {
+/** @param doppelt Idempotency-Key: dieselbe Anfrage zweimal geschickt wirkt nur einmal. Läuft sie noch, warten wir kurz auf ihr Ergebnis. */
+export async function stripe(env, doFetch, methode, pfad, daten = {}, doppelt, mal = 1) {
   const q = form(daten).toString();
   const lesend = methode === 'GET' || methode === 'DELETE';
   const r = await doFetch(`https://api.stripe.com/v1/${pfad}${lesend && q ? `?${q}` : ''}`, {
@@ -43,6 +43,10 @@ export async function stripe(env, doFetch, methode, pfad, daten = {}, doppelt) {
     ...(lesend ? {} : { body: q }),
   });
   const data = await r.json().catch(() => null);
+  if (r.status === 409 && doppelt && mal < 4) {
+    await new Promise((weiter) => setTimeout(weiter, 300 * mal));
+    return stripe(env, doFetch, methode, pfad, daten, doppelt, mal + 1);
+  }
   if (!r.ok) throw new StripeFehler(r.status, data?.error);
   return data;
 }

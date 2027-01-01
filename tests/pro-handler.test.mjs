@@ -46,7 +46,7 @@ function aufbau(mehr = {}) {
   };
   return { t, fake, env, ruf, melden, kaufen, kv };
 }
-const abo = (fake) => Object.keys(fake.st.abos).at(-1);
+const rechnung = (fake) => Object.values(fake.st.rechnungen).at(-1);
 
 test('aus: ohne PRO gibt es die Adresse nicht', async () => {
   const { ruf } = aufbau({ PRO: undefined });
@@ -76,14 +76,16 @@ test('Testwoche: 7 Tage gratis, Erinnerung vorgemerkt, dann einmal 24,99 € und
   const { ruf, fake, melden, kaufen, t } = aufbau();
   const nr = await kaufen('jahr');
   const d = fake.st.sitzungen[nr].d;
-  assert.deepEqual([d.mode, d.subscription_data.trial_period_days, d.line_items[0].price_data.unit_amount, d.customer_email], ['subscription', '7', '2499', 'fake-a@example.com']);
-  assert.match(d.custom_text.submit.message, /Gratis bis zum 17\. Januar 2027, dann einmal 24,99 €\. Keine Verlängerung/);
+  assert.deepEqual([d.mode, d.line_items, d.customer_email], ['setup', undefined, 'fake-a@example.com'], 'nur Karte hinterlegen, kein Abo');
+  assert.deepEqual(d.excluded_payment_method_types, { 0: 'klarna' });
+  assert.match(d.custom_text.submit.message, /Handschrift Pro, 1 Jahr: gratis bis zum 17\. Januar 2027, dann einmal 24,99 €\. Keine Verlängerung/);
   const evt = fake.zahlen(nr);
   let s = await ruf('POST', '/abholen', { sitzung: nr });
   assert.deepEqual([s.art, s.plan, s.bis, s.momente, s.testFrei], ['test', 'jahr', '2027-01-17T12:00:00.000Z', ['testwoche'], false]);
   await melden(evt); // die Meldung kommt zusätzlich: nichts doppelt
   assert.deepEqual(fake.st.mails.map((m) => [m.subject, m.scheduled_at?.slice(0, 10)]), [['[Test] Noch 2 Tage testen', '2027-01-15'], ['[Test] Deine Testwoche läuft', undefined]]);
-  assert.equal(fake.st.abos[abo(fake)].cancel_at * 1000, Date.parse('2028-01-17T12:00:00Z'), 'Sicherung bei Stripe');
+  assert.equal(Object.keys(fake.st.rechnungen).length, 1, 'eine Rechnung, auch wenn Meldung und Rückkehr zusammenfallen');
+  assert.deepEqual([rechnung(fake).status, rechnung(fake).total, rechnung(fake).automatically_finalizes_at * 1000], ['draft', 2499, Date.parse('2027-01-17T12:00:00Z')]);
   await ruf('POST', '/gesehen', { name: 'testwoche' });
 
   t.jetzt += 5.5 * TAG;
@@ -91,22 +93,22 @@ test('Testwoche: 7 Tage gratis, Erinnerung vorgemerkt, dann einmal 24,99 € und
   assert.deepEqual((await ruf('POST', '/gesehen', { name: 'erinnerung' })).momente, []);
   t.jetzt += 2 * TAG;
   assert.equal((await ruf('GET')).art, 'test', 'Abbuchung läuft noch: Pro bleibt an');
-  await melden(fake.abbuchen(abo(fake)));
+  await melden(fake.abbuchen());
   s = await ruf('GET');
   assert.deepEqual([s.art, s.bis, s.cent, s.bezahltAm?.slice(0, 10)], ['pro', '2028-01-17T12:00:00.000Z', 2499, '2027-01-18']);
-  assert.equal(fake.st.abos[abo(fake)].status, 'canceled', 'kann nie wieder abbuchen');
+  assert.equal(fake.abbuchen(), null, 'es gibt nichts mehr abzubuchen');
   t.jetzt = Date.parse('2028-01-18T12:00:00Z');
   assert.equal((await ruf('GET')).art, 'gratis', 'endet von selbst');
   // zweites Mal gibt es keine Testwoche mehr
   const d2 = fake.st.sitzungen[await kaufen('jahr')].d;
-  assert.deepEqual([d2.mode, d2.subscription_data], ['payment', undefined]);
+  assert.deepEqual([d2.mode, d2.adaptive_pricing], ['payment', { enabled: 'false' }]);
 });
 test('Meldung verloren: Der nächste Besuch fragt selbst nach', async () => {
   const { ruf, fake, kaufen, t } = aufbau();
   fake.zahlen(await kaufen('jahr'));
   assert.equal((await ruf('GET')).art, 'test');
   t.jetzt += 7.2 * TAG;
-  fake.abbuchen(abo(fake));
+  fake.abbuchen();
   assert.equal((await ruf('GET')).art, 'pro');
 });
 test('in der Testwoche gekündigt: bleibt bis zum Ende offen, es wird nichts abgebucht', async () => {
@@ -115,7 +117,7 @@ test('in der Testwoche gekündigt: bleibt bis zum Ende offen, es wird nichts abg
   await ruf('GET');
   const s = await ruf('POST', '/kuendigen', {});
   assert.deepEqual([s.art, s.gekuendigt], ['test', true]);
-  assert.equal(fake.abbuchen(abo(fake)), null);
+  assert.equal(fake.abbuchen(), null);
   assert.ok(fake.st.mails.find((m) => /Noch 2 Tage/.test(m.subject)).zurueck, 'Erinnerung zurückgezogen');
   assert.match(fake.st.mails.at(-1).subject, /Gekündigt/);
   t.jetzt += 6.9 * TAG;
@@ -127,7 +129,7 @@ test('Kündigen scheitert bei Stripe: nicht als gekündigt zeigen', async () => 
   const { ruf, fake, kaufen } = aufbau();
   fake.zahlen(await kaufen('jahr'));
   await ruf('GET');
-  fake.st.kaputt = /DELETE subscriptions/;
+  fake.st.kaputt = /DELETE invoices/;
   assert.equal((await ruf('POST', '/kuendigen', {})).status, 503);
   fake.st.kaputt = null;
   assert.equal((await ruf('GET')).gekuendigt, false);
@@ -137,10 +139,9 @@ test('Abbuchung klappt nicht: Pro aus, sagen warum, kein weiterer Versuch', asyn
   fake.zahlen(await kaufen('jahr'));
   await ruf('GET');
   t.jetzt += 7.1 * TAG;
-  await melden(fake.abbuchen(abo(fake), false));
+  await melden(fake.abbuchen(false));
   const s = await ruf('GET');
   assert.deepEqual([s.art, s.problem], ['gratis', true]);
-  assert.equal(fake.st.abos[abo(fake)].status, 'canceled');
   assert.equal(Object.values(fake.st.rechnungen).at(-1).status, 'void');
   const nr = await kaufen('monat');
   fake.zahlen(nr);
@@ -168,7 +169,7 @@ test('Testwoche und dann Für immer: Das Abo ist weg, nichts doppelt', async () 
   assert.equal((await ruf('POST', '/kasse', { plan: 'monat', sofort: true })).status, 409);
   fake.zahlen(await kaufen('immer'));
   assert.equal((await ruf('GET')).plan, 'immer');
-  assert.equal(fake.st.abos[abo(fake)].status, 'canceled');
+  assert.deepEqual(fake.st.rechnungen, {}, 'vorgemerkte Abbuchung gelöscht');
 });
 test('Widerruf: Geld zurück, Stand wie vorher, nur einmal und nur 14 Tage', async () => {
   const { ruf, fake, kaufen, t } = aufbau();
@@ -191,7 +192,7 @@ test('Widerruf nach der Abbuchung, noch in den 14 Tagen seit der Bestellung', as
   fake.zahlen(await kaufen('jahr'));
   await ruf('GET');
   t.jetzt += 7.1 * TAG;
-  await melden(fake.abbuchen(abo(fake)));
+  await melden(fake.abbuchen());
   t.jetzt += 2 * TAG;
   assert.equal((await ruf('POST', '/widerrufen', {})).art, 'gratis');
   assert.equal(fake.st.zurueck.length, 1);
@@ -277,7 +278,7 @@ test('Konto gelöscht: Testwoche bei Stripe beendet, Stand weg', async () => {
   fake.zahlen(await kaufen('jahr'));
   await ruf('GET');
   await ruf('DELETE');
-  assert.equal(fake.st.abos[abo(fake)].status, 'canceled');
+  assert.deepEqual(fake.st.rechnungen, {}, 'vorgemerkte Abbuchung gelöscht');
   const s = await ruf('GET');
   assert.deepEqual([s.art, s.testFrei], ['gratis', false], 'keine neue Testwoche durch Löschen');
   const z = (await env.DB.prepare('select * from pro_konten').all()).results[0];
@@ -307,6 +308,25 @@ test('Kleinkram: Formular und Mails', () => {
   }
 });
 
+test('Kündigen, während Stripe gerade abbucht: Das bezahlte Jahr geht nicht verloren', async () => {
+  const { ruf, fake, kaufen, t } = aufbau();
+  fake.zahlen(await kaufen('jahr'));
+  await ruf('GET');
+  t.jetzt += 7 * TAG; // genau am Ende der Testwoche, die Meldung ist noch unterwegs
+  fake.abbuchen();
+  assert.equal((await ruf('POST', '/kuendigen', {})).status, 503);
+  t.jetzt += 1000;
+  const s = await ruf('POST', '/kuendigen', {});
+  assert.deepEqual([s.art, s.cent, s.gekuendigt, s.bis], ['pro', 2499, true, '2028-01-17T12:00:00.000Z']);
+});
+test('geschickter Link: ganze Testwoche, auch wenn erst am nächsten Tag jemand die Karte hinterlegt', async () => {
+  const { ruf, fake, kaufen, melden, t } = aufbau();
+  const nr = await kaufen('jahr', { teilen: true });
+  assert.match(fake.st.sitzungen[nr].d.custom_text.submit.message, /gratis bis zum 18\. Januar 2027/);
+  t.jetzt += 0.9 * TAG;
+  await melden(fake.zahlen(nr));
+  assert.equal((await ruf('GET')).bis, '2027-01-18T12:00:00.000Z');
+});
 test('zwei Meldungen gleichzeitig, und ein Fehler mitten beim Buchen: nie eine Zahlung ohne Pro', async () => {
   const { ruf, fake, melden, kaufen, env } = aufbau();
   const nr = await kaufen('immer');
