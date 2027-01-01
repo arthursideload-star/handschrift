@@ -1,98 +1,98 @@
-// Stand von Pro: Plan, Preise, was gratis geht und was davon verbraucht ist. Reine Rechnung, keine Oberfläche.
-//
-// WICHTIG: Noch liegt der Stand nur auf diesem Gerät (localStorage) und lässt sich dort ändern. Vor dem Einschalten
-// (PRO_AN in js/pro-schalter.js) müssen `lesen`, `merken` und `kasse` an den Server: Stripe Checkout und Webhook,
-// eine Tabelle je Konto, Zählen der Exporte dort. Alles andere in dieser Datei bleibt.
-import { vorschau } from './pro-schalter.js';
+// Stand von Pro: kommt vom Server (/api/pro, scripts/pro-handler.mjs) und wird hier nur gemerkt, damit die App auch ohne
+// Internet weiß, was gilt. Ändern am Gerät bringt nichts: Beim nächsten Abruf zählt wieder, was der Server sagt.
+import { getAccessToken, getUser } from './cloud.js';
+import { lang } from './sprache.js';
+import { uuidUpper } from './util.js';
+import { GRATIS, KULANZ_TAGE } from './pro-plaene.js';
 
-export const PLAENE = {
-  jahr: { name: '1 Jahr', cent: 2499, tage: 365, test: 7, imMonat: true },
-  monat: { name: '30 Tage', cent: 499, tage: 30 },
-  immer: { name: 'Für immer', cent: 4999 },
-};
-export const GRATIS = { exporte: 5, fotos: 3 };
+export { GRATIS, PLAENE, euro, preis } from './pro-plaene.js';
 const TAG = 86400e3;
+const API = new URL('../api/pro', import.meta.url).href;
+const KEY = 'handschrift.pro'; // { wer, stand, offen: [{ was, id }] }  offen = noch nicht beim Server gezählt
 
-export const euro = (cent) => `${(cent / 100).toFixed(2).replace('.', ',')} €`;
-/** Preis in Cent; alte Konten zahlen die Hälfte (abgerundet auf ganze Cent) */
-export const preis = (plan, og = false) => (og ? Math.floor(PLAENE[plan].cent / 2) : PLAENE[plan].cent);
+export const LEER = { art: 'gratis', plan: null, bis: null, cent: null, bezahltAm: null, gekuendigt: false, problem: false, geschenk: false, og: false, testFrei: true, wartet: false, widerrufBis: null, zahl: { monat: '', exporte: 0, fotos: 0 }, momente: [], kasse: null };
 export const monatVon = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 
-export const LEER = { art: 'gratis', plan: null, bis: null, og: false, geschenk: false, gekuendigt: false, erinnert: false, wartet: false, bezahltAm: null, zahl: { monat: '', exporte: 0, fotos: 0 }, vormonat: null };
-
-/** Abgelaufenes und Monatswechsel nachziehen. Ändert `s` nicht, gibt den heutigen Stand zurück. */
-export function aktuell(s, jetzt = new Date()) {
-  const n = { ...LEER, ...s, zahl: { ...LEER.zahl, ...s?.zahl } };
-  const monat = monatVon(jetzt);
-  if (n.zahl.monat !== monat) {
-    n.vormonat = n.zahl.monat ? n.zahl : null;
-    n.zahl = { monat, exporte: 0, fotos: 0 };
-  }
-  if (n.bis && jetzt >= new Date(n.bis)) {
-    // Testwoche vorbei: ohne Kündigung beginnt das bezahlte Jahr, sonst ist wieder Gratis
-    if (n.art === 'test' && !n.gekuendigt) {
-      const start = new Date(n.bis);
-      Object.assign(n, { art: 'pro', bezahltAm: start.toISOString(), bis: new Date(+start + PLAENE[n.plan].tage * TAG).toISOString() });
-    }
-    if (jetzt >= new Date(n.bis)) Object.assign(n, { art: 'gratis', plan: null, bis: null, gekuendigt: false, erinnert: false });
-  }
+/** Gemerkten Stand auf heute bringen (abgelaufen, neuer Monat) und dazurechnen, was der Server noch nicht weiß */
+export function aktuell(stand, offen = [], jetzt = new Date()) {
+  const n = { ...LEER, ...stand, zahl: { ...LEER.zahl, ...stand?.zahl } };
+  const kulanz = n.art === 'test' && !n.gekuendigt ? KULANZ_TAGE * TAG : 0;
+  if (n.bis && +jetzt >= Date.parse(n.bis) + kulanz) Object.assign(n, { art: 'gratis', plan: null, bis: null });
+  if (n.zahl.monat !== monatVon(jetzt)) n.zahl = { monat: monatVon(jetzt), exporte: 0, fotos: 0 };
+  for (const o of offen) n.zahl[o.was]++;
   return n;
 }
-export const istPro = (s) => s.art !== 'gratis' && !s.wartet;
+export const istPro = (s) => s.art !== 'gratis';
 /** Was in diesem Monat noch geht; mit Pro ohne Ende */
 export const uebrig = (s, was) => (istPro(s) ? Infinity : Math.max(0, GRATIS[was] - s.zahl[was]));
-/** Tage bis zum Ende, aufgerundet */
-export const tageBis = (s, jetzt = new Date()) => (s.bis ? Math.ceil((new Date(s.bis) - jetzt) / TAG) : Infinity);
 
-// ------------------------------------------------------------------ Speicher (nur bis der Server da ist)
-const KEY = 'handschrift.pro.vorschau';
-export function lesen() {
-  try {
-    return aktuell(JSON.parse(localStorage.getItem(KEY) || 'null'));
-  } catch (_) {
-    return aktuell(null);
-  }
-}
-export function merken(neu) {
-  const s = aktuell({ ...lesen(), ...neu });
-  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (_) { /* voll oder privat: gilt dann bis zum Neuladen nicht */ }
-  document.dispatchEvent(new CustomEvent('handschrift:pro', { detail: s }));
-  return s;
-}
-export function zaehlen(was, n = 1) {
-  const s = lesen();
-  return merken({ zahl: { ...s.zahl, [was]: s.zahl[was] + n } });
-}
-
-// ------------------------------------------------------------------ Kasse
-const nurVorschau = () => {
-  if (!vorschau()) throw new Error('Bezahlen ist noch nicht eingerichtet.');
+const ich = () => {
+  if (getUser()) return getUser().id;
+  try { return JSON.parse(localStorage.getItem('handschrift.lastUser') || 'null')?.id || null; } catch (_) { return null; }
 };
-const inTagen = (n) => new Date(Date.now() + n * TAG).toISOString();
+let speicher = null; // falls localStorage nicht geht
+function holen() {
+  let d = speicher;
+  try { d = JSON.parse(localStorage.getItem(KEY) || 'null') || d; } catch (_) { /* privater Modus */ }
+  return d && d.wer === ich() ? d : { wer: ich(), stand: null, offen: [] };
+}
+function merken(d) {
+  speicher = d;
+  try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (_) { /* gilt dann bis zum Neuladen */ }
+  document.dispatchEvent(new CustomEvent('handschrift:pro', { detail: lesen() }));
+}
+export function lesen() {
+  const d = holen();
+  return aktuell(d.stand, d.offen);
+}
+/** Hat der Server für dieses Konto schon einmal geantwortet? Vorher sperrt die App nichts. */
+export const bekannt = () => !!holen().stand;
+
+async function api(methode, weg = '', daten) {
+  const token = await getAccessToken();
+  if (!token) throw Object.assign(new Error('Dafür brauchst du Internet und musst angemeldet sein.'), { status: 0 });
+  const r = await fetch(API + weg, { method: methode, headers: { authorization: `Bearer ${token}`, ...(daten ? { 'content-type': 'application/json' } : {}) }, body: daten && JSON.stringify(daten), cache: 'no-store' }).catch(() => null);
+  const d = await r?.json().catch(() => null);
+  if (!r?.ok || !d) throw Object.assign(new Error(d?.message || (r ? 'Das hat gerade nicht geklappt. Probier es gleich nochmal.' : 'Dafür brauchst du Internet.')), { status: r?.status || 0, code: d?.error || '' });
+  return d;
+}
+const uebernehmen = (stand) => {
+  merken({ ...holen(), stand });
+  return lesen();
+};
+
+let nachtragend = null;
+/** Exporte und Fotos nachmelden, die ohne Internet passiert sind */
+function nachtragen() {
+  return (nachtragend ||= (async () => {
+    for (let o = holen().offen[0]; o; o = holen().offen[0]) {
+      const stand = await api('POST', '/zaehlen', o).catch((err) => {
+        if (err.status === 400) return holen().stand; // kaputter Eintrag: weg damit
+        throw err;
+      });
+      const d = holen();
+      merken({ ...d, stand, offen: d.offen.filter((x) => x.id !== o.id) });
+    }
+  })().finally(() => (nachtragend = null)));
+}
+export async function laden() {
+  await nachtragen();
+  return uebernehmen(await api('GET'));
+}
+export function zaehlen(was) {
+  if (istPro(lesen())) return;
+  const d = holen();
+  merken({ ...d, offen: [...d.offen, { was, id: uuidUpper() }] });
+  nachtragen().catch(() => {}); // kommt beim nächsten Laden dran
+}
+export const gesehen = (name) => api('POST', '/gesehen', { name }).then(uebernehmen).catch(() => {});
+
 export const kasse = {
-  /** @returns {Promise<'test'|'pro'|'wartet'>} */
-  async bestellen({ plan, zahlart }) {
-    nurVorschau(); // hier kommt Stripe Checkout hin
-    const p = PLAENE[plan];
-    const og = lesen().og;
-    if (zahlart === 'Überweisung') {
-      merken({ art: 'pro', plan, wartet: true, bis: p.tage ? inTagen(p.tage) : null, gekuendigt: false });
-      return 'wartet';
-    }
-    if (p.test && !og) {
-      merken({ art: 'test', plan, wartet: false, bis: inTagen(p.test), gekuendigt: false, erinnert: false });
-      return 'test';
-    }
-    merken({ art: 'pro', plan, wartet: false, bis: p.tage ? inTagen(p.tage) : null, gekuendigt: false, bezahltAm: new Date().toISOString() });
-    return 'pro';
-  },
-  async kuendigen() {
-    nurVorschau();
-    return merken({ gekuendigt: true });
-  },
-  /** Alte Konten: ein Monat geschenkt, ohne Zahlungsart, endet von selbst */
-  async geschenk() {
-    nurVorschau();
-    return merken({ art: 'pro', plan: 'monat', geschenk: true, bis: inTagen(30), bezahltAm: null });
-  },
+  /** @returns {Promise<string>} Adresse der Bezahlseite bei Stripe */
+  bestellen: async ({ plan, teilen = false }) => (await api('POST', '/kasse', { plan, teilen, sofort: true, sprache: lang() })).url,
+  abholen: (sitzung) => api('POST', '/abholen', { sitzung }).then(uebernehmen),
+  kuendigen: () => api('POST', '/kuendigen', {}).then(uebernehmen),
+  widerrufen: () => api('POST', '/widerrufen', {}).then(uebernehmen),
+  /** Konto wird gelöscht: laufende Testwoche beenden, Stand löschen */
+  loeschen: () => api('DELETE'),
 };

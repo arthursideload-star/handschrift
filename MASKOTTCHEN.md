@@ -160,7 +160,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 scripts/maskottchen/sidekicks.py   # karo.svg,
 
 ### Große Szenen
 
-Die 13 Szenen (Pro, Limit, Kündigen, alle Zeichen, erster Export, Meilensteine, Internet) entstehen in `scripts/szenen/` aus demselben Zack (`js/zack-rig.js`). Nach einer Änderung am Rig: `python3 scripts/szenen/bauen.py`. Noch sind sie ausgeschaltet, siehe README „Pro und die großen Szenen“.
+Die 13 Szenen (Pro, Limit, Kündigen, alle Zeichen, erster Export, Meilensteine, Internet) entstehen in `scripts/szenen/` aus demselben Zack (`js/zack-rig.js`). Nach einer Änderung am Rig: `python3 scripts/szenen/bauen.py`. Auf der Testseite sind sie an, auf der echten Seite noch aus (README, „Pro und die großen Szenen“).
 
 ## Design-Canvas
 

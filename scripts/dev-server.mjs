@@ -46,6 +46,7 @@ const chatDb = async () => {
   return { prepare: (sql) => ({ run: async () => all(sql, []), all: async () => all(sql, []), bind: (...args) => ({ run: async () => all(sql, args), all: async () => all(sql, args) }) }) };
 };
 let chatDbReady = null;
+let fakeStripe = null;
 const chatStore = {
   delete: async (k) => void kv.delete(k),
   get: async (k, o) => {
@@ -91,6 +92,19 @@ http
         const chunks = [];
         for await (const c of req) chunks.push(c);
         const r = await handleDownload(new Request(`http://localhost:${port}${req.url}`, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks), duplex: 'half' }));
+        res.writeHead(r.status, sec(Object.fromEntries(r.headers)));
+        res.end(Buffer.from(await r.arrayBuffer()));
+        return;
+      }
+      if (apiPath === '/api/pro' || apiPath.startsWith('/api/pro/') || apiPath.startsWith('/fake-stripe/')) {
+        // Pro: derselbe Server-Teil wie im Worker, aber mit gespieltem Stripe (tests/fake-stripe.mjs) und gespielter Anmeldung
+        const chunks = [];
+        for await (const c of req) chunks.push(c);
+        const origin = `http://localhost:${port}`;
+        fakeStripe ||= (await import('../tests/fake-stripe.mjs')).fakeStripe(origin);
+        const request = new Request(origin + req.url, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks), duplex: 'half' });
+        const env = { PRO: 'an', SITE_ORIGIN: origin, STRIPE_SECRET_KEY: 'sk_test_lokal', DB: await (chatDbReady ||= chatDb()), CHAT: chatStore };
+        const r = apiPath.startsWith('/fake-stripe/') ? await fakeStripe.seite(request) : await (await import('./pro-handler.mjs')).handlePro(request, env, fakeStripe.fetch);
         res.writeHead(r.status, sec(Object.fromEntries(r.headers)));
         res.end(Buffer.from(await r.arrayBuffer()));
         return;

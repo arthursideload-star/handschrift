@@ -82,7 +82,7 @@ const DEFAULTS = {
 };
 
 // Shown next to the logo so you can see which version is running (keep in sync with sw.js).
-const APP_VERSION = 97;
+const APP_VERSION = 98;
 const SAMPLE_TEXT = 'Hallo! Das hier ist meine eigene Handschrift.';
 
 // Nur Buchstaben aus dem Schnelltest: Wer danach zum ersten Mal schreibt, sieht einen Text ohne fehlende Zeichen.

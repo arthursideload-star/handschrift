@@ -349,7 +349,7 @@ test('Anderes Konto auf demselben Gerät: sieht und lädt nichts vom Vorgänger,
   await signOut(d);
   await d.page.locator('#gate-tab-login').waitFor();
   await login(d, 'mia');
-  await until('Mia sieht wieder ihre Schrift', async () => (await d.page.evaluate(() => document.body?.dataset.auth)) === 'unlocked');
+  await until('Mia sieht wieder ihre Schrift', async () => (await d.page.evaluate(() => document.body?.dataset.auth).catch(() => '')) === 'unlocked');
   await cloudShows(db, 'a1 b2');
   await appShows(d, 'a1 b2');
   assert.match(await texts(), /Mias Tagebuch.*Mias Mindmap|Mias Mindmap.*Mias Tagebuch/s);

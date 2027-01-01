@@ -148,14 +148,20 @@ Tests für die Startseite: `node tests/startseite.spec.mjs` (Playwright, Port 43
 
 Tests für den Login: `node tests/auth.spec.mjs` (Playwright, Supabase wird durch `tests/fake-supabase.js` ersetzt – kein Netz nötig; Screenshots in `tests/screenshots/`).
 
-### Pro und die großen Szenen (eingebaut, aber aus)
+### Pro und die großen Szenen (Testseite: an, echte Seite: aus)
 
-Paywall, Limits, Pro im Konto und 13 Szenen mit Zack sind fertig eingebaut, aber für niemanden zu sehen. Die Schalter stehen in `js/pro-schalter.js`: `SZENEN_AN` (alle Zeichen fertig, erster Export, 10/50/100 Blätter, Internet weg und wieder da) und `PRO_AN` (alles mit Bezahlen).
+Auf `test.deinehandschrift.com` läuft Pro komplett so, wie es später auf der echten Seite laufen soll, nur mit **Testgeld**: 5 Exporte und 3 Fotos im Monat frei, Paywall, Bezahlseite von Stripe, Testwoche, Konto, Kündigen, Widerruf, Mails, Szenen mit Zack. Auf der echten Seite ist nichts davon zu sehen und die Adresse `/api/pro` gibt es dort nicht.
 
-- **Ansehen:** `http://localhost:4200/#vorschau` oder `https://test.deinehandschrift.com/#vorschau`. Links erscheint der Knopf „Vorschau“ mit allen Szenen, der Paywall und jedem Stand im Konto. Auf der echten Seite gibt es die Vorschau nicht.
-- **Dateien:** `js/pro-anlaesse.js` (wann was kommt), `js/pro-paywall.js`, `js/pro-konto.js`, `js/pro-stand.js` (Preise, Limits, Rechnung), `js/szene.js` (spielt ab), `js/szenen/*.json` (gebaut von `python3 scripts/szenen/bauen.py`), `js/pro-en.js` (Englisch), `css/pro.css`.
-- **Vor `PRO_AN = true` fehlt noch:** Stripe Checkout und Webhook, der Stand je Konto auf dem Server (jetzt nur `localStorage`, also änderbar), die Prüfung der Limits auf dem Server, die Mails (Erinnerung, Kündigung), AGB und Widerruf.
-- **Tests:** `node tests/pro.test.mjs`, `node tests/pro.spec.mjs`.
+- **Kein Abo:** 30 Tage 4,99 €, 1 Jahr 24,99 € (erst 7 Tage gratis, dann einmal abbuchen), für immer 49,99 €. Alles endet von selbst. Preise und Limits stehen nur in `js/pro-plaene.js` (App und Server lesen dieselbe Datei).
+- **Server:** `scripts/pro-handler.mjs` (Stand je Konto in D1, Kasse, Zählen, Kündigen, Widerruf mit Rückzahlung, Meldungen von Stripe), `scripts/stripe.mjs` (Anfragen an Stripe, feste API-Version), `scripts/pro-mails.mjs` (Mails über Resend). Produkte müssen bei Stripe nicht angelegt werden, die Adresse für Meldungen trägt der Worker beim ersten Kauf selbst ein. Geht eine Meldung verloren, fragt der Server beim nächsten Besuch selbst nach.
+- **Testwoche:** Bei Stripe ist das ein Jahresabo mit 7 Testtagen. Nach der ersten bezahlten Rechnung löscht der Worker es sofort; `cancel_at` beendet es zur Sicherheit auch dann, wenn der Worker ausfällt. Es kann also nie ein zweites Mal abgebucht werden.
+- **App:** `js/pro-schalter.js` (Schalter), `js/pro-stand.js` (Stand vom Server, offline gemerkt), `js/pro-anlaesse.js` (wann welche Szene kommt, Sperren), `js/pro-paywall.js`, `js/pro-konto.js`, `js/szene.js` mit `js/szenen/*.json` (gebaut von `python3 scripts/szenen/bauen.py`), `js/pro-en.js` (Englisch), `css/pro.css`, `pro-danke.html` (für Leute, die über einen geschickten Link zahlen). Szenen laufen nur, wenn wirklich etwas passiert ist, und jede einmal.
+- **ChatGPT und Claude:** Mit `PRO = "an"` braucht die Verbindung Pro. Läuft Pro ab, macht sie Pause und geht danach ohne neue Einrichtung weiter.
+- **Geheimnisse** (Cloudflare → Worker → Settings → Variables and Secrets, Typ „Secret“): `STRIPE_SECRET_KEY`, `RESEND_API_KEY`. Die Testseite nimmt nur Testschlüssel (`sk_test_…`); echte gehen erst mit `PRO_GELD = "echt"`. Ohne Stripe-Schlüssel läuft alles außer dem Bezahlen, ohne Resend kommen keine Mails.
+- **Lokal:** `localStorage.setItem('handschrift.pro.lokal', '1')` und neu laden; Stripe ist dort gespielt (`tests/fake-stripe.mjs`).
+- **Tests:** `node tests/pro.test.mjs`, `node tests/pro-handler.test.mjs`, `node tests/pro.spec.mjs`. Mit `STRIPE_SPEC=<openapi.spec3.json aus github.com/stripe/openapi>` prüft der Server-Test jede Anfrage gegen Stripes eigene Beschreibung.
+
+**Auf der echten Seite einschalten** (erst, wenn Gewerbe, Stripe-Freischaltung und Texte fertig sind): AGB, Widerrufsbelehrung und Datenschutz ergänzen (Stripe, Resend, gespeicherte Mail-Adresse), in `wrangler.jsonc` `PRO = "an"`, `PRO_GELD = "echt"`, `PRO_ANBIETER` (Name und Anschrift für die Mails) und `PRO_ALT_VOR` (Datum: ältere Konten bekommen einen Monat geschenkt und danach den halben Preis) setzen, die beiden Geheimnisse beim Worker `handschrift` eintragen, `PRO_AN` und `SZENEN_AN` auf `true`, Version erhöhen, hochladen.
 
 ### „Weiter mit Google“ einrichten (nur im Dashboard möglich)
 

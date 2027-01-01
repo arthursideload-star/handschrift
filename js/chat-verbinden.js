@@ -92,6 +92,7 @@ export async function syncChat(font, settings) {
     if (had.hash && !(await api('GET')).code) return remember({ user: me, none: Date.now() });
     await push(font, settings);
   } catch (err) {
+    if (err?.status === 402) return; // kein Pro: Die Verbindung ruht, bis es wieder da ist
     console.warn('Schrift für den Chat nicht aktualisiert', err?.message);
     again = setTimeout(() => syncChat(font, settings), 60_000);
   }
@@ -179,7 +180,16 @@ export async function openChatDialog(font, settings) {
   const body = q('[data-body]');
   q('[data-close]').onclick = () => dlg.close();
 
+  /** Der Server sagt „kein Pro“. Gibt es schon eine Verbindung, bleibt das Fenster offen: Löschen geht immer. */
+  const ohnePro = (verbunden) => {
+    const zeigen = () => (dlg.close(), import('./pro-paywall.js').then((m) => m.paywall('chat')));
+    if (!verbunden) return zeigen();
+    body.innerHTML = `<p><b>Deine Verbindung macht Pause.</b> Mit Pro schreibt der Chat sofort wieder in deiner Handschrift, du musst nichts neu einrichten.</p>
+      <div class="cloud-actions"><button type="button" class="btn primary" data-pro>Pro ansehen</button></div>`;
+    q('[data-pro]').onclick = zeigen;
+  };
   const problem = (err) => {
+    if (err?.status === 402) return ohnePro(false);
     body.innerHTML = '<p role="alert"></p>';
     body.firstChild.textContent = err.message;
   };
@@ -261,5 +271,6 @@ export async function openChatDialog(font, settings) {
     if (countGlyphs(font)) await push(font, settings); // neues Gerät oder geänderte Schrift
   } catch (err) {
     if (!q('[data-url]')) problem(err);
+    else if (err?.status === 402) ohnePro(true);
   }
 }

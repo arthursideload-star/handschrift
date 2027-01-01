@@ -82,6 +82,7 @@ import { handleBesucher } from '${SCRIPTS}/besucher-api.mjs';
 import { handleZahlen } from '${SCRIPTS}/zahlen-handler.mjs';
 import { handleMcp } from '${SCRIPTS}/mcp-handler.mjs';
 import { handleChat } from '${SCRIPTS}/chat-handler.mjs';
+import { handlePro } from '${SCRIPTS}/pro-handler.mjs';
 import { handleChatBild } from '${SCRIPTS}/chat-bilder.mjs';
 import { handleChatDatei, handleChatZahlen } from '${SCRIPTS}/chat-export.mjs';
 import { handleChatBlatt, sweep } from '${SCRIPTS}/chat-arbeitsblatt.mjs';
@@ -102,6 +103,7 @@ async function handle(req, env, ctx) {
     if (url.pathname === '/api/kontakt') return handleKontakt(req, env);
     if (url.pathname === '/zahlen.json') return handleZahlen(req, ctx); // Summen fürs iPhone-Widget (supabase/widget.sql)
     if (url.pathname === '/api/besucher') return handleBesucher(req);
+    if (url.pathname === '/api/pro' || url.pathname.startsWith('/api/pro/')) return handlePro(req, env); // Pro: Stand, Kasse, Meldungen von Stripe
     if (url.pathname === '/api/chat') return handleChat(req, env); // persönliche Adresse für den Chat
     if (url.pathname.startsWith('/api/chat-bild')) return handleChatBild(req, env); // Bilder für den Chat (1 Stunde) und von Wikimedia Commons
     if (url.pathname.startsWith('/api/chat-blatt/')) return handleChatBlatt(req, env); // Arbeitsblätter im Chat (1 Stunde)

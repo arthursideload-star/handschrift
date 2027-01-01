@@ -8,6 +8,7 @@
 // Gespeichert wird in Cloudflare KV (Bindung CHAT), nur wenn der Nutzer selbst auf „Verbinden“ tippt:
 //   user:<Konto-ID> → { code, updated }      font:<code> → { g, c?, d?, dc?, s, p, e? }  (Format: js/schriftformat.js; e = Einstellungen)
 // Beides verfällt ein Jahr nach der letzten Aktualisierung. Die Supabase-Datenbank wird nicht verändert.
+import { chatKonto } from './pro-handler.mjs';
 import { cleanSettings, MAX_VARIANTS, thin } from '../js/schriftformat.js';
 
 const DEFAULTS = { supabaseUrl: 'https://bzoqgzvnoxiygxulncjp.supabase.co', supabaseKey: 'sb_publishable__nme3P2nKV-ap1K1LQ-Ciw_7oDqcDYp' }; // öffentlicher Schlüssel wie in js/cloud.js
@@ -88,11 +89,13 @@ export async function handleChat(req, env = {}, doFetch = fetch) {
     const id = await userId(req, env, doFetch);
     if (!id) return fail(401, 'unauthorized', 'Bitte melde dich erneut an.');
     const have = await env.CHAT.get(`user:${id}`, 'json');
+    const pro = await chatKonto(env, id, have?.code); // solange Pro aus ist, immer ja
     if (req.method === 'GET') return json(200, have ? { code: have.code, updated: have.updated } : { code: null });
     if (req.method === 'DELETE') {
       if (have) await Promise.all([env.CHAT.delete(`font:${have.code}`), env.CHAT.delete(`user:${id}`)]);
       return json(200, { code: null });
     }
+    if (!pro) return fail(402, 'pro', 'Deine Schrift in ChatGPT und Claude gehört zu Pro.');
     if (Number(req.headers.get('content-length')) > MAX_BODY) return fail(413, 'too_large', 'Deine Schrift ist zu groß für die Verbindung.');
     const raw = await req.text();
     if (raw.length > MAX_BODY) return fail(413, 'too_large', 'Deine Schrift ist zu groß für die Verbindung.');
@@ -113,6 +116,7 @@ export async function handleChat(req, env = {}, doFetch = fetch) {
     const n = old.metadata?.d === day ? old.metadata.n : 0;
     if (n >= WRITES_PER_DAY) return fail(429, 'limit', 'Deine Schrift wurde heute schon sehr oft geändert. Der Chat bekommt die neueste Fassung ab morgen.');
     const entry = { code: have?.code || newCode(), updated: new Date().toISOString() };
+    if (!have) await chatKonto(env, id, entry.code);
     await env.CHAT.put(`font:${entry.code}`, text, { expirationTtl: TTL, metadata: { d: day, n: n + 1 } });
     if (!fresh) await env.CHAT.put(`user:${id}`, JSON.stringify(entry), { expirationTtl: TTL });
     return json(200, entry);

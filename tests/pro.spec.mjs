@@ -1,4 +1,5 @@
-// Browser-Test: Pro und die Szenen sind eingebaut, aber aus. Mit #vorschau (nur lokal und Testseite) läuft alles.
+// Browser-Test: Pro und die Szenen. Ohne Schalter ist nichts davon da; mit Schalter läuft der ganze Kaufweg wie auf der
+// Testseite: Limit → Paywall → Bezahlseite (gespieltes Stripe, tests/fake-stripe.mjs) → Szene → Konto → Kündigen, Widerruf.
 //   node tests/pro.spec.mjs   (startet den Dev-Server selbst auf Port 4311; SHOTS=<Ordner> macht Bilder)
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
@@ -13,10 +14,22 @@ const SHOTS = process.env.SHOTS;
 const SZENEN = ['main', 'testwoche', 'limit', 'kuendigen', 'gekuendigt', 'neuermonat', 'erinnerung', 'geschenk', 'allezeichen', 'ersterexport', 'meilenstein'];
 const GROESSEN = { handy: { width: 390, height: 844 }, klein: { width: 320, height: 568 }, ipad: { width: 1180, height: 820 }, hoch: { width: 820, height: 1180 } };
 let failed = 0;
-async function open({ size = GROESSEN.handy, hash = '#vorschau', stand = null, ruhe = true, lang = 'de' } = {}) {
-  const ctx = await browser.newContext({ viewport: size, locale: 'de-DE', reducedMotion: ruhe ? 'reduce' : 'no-preference' });
-  await signedIn(ctx);
-  if (stand) await ctx.addInitScript((s) => localStorage.getItem('handschrift.pro.vorschau') || localStorage.setItem('handschrift.pro.vorschau', JSON.stringify(s)), stand);
+let nr = 0;
+/** stand: Antwort des Servers vorgeben, statt den gespielten zu fragen */
+async function open({ size = GROESSEN.handy, an = true, stand = null, ruhe = true, lang = 'de', weg = '', ctx = null } = {}) {
+  if (!ctx) {
+    ctx = await browser.newContext({ viewport: size, locale: 'de-DE', reducedMotion: ruhe ? 'reduce' : 'no-preference', permissions: ['clipboard-read', 'clipboard-write'] });
+    const wer = `fake-${process.pid}-${++nr}`; // jede Prüfung hat ihr eigenes Konto
+    await ctx.addInitScript(({ wer, an }) => {
+      try {
+        const email = 'test@example.com';
+        localStorage.setItem('handschrift.auth', JSON.stringify({ access_token: wer, user: { id: `u-${email}`, email, identities: [{ provider: 'email' }] } }));
+        if (an) localStorage.setItem('handschrift.pro.lokal', '1');
+      } catch (_) { /* leere Seite */ }
+    }, { wer, an });
+    await signedIn(ctx);
+    if (stand) await ctx.route('**/api/pro', (r) => r.fulfill({ json: { ...LEER, ...stand } }));
+  }
   const p = await ctx.newPage();
   p.setDefaultTimeout(8000);
   p.errors = [];
@@ -24,19 +37,46 @@ async function open({ size = GROESSEN.handy, hash = '#vorschau', stand = null, r
   p.on('pageerror', (e) => p.errors.push(e.message));
   p.on('console', (m) => m.type() === 'error' && /Szene|Pro |CSP|Content Security/.test(m.text()) && p.errors.push(m.text()));
   p.on('request', (r) => p.geladen.push(new URL(r.url()).pathname));
-  await p.goto(`${BASE}?lang=${lang}${hash}`);
-  await p.waitForFunction(() => document.body.dataset.auth === 'unlocked');
-  await p.waitForSelector('.tab.active');
-  if (hash === '#vorschau') await p.waitForSelector('#vorschau-btn');
+  await p.goto(`${BASE}?lang=${lang}${weg}`);
+  await bereit(p);
+  if (an) await gemerkt(p, (d) => d.stand);
   return p;
 }
+const LEER = { art: 'gratis', plan: null, bis: null, cent: null, bezahltAm: null, gekuendigt: false, problem: false, geschenk: false, og: false, testFrei: true, wartet: false, widerrufBis: null, zahl: { monat: new Date().toISOString().slice(0, 7), exporte: 0, fotos: 0 }, momente: [], kasse: 'test' };
+const inTagen = (n) => new Date(Date.now() + n * 864e5).toISOString();
+const bereit = async (p) => {
+  await p.waitForFunction(() => document.body?.dataset.auth === 'unlocked');
+  await p.waitForSelector('.tab.active');
+};
+/** Warten, bis der am Gerät gemerkte Stand { stand, offen } passt */
+const gemerkt = async (p, fn) => {
+  for (let i = 0; i < 80; i++) {
+    const d = await p.evaluate(() => JSON.parse(localStorage.getItem('handschrift.pro') || '{}'));
+    if (d.stand && fn(d)) return;
+    await p.waitForTimeout(100);
+  }
+  assert.fail(`Stand kommt nicht: ${fn}`);
+};
 const bild = (p, name) => SHOTS && p.screenshot({ path: `${SHOTS}/${name}.png` });
-const stand = (p) => p.evaluate(() => import('/js/pro-stand.js').then((m) => m.lesen()));
+const stand = (p) => p.evaluate(() => import('/js/pro-stand.js').then((m) => m.laden()));
 const wand = (p, grund) => p.evaluate((g) => void import('/js/pro-paywall.js').then((m) => m.paywall(g)), grund);
-const passt = (p, sel) => p.$eval(sel, (d) => [...d.querySelectorAll('*')].filter((e) => !e.closest('svg, .pw-blatt') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' && e.clientWidth).map((e) => `${e.className || e.tagName} ${e.scrollWidth}>${e.clientWidth}`));
+const szeneDa = (p, name) => p.locator(`dialog.szene[data-szene="${name}"]`).waitFor({ timeout: 15000 });
+/** Von der Paywall bis zurück in die App */
+async function kaufen(p, plan) {
+  await p.waitForSelector('#paywall[open]');
+  await p.click(`[data-plan="${plan}"]`);
+  await p.click('[data-weiter]');
+  await p.check('[data-sofort]');
+  await p.click('[data-bestellen]');
+  await p.click('#zahlen');
+  await bereit(p);
+}
+const passt = (p, sel) => p.$eval(sel, (d) => [...d.querySelectorAll('*')].filter((e) => !e.closest('svg, .pw-blatt, input') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' && e.clientWidth).map((e) => `${e.className || e.tagName} ${e.scrollWidth}>${e.clientWidth}`));
 // Vier Prüfungen gleichzeitig, jede in ihrem eigenen Browser-Kontext
 const laeuft = new Set();
+const NUR = process.argv[2]; // node tests/pro.spec.mjs Sperren → nur diese Prüfungen
 async function check(name, fn) {
+  if (NUR && !name.includes(NUR)) return;
   while (laeuft.size >= 4) await Promise.race(laeuft);
   const p = pruefen(name, fn).finally(() => laeuft.delete(p));
   laeuft.add(p);
@@ -55,19 +95,13 @@ async function pruefen(name, fn) {
 }
 
 await check('aus: nichts von Pro lädt, nichts ist zu sehen, Export läuft wie immer', async () => {
-  const p = await open({ hash: '' });
+  const p = await open({ an: false });
   await p.waitForTimeout(1500);
   await p.evaluate(() => document.dispatchEvent(new CustomEvent('handschrift:exported', { detail: { kind: 'pdf', files: 1, pages: 12, written: true } })));
   await p.context().setOffline(true);
   await p.waitForTimeout(3000);
-  assert.deepEqual(p.geladen.filter((u) => /\/js\/(szene|pro-(?!schalter))|css\/pro/.test(u)), []);
-  assert.equal(await p.locator('.szene, .szene-karte, #paywall, #vorschau-btn, .pro-konto, .pro-rest').count(), 0);
-  return p;
-});
-await check('Schalter stehen auf aus, Vorschau nur auf Testseite und lokal', async () => {
-  const p = await open({ hash: '' });
-  const r = await p.evaluate(() => import('/js/pro-schalter.js').then((m) => [m.PRO_AN, m.SZENEN_AN, ...['deinehandschrift.com', 'www.deinehandschrift.com', 'arthursideload-star.github.io', 'test.deinehandschrift.com', 'localhost'].map(m.darfVorschau)]));
-  assert.deepEqual(r, [false, false, false, false, false, true, true]);
+  assert.deepEqual(p.geladen.filter((u) => /\/js\/(szene|pro-(?!schalter))|css\/pro|api\/pro/.test(u)), []);
+  assert.equal(await p.locator('.szene, .szene-karte, #paywall, .pro-konto, .pro-rest').count(), 0);
   return p;
 });
 for (const [g, size] of Object.entries(GROESSEN)) await check(`alle Szenen, ${g}`, async () => {
@@ -120,9 +154,16 @@ await check('Kein Internet und wieder da: kleine Karte, App bleibt bedienbar', a
   assert.equal(await p.locator('.szene-karte').count(), 0);
   return p;
 });
-for (const [g, size] of Object.entries(GROESSEN)) await check(`Paywall bis zur Testwoche, ${g}`, async () => {
+for (const [g, size] of Object.entries(GROESSEN)) await check(`kaufen: Limit, Paywall, Bezahlseite, Testwoche, Konto, kündigen (${g})`, async () => {
   const p = await open({ size });
-  await wand(p, 'arbeitsblatt');
+  // Fünf Exporte sind frei, der sechste hält an
+  await p.evaluate(() => { for (let i = 0; i < 5; i++) document.dispatchEvent(new CustomEvent('handschrift:exported', { detail: { kind: 'pdf', files: 1, pages: 1, written: true } })); });
+  await gemerkt(p, (d) => d.stand.zahl.exporte === 5 && !d.offen.length);
+  await p.waitForTimeout(1800);
+  if (await p.locator('dialog.szene').count()) await p.keyboard.press('Escape');
+  await p.evaluate(() => document.getElementById('export-pdf').click());
+  await szeneDa(p, 'limit');
+  await p.locator('dialog.szene [data-wahl="pro"]').click();
   await p.waitForSelector('#paywall[open]');
   assert.deepEqual(await passt(p, '#paywall'), []);
   await bild(p, `${g}-wall`);
@@ -130,48 +171,168 @@ for (const [g, size] of Object.entries(GROESSEN)) await check(`Paywall bis zur T
   assert.match(await p.textContent('.pw-fuss'), /Weiter zur Bestellung.*49,99 €/s);
   await p.click('[data-plan="jahr"]');
   await p.click('[data-weiter]');
-  assert.deepEqual(await passt(p, '#paywall'), []);
   await p.click('[data-bestellen]');
   assert.match(await p.textContent('.pw-fehlt'), /Häkchen/);
   await p.check('[data-sofort]');
+  assert.deepEqual(await passt(p, '#paywall'), []);
   await bild(p, `${g}-kasse`);
   await p.click('[data-bestellen]');
-  await p.waitForSelector('dialog.szene[data-szene="testwoche"]');
-  assert.equal((await stand(p)).art, 'test');
-  return p;
-});
-await check('Limit: sechster Export hält an, Szene, dann Paywall; Kündigen endet bei „gekündigt“', async () => {
-  const p = await open();
-  await p.evaluate(() => { for (let i = 0; i < 5; i++) document.dispatchEvent(new CustomEvent('handschrift:exported', { detail: { kind: 'pdf', files: 1, pages: 1, written: true } })); });
-  assert.equal((await stand(p)).zahl.exporte, 5);
-  await p.waitForTimeout(2200);
-  if (await p.locator('dialog.szene').count()) await p.keyboard.press('Escape');
-  await p.evaluate(() => document.getElementById('export-pdf').click());
-  await p.locator('dialog.szene[data-szene="limit"] [data-wahl="pro"]').click();
-  await p.waitForSelector('#paywall[open]');
-  await p.click('[data-zu]');
-  await p.evaluate(() => import('/js/pro-stand.js').then((m) => m.merken({ art: 'pro', plan: 'jahr', bis: new Date(Date.now() + 9e9).toISOString(), bezahltAm: new Date().toISOString() })));
+  // Bezahlseite: erst zurück (nichts passiert), dann wirklich
+  await p.waitForSelector('#zahlen');
+  assert.match(await p.textContent('body'), /Handschrift Pro, 1 Jahr.*Gratis bis zum .* dann einmal 24,99 €/s);
+  await p.click('#zurueck');
+  await bereit(p);
+  await p.waitForFunction(() => /Nichts bestellt/.test(document.getElementById('toast').textContent));
+  assert.equal(new URL(p.url()).search.includes('pro='), false);
+  assert.equal((await stand(p)).art, 'gratis');
+  await wand(p, 'limit');
+  await kaufen(p, 'jahr');
+  await szeneDa(p, 'testwoche');
+  assert.equal(new URL(p.url()).search.includes('sitzung'), false);
+  await bild(p, `${g}-testwoche`);
+  await p.locator('dialog.szene button').first().click();
+  await gemerkt(p, (d) => d.stand.art === 'test' && !d.stand.momente.length);
+  // Jetzt ist der Export frei, und die Szene kommt nach dem Neuladen nicht noch einmal
+  await p.reload();
+  await bereit(p);
+  await p.waitForTimeout(4500);
+  assert.equal(await p.locator('dialog.szene, #paywall').count(), 0);
   await p.click('#account-btn');
   await p.waitForSelector('.pro-konto');
-  assert.match(await p.textContent('.pro-marke'), /Pro, 1 Jahr/);
-  await bild(p, 'konto-pro');
-  await p.click('[data-pro="kuendigen"]');
-  await p.locator('dialog.szene[data-szene="kuendigen"] [data-wahl="kuendigen"]').click();
-  await p.waitForSelector('dialog.szene[data-szene="gekuendigt"]');
-  assert.equal((await stand(p)).gekuendigt, true);
-  return p;
-});
-await check('Konto: Gratis und Für immer', async () => {
-  const p = await open({ stand: { zahl: { monat: '', exporte: 0, fotos: 0 } } });
-  await p.click('#account-btn');
-  await p.waitForSelector('.pro-konto');
+  assert.match(await p.textContent('.pro-marke'), /Testwoche/);
+  assert.match(await p.textContent('.pro-konto'), /Einmal 24,99 €.*Verträge hier kündigen.*Vertrag widerrufen/s);
   assert.deepEqual(await passt(p, '#account-dialog'), []);
-  await bild(p, 'konto-gratis');
-  await p.click('#account-dialog [data-act="close"]');
-  await p.evaluate(() => import('/js/pro-stand.js').then((m) => m.merken({ art: 'pro', plan: 'immer' })));
+  await bild(p, `${g}-konto-test`);
+  await p.click('[data-pro="kuendigen"]');
+  await szeneDa(p, 'kuendigen');
+  await p.locator('dialog.szene [data-wahl="kuendigen"]').click();
+  await szeneDa(p, 'gekuendigt');
+  const s = await stand(p);
+  assert.deepEqual([s.art, s.gekuendigt], ['test', true]);
+  return p;
+});
+await check('Für immer kaufen: große Szene, dann Widerruf mit Geld zurück', async () => {
+  const p = await open();
+  await wand(p, 'konto');
+  await kaufen(p, 'immer');
+  await szeneDa(p, 'main');
+  await p.locator('dialog.szene button').first().click();
   await p.click('#account-btn');
   await p.waitForSelector('.pro-immer');
   await bild(p, 'konto-immer');
+  await p.click('[data-pro="widerrufen"]');
+  await p.waitForSelector('#widerruf-dialog[open]');
+  assert.match(await p.textContent('#widerruf-dialog'), /49,99 € zurück/);
+  await bild(p, 'widerruf');
+  await p.click('#widerruf-dialog .danger');
+  await gemerkt(p, (d) => d.stand.art === 'gratis');
+  return p;
+});
+await check('jemand anders zahlt: Link kopieren, auf einem fremden Gerät bezahlen, Pro geht hier von selbst an', async () => {
+  const p = await open();
+  await wand(p, 'konto');
+  await p.click('[data-plan="immer"]');
+  await p.click('[data-weiter]');
+  await p.check('[data-sofort]');
+  await p.click('[data-teilen]');
+  await p.waitForSelector('.pw-adresse');
+  assert.deepEqual(await passt(p, '#paywall'), []);
+  await bild(p, 'link');
+  const url = await p.inputValue('.pw-adresse');
+  assert.equal(await p.evaluate(() => navigator.clipboard.readText()), url);
+  const fremd = await browser.newPage({ viewport: GROESSEN.handy });
+  await fremd.goto(url);
+  assert.doesNotMatch(await fremd.textContent('body'), /test@example/, 'Mail des Kontos steht nicht auf der Bezahlseite');
+  await fremd.click('#zahlen');
+  await fremd.waitForSelector('text=Danke, das hat geklappt.');
+  await bild(fremd, 'danke');
+  await fremd.goto(`${BASE}pro-danke?abgebrochen`);
+  await fremd.waitForSelector('text=Nichts bezahlt.');
+  await fremd.close();
+  await szeneDa(p, 'main');
+  return p;
+});
+await check('Sperren: Arbeitsblatt, Mindmap, Zeitstrahl, ChatGPT und das vierte Foto; mit Pro alles frei', async () => {
+  const p = await open({ stand: { zahl: { ...LEER.zahl, fotos: 3 } } });
+  const wohin = async (sel) => {
+    await p.evaluate((s) => { const b = document.querySelector(s); b.disabled = false; b.click(); }, sel); // ohne Inhalt ist der Knopf noch grau
+    await p.waitForSelector('#paywall[open]').catch(() => assert.fail(`${sel}: keine Paywall`));
+    const t = await p.textContent('#pw-titel');
+    await p.click('[data-zu]');
+    return t;
+  };
+  assert.match(await wohin('#photo-btn'), /Mehr Fotos/);
+  await p.click('#account-btn');
+  assert.match(await wohin('#account-dialog [data-chat]'), /ChatGPT/);
+  for (const [sel, t] of [['#ws-export-pdf', /Blatt/], ['#tab-mindmap [data-export]', /Mindmap/], ['#tab-timeline [data-export]', /Zeitstrahl/]]) {
+    if (await p.locator(sel).count()) assert.match(await wohin(sel), t);
+  }
+  assert.equal(await p.evaluate(() => document.dispatchEvent(new CustomEvent('handschrift:foto', { detail: 'start', cancelable: true }))), false);
+  const q = await open({ stand: { art: 'pro', plan: 'jahr', bis: inTagen(300), cent: 2499, bezahltAm: inTagen(-65), zahl: { ...LEER.zahl, fotos: 9 } } });
+  assert.equal(await q.evaluate(() => document.dispatchEvent(new CustomEvent('handschrift:foto', { detail: 'start', cancelable: true }))), true);
+  await q.click('#account-btn');
+  await q.click('#account-dialog [data-chat]');
+  await q.waitForSelector('#chat-dialog[open]');
+  assert.deepEqual(q.errors, []);
+  await q.context().close();
+  return p;
+});
+await check('Server antwortet nicht: nichts ist gesperrt, nichts springt auf', async () => {
+  const ctx = await browser.newContext({ viewport: GROESSEN.handy, reducedMotion: 'reduce' });
+  await ctx.addInitScript(() => { try { localStorage.setItem('handschrift.pro.lokal', '1'); } catch (_) { /* leere Seite */ } });
+  await signedIn(ctx);
+  await ctx.route('**/api/pro**', (r) => r.fulfill({ status: 503, json: { error: 'x' } }));
+  const p = await ctx.newPage();
+  p.errors = [];
+  p.on('pageerror', (e) => p.errors.push(e.message));
+  await p.goto(BASE);
+  await bereit(p);
+  await p.waitForTimeout(5000);
+  assert.equal(await p.evaluate(() => document.dispatchEvent(new CustomEvent('handschrift:foto', { detail: 'start', cancelable: true }))), true);
+  await p.click('#account-btn');
+  await p.click('#account-dialog [data-chat]');
+  await p.waitForSelector('#chat-dialog[open]');
+  assert.equal(await p.locator('dialog.szene, #paywall').count(), 0);
+  return p;
+});
+await check('ohne Internet exportiert: zählt am Gerät mit und wird nachgetragen', async () => {
+  const p = await open();
+  await p.evaluate(() => import('/js/pro-stand.js')); // liegt auf der echten Seite im Service Worker
+  await p.context().setOffline(true);
+  await p.evaluate(() => { for (let i = 0; i < 2; i++) document.dispatchEvent(new CustomEvent('handschrift:exported', { detail: { kind: 'pdf', files: 1, pages: 1, written: true } })); });
+  const hier = () => p.evaluate(() => { const d = JSON.parse(localStorage.getItem('handschrift.pro')); return [d.stand.zahl.exporte, d.offen.length]; });
+  await p.waitForTimeout(300);
+  assert.deepEqual(await hier(), [0, 2]);
+  await p.context().setOffline(false);
+  assert.equal((await stand(p)).zahl.exporte, 2);
+  assert.deepEqual(await hier(), [2, 0]);
+  return p;
+});
+await check('Konto: Gratis, Zahlung unterwegs, Zahlung geplatzt, Jahr', async () => {
+  for (const [name, s, text] of [
+    ['gratis', { zahl: { ...LEER.zahl, exporte: 2 } }, /2 von 5.*7 Tage gratis testen/s],
+    ['wartet', { wartet: true }, /Zahlung ist unterwegs/],
+    ['problem', { problem: true, testFrei: false }, /nicht geklappt.*Pro ansehen/s],
+    ['jahr', { art: 'pro', plan: 'jahr', cent: 2499, bis: inTagen(300), bezahltAm: inTagen(-65) }, /24,99 € am .*Endet von selbst/s],
+  ]) {
+    const p = await open({ stand: s });
+    await p.click('#account-btn');
+    await p.waitForSelector('.pro-konto');
+    assert.match(await p.textContent('.pro-konto'), text, name);
+    assert.deepEqual(await passt(p, '#account-dialog'), [], name);
+    await bild(p, `konto-${name}`);
+    if (name === 'jahr') return p;
+    assert.deepEqual(p.errors, []);
+    await p.context().close();
+  }
+});
+await check('Erinnerung: Abbrechen in der Szene führt zum Kündigen', async () => {
+  const p = await open({ stand: { art: 'test', plan: 'jahr', cent: 2499, bis: inTagen(1.8), momente: ['erinnerung'], testFrei: false } });
+  await szeneDa(p, 'erinnerung');
+  await bild(p, 'erinnerung');
+  await p.context().route('**/api/pro/gesehen', (r) => r.fulfill({ json: { ...LEER, art: 'test', plan: 'jahr', cent: 2499, bis: inTagen(1.8) } }));
+  await p.locator('dialog.szene [data-wahl="abbrechen"]').click();
+  await szeneDa(p, 'kuendigen');
   return p;
 });
 const alleZeichen = (p) => p.evaluate(async () => {
@@ -179,7 +340,7 @@ const alleZeichen = (p) => p.evaluate(async () => {
   const strich = { s: [[0, 0, 0.5, 20, -40, 0.5, 40, 0, 0.5]] };
   dispatchEvent(new CustomEvent('font-changed', { detail: { source: 'sheet', change: (f) => ({ ...f, glyphs: Object.fromEntries(ALL_CHARS.map((c) => [c, [strich]])) }) } }));
 });
-await check('Alle Zeichen fertig: mit Vorschau kommt die Szene und führt zum Text', async () => {
+await check('Alle Zeichen fertig: eingeschaltet kommt die Szene und führt zum Text', async () => {
   const p = await open();
   await p.waitForTimeout(500);
   await alleZeichen(p);
@@ -189,18 +350,16 @@ await check('Alle Zeichen fertig: mit Vorschau kommt die Szene und führt zum Te
   return p;
 });
 await check('Alle Zeichen fertig: ausgeschaltet kommt der Dialog wie immer', async () => {
-  const p = await open({ hash: '' });
+  const p = await open({ an: false });
   await p.waitForTimeout(500);
   await alleZeichen(p);
   await p.waitForSelector('#test-dialog[open]');
   assert.equal(await p.locator('dialog.szene').count(), 0);
   return p;
 });
-await check('altes Konto: Geschenk beim Start, danach Pro bis in 30 Tagen', async () => {
-  const p = await open({ stand: { og: true } });
-  await p.waitForSelector('dialog.szene[data-szene="geschenk"]', { timeout: 15000 });
-  await p.locator('dialog.szene button').first().click();
-  await p.waitForFunction(() => JSON.parse(localStorage.getItem('handschrift.pro.vorschau')).geschenk === true);
+await check('altes Konto: Geschenk beim Start', async () => {
+  const p = await open({ stand: { art: 'pro', plan: 'monat', geschenk: true, og: true, testFrei: false, bis: inTagen(30), momente: ['geschenk'] } });
+  await szeneDa(p, 'geschenk');
   return p;
 });
 await check('auf Englisch: keine deutschen Reste', async () => {
@@ -229,15 +388,27 @@ await check('auf Englisch: keine deutschen Reste', async () => {
   await p.click('[data-bestellen]');
   await p.waitForTimeout(100);
   await lies('#paywall');
+  await p.check('[data-sofort]');
+  await p.click('[data-teilen]');
+  await p.waitForSelector('.pw-adresse');
+  await p.waitForTimeout(100);
+  await lies('#paywall');
   await p.click('[data-zu]');
-  for (const s of [{}, { art: 'pro', plan: 'jahr', bis: '2027-05-04T00:00:00Z', bezahltAm: '2026-05-04T00:00:00Z' }]) {
-    await p.evaluate((x) => import('/js/pro-stand.js').then((m) => m.merken(x)), s);
+  for (const s of [{}, { art: 'pro', plan: 'jahr', cent: 2499, bis: inTagen(300), bezahltAm: inTagen(-2), widerrufBis: inTagen(12) }, { art: 'test', plan: 'jahr', cent: 2499, bis: inTagen(5), widerrufBis: inTagen(12) }, { problem: true, testFrei: false }, { wartet: true }]) {
+    await p.context().unroute('**/api/pro');
+    await p.context().route('**/api/pro', (r) => r.fulfill({ json: { ...LEER, ...s } }));
+    await stand(p);
     await p.click('#account-btn');
     await p.waitForSelector('.pro-konto');
     await p.waitForTimeout(100);
     await lies('.pro-konto');
     await lies('.pro-marke');
-    await p.click('#account-dialog [data-act="close"]');
+    if (s.widerrufBis) {
+      await p.click('[data-pro="widerrufen"]');
+      await p.waitForTimeout(100);
+      await lies('#widerruf-dialog');
+      await p.keyboard.press('Escape');
+    } else await p.click('#account-dialog [data-act="close"]');
   }
   if (process.env.TEXTE) console.log(deutsch.join('\n'));
   assert.deepEqual(deutsch.filter((x) => !/^allezeichen: .$/.test(x) && /[äöüß]|\d €|\b(du|dein|deine|und|nicht|ist|das|die|der|noch|jetzt|von|bis|am|im|einmal|gratis)\b/i.test(x)), []);

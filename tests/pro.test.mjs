@@ -1,45 +1,42 @@
-// Pro: Rechnung (js/pro-stand.js), Anlässe (js/pro-anlaesse.js) und: ausgeliefert wird es ausgeschaltet.
+// Pro: Rechnung am Gerät (js/pro-stand.js), Anlässe (js/pro-anlaesse.js) und: auf der echten Seite ist es aus.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { PRO_AN, SZENEN_AN, darfVorschau, proAn, szenenAn } from '../js/pro-schalter.js';
-import { LEER, aktuell, euro, istPro, kasse, preis, tageBis, uebrig } from '../js/pro-stand.js';
+import { PRO_AN, SZENEN_AN, proAn, szenenAn, testseite } from '../js/pro-schalter.js';
+import { LEER, aktuell, euro, istPro, preis, uebrig } from '../js/pro-stand.js';
 import { anlassNachExport } from '../js/pro-anlaesse.js';
 import { WERTE, fuellen } from '../js/szene.js';
 
-test('ausgeschaltet: Schalter aus, keine Vorschau auf der echten Seite', () => {
+test('echte Seite: aus. Testseite: an', () => {
   assert.deepEqual([PRO_AN, SZENEN_AN, proAn(), szenenAn()], [false, false, false, false]);
-  for (const h of ['deinehandschrift.com', 'www.deinehandschrift.com', 'arthursideload-star.github.io', 'nottest.de', '']) assert.equal(darfVorschau(h), false, h);
-  assert.equal(darfVorschau('test.deinehandschrift.com'), true);
+  for (const h of ['deinehandschrift.com', 'www.deinehandschrift.com', 'arthursideload-star.github.io', 'nottest.de', 'localhost', '']) assert.equal(testseite(h), false, h);
+  assert.equal(testseite('test.deinehandschrift.com'), true);
 });
-test('ohne Vorschau lässt sich nichts bestellen', async () => {
-  await assert.rejects(kasse.bestellen({ plan: 'jahr', zahlart: 'Karte' }), /noch nicht eingerichtet/);
+test('Server: nur auf der Testseite an, dort ohne echtes Geld, keine Schlüssel im Repo', () => {
+  const lies = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  assert.doesNotMatch(lies('wrangler.jsonc'), /"PRO/);
+  const t = lies('wrangler.test.jsonc');
+  assert.match(t, /"PRO": "an"/);
+  assert.doesNotMatch(t, /PRO_GELD"|[sr]k_(test|live)_\w|re_\w{8}/);
 });
 test('Preise, alte Konten die Hälfte', () => {
   assert.deepEqual(['monat', 'jahr', 'immer'].map((p) => euro(preis(p))), ['4,99 €', '24,99 €', '49,99 €']);
   assert.deepEqual(['monat', 'jahr', 'immer'].map((p) => euro(preis(p, true))), ['2,49 €', '12,49 €', '24,99 €']);
 });
-test('Limit gilt im Monat und füllt sich am Ersten', () => {
-  const voll = { ...LEER, zahl: { monat: '2027-01', exporte: 5, fotos: 1 } };
-  const jan = aktuell(voll, new Date(2027, 0, 31));
+test('Limit gilt im Monat, füllt sich am Ersten und zählt mit, was der Server noch nicht weiß', () => {
+  const s = { ...LEER, zahl: { monat: '2027-01', exporte: 3, fotos: 1 } };
+  const offen = [{ was: 'exporte', id: 'a' }, { was: 'exporte', id: 'b' }];
+  const jan = aktuell(s, offen, new Date(2027, 0, 31));
   assert.deepEqual([uebrig(jan, 'exporte'), uebrig(jan, 'fotos')], [0, 2]);
-  const feb = aktuell(voll, new Date(2027, 1, 1));
-  assert.deepEqual([uebrig(feb, 'exporte'), feb.vormonat.exporte], [5, 5]);
+  assert.equal(uebrig(aktuell(s, [], new Date(2027, 1, 1)), 'exporte'), 5);
+  assert.equal(s.zahl.exporte, 3, 'der gemerkte Stand bleibt, wie er ist');
 });
-test('Testwoche: wird zum Jahr, gekündigt endet sie ohne Zahlung', () => {
-  const s = { ...LEER, art: 'test', plan: 'jahr', bis: '2027-01-08T12:00:00Z' };
-  assert.equal(tageBis(s, new Date('2027-01-06T13:00:00Z')), 2);
-  const danach = new Date('2027-01-09T12:00:00Z');
-  const jahr = aktuell(s, danach);
-  assert.deepEqual([jahr.art, jahr.bis.slice(0, 10)], ['pro', '2028-01-08']);
-  const weg = aktuell({ ...s, gekuendigt: true }, danach);
-  assert.deepEqual([weg.art, weg.bezahltAm, istPro(weg)], ['gratis', null, false]);
-});
-test('Pro endet von selbst, für immer bleibt', () => {
-  const spaeter = new Date('2040-01-01');
-  assert.equal(istPro(aktuell({ ...LEER, art: 'pro', plan: 'jahr', bis: '2027-12-30T00:00:00Z' }, spaeter)), false);
-  assert.equal(istPro(aktuell({ ...LEER, art: 'pro', plan: 'immer' }, spaeter)), true);
-  assert.equal(istPro({ ...LEER, art: 'pro', wartet: true }), false);
+test('ohne Internet: Pro endet von selbst, die Testwoche hat Luft für die Abbuchung, für immer bleibt', () => {
+  const pro = (s, d) => istPro(aktuell({ ...LEER, ...s }, [], new Date(d)));
+  const test_ = { art: 'test', plan: 'jahr', bis: '2027-01-08T12:00:00Z' };
+  assert.deepEqual([pro(test_, '2027-01-09'), pro(test_, '2027-01-16'), pro({ ...test_, gekuendigt: true }, '2027-01-09')], [true, false, false]);
+  assert.equal(pro({ art: 'pro', plan: 'jahr', bis: '2027-12-30T00:00:00Z' }, '2027-12-31'), false);
+  assert.equal(pro({ art: 'pro', plan: 'immer' }, '2040-01-01'), true);
 });
 test('nach dem Export: erster nur bei neuen Konten, Marken nur einmal', () => {
   const a = (vorher, neu, jung = false, monat = 0) => { const r = anlassNachExport({ vorher, neu, jung, monat }); return r.zahl || r.szene; };

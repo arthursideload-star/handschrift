@@ -13,7 +13,9 @@
     { "name": "TAFEL_LIMIT", "namespace_id": "2002", "simple": { "limit": 30, "period": 60 } },
     { "name": "MCP_LIMIT", "namespace_id": "2003", "simple": { "limit": 300, "period": 60 } }],
   // Handschrift im Chat: eigene Speicher, getrennt von der echten Seite. Ohne sie kommt in ChatGPT keine Schrift an.
-  "vars": { "SITE_ORIGIN": "https://test.deinehandschrift.com" },
+  "vars": { "SITE_ORIGIN": "https://test.deinehandschrift.com", "PRO": "an" },
+  // Pro (scripts/pro-handler.mjs) ist hier an und nimmt nur Testgeld. Geheimnisse, im Cloudflare-Dashboard oder mit
+  // npx wrangler secret put <Name> -c wrangler.test.jsonc: STRIPE_SECRET_KEY (sk_test_…), RESEND_API_KEY
   "kv_namespaces": [{ "binding": "CHAT", "id": "f59248fb0b7a4fc797be27831facbd2c" }],
   "d1_databases": [{ "binding": "DB", "database_name": "handschrift-chat-test", "database_id": "2d1e9d2f-4ac7-48f2-9399-d007c1b6aaee" }],
   "routes": [{ "pattern": "test.deinehandschrift.com", "custom_domain": true }],

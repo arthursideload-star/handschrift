@@ -13,6 +13,7 @@ const T = {
     page: (a, b) => `${a} von ${b}`,
     sample: 'Das ist eine Beispielschrift. Deine eigene kommt hierher, wenn du in der App unter „Konto“ auf „Mit ChatGPT verbinden“ tippst.',
     unknown: 'Diese Verbindung gibt es nicht mehr. Hol dir in der App deine neue Adresse und füg sie im Chat neu hinzu.', renew: 'Neue Adresse holen',
+    pro: 'Deine Schrift im Chat gehört zu Handschrift Pro. Dein Konto hat gerade kein Pro.', proGo: 'In der App ansehen',
     lost: 'Deine Schrift ist gerade nicht angekommen.', retry: 'Nochmal versuchen',
     color: 'Farbe', custom: 'Eigene Farbe', colors: ['Blau', 'Schwarz', 'Hellblau', 'Rot', 'Grün', 'Lila', 'Weiß'], punkte: 'Gepunktet', mine: 'Meine Einstellungen',
     missing: (l) => `Fehlt noch in deiner Schrift: ${l}`, fail: 'Das ließ sich hier nicht zeichnen. Öffne es in der App.', alt: 'Text in Handschrift', paper: 'Papier',
@@ -24,6 +25,7 @@ const T = {
     page: (a, b) => `${a} of ${b}`,
     sample: 'This is a sample handwriting. To see your own here, open the app, go to “Account” and tap “Connect to ChatGPT”.',
     unknown: 'This connection no longer exists. Get your new address in the app and add it to the chat again.', renew: 'Get a new address',
+    pro: 'Your handwriting in the chat is part of Handschrift Pro. Your account does not have Pro right now.', proGo: 'See it in the app',
     lost: 'Your handwriting did not arrive.', retry: 'Try again',
     color: 'Colour', custom: 'Custom colour', colors: ['Blue', 'Black', 'Light blue', 'Red', 'Green', 'Purple', 'White'], punkte: 'Dotted', mine: 'My settings',
     missing: (l) => `Still missing in your handwriting: ${l}`, fail: 'This could not be drawn here. Open it in the app.', alt: 'Text in handwriting', paper: 'Paper',
@@ -434,6 +436,7 @@ function result(data, meta) {
   if (found) pictures(found);
   if (own || data.handwriting === 'sample') return useFont(own);
   if (data.handwriting === 'expired') return notice(t.unknown, t.renew, () => open(`${base()}/?verbinden`));
+  if (data.handwriting === 'pro') return notice(t.pro, t.proGo, () => open(`${base()}/?verbinden`));
   if (data.handwriting === 'error') return notice(t.lost, t.retry, () => fetchOwn());
   // Die eigene Schrift gibt es, sie kam aber nicht mit: kurz warten, dann selbst holen
   setTimeout(() => !st.own && st.url === data.url && fetchOwn(true), 400);

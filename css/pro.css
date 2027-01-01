@@ -46,12 +46,12 @@
 .pw .pw-haupt:disabled { opacity: .6; cursor: progress; }
 .pw-kopf { display: flex; align-items: center; gap: 4px; margin: calc(env(safe-area-inset-top)) 44px 0 -12px; }
 .pw-kopf h2 { font-size: 22px; }
-.pw fieldset { margin: 0; padding: 0; border: 0; }
-.pw legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
-.pw-arten { border: 1px solid #d6d1c4; border-radius: 12px; background: var(--panel); overflow: hidden; }
-.pw-arten label { min-height: 46px; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-bottom: 1px solid #ece8de; font-weight: 600; }
-.pw-arten input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
-.pw-arten p { padding: 10px 12px; font-size: 13px; color: #565d6d; }
+.pw-kasten { border: 1px solid #d6d1c4; border-radius: 12px; background: var(--panel); padding: 12px 14px; display: grid; gap: 6px; }
+.pw-kasten p { font-size: 14px; color: #4b5161; }
+.pw .pw-link { min-height: 44px; border: 0; background: none; color: var(--accent); font-weight: 700; }
+.pw-klein a { color: var(--accent); }
+.pw-adresse { width: 100%; min-height: 48px; box-sizing: border-box; border: 1px solid #d6d1c4; border-radius: 12px; padding: 0 12px; font: 15px ui-monospace, Menlo, monospace; background: var(--panel); color: inherit; }
+.pw-wartet { font-weight: 700; color: var(--ok); }
 .pw-haken { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
 .pw-haken input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
 .pw .pw-fehlt { font-size: 14px; font-weight: 600; color: var(--danger); }

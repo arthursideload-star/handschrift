@@ -51,7 +51,7 @@ const heute = (n) => {
 export const WERTE = {
   main: () => ({ knopf: 'Losschreiben', sub: 'Ein Jahr lang. Endet von selbst.' }),
   testwoche: () => ({ preis: '24,99 €', remind: kurz(5), charge: kurz(7), ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`d${i}`, heute(i)])) }),
-  erinnerung: () => ({ preis: '24,99 €', charge: tag(2) }),
+  erinnerung: () => ({ preis: '24,99 €', charge: tag(2), rest: 'Noch 2 Tage testen' }),
   geschenk: () => ({ end: tag(30) }),
   limit: () => ({ first: monat(1, { day: 'numeric', month: 'long' }), month: monat(1) }),
   neuermonat: () => ({ neu: monat(0), alt: monat(-1), last: new Date(new Date().getFullYear(), new Date().getMonth(), 0).getDate() }),

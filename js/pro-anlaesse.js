@@ -1,10 +1,11 @@
-// Wann welche Szene läuft und wo Pro anfängt. Wird nur geladen, wenn in js/pro-schalter.js etwas an ist (oder #vorschau).
+// Wann welche Szene läuft und wo Pro anfängt. Wird nur geladen, wenn in js/pro-schalter.js etwas an ist.
 import { callRpc } from './cloud.js';
-import { proAn, szenenAn, vorschau } from './pro-schalter.js';
-import { euro, istPro, kasse, lesen, merken, preis, tageBis, uebrig, zaehlen, GRATIS } from './pro-stand.js';
+import { proAn, szenenAn } from './pro-schalter.js';
+import { bekannt, euro, gesehen, istPro, kasse, laden, lesen, uebrig, zaehlen } from './pro-stand.js';
 import { karte, schrift, sprache, szene, tag, vorladen } from './szene.js';
 import { paywall } from './pro-paywall.js';
 import { kontoBlock, kuendigen, restAufKarte } from './pro-konto.js';
+import { toast } from './util.js';
 
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
 const zackAus = () => document.documentElement.classList.contains('zack-off');
@@ -78,13 +79,13 @@ const GRENZEN = [
   ['#ws-export-gn, #ws-export-pdf, #ws-export-png', () => 'arbeitsblatt'],
   ['#tab-mindmap [data-export]', () => 'mindmap'],
   ['#tab-timeline [data-export]', () => 'zeitstrahl'],
-  ['[data-chat]', () => 'chat'],
+  ['[data-chat]', () => (lies('handschrift.chat')?.hash ? null : 'chat')], // schon verbunden: Fenster zeigt, dass es Pause macht, und löschen geht
   ['#photo-btn', () => (uebrig(lesen(), 'fotos') > 0 ? null : 'foto')],
   ['#export-gn, #export-pdf, #export-png, #export-cut, #tab-table [data-export]', () => (uebrig(lesen(), 'exporte') > 0 ? null : 'limit')],
 ];
 function grenze(e) {
   const b = e.target.closest?.('button, a');
-  if (!b || istPro(lesen())) return;
+  if (!b || !bekannt() || istPro(lesen())) return;
   const g = GRENZEN.find(([wo]) => b.matches(wo));
   const grund = g?.[1]();
   if (!grund) return;
@@ -96,21 +97,74 @@ function grenze(e) {
   else paywall(grund);
 }
 
-async function beimStart() {
-  await warte(3500); // Begrüßung (js/anim.js)
-  if (!(await frei())) return;
-  const s = lesen();
-  if (s.og && !s.geschenk && !istPro(s)) {
-    await szene('geschenk'); // das Geschenk gibt es auch, wenn die Szene weggetippt wird
-    await kasse.geschenk().catch(() => {});
-  } else if (s.art === 'test' && !s.gekuendigt && !s.erinnert && tageBis(s) <= 2) {
-    merken({ erinnert: true });
-    const w = await szene('erinnerung', { preis: euro(preis(s.plan, s.og)), charge: tag(0, undefined, new Date(s.bis)) });
-    if (w === 'abbrechen') await kuendigen();
-  } else if (!istPro(s) && s.vormonat && !s.vormonat.gezeigt && s.vormonat.exporte >= GRATIS.exporte) {
-    merken({ vormonat: { ...s.vormonat, gezeigt: true } });
-    await szene('neuermonat');
+// ------------------------------------------------------------------ Pro: Szenen, wenn wirklich etwas passiert ist
+// Der Server merkt sich, was noch niemand gesehen hat (momente). So läuft „Pro gekauft“ auch dann, wenn jemand anders über
+// den Link bezahlt hat, und jede Szene nur einmal, egal auf welchem Gerät.
+const in_ = (iso, tage = 0) => new Date(Date.parse(iso) + tage * 86400e3);
+const lang_ = { day: 'numeric', month: 'long', year: 'numeric' };
+const kurz_ = { day: 'numeric', month: 'short' };
+const WERTE = {
+  main: (s) => ({ sub: s.plan === 'immer' ? 'Bezahlt. Fertig. Nie wieder etwas zahlen.' : `Bis ${tag(0, lang_, in_(s.bis))}. Endet von selbst.` }),
+  testwoche: (s) => ({
+    preis: euro(s.cent), remind: tag(0, kurz_, in_(s.bis, -2)), charge: tag(0, kurz_, in_(s.bis)),
+    ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`d${i}`, in_(s.bis, i - 7).getDate()])),
+  }),
+  geschenk: (s) => ({ end: tag(0, undefined, in_(s.bis)) }),
+  neuermonat: () => ({}),
+  erinnerung: (s) => {
+    const rest = Math.ceil((Date.parse(s.bis) - Date.now()) / 86400e3);
+    return { preis: euro(s.cent), charge: tag(0, undefined, in_(s.bis)), rest: rest > 1 ? 'Noch 2 Tage testen' : 'Der letzte Testtag' };
+  },
+};
+const OHNE_ZACK = { main: 'Pro ist an.', testwoche: 'Deine Testwoche läuft.', geschenk: 'Du hast einen Monat Pro geschenkt bekommen.' };
+let spielt = false;
+async function momente() {
+  if (spielt) return;
+  spielt = true;
+  try {
+    for (let name = lesen().momente[0]; name; name = lesen().momente[0]) {
+      if (!(await frei())) return;
+      const s = lesen();
+      // Was nicht mehr stimmt (inzwischen gekündigt, abgelaufen), nur abhaken
+      const passt = WERTE[name] && (name === 'neuermonat' || istPro(s));
+      let wahl = null;
+      if (passt && zackAus() && name !== 'erinnerung') OHNE_ZACK[name] && toast(OHNE_ZACK[name], 'ok', 6000);
+      else if (passt) wahl = await szene(name, WERTE[name](s));
+      await gesehen(name);
+      if (wahl === 'abbrechen') await kuendigen();
+      if (lesen().momente[0] === name) return; // nicht abgehakt (kein Internet): beim nächsten Laden wieder
+    }
+  } finally {
+    spielt = false;
   }
+}
+
+/** Zurück von der Seite von Stripe (?pro=fertig&sitzung=…) */
+async function vonStripe() {
+  const q = new URLSearchParams(location.search);
+  const was = q.get('pro');
+  const sitzung = q.get('sitzung');
+  if (!was) return false;
+  q.delete('pro');
+  q.delete('sitzung');
+  history.replaceState(null, '', location.pathname + (`${q}` ? `?${q}` : '') + location.hash);
+  if (was !== 'fertig' || !sitzung) return toast('Nichts bestellt.', 'info'), false;
+  toast('Einen Moment …', 'info');
+  const s = await kasse.abholen(sitzung);
+  if (s.wartet) toast('Deine Zahlung ist unterwegs. Sobald sie da ist, geht Pro von selbst an.', 'ok', 8000);
+  return true;
+}
+
+let geladen = 0;
+async function auffrischen() {
+  geladen = Date.now();
+  await laden();
+}
+async function beimStart() {
+  const gerade = await vonStripe().catch((err) => (console.error(err), false)); // laden() sieht gleich noch einmal nach
+  await auffrischen();
+  if (!gerade) await warte(3500); // Begrüßung (js/anim.js)
+  await momente();
 }
 
 // ------------------------------------------------------------------ Start
@@ -126,15 +180,26 @@ export function starten(user) {
     addEventListener('offline', internet);
     (globalThis.requestIdleCallback || setTimeout)(() => schrift() && sprache() && ['keininternet', 'wiederonline'].forEach((n) => vorladen(n).catch(() => {})));
   }
-  if (proAn()) {
-    addEventListener('click', grenze, true);
-    document.addEventListener('handschrift:account', (e) => kontoBlock(e.detail.dialog).catch(console.error));
-    document.addEventListener('handschrift:exported', (e) => {
-      if (e.detail?.written === false || istPro(lesen())) return;
-      zaehlen('exporte');
-      restAufKarte().catch(console.error);
-    });
-    beimStart().catch(console.error);
-  }
-  if (vorschau()) import('./pro-vorschau.js').then((m) => m.vorschauKnopf()).catch(console.error);
+  if (!proAn()) return;
+  addEventListener('click', grenze, true);
+  document.addEventListener('handschrift:account', (e) => kontoBlock(e.detail.dialog).catch(console.error));
+  document.addEventListener('handschrift:exported', (e) => {
+    if (e.detail?.written === false || istPro(lesen())) return;
+    zaehlen('exporte');
+    restAufKarte().catch(console.error);
+  });
+  // Foto → Handschrift (js/board-ui.js): vor dem Erkennen fragen, gezählt wird erst, wenn es geklappt hat
+  document.addEventListener('handschrift:foto', (e) => {
+    if (istPro(lesen())) return;
+    if (e.detail === 'fertig') return zaehlen('fotos');
+    if (!bekannt() || uebrig(lesen(), 'fotos') > 0) return;
+    e.preventDefault();
+    paywall('foto');
+  });
+  const leise = (err) => err?.status !== 0 && console.warn('Pro', err?.message); // ohne Internet gilt der gemerkte Stand
+  beimStart().catch(leise);
+  const wieder = () => !document.hidden && Date.now() - geladen > 60_000 && auffrischen().then(momente).catch(leise);
+  document.addEventListener('visibilitychange', wieder);
+  addEventListener('online', wieder);
+  document.addEventListener('handschrift:pro', (e) => geladen && e.detail.momente.length && momente().catch(leise)); // z. B. der geschickte Link wurde bezahlt
 }

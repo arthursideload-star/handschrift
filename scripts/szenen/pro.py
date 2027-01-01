@@ -238,7 +238,7 @@ bs=s.k([(2500,'transform:rotate(0deg)',IO)]+[(2600+i*110,f'transform:rotate({(1 
 b+=f'<div class="{bp}" style="position: absolute; left: 302px; top: 176px"><svg class="{bs}" aria-hidden="true" width="76" height="80" viewBox="0 0 76 80" fill="none" stroke="{INK}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" style="overflow: visible"><path d="M31 66a7.500 7.500 0 0 0 14 0" fill="{SILB}"></path><path d="M10 62C17 54 16 46 17 34C18 20 27 13 38 13S58 20 59 34C60 46 59 54 66 62Z" fill="{GELB}"></path><path d="M38 13V6"></path></svg></div>'
 b+=head(s,2500,'Noch 2 Tage testen',504,48)+para(s,2660,'Am {{ charge }} zahlst du einmal 24,99 € für ein Jahr Pro. Oder du brichst vorher ab.',570,320)
 b+=buttons(s,2800,'Alles klar','Testwoche abbrechen','','Kuendigen.dc.html')
-s.app=[('24,99 €','{{ preis }}')]
+s.app=[('24,99 €','{{ preis }}'),('Noch 2 Tage testen','{{ rest }}')]
 s.vals="\n      charge: this.day(2),"
 write(s,b)
 
