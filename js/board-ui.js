@@ -421,6 +421,9 @@ export function initBoard(o) {
   }
 
   async function run(method) {
+    // Gratis-Grenze für Fotos (js/pro-anlaesse.js): zählt je Foto einmal, und nur, wenn die Erkennung geklappt hat
+    const neuesFoto = st.gezaehlt !== st.photo;
+    if (neuesFoto && !document.dispatchEvent(new CustomEvent('handschrift:foto', { detail: 'start', cancelable: true }))) return;
     const gen = ++st.runGen;
     if (st.abort) st.abort.abort();
     st.abort = new AbortController();
@@ -494,6 +497,8 @@ export function initBoard(o) {
         throw Object.assign(new Error(method === 'ai' ? 'Auf dem Foto wurde kein Text gefunden.' : 'Es wurde kein Text erkannt. Versuch ein schärferes Foto mit mehr Licht oder zieh die Ecken enger um die Schrift.'), { code: 'empty' });
       }
       st.result = result;
+      if (neuesFoto) document.dispatchEvent(new CustomEvent('handschrift:foto', { detail: 'fertig' }));
+      st.gezaehlt = st.photo;
       showReview();
     } catch (err) {
       clearInterval(st.timer);

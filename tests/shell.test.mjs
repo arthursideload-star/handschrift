@@ -151,5 +151,6 @@ test('GitHub Pages (deploy.yml) kopiert alle Seiten und die Dateien, die sie bra
   assert.equal(collect.length, 1, 'genau ein Schritt in deploy.yml füllt _site');
   const dir = copy('pages');
   execFileSync('bash', ['-euo', 'pipefail', '-c', collect[0]], { cwd: dir, stdio: 'pipe' });
-  assert.deepEqual(needed().filter((p) => !existsSync(join(dir, '_site', p))), []);
+  // pro-*.html gibt es nur, wo Pro an ist (Cloudflare, scripts/build-worker.mjs)
+  assert.deepEqual(needed().filter((p) => !p.startsWith('pro-') && !existsSync(join(dir, '_site', p))), []);
 });

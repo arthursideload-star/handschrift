@@ -9,7 +9,7 @@
 //
 //   GET /api/chat-zahlen (Authorization: Bearer <Sitzung der Zentrale>) → Summen für das Dashboard
 // Gezählt wird in Cloudflare D1 (Bindung DB): Stunde, Art, Anzahl. Kein Konto, keine Adresse, kein Inhalt.
-import { SB_URL, SB_KEY } from './pageviews.mjs';
+import { zentrale } from './zentrale.mjs';
 import { CODE_RE } from './chat-handler.mjs';
 
 export const TICKET_MS = 60 * 60 * 1000;
@@ -126,22 +126,12 @@ export async function handleChatDatei(req, env = {}) {
   }
 }
 
-const known = new Map(); // geprüfte Sitzungen der Zentrale → gültig bis (spart Supabase eine Abfrage pro Aktualisierung)
-
 export async function handleChatZahlen(req, env = {}, doFetch = fetch, now = Date.now()) {
   if (req.method !== 'GET') return json(405, { error: 'method' });
   if (!env.DB) return json(503, { error: 'not_configured' });
-  const token = /^Bearer (\S{16,200})$/.exec(req.headers.get('authorization') || '')?.[1];
-  if (!token) return json(401, { error: 'auth' });
   try {
-    if (!(known.get(token) > now)) {
-      const r = await doFetch(`${SB_URL}/rest/v1/rpc/dashboard_page_views`, { method: 'POST', headers: { apikey: SB_KEY, 'content-type': 'application/json' }, body: JSON.stringify({ token }) });
-      const d = await r.json().catch(() => null);
-      if (!r.ok) return json(503, { error: 'unavailable' });
-      if (!d || d.error || !('per_day' in d)) return json(401, { error: 'auth' });
-      if (known.size > 50) known.clear();
-      known.set(token, now + 5 * 60_000);
-    }
+    const darf = await zentrale(req, doFetch, now);
+    if (!darf) return darf === null ? json(503, { error: 'unavailable' }) : json(401, { error: 'auth' });
     const { results } = await env.DB.prepare('select stunde, art, n from chat_exporte').all().catch((err) => {
       if (/no such table/i.test(String(err?.message))) return { results: [] };
       throw err;

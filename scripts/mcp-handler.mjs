@@ -26,6 +26,7 @@
 //   MCP_LIMIT    optional, Bindung „ratelimits“ (wrangler.jsonc). Achtung: ChatGPT/Claude rufen von wenigen
 //                Server-Adressen aus auf – viele Nutzer teilen sich also eine IP; die Grenze großzügig wählen.
 
+import { chatErlaubt } from './pro-handler.mjs';
 import { CODE_RE, fontFor } from './chat-handler.mjs';
 import { KINDS, countChat, makeTicket } from './chat-export.mjs';
 import { MAX_IMAGES, pictureTool, resolveImages } from './chat-bilder.mjs';
@@ -125,7 +126,7 @@ export const TOOLS = [
         url: { type: 'string' },
         characters: { type: 'integer' },
         form: { type: 'string', enum: FORMS },
-        handwriting: { type: 'string', enum: ['own', 'sample', 'expired', 'error'], description: 'own: the user\'s own handwriting. sample: only a sample font, because the connection has no personal address. expired/error: nothing was written, tell the user why.' },
+        handwriting: { type: 'string', enum: ['own', 'sample', 'expired', 'pro', 'error'], description: 'own: the user\'s own handwriting. sample: only a sample font, because the connection has no personal address. expired/pro/error: nothing was written, tell the user why.' },
       },
       required: ['url', 'characters', 'form', 'handwriting'],
       additionalProperties: false,
@@ -213,13 +214,14 @@ const errorBody = (id, code, message, data) => ({ jsonrpc: '2.0', ...(id === und
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const validId = (id) => typeof id === 'string' || typeof id === 'number';
 
-/** → { font, kind }: 'own' | 'sample' (Adresse ohne Code) | 'expired' (Code gibt es nicht) | 'error' (Speicher antwortet nicht) */
+/** → { font, kind }: 'own' | 'sample' (Adresse ohne Code) | 'expired' (Code gibt es nicht) | 'pro' (Konto hat kein Pro) | 'error' (Speicher antwortet nicht) */
 async function loadFont(cx) {
   if (!cx.code) return { font: null, kind: 'sample' };
   if (!CODE_RE.test(cx.code)) return { font: null, kind: 'expired' };
   for (let i = 0; cx.env.CHAT && i < 2; i++) {
     try {
       const font = await cx.env.CHAT.get(`font:${cx.code}`, { type: 'json', cacheTtl: 60 });
+      if (font && !(await chatErlaubt(cx.env, cx.code))) return { font: null, kind: 'pro' };
       return { font, kind: font ? 'own' : 'expired' };
     } catch (err) {
       console.error('mcp: Schrift nicht geladen', err?.name || 'unbekannt');
@@ -230,12 +232,14 @@ async function loadFont(cx) {
 const HINT = {
   sample: 'Hinweis: Das ist eine Beispielschrift. Für die eigene Schrift braucht der Nutzer seine persönliche Adresse (in der App unter „Konto“ → „Mit ChatGPT verbinden“).',
   expired: 'Die Seite wurde NICHT geschrieben: Diese persönliche Adresse gibt es nicht mehr. Sag dem Nutzer: In der App unter „Konto“ → „Mit ChatGPT verbinden“ steht die neue Adresse, damit die Verbindung im Chat neu anlegen.',
+  pro: 'Die Seite wurde NICHT geschrieben: Die eigene Schrift im Chat gehört zu Handschrift Pro, und das Konto hat gerade kein Pro. Sag dem Nutzer: In der App unter „Konto“ steht, wie es weitergeht. Dräng nicht zum Kauf.',
   error: 'Die Seite wurde NICHT geschrieben: Die Schrift des Nutzers ist gerade nicht erreichbar. Sag ihm, dass er es in einer Minute nochmal versuchen soll.',
 };
 
 const SHEET_HINT = {
   sample: 'The worksheet was NOT filled in: for this the user needs a personal address with their own handwriting. Tell them: open deinehandschrift.com, go to „Konto“ → „Mit ChatGPT verbinden“ and add the new address in this chat. It is free.',
   expired: HINT.expired.replace('Die Seite', 'Das Blatt'),
+  pro: HINT.pro.replace('Die Seite', 'Das Blatt'),
   error: HINT.error.replace('Die Seite', 'Das Blatt'),
 };
 
@@ -254,7 +258,7 @@ async function write(args, cx) {
   if (res.isError) return res;
   res.structuredContent.handwriting = kind;
   // Nie still eine fremde Schrift zeigen: ohne die eigene sagt die Ansicht, was los ist
-  if (kind === 'expired' || kind === 'error') {
+  if (['expired', 'pro', 'error'].includes(kind)) {
     res.content = [{ type: 'text', text: HINT[kind] }];
     return res;
   }

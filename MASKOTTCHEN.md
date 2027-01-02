@@ -158,6 +158,10 @@ PYTHONDONTWRITEBYTECODE=1 python3 scripts/maskottchen/sidekicks.py   # karo.svg,
 
 Änderungen am Aussehen gehören in die Skripte, danach die SVGs **und `js/zack-rig.js`** neu erzeugen und mit einchecken (das Rig ist die Teile-Fassung derselben Figur; das Skript prüft beim Erzeugen, dass beide übereinstimmen). Nicht von Hand an den SVGs oder am Rig ändern. Danach `sw.js`-Version erhöhen.
 
+### Große Szenen
+
+Die 13 Szenen (Pro, Limit, Kündigen, alle Zeichen, erster Export, Meilensteine, Internet) entstehen in `scripts/szenen/` aus demselben Zack (`js/zack-rig.js`). Nach einer Änderung am Rig: `python3 scripts/szenen/bauen.py`. Auf der Testseite sind sie an, auf der echten Seite noch aus (README, „Pro und die großen Szenen“).
+
 ## Design-Canvas
 
 Entwürfe, Duell Tinti gegen Stifti, Charakterblatt, Webseite und Video: <https://claude.ai/artifact/RYbyxaDLiMUE5hxk1ujfHc>

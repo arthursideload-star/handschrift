@@ -144,5 +144,20 @@
     return { exports: Object.fromEntries(Object.entries(s.exports).map(([k, x]) => [k, part(x, k === 'all' || k === '30d' ? 0.35 : 0.5)])), per_day: s.exports_per_day.map((d, i) => ({ d: d.d, n: i < 16 ? 0 : Math.round(d.n * 0.5) })) };
   }
 
-  window.ZentraleDemo = { rpc, mount, chat };
+  // Codes für Pro (wie /api/pro/codes), nur im Speicher
+  const codes = [
+    { code: 'FREUNDE-DEMO', art: 'gratis', plan: 'immer', prozent: null, max: 20, bis: null, an: true, notiz: 'Freunde', benutzt: 3 },
+    { code: 'SOMMER20', art: 'rabatt', plan: null, prozent: 20, max: 100, bis: iso(Date.now() + 30 * DAY), an: true, notiz: 'TikTok', benutzt: 12 },
+  ];
+  async function codesApi(methode, d) {
+    if (methode === 'GET') return { status: 200, codes };
+    const da = codes.find((c) => c.code === String(d.code).toUpperCase());
+    if (methode === 'PATCH') return (da.an = d.an), { status: 200 };
+    if (da) return { status: 409, message: 'Diesen Code gibt es schon.' };
+    const c = { plan: null, prozent: null, ...d, code: d.code.toUpperCase() || 'DEMO-' + Math.floor(1000 + rnd() * 9000), an: true, benutzt: 0 };
+    codes.unshift(c);
+    return { status: 200, code: c };
+  }
+
+  window.ZentraleDemo = { rpc, mount, chat, codes: codesApi };
 })();

@@ -215,6 +215,25 @@
   .gwrap{position:relative;display:grid;place-items:center}
   .gwrap b{position:absolute;font:600 11.5px var(--mono)}
 
+  /* ---------- Codes für Pro */
+  .codes{grid-column:1/-1}
+  .cgrid{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:24px}
+  #codeForm{display:grid;gap:10px;align-content:start}
+  #codeForm label{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--ink-2)}
+  #codeForm input,#codeForm select{min-height:42px;width:100%;padding:0 12px;border:1px solid var(--line-2);border-radius:10px;background:var(--panel);font-size:16px;color:var(--ink)}
+  #codeForm input[name="code"]{text-transform:uppercase} #codeForm input::placeholder{text-transform:none;color:var(--muted)}
+  .cbtn{min-height:40px;padding:0 14px;border:1px solid var(--line-2);border-radius:10px;background:var(--panel);font-size:13.5px;font-weight:650;white-space:nowrap}
+  .cbtn:hover{border-color:var(--accent)}
+  .cbtn.main{min-height:46px;background:var(--accent);border-color:var(--accent);color:#fff;font-size:15px}
+  .cbtn:disabled{opacity:.6}
+  .cmsg{font-size:14px;font-weight:600;color:var(--danger)} .cmsg:empty{display:none}
+  .clist{display:grid;align-content:start;max-height:460px;overflow:auto}
+  .crow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+  .crow b{display:block;font:700 16px var(--mono);overflow-wrap:anywhere}
+  .crow span{font-size:13.5px;color:var(--muted)}
+  .crow.aus b{text-decoration:line-through;color:var(--muted)}
+  @media (max-width:760px){.cgrid{grid-template-columns:1fr}.crow{grid-template-columns:1fr 1fr}.crow>div{grid-column:1/-1}}
+
   /* ---------- Trichter */
   .funnel{grid-column:span 6}
   .steps{display:grid;gap:12px}
@@ -558,6 +577,24 @@
         </div>
       </article>
 
+      <!-- Codes für Pro: nur da, wo Pro an ist (scripts/pro-codes.mjs) -->
+      <article class="card codes" id="codes" style="--i:11" aria-labelledby="hCodes" hidden>
+        <div class="ch"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2 2.5 2.5 0 0 0 0 8 2 2 0 0 1-2 2H5a2 2 0 0 1-2-2 2.5 2.5 0 0 0 0-8zM10 10v4"/></svg></span><h2 id="hCodes">Codes für Pro</h2></div>
+        <div class="cgrid">
+          <form id="codeForm" novalidate>
+            <label>Was bringt der Code?<select name="was"><option value="immer">Pro für immer, gratis</option><option value="jahr">1 Jahr Pro, gratis</option><option value="monat">30 Tage Pro, gratis</option><option value="rabatt">Rabatt in Prozent</option></select></label>
+            <label data-prozent hidden>Wie viel Prozent?<input name="prozent" type="number" inputmode="numeric" min="5" max="90" value="20"></label>
+            <label>Wie oft geht er?<input name="max" type="number" inputmode="numeric" min="1" value="1" required></label>
+            <label>Einlösen bis (freiwillig)<input name="bis" type="date"></label>
+            <label>Eigener Code (freiwillig)<input name="code" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="sonst zufällig"></label>
+            <label>Für wen? (nur für dich)<input name="notiz" maxlength="80" autocomplete="off" placeholder="z. B. Freunde"></label>
+            <button class="cbtn main" type="submit">Code erstellen</button>
+            <p class="cmsg" role="alert" id="codeMsg"></p>
+          </form>
+          <div class="clist" id="codeList"></div>
+        </div>
+      </article>
+
       <!-- Links -->
       <article class="card links" style="--i:11" aria-labelledby="hLinks">
         <div class="ch"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg></span><h2 id="hLinks">Schnellzugriff</h2></div>
@@ -696,6 +733,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let stats = null, prev = null, version = null, lastOk = 0, connected = null, pollT = null, firstRender = true;
 const lat = [];
 function enterApp() {
+  loadCodes();
   $('#login').hidden = true;
   $('#app').hidden = false;
   document.body.classList.add('enter');
@@ -741,6 +779,61 @@ async function loadChat(t) {
   } catch (_) { /* nicht erreichbar: die Website-Zahlen stehen trotzdem da */ }
   if (stats) renderExports();
 }
+// ---- Codes für Pro
+const WAS = { immer: 'Pro für immer', jahr: '1 Jahr Pro', monat: '30 Tage Pro' };
+let codes = null;
+async function codesApi(methode, daten) {
+  if (DEMO && window.ZentraleDemo) return window.ZentraleDemo.codes(methode, daten);
+  const r = await fetch('/api/pro/codes', { method: methode, cache: 'no-store', headers: { authorization: `Bearer ${token()}`, ...(daten ? { 'content-type': 'application/json' } : {}) }, body: daten && JSON.stringify(daten) }).catch(() => null);
+  return { status: r?.status || 0, ...((await r?.json().catch(() => null)) || {}) };
+}
+async function loadCodes() {
+  const r = await codesApi('GET');
+  if (r.status === 404) return void ($('#codes').hidden = true); // Pro ist hier noch aus
+  if (r.status !== 200) return;
+  codes = r.codes;
+  $('#codes').hidden = false;
+  renderCodes();
+}
+function renderCodes() {
+  const box = $('#codeList');
+  if (!codes.length) { box.innerHTML = '<p class="empty">Noch kein Code. Erstell links den ersten.</p>'; return; }
+  box.innerHTML = codes.map((c) => {
+    const voll = c.max != null && c.benutzt >= c.max;
+    const alt = c.bis && new Date(c.bis) < new Date();
+    const info = [c.art === 'rabatt' ? `${c.prozent} % Rabatt` : `${WAS[c.plan]}, gratis`, c.max == null ? `${c.benutzt}-mal benutzt` : `${c.benutzt} von ${c.max} benutzt`, c.bis ? `${alt ? 'abgelaufen am' : 'bis'} ${fmtLong(new Date(c.bis))}` : '', c.notiz].filter(Boolean);
+    return `<div class="crow${c.an && !voll && !alt ? '' : ' aus'}"><div><b>${esc(c.code)}</b><span>${info.map(esc).join(' · ')}</span></div>
+      <button type="button" class="cbtn" data-link="${esc(c.code)}">Link kopieren</button><button type="button" class="cbtn" data-an="${esc(c.code)}">${c.an ? 'Abschalten' : 'Einschalten'}</button></div>`;
+  }).join('');
+}
+const codeLink = (code) => `${location.origin}/?gutschein=${encodeURIComponent(code)}`;
+const linkKopieren = (code) => navigator.clipboard.writeText(codeLink(code)).then(() => toast('Link kopiert', `Wer ihn öffnet, hat ${code} schon im Feld.`), () => toast(code, codeLink(code)));
+$('#codeList').addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.link) return linkKopieren(b.dataset.link);
+  const c = codes.find((x) => x.code === b.dataset.an);
+  b.disabled = true;
+  const r = await codesApi('PATCH', { code: c.code, an: !c.an });
+  if (r.status !== 200) toast('Nicht geändert', r.message || 'Probier es gleich nochmal.');
+  loadCodes();
+});
+$('#codeForm').elements.was.addEventListener('change', (e) => { $('[data-prozent]').hidden = e.target.value !== 'rabatt'; });
+$('#codeForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target.elements;
+  const rabatt = f.was.value === 'rabatt';
+  const knopf = $('button', e.target); knopf.disabled = true;
+  const r = await codesApi('POST', {
+    code: f.code.value, art: rabatt ? 'rabatt' : 'gratis', ...(rabatt ? { prozent: Number(f.prozent.value) } : { plan: f.was.value }),
+    max: Number(f.max.value), bis: f.bis.value ? new Date(`${f.bis.value}T23:59:59`).toISOString() : null, notiz: f.notiz.value,
+  });
+  knopf.disabled = false;
+  $('#codeMsg').textContent = r.status === 200 ? '' : r.message || 'Das hat nicht geklappt. Probier es gleich nochmal.';
+  if (r.status !== 200) return;
+  f.code.value = ''; f.notiz.value = '';
+  await loadCodes();
+  linkKopieren(r.code.code);
+});
 async function loadVersion() {
   try { const t = await (await fetch('/sw.js', { cache: 'no-store' })).text(); const m = t.match(/const VERSION = '([^']+)'/); if (m) version = m[1]; } catch (_) {}
   $('#ver').textContent = version || 'v–'; renderSystem();

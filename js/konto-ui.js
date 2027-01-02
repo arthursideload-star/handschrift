@@ -1,5 +1,6 @@
 // Fragen rund um das Konto: Abmelden, Daten herunterladen, Konto löschen. Geöffnet aus dem Konto-Dialog in js/cloud.js,
 // das die nötigen Funktionen mitgibt. Jede Funktion gibt true zurück, wenn der Konto-Dialog danach zugehen soll.
+import { proAn } from './pro-schalter.js';
 import * as store from './store.js';
 import { ask } from './frage.js';
 import { TEXT_KEYS } from './geraet.js';
@@ -94,7 +95,11 @@ export async function deleteDialog({ me, deleteAccount }) {
   });
   if (!sure) return false;
   const { deleteChat } = await import('./chat-verbinden.js');
-  const { gone } = await deleteAccount(deleteChat);
+  const { gone } = await deleteAccount(async () => {
+    // Zuerst Pro: Scheitert das, bleibt das Konto, sonst würde eine Testwoche ohne Konto weiterlaufen und abbuchen
+    if (proAn()) await (await import('./pro-stand.js')).kasse.loeschen().catch((err) => { if (err.status !== 404) throw err; });
+    await deleteChat();
+  });
   await ask(
     gone
       ? { id: 'deleted-dialog', title: 'Dein Konto ist gelöscht', text: ['Deine Schrift und deine Daten sind weg. Danke, dass du dabei warst.'], buttons: [{ value: 1, label: 'Fertig', kind: 'primary' }] }

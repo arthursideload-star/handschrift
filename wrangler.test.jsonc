@@ -1,7 +1,7 @@
 {
   // Testseite test.deinehandschrift.com: eigener Worker mit demselben Code, die echte Seite bleibt unberührt.
   // Hochladen: node scripts/fetch-models.mjs && node scripts/build-worker.mjs && npx wrangler deploy -c wrangler.test.jsonc
-  // Ohne Mailversand (Kontaktformular). Anmeldung und Daten: dieselbe Supabase wie die echte Seite.
+  // Kontaktformular ohne Versand (CONTACT_TO fehlt). Anmeldung und Daten: dieselbe Supabase wie die echte Seite.
   "name": "handschrift-test",
   "account_id": "ee8caafc8462c921b89e8c2afb7fa846",
   "main": "dist/worker.js",
@@ -13,7 +13,13 @@
     { "name": "TAFEL_LIMIT", "namespace_id": "2002", "simple": { "limit": 30, "period": 60 } },
     { "name": "MCP_LIMIT", "namespace_id": "2003", "simple": { "limit": 300, "period": 60 } }],
   // Handschrift im Chat: eigene Speicher, getrennt von der echten Seite. Ohne sie kommt in ChatGPT keine Schrift an.
-  "vars": { "SITE_ORIGIN": "https://test.deinehandschrift.com" },
+  "vars": { "SITE_ORIGIN": "https://test.deinehandschrift.com", "PRO": "an" },
+  // Pro (scripts/pro-handler.mjs) ist hier an und nimmt nur Testgeld. Geheimnisse, im Cloudflare-Dashboard oder mit
+  // npx wrangler secret put <Name> -c wrangler.test.jsonc:
+  //   STRIPE_MELDUNG (whsec_…)     Unterschrift der Meldungen von Stripe; damit geht Bezahlen schon ohne Schlüssel (scripts/pro-links.mjs)
+  //   STRIPE_SECRET_KEY (sk_test_…) der richtige Weg wie später auf der echten Seite
+  //   RESEND_API_KEY                Mails an alle; ohne ihn nur an bestätigte Adressen des Cloudflare-Kontos (Bindung EMAIL)
+  "send_email": [{ "name": "EMAIL" }],
   "kv_namespaces": [{ "binding": "CHAT", "id": "f59248fb0b7a4fc797be27831facbd2c" }],
   "d1_databases": [{ "binding": "DB", "database_name": "handschrift-chat-test", "database_id": "2d1e9d2f-4ac7-48f2-9399-d007c1b6aaee" }],
   "routes": [{ "pattern": "test.deinehandschrift.com", "custom_domain": true }],

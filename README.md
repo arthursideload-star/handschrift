@@ -148,6 +148,31 @@ Tests für die Startseite: `node tests/startseite.spec.mjs` (Playwright, Port 43
 
 Tests für den Login: `node tests/auth.spec.mjs` (Playwright, Supabase wird durch `tests/fake-supabase.js` ersetzt – kein Netz nötig; Screenshots in `tests/screenshots/`).
 
+### Pro (Testseite: an, echte Seite: aus) und die großen Szenen (überall an)
+
+Auf `test.deinehandschrift.com` läuft Pro komplett so, wie es später auf der echten Seite laufen soll, nur mit **Testgeld**: 5 Exporte und 3 Fotos im Monat frei, Paywall, Bezahlseite von Stripe, Testwoche, Konto, Kündigen, Widerruf, Mails, Szenen mit Zack. Auf der echten Seite ist nichts davon zu sehen und die Adresse `/api/pro` gibt es dort nicht.
+
+- **Kein Abo:** 30 Tage 4,99 €, 1 Jahr 24,99 € (erst 7 Tage gratis, dann einmal abbuchen), für immer 49,99 €. Alles endet von selbst. Preise und Limits stehen nur in `js/pro-plaene.js` (App und Server lesen dieselbe Datei).
+- **Server:** `scripts/pro-handler.mjs` (Stand je Konto in D1, Kasse, Zählen, Kündigen, Widerruf mit Rückzahlung, Meldungen von Stripe), `scripts/stripe.mjs` (Anfragen an Stripe, feste API-Version), `scripts/pro-mails.mjs` (Mails über Resend, sonst über Cloudflare). Produkte müssen bei Stripe nicht angelegt werden, die Adresse für Meldungen trägt der Worker beim ersten Kauf selbst ein. Geht eine Meldung verloren, fragt der Server beim nächsten Besuch selbst nach.
+- **Zahlung und Pro gehören zusammen:** `buchen()` speichert die Zahlung und schaltet Pro in einer Transaktion an (D1 `batch`). Erst danach gehen Mails raus.
+- **Testwoche:** Auf der Seite von Stripe wird nur die Karte hinterlegt (`mode=setup`). Der Worker legt dazu eine einzelne Rechnung über 24,99 € an, die Stripe am Ende der Woche von selbst abbucht (`automatically_finalizes_at`). Kündigen löscht die Rechnung. Ein Abo gibt es bei Stripe nicht, also auch nie eine zweite Abbuchung, und dort steht nirgends „abonnieren“.
+- **App:** `js/pro-schalter.js` (Schalter), `js/pro-stand.js` (Stand vom Server, offline gemerkt), `js/pro-anlaesse.js` (wann welche Szene kommt, Sperren), `js/pro-paywall.js`, `js/pro-konto.js`, `js/szene.js` mit `js/szenen/*.json` (gebaut von `python3 scripts/szenen/bauen.py`), `js/pro-en.js` (Englisch), `css/pro.css`, `pro-danke.html` (für Leute, die über einen geschickten Link zahlen). Szenen laufen nur, wenn wirklich etwas passiert ist, und jede einmal.
+- **Codes:** Gratis-Codes (30 Tage, 1 Jahr, für immer) und Rabatt in Prozent, angelegt in der Zentrale unter „Codes für Pro“ (die Karte erscheint, wo Pro an ist; Testseite und echte Seite haben getrennte Codes). Eingelöst wird in der Paywall, im Konto oder über `/?gutschein=CODE`. Server: `scripts/pro-codes.mjs`, Tabellen `pro_codes` und `pro_eingeloest` in D1. Stripe weiß davon nichts und bekommt bei einem Rabatt gleich den kleineren Preis. Nie echte Codes ins Repository schreiben, es ist öffentlich.
+- **ChatGPT und Claude:** Mit `PRO = "an"` braucht die Verbindung Pro. Läuft Pro ab, macht sie Pause und geht danach ohne neue Einrichtung weiter.
+- **Geheimnisse** (Cloudflare → Worker → Settings → Variables and Secrets, Typ „Secret“): `STRIPE_SECRET_KEY`, `RESEND_API_KEY`. Die Testseite nimmt nur Testschlüssel (`sk_test_…`); echte gehen erst mit `PRO_GELD = "echt"`. Ohne `RESEND_API_KEY` verschickt Cloudflare die Mails (Bindung `EMAIL`), im Gratis-Tarif aber nur an bestätigte Adressen des Cloudflare-Kontos.
+- **Testseite ohne Stripe-Schlüssel** (so läuft sie seit dem 1. Januar 2027): Statt selbst eine Kasse anzulegen, schickt der Server zu festen Bezahl-Links im Testmodus (`scripts/pro-links.mjs`). Was bezahlt wurde, meldet Stripe mit Unterschrift, geprüft mit dem Secret `STRIPE_MELDUNG` (`whsec_…` des Webhooks auf `/api/pro/stripe`). Bezahl-Links können keine Karte ohne Abo hinterlegen: Nur in diesem Zustand steht bei der Testwoche auf der Seite von Stripe „pro Jahr“. Kündigen und Widerrufen gelten dann nur in der App, bei Stripe bleiben Testabo und Testgeld stehen. Sobald `STRIPE_SECRET_KEY` da ist, läuft der normale Weg, mit `PRO_GELD = "echt"` gibt es diesen Umweg nie.
+- **Rechtstexte:** `pro-bedingungen.html` (Entwurf: Vertrag, amtliche Widerrufsbelehrung mit Formular, Datenschutz). Offene Stellen sind gelb (`mark.todo`). Die Belehrung steht wörtlich auch in jeder Bestellbestätigung (`scripts/pro-mails.mjs`). Alle `pro-*.html` liefert der Worker nur mit `PRO = "an"` aus.
+- **Lokal:** `localStorage.setItem('handschrift.pro.lokal', '1')` und neu laden; Stripe ist dort gespielt (`tests/fake-stripe.mjs`).
+- **Tests:** `node tests/pro.test.mjs`, `node tests/pro-handler.test.mjs`, `node tests/pro.spec.mjs`. Mit `STRIPE_SPEC=<openapi.spec3.json aus github.com/stripe/openapi>` prüft der Server-Test jede Anfrage gegen Stripes eigene Beschreibung.
+
+**Auf der echten Seite einschalten** (erst, wenn Gewerbe, Stripe-Freischaltung und Texte fertig sind):
+
+1. Bei Stripe (Konto „Handschrift“): Prüfung der Person abschließen (unter 18 muss ein Elternteil Inhaber sein), PayPal einschalten, Klarna aus, Text auf dem Kontoauszug von „PRO ABO“ auf „HANDSCHRIFT“ ändern.
+2. Beim Worker `handschrift` die Geheimnisse `STRIPE_SECRET_KEY` und `RESEND_API_KEY` eintragen.
+3. In `pro-bedingungen.html` die gelben Stellen ausfüllen und die Seite prüfen lassen. „Kostenlos“ ändern in `agb.html`, `impressum.html` und `index.html` (Titel, strukturierte Daten, „Kostet das etwas?“).
+4. In `wrangler.jsonc` setzen: `PRO = "an"`, `PRO_GELD = "echt"`, `PRO_ANBIETER` (Name, Anschrift, Telefon und E-Mail des Verkäufers, steht in den Mails und in der Widerrufsbelehrung) und `PRO_ALT_VOR` (Datum: ältere Konten bekommen einen Monat geschenkt und danach den halben Preis).
+5. `PRO_AN` in `js/pro-schalter.js` auf `true`, Version erhöhen, hochladen, in der Zentrale die Codes anlegen, einmal selbst kaufen und widerrufen.
+
 ### „Weiter mit Google“ einrichten (nur im Dashboard möglich)
 
 Der Knopf steht im Code (`signInWithGoogle()` in `js/cloud.js`, Oberfläche in `js/auth-gate.js`). Zum Einschalten einmalig:
