@@ -35,8 +35,8 @@ function stil() {
 }
 export { stil as proStil };
 
-const texte = (plan, og, test) => {
-  const p = euro(preis(plan, og));
+const texte = (plan, cent, test) => {
+  const p = euro(cent);
   const am = tag(PLAENE.jahr.test);
   return {
     p, test, am,
@@ -46,14 +46,21 @@ const texte = (plan, og, test) => {
   };
 };
 
-/** Bezahlt wird auf der Seite von Stripe. Zurück geht es mit ?pro=fertig, dann übernimmt js/pro-anlaesse.js. */
-export async function paywall(grund = 'konto') {
+const TESTKARTE = '4242 4242 4242 4242';
+const sicher = (x) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
+/**
+ * Bezahlt wird auf der Seite von Stripe. Zurück geht es mit ?pro=fertig, dann übernimmt js/pro-anlaesse.js.
+ * @param o.code  gleich das Feld für einen Code zeigen, mit diesem Text darin
+ */
+export async function paywall(grund = 'konto', { code } = {}) {
   if (document.getElementById('paywall')?.open) return;
   await Promise.all([stil(), sprache()]);
-  const { og, testFrei } = lesen();
+  let { og, testFrei, rabatt } = lesen();
+  const kostet = (plan) => preis(plan, og, rabatt?.prozent);
   const mitTest = (plan) => !!PLAENE[plan].test && testFrei;
   const [bild, titel, satz] = ANLASS[grund] || ANLASS.konto;
-  const s = { seite: 'plan', plan: 'jahr', sofort: false, fehlt: false, laeuft: false, link: '' };
+  const s = { seite: code == null ? 'plan' : 'code', plan: 'jahr', sofort: false, fehlt: false, laeuft: false, link: '', code: code || '', codeFehler: '' };
   const dlg = document.createElement('dialog');
   dlg.id = 'paywall';
   dlg.className = 'pw';
@@ -61,42 +68,48 @@ export async function paywall(grund = 'konto') {
 
   const planKnopf = (k) => {
     const p = PLAENE[k];
-    const alt = og ? `<s>${geld(p.cent)}</s> ` : '';
+    const alt = og || rabatt ? `<s>${geld(p.cent)}</s> ` : '';
     const breit = k === 'jahr';
     return `<button type="button" class="pw-plan${breit ? ' breit' : ''}" data-plan="${k}" aria-pressed="${s.plan === k}">
       <span><b>${p.name}</b>${mitTest(k) ? '<em>7 Tage gratis testen</em>' : ''}</span>
-      <span class="pw-preis"><b>${alt}${geld(preis(k, og))}</b>${breit ? `<small>nur ${euro(Math.round(preis(k, og) / 12))} im Monat</small>` : ''}</span></button>`;
+      <span class="pw-preis"><b>${alt}${geld(kostet(k))}</b>${breit ? `<small>nur ${euro(Math.round(kostet(k) / 12))} im Monat</small>` : ''}</span></button>`;
   };
   const seitePlan = () => {
-    const x = texte(s.plan, og, mitTest(s.plan));
+    const x = texte(s.plan, kostet(s.plan), mitTest(s.plan));
     return `<div class="pw-links"><div class="pw-blatt"><img src="img/beispiele/${bild}.svg" alt=""></div><img class="pw-zack" src="img/maskottchen/zack-zeigen.svg" alt="" width="150" height="150">
         <h2 id="pw-titel" tabindex="-1">${titel}</h2><p>${satz} <b>Kein Abo, Pro endet von selbst.</b></p></div>
       <div class="pw-rechts"><div class="pw-rollt">
         <ul class="pw-kann">${KANN.map((k) => `<li>${HAKEN}<span>${k}</span></li>`).join('')}</ul>
+        ${rabatt ? `<p class="pw-rabatt">Dein Code ist drin: ${rabatt.prozent} % weniger</p>` : ''}
         <div role="group" aria-label="Plan wählen" class="pw-plaene">${planKnopf('jahr')}${planKnopf('monat')}${planKnopf('immer')}</div>
         ${x.test ? `<div class="pw-zeit">${SPUR}<div><span><b>Heute</b><br>Pro ist an, 0 €</span><span><b>${tag(5)}</b><br>Wir erinnern dich</span><span><b>${x.am}</b><br>Einmal ${x.p}</span></div></div>` : ''}
-      </div><div class="pw-fuss"><button type="button" class="pw-haupt" data-weiter>${x.knopf}</button><p>${x.kurz}</p></div></div>`;
+      </div><div class="pw-fuss"><button type="button" class="pw-haupt" data-weiter>${x.knopf}</button><p>${x.kurz}</p>${rabatt ? '' : '<button type="button" class="pw-link" data-code>Code einlösen</button>'}</div></div>`;
   };
+  const seiteCode = () => `<form class="pw-bestellen" novalidate><div class="pw-rollt"><div class="pw-kopf"><button type="button" class="pw-ikon" data-zurueck aria-label="Zurück">${PFEIL}</button><h2 id="pw-titel" tabindex="-1">Code einlösen</h2></div>
+        <label class="pw-code">Dein Code<input name="code" value="${sicher(s.code)}" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"${s.codeFehler ? ' aria-invalid="true" aria-describedby="pw-codefehler"' : ''}></label>
+        ${s.codeFehler ? `<p role="alert" class="pw-fehlt" id="pw-codefehler">${sicher(s.codeFehler)}</p>` : ''}
+        <p>Mit einem Gratis-Code ist Pro sofort an, ganz ohne Karte. Ein Rabatt gilt für deine nächste Bestellung.</p></div>
+      <div class="pw-fuss"><button type="submit" class="pw-haupt"${s.laeuft ? ' disabled' : ''}>${s.laeuft ? 'Einen Moment …' : 'Einlösen'}</button></div></form>`;
   const seiteBestellen = () => {
-    const x = texte(s.plan, og, mitTest(s.plan));
+    const x = texte(s.plan, kostet(s.plan), mitTest(s.plan));
     return `<div class="pw-bestellen"><div class="pw-rollt"><div class="pw-kopf"><button type="button" class="pw-ikon" data-zurueck aria-label="Zurück">${PFEIL}</button><h2 id="pw-titel" tabindex="-1">Prüfen und bestellen</h2></div>
-        <div class="pw-kasten"><div class="pw-zeile"><b>Handschrift Pro, ${PLAENE[s.plan].name}</b><b>${geld(preis(s.plan, og))}</b></div><div class="pw-zeile gut"><span>Heute zahlst du</span><span>${geld(x.test ? 0 : preis(s.plan, og))}</span></div><p>${x.lang}</p></div>
+        <div class="pw-kasten"><div class="pw-zeile"><b>Handschrift Pro, ${PLAENE[s.plan].name}</b><b>${geld(kostet(s.plan))}</b></div><div class="pw-zeile gut"><span>Heute zahlst du</span><span>${geld(x.test ? 0 : kostet(s.plan))}</span></div><p>${x.lang}</p></div>
+        ${lesen().kasse === 'test' ? `<div class="pw-kasten pw-test"><b>Testseite: Hier fließt kein echtes Geld.</b><p>Gib nicht deine echte Karte ein. Nimm diese Testkarte, ein Datum in der Zukunft und irgendeine Prüfnummer.</p><div class="pw-zeile"><code>${TESTKARTE}</code><button type="button" class="pw-link" data-testkarte>Nummer kopieren</button></div></div>` : ''}
         <div class="pw-kasten"><b>Womit du zahlst, wählst du gleich.</b><p>Zum Beispiel Karte, PayPal, Apple Pay oder Google Pay. Die sichere Seite kommt von Stripe. Wir sehen deine Zahlungsdaten nie.</p></div>
         <label class="pw-haken"><input type="checkbox" data-sofort${s.sofort ? ' checked' : ''}><span>Pro soll sofort starten, nicht erst nach der Widerrufsfrist von 14 Tagen. Widerrufen kann ich trotzdem.</span></label>
         ${s.fehlt ? '<p role="alert" class="pw-fehlt">Setz das Häkchen, dann ist Pro gleich da.</p>' : ''}
-        ${lesen().kasse === 'test' ? '<p class="pw-klein"><b>Testseite: Hier fließt kein echtes Geld.</b> Zahl mit der Testkarte 4242 4242 4242 4242, Datum in der Zukunft, beliebige Prüfnummer.</p>' : ''}
         <p class="pw-klein">Es gelten die <a href="./pro-bedingungen.html" target="_blank" rel="noopener">Bedingungen für Pro</a> und die <a href="./agb.html" target="_blank" rel="noopener">AGB</a>. Lies auch die <a href="./pro-bedingungen.html#widerruf" target="_blank" rel="noopener">Widerrufsbelehrung</a> und den <a href="./pro-bedingungen.html#datenschutz" target="_blank" rel="noopener">Datenschutz</a>.</p></div>
       <div class="pw-fuss"><button type="button" class="pw-haupt" data-bestellen${s.laeuft ? ' disabled' : ''}>${s.laeuft ? 'Einen Moment …' : 'Zahlungspflichtig bestellen'}</button>
         <button type="button" class="pw-link" data-teilen${s.laeuft ? ' disabled' : ''}>Jemand anders zahlt? Link kopieren</button></div></div>`;
   };
   const seiteLink = () => `<div class="pw-bestellen"><div class="pw-rollt"><div class="pw-kopf"><button type="button" class="pw-ikon" data-zurueck aria-label="Zurück">${PFEIL}</button><h2 id="pw-titel" tabindex="-1">Link zum Bezahlen</h2></div>
         <p>Schick den Link an die Person, die zahlt. Sie sieht dort den Preis und braucht kein Konto bei uns. Er gilt 24 Stunden.</p>
-        <input class="pw-adresse" readonly aria-label="Link zum Bezahlen" value="${s.link.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}">
+        <input class="pw-adresse" readonly aria-label="Link zum Bezahlen" value="${sicher(s.link)}">
         <p class="pw-wartet" role="status">Sobald bezahlt ist, geht Pro hier von selbst an.</p></div>
       <div class="pw-fuss"><button type="button" class="pw-haupt" data-kopieren>Link kopieren</button>${navigator.share ? '<button type="button" class="pw-link" data-senden>Link senden</button>' : ''}</div></div>`;
 
   const zeigen = (fokus) => {
-    dlg.innerHTML = `<div class="pw-in ${s.seite === 'plan' ? 'plan' : 'bestellen'}">${{ plan: seitePlan, bestellen: seiteBestellen, link: seiteLink }[s.seite]()}<button type="button" class="pw-ikon pw-zu" data-zu aria-label="Schließen">${KREUZ}</button></div>`;
+    dlg.innerHTML = `<div class="pw-in ${s.seite === 'plan' ? 'plan' : 'bestellen'}">${{ plan: seitePlan, bestellen: seiteBestellen, link: seiteLink, code: seiteCode }[s.seite]()}<button type="button" class="pw-ikon pw-zu" data-zu aria-label="Schließen">${KREUZ}</button></div>`;
     dlg.querySelector(fokus || '#pw-titel')?.focus();
   };
   const kopieren = () => navigator.clipboard.writeText(s.link).then(() => toast('Link kopiert.', 'ok'), () => dlg.querySelector('.pw-adresse')?.select());
@@ -118,6 +131,24 @@ export async function paywall(grund = 'konto') {
     s.laeuft = false;
     zeigen();
   }
+  async function einloesen() {
+    if (s.laeuft) return;
+    const feld = dlg.querySelector('[name="code"]');
+    s.code = feld.value.trim();
+    if (!s.code) return feld.focus();
+    Object.assign(s, { laeuft: true, codeFehler: '' });
+    zeigen();
+    try {
+      const neu = await kasse.einloesen(s.code);
+      if (neu.momente.includes('main')) return dlg.close(); // Pro ist an, die Szene startet js/pro-anlaesse.js
+      ({ og, testFrei, rabatt } = neu);
+      s.seite = 'plan';
+    } catch (err) {
+      s.codeFehler = err?.message || 'Das hat nicht geklappt. Versuch es noch einmal.';
+    }
+    s.laeuft = false;
+    if (dlg.isConnected) zeigen(s.seite === 'code' ? '[name="code"]' : undefined);
+  }
   /** Solange der Link offen ist: alle paar Sekunden fragen, ob bezahlt wurde */
   async function warten() {
     while (dlg.isConnected && s.link) {
@@ -130,6 +161,8 @@ export async function paywall(grund = 'konto') {
     if (!b) return;
     if ('zu' in b.dataset) return dlg.close();
     if (b.dataset.plan) return (s.plan = b.dataset.plan), zeigen(`[data-plan="${s.plan}"]`);
+    if ('code' in b.dataset) return (s.seite = 'code'), zeigen('[name="code"]');
+    if ('testkarte' in b.dataset) return void navigator.clipboard.writeText(TESTKARTE.replace(/ /g, '')).then(() => toast('Nummer kopiert.', 'ok'), () => {});
     if ('weiter' in b.dataset) return (s.seite = 'bestellen'), zeigen();
     if ('zurueck' in b.dataset) return (s.seite = s.seite === 'link' ? 'bestellen' : 'plan'), zeigen();
     if ('kopieren' in b.dataset) return kopieren();
@@ -137,6 +170,7 @@ export async function paywall(grund = 'konto') {
     if ('bestellen' in b.dataset) bestellen(false);
     if ('teilen' in b.dataset) bestellen(true);
   });
+  dlg.addEventListener('submit', (e) => (e.preventDefault(), einloesen()));
   dlg.addEventListener('change', (e) => {
     if ('sofort' in e.target.dataset) (s.sofort = e.target.checked), (s.fehlt = false), zeigen('[data-sofort]');
   });
@@ -146,5 +180,5 @@ export async function paywall(grund = 'konto') {
   document.body.append(dlg);
   zeigen();
   dlg.showModal();
-  dlg.querySelector('#pw-titel').focus();
+  dlg.querySelector(s.seite === 'code' ? '[name="code"]' : '#pw-titel').focus();
 }

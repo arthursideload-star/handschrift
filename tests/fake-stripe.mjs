@@ -4,6 +4,8 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
+/** Diese eine Sitzung der Zentrale (dashboard/) gilt */
+export const ZENTRALE = 'sitzung-der-zentrale-123';
 const SPEC = process.env.STRIPE_SPEC ? JSON.parse(readFileSync(process.env.STRIPE_SPEC, 'utf8')) : null;
 const uuid = (s) => createHash('sha256').update(s).digest('hex').replace(/^(.{8})(.{4}).(.{3}).(.{3})(.{12}).*$/, '$1-$2-4$3-8$4-$5');
 
@@ -125,6 +127,7 @@ export function fakeStripe(site = 'https://test.deinehandschrift.com', uhr = () 
     st,
     fetch: async (url, o = {}) => {
       const u = new URL(url);
+      if (u.pathname.endsWith('/rpc/dashboard_page_views')) return ja(JSON.parse(o.body).token === ZENTRALE ? { per_day: [] } : { error: 'auth' });
       if (u.pathname === '/auth/v1/user') {
         const wer = /^Bearer (fake\S*)$/.exec(o.headers.authorization)?.[1];
         return wer ? ja({ id: uuid(wer), email: `${wer}@example.com`, created_at: st.erstellt[wer] || new Date(uhr()).toISOString() }) : new Response('', { status: 401 });

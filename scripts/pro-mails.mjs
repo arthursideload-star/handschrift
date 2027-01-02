@@ -22,7 +22,7 @@ const WIDERRUF = {
 
 // Muster-Widerrufsbelehrung (Anlage 1 zu Art. 246a § 1 Abs. 2 EGBGB, Fassung vom 22.10.2026). Steht wörtlich auch in
 // pro-bedingungen.html und gehört in jede Bestellbestätigung. Nicht umformulieren: Nur der amtliche Wortlaut ist sicher.
-export const VERKAEUFER = '[Name, Anschrift, Telefonnummer und E-Mail-Adresse des Verkäufers]';
+export const VERKAEUFER = 'Arthur Frank, Hans-Sachs-Straße 12, 14471 Potsdam, Telefon: [Nummer], E-Mail: kontakt@deinehandschrift.com';
 export const BELEHRUNG = (verkaeufer) => [
   'Sie haben das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen.',
   'Die Widerrufsfrist beträgt vierzehn Tage ab dem Tag des Vertragsabschlusses.',

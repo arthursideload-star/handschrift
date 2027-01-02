@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import { startServer } from './server.mjs';
 import { signedIn } from './login-helper.mjs';
+import { ZENTRALE } from './fake-stripe.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const PORT = Number(process.env.PORT || 4311), BASE = `http://localhost:${PORT}/`;
@@ -94,14 +95,25 @@ async function pruefen(name, fn) {
   await p?.context().close();
 }
 
-await check('aus: nichts von Pro lädt, nichts ist zu sehen, Export läuft wie immer', async () => {
-  const p = await open({ an: false });
-  await p.waitForTimeout(1500);
-  await p.evaluate(() => document.dispatchEvent(new CustomEvent('handschrift:exported', { detail: { kind: 'pdf', files: 1, pages: 12, written: true } })));
+await check('Pro aus, Szenen an (so ist die echte Seite): keine Limits, keine Paywall, kein Abruf, nur die Szenen für alle', async () => {
+  const p = await open({ an: false, weg: '&gutschein=EGAL' });
+  await p.waitForTimeout(3600); // die Szenen laden 3 Sekunden nach dem Start (js/main.js)
+  const export_ = (pages) => p.evaluate((n) => document.dispatchEvent(new CustomEvent('handschrift:exported', { detail: { kind: 'pdf', files: 1, pages: n, written: true } })), pages);
+  for (let i = 0; i < 6; i++) await export_(1);
+  await p.waitForTimeout(2200);
+  assert.equal(await p.locator('.szene, #paywall, .pro-rest').count(), 0);
+  await p.click('#account-btn');
+  await p.waitForSelector('#account-dialog[open]');
+  await p.waitForTimeout(300);
+  assert.equal(await p.locator('.pro-konto, .pro-marke').count(), 0);
+  await p.click('#account-dialog [data-act="close"]');
+  assert.equal(await p.evaluate(() => localStorage.getItem('handschrift.gutschein')), null);
+  await export_(6);
+  await szeneDa(p, 'meilenstein');
+  await p.locator('dialog.szene button').first().click();
   await p.context().setOffline(true);
-  await p.waitForTimeout(3000);
-  assert.deepEqual(p.geladen.filter((u) => /\/js\/(szene|pro-(?!schalter))|css\/pro|api\/pro/.test(u)), []);
-  assert.equal(await p.locator('.szene, .szene-karte, #paywall, .pro-konto, .pro-rest').count(), 0);
+  await p.locator('.szene-karte').waitFor();
+  assert.deepEqual(p.geladen.filter((u) => /css\/pro|api\/pro/.test(u)), []);
   return p;
 });
 for (const [g, size] of Object.entries(GROESSEN)) await check(`alle Szenen, ${g}`, async () => {
@@ -342,7 +354,7 @@ const alleZeichen = (p) => p.evaluate(async () => {
   const strich = { s: [[0, 0, 0.5, 20, -40, 0.5, 40, 0, 0.5]] };
   dispatchEvent(new CustomEvent('font-changed', { detail: { source: 'sheet', change: (f) => ({ ...f, glyphs: Object.fromEntries(ALL_CHARS.map((c) => [c, [strich]])) }) } }));
 });
-await check('Alle Zeichen fertig: eingeschaltet kommt die Szene und führt zum Text', async () => {
+await check('Alle Zeichen fertig: Es kommt die Szene und führt zum Text', async () => {
   const p = await open();
   await p.waitForTimeout(500);
   await alleZeichen(p);
@@ -351,8 +363,9 @@ await check('Alle Zeichen fertig: eingeschaltet kommt die Szene und führt zum T
   assert.equal(await p.locator('#test-dialog').count(), 0);
   return p;
 });
-await check('Alle Zeichen fertig: ausgeschaltet kommt der Dialog wie immer', async () => {
+await check('Alle Zeichen fertig: ohne Zack kommt der Dialog wie immer', async () => {
   const p = await open({ an: false });
+  await p.evaluate(() => document.documentElement.classList.add('zack-off'));
   await p.waitForTimeout(500);
   await alleZeichen(p);
   await p.waitForSelector('#test-dialog[open]');
@@ -362,6 +375,95 @@ await check('Alle Zeichen fertig: ausgeschaltet kommt der Dialog wie immer', asy
 await check('altes Konto: Geschenk beim Start', async () => {
   const p = await open({ stand: { art: 'pro', plan: 'monat', geschenk: true, og: true, testFrei: false, bis: inTagen(30), momente: ['geschenk'] } });
   await szeneDa(p, 'geschenk');
+  return p;
+});
+/** Code anlegen wie die Zentrale */
+const code = async (daten) => {
+  const r = await fetch(`${BASE}api/pro/codes`, { method: 'POST', headers: { authorization: `Bearer ${ZENTRALE}`, 'content-type': 'application/json' }, body: JSON.stringify(daten) });
+  assert.equal(r.status, 200);
+};
+await check('Gratis-Code über den Link: Feld ist ausgefüllt, ein Tipp, Pro ist für immer an', async () => {
+  await code({ code: 'FREUNDE-1', art: 'gratis', plan: 'immer', max: 1 });
+  const p = await open({ weg: '&gutschein=freunde-1' });
+  await p.waitForSelector('#paywall [name="code"]', { timeout: 15000 });
+  assert.equal(new URL(p.url()).search.includes('gutschein'), false);
+  assert.equal(await p.inputValue('[name="code"]'), 'freunde-1');
+  assert.deepEqual(await passt(p, '#paywall'), []);
+  await bild(p, 'code-link');
+  await p.click('#paywall [type="submit"]');
+  await szeneDa(p, 'main');
+  await bild(p, 'code-gratis');
+  await p.locator('dialog.szene button').first().click();
+  await p.click('#account-btn');
+  await p.waitForSelector('.pro-immer');
+  assert.match(await p.textContent('.pro-konto'), /Geschenkt\. Für immer\./);
+  assert.equal(await p.locator('[data-pro="code"], [data-pro="kuendigen"], [data-pro="widerrufen"]').count(), 0);
+  await bild(p, 'konto-geschenkt');
+  await p.reload();
+  await bereit(p);
+  await p.waitForTimeout(4500);
+  assert.equal(await p.locator('dialog.szene, #paywall').count(), 0, 'danach ist Ruhe');
+  return p;
+});
+for (const [g, size] of Object.entries(GROESSEN)) await check(`Rabatt-Code im Konto eingeben (${g})`, async () => {
+  await code({ code: `MINUS-${g}`, art: 'rabatt', prozent: 20 });
+  const p = await open({ size });
+  await p.click('#account-btn');
+  await p.click('[data-pro="code"]');
+  await p.fill('[name="code"]', 'FALSCH');
+  await p.keyboard.press('Enter');
+  await p.waitForSelector('#pw-codefehler');
+  assert.match(await p.textContent('#pw-codefehler'), /gibt es nicht/);
+  assert.equal(await p.evaluate(() => document.activeElement.name), 'code');
+  assert.deepEqual(await passt(p, '#paywall'), []);
+  await bild(p, `${g}-code-falsch`);
+  await p.fill('[name="code"]', `minus-${g}`);
+  await p.keyboard.press('Enter');
+  await p.waitForSelector('.pw-rabatt');
+  assert.match(await p.textContent('#paywall'), /20 % weniger.*24,99 €.*19,99 €.*nur 1,67 € im Monat.*einmal 19,99 €/s);
+  assert.deepEqual(await passt(p, '#paywall'), []);
+  await bild(p, `${g}-rabatt`);
+  await p.click('[data-weiter]');
+  await p.check('[data-sofort]');
+  assert.deepEqual(await passt(p, '#paywall'), []);
+  await bild(p, `${g}-bestellen-test`);
+  await p.click('[data-testkarte]');
+  assert.equal(await p.evaluate(() => navigator.clipboard.readText()), '4242424242424242');
+  await p.click('[data-bestellen]');
+  await p.waitForSelector('#zahlen');
+  assert.match(await p.textContent('body'), /einmal 19,99 €/);
+  return p;
+});
+await check('Zentrale: Code anlegen, Link kopieren, abschalten', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] });
+  const p = await ctx.newPage();
+  p.errors = [];
+  p.on('pageerror', (e) => p.errors.push(e.message));
+  await ctx.route('**/rest/v1/rpc/*', (r) => r.fulfill({ status: 503, json: {} }));
+  await p.addInitScript((token) => localStorage.setItem('handschrift.zentrale', JSON.stringify({ token, exp: '2099-01-01' })), ZENTRALE);
+  await p.goto(`${BASE}dashboard/`);
+  await p.waitForSelector('#codes:not([hidden])');
+  await p.selectOption('#codeForm [name="was"]', 'rabatt');
+  await p.fill('#codeForm [name="prozent"]', '95');
+  await p.click('#codeForm [type="submit"]');
+  await p.waitForFunction(() => /5 bis 90/.test(document.getElementById('codeMsg').textContent));
+  await p.selectOption('#codeForm [name="was"]', 'jahr');
+  await p.fill('#codeForm [name="max"]', '5');
+  await p.fill('#codeForm [name="code"]', 'klasse-9b');
+  await p.fill('#codeForm [name="notiz"]', 'Meine <b>Klasse</b>');
+  await p.click('#codeForm [type="submit"]');
+  const zeile = p.locator('.crow', { hasText: 'KLASSE-9B' });
+  await zeile.waitFor();
+  assert.match(await zeile.textContent(), /1 Jahr Pro, gratis · 0 von 5 benutzt · Meine <b>Klasse<\/b>/);
+  assert.equal(await p.evaluate(() => navigator.clipboard.readText()), `${BASE}?gutschein=KLASSE-9B`);
+  await p.locator('#codes').scrollIntoViewIfNeeded();
+  await bild(p, 'zentrale-codes');
+  await zeile.locator('[data-an]').click();
+  await p.locator('.crow.aus', { hasText: 'KLASSE-9B' }).waitFor();
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.locator('#codes').scrollIntoViewIfNeeded();
+  assert.deepEqual(await passt(p, '#codes'), []);
+  await bild(p, 'zentrale-codes-handy');
   return p;
 });
 await check('auf Englisch: keine deutschen Reste', async () => {
@@ -386,6 +488,13 @@ await check('auf Englisch: keine deutschen Reste', async () => {
   await p.waitForTimeout(200);
   const lies = async (sel) => deutsch.push(...(await p.$eval(sel, (d) => d.innerText)).split('\n'));
   await lies('#paywall');
+  await p.click('[data-code]');
+  await p.fill('[name="code"]', 'FALSCH');
+  await p.keyboard.press('Enter');
+  await p.waitForSelector('#pw-codefehler');
+  await p.waitForTimeout(100);
+  await lies('#paywall');
+  await p.click('[data-zurueck]');
   await p.click('[data-weiter]');
   await p.click('[data-bestellen]');
   await p.waitForTimeout(100);
@@ -396,7 +505,7 @@ await check('auf Englisch: keine deutschen Reste', async () => {
   await p.waitForTimeout(100);
   await lies('#paywall');
   await p.click('[data-zu]');
-  for (const s of [{}, { art: 'pro', plan: 'jahr', cent: 2499, bis: inTagen(300), bezahltAm: inTagen(-2), widerrufBis: inTagen(12) }, { art: 'test', plan: 'jahr', cent: 2499, bis: inTagen(5), widerrufBis: inTagen(12) }, { problem: true, testFrei: false }, { wartet: true }]) {
+  for (const s of [{ rabatt: { code: 'X', prozent: 20 } }, { art: 'pro', plan: 'immer', geschenk: true }, { art: 'pro', plan: 'jahr', cent: 2499, bis: inTagen(300), bezahltAm: inTagen(-2), widerrufBis: inTagen(12) }, { art: 'test', plan: 'jahr', cent: 2499, bis: inTagen(5), widerrufBis: inTagen(12) }, { problem: true, testFrei: false }, { wartet: true }]) {
     await p.context().unroute('**/api/pro');
     await p.context().route('**/api/pro', (r) => r.fulfill({ json: { ...LEER, ...s } }));
     await stand(p);

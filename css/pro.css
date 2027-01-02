@@ -51,6 +51,15 @@
 .pw .pw-link { min-height: 44px; border: 0; background: none; color: var(--accent); font-weight: 700; }
 .pw-klein a { color: var(--accent); }
 .pw-adresse { width: 100%; min-height: 48px; box-sizing: border-box; border: 1px solid #d6d1c4; border-radius: 12px; padding: 0 12px; font: 15px ui-monospace, Menlo, monospace; background: var(--panel); color: inherit; }
+.pw-code { display: grid; gap: 6px; font-weight: 700; }
+.pw-code input { min-height: 56px; box-sizing: border-box; width: 100%; border: 2px solid #8a8f9c; border-radius: 14px; padding: 0 14px; font: 700 20px ui-monospace, Menlo, monospace; letter-spacing: .06em; text-transform: uppercase; background: var(--panel); color: inherit; }
+.pw-code input[aria-invalid] { border-color: var(--danger); }
+.pw .pw-rabatt { background: #f5c542; color: #1d2433; border-radius: 10px; padding: 8px 12px; font-weight: 700; }
+.pw-test { border: 2px solid #1d2433; background: #fdf3d3; color: #1d2433; }
+.pw-test p { color: inherit; }
+.pw-test .pw-zeile { align-items: center; flex-wrap: wrap; }
+.pw-test code { font: 700 18px ui-monospace, Menlo, monospace; }
+.pw-test .pw-link { color: #1f3699; }
 .pw-wartet { font-weight: 700; color: var(--ok); }
 .pw-haken { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
 .pw-haken input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }

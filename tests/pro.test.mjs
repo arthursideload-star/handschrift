@@ -7,8 +7,8 @@ import { LEER, aktuell, euro, istPro, preis, uebrig } from '../js/pro-stand.js';
 import { anlassNachExport } from '../js/pro-anlaesse.js';
 import { WERTE, fuellen } from '../js/szene.js';
 
-test('echte Seite: aus. Testseite: an', () => {
-  assert.deepEqual([PRO_AN, SZENEN_AN, proAn(), szenenAn()], [false, false, false, false]);
+test('echte Seite: Szenen an, Pro aus. Testseite: beides an', () => {
+  assert.deepEqual([PRO_AN, SZENEN_AN, proAn(), szenenAn()], [false, true, false, true]);
   for (const h of ['deinehandschrift.com', 'www.deinehandschrift.com', 'arthursideload-star.github.io', 'nottest.de', 'localhost', '']) assert.equal(testseite(h), false, h);
   assert.equal(testseite('test.deinehandschrift.com'), true);
 });

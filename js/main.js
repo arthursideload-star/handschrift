@@ -32,10 +32,14 @@ import './theme-ui.js';
 // Zack, das Maskottchen (schwebender Begleiter). Dynamisch geladen: fällt er aus, läuft die App trotzdem.
 import('./zack-companion.js').then((m) => m.initCompanion()).catch((err) => console.warn('Zack konnte nicht starten', err));
 import('./zack-friends.js').then((m) => m.initFriends()).catch((err) => console.warn('Karo und Gummi konnten nicht starten', err));
-// Pro und die großen Szenen: schon eingebaut, aber aus (js/pro-schalter.js). Solange alles aus ist, lädt hier nichts nach.
-import { proAn, szenenAn } from './pro-schalter.js';
+// Große Szenen mit Zack für alle, und Pro (auf der echten Seite noch aus, js/pro-schalter.js).
+import { gutscheinMerken, proAn, szenenAn } from './pro-schalter.js';
+if (proAn()) gutscheinMerken();
 if (proAn() || szenenAn()) document.addEventListener('handschrift:authed', (e) => {
-  import('./pro-anlaesse.js').then((m) => m.starten(e.detail?.user)).catch((err) => console.warn('Pro konnte nicht starten', err));
+  const los = () => import('./pro-anlaesse.js').then((m) => m.starten(e.detail?.user)).catch((err) => console.warn('Pro konnte nicht starten', err));
+  // Nur für die Szenen eilt es nicht: Der Start bleibt schnell, und der Wechsel auf eine neue Version (js/neue-version.js) wartet nicht darauf
+  if (proAn()) los();
+  else setTimeout(los, 3000);
 }, { once: true });
 import { debounce, randomSeed, deliverFiles, toast, uuidUpper, setOn } from './util.js';
 import { tidy } from './ersatz.js';
@@ -82,7 +86,7 @@ const DEFAULTS = {
 };
 
 // Shown next to the logo so you can see which version is running (keep in sync with sw.js).
-const APP_VERSION = 99;
+const APP_VERSION = 100;
 const SAMPLE_TEXT = 'Hallo! Das hier ist meine eigene Handschrift.';
 
 // Nur Buchstaben aus dem Schnelltest: Wer danach zum ersten Mal schreibt, sieht einen Text ohne fehlende Zeichen.
@@ -906,7 +910,7 @@ function showDone(step) {
       $('export-gn').click();
     },
   }));
-  // Großes Finale (noch aus, js/pro-schalter.js): „Ersten Text schreiben“ geht direkt zum Text, sonst kommt wie immer der Dialog
+  // Großes Finale: „Ersten Text schreiben“ geht direkt zum Text, ohne Zack oder mit „Schrift ansehen“ kommt der Dialog
   const finale = step === 'alle' && szenenAn() ? import('./pro-anlaesse.js').then((m) => m.alleZeichen()).catch(() => null) : null;
   (finale ? finale.then((w) => (w === 'schreiben' ? onText() : dialog())) : dialog()).catch(fail);
   return true;

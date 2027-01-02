@@ -270,6 +270,7 @@ await check('Schrift fertig: Dialog nach dem letzten Zeichen, nur einmal, eigene
   const p = await open({ font: without('~'), stored: { ...PREFS, 'handschrift.text': 'Mein eigener Text' } });
   await p.click('.tabs [data-tab="font"]');
   await drawCell(p);
+  await p.locator('dialog.szene[data-szene="allezeichen"] [data-wahl="ansehen"]').click(); // erst feiert Zack (js/pro-anlaesse.js)
   await p.waitForSelector('#test-dialog[open]');
   assert.equal(await p.locator('#test-dialog h2').textContent(), 'Deine Schrift ist fertig!');
   await p.click('#test-dialog [data-text]');
@@ -280,8 +281,8 @@ await check('Schrift fertig: Dialog nach dem letzten Zeichen, nur einmal, eigene
   await p.click('[data-char="~"]');
   for (let i = 0; i < 3; i++) await p.locator('.variant-del').first().click();
   await drawCell(p);
-  await p.waitForTimeout(500);
-  assert.equal(await p.locator('#test-dialog').count(), 0);
+  await p.waitForTimeout(900);
+  assert.equal(await p.locator('#test-dialog, dialog.szene').count(), 0);
   return p;
 });
 await check('Alle Kleinbuchstaben: kleinere Fassung', async () => {

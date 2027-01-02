@@ -4,9 +4,11 @@
 //   POST    /api/pro/kasse         { plan, sofort: true, teilen?, sprache? } → { url }  Seite von Stripe
 //   POST    /api/pro/abholen       { sitzung }   zurück von Stripe
 //   POST    /api/pro/kuendigen · /api/pro/widerrufen { name? } · /api/pro/gesehen { name }
+//   POST    /api/pro/code          { code }      Gratis- oder Rabatt-Code einlösen (scripts/pro-codes.mjs)
 //   DELETE  /api/pro               Konto gelöscht
+//   …       /api/pro/codes         Codes verwalten, nur mit Sitzung der Zentrale
 //   POST    /api/pro/stripe        Meldungen von Stripe (Webhook), ohne Anmeldung
-// Alles außer dem Webhook nur mit gültiger Anmeldung (Supabase-Token). Supabase selbst wird nicht verändert: Der Stand liegt
+// Alles außer dem Webhook und den Codes der Zentrale nur mit gültiger Anmeldung (Supabase-Token). Supabase selbst wird nicht verändert: Der Stand liegt
 // in der Cloudflare-Datenbank D1 (Bindung DB).
 //
 // Wie bezahlt wird:
@@ -24,6 +26,8 @@ import { GRATIS, KULANZ_TAGE, PLAENE, WIDERRUF_TAGE, preis } from '../js/pro-pla
 import { STRIPE_VERSION, StripeFehler, geld, stripe } from './stripe.mjs';
 import { SPAETER, datum, schicken, zurueckziehen } from './pro-mails.mjs';
 import { link, nurLinks, unterschrieben } from './pro-links.mjs';
+import { CODE_TABELLEN, EINLOESEN, rabattVon, sauber, verwalten } from './pro-codes.mjs';
+import { zentrale } from './zentrale.mjs';
 
 const AUTH = { url: 'https://bzoqgzvnoxiygxulncjp.supabase.co', key: 'sb_publishable__nme3P2nKV-ap1K1LQ-Ciw_7oDqcDYp' }; // öffentlicher Schlüssel wie in js/cloud.js
 const TAG = 86400e3;
@@ -47,6 +51,7 @@ const TABELLEN = [
   'create table if not exists pro_zahlungen (id text primary key, konto text not null, plan text not null, cent integer not null, am integer not null, bezug text, zurueck integer) without rowid',
   'create table if not exists pro_gezaehlt (id text primary key, am integer not null) without rowid',
   'create table if not exists pro_einstellungen (k text primary key, v text not null) without rowid',
+  ...CODE_TABELLEN,
 ];
 async function sql(env, text, ...args) {
   const go = () => env.DB.prepare(text).bind(...args).all();
@@ -81,7 +86,7 @@ const einJahrNach = (ms) => {
 const standVor = (z) => JSON.stringify({ art: z.art, plan: z.plan, bis: z.bis, cent: z.cent, bezahlt_am: z.bezahlt_am, gekuendigt: z.gekuendigt });
 
 /** So sieht die App den Stand */
-function ansicht(z, env, jetzt) {
+function ansicht(z, env, jetzt, rabatt = null) {
   const pro = istPro(z, jetzt);
   const widerruf = z.vertrag_am && pro && jetzt < z.vertrag_am + WIDERRUF_TAGE * TAG;
   const iso = (ms) => (ms == null ? null : new Date(ms).toISOString());
@@ -92,6 +97,7 @@ function ansicht(z, env, jetzt) {
     bezahltAm: pro ? iso(z.bezahlt_am) : null, gekuendigt: pro && !!z.gekuendigt, problem: !!z.problem,
     geschenk: pro && z.cent == null && z.art === 'pro', og: !!z.geschenk, testFrei: !z.geschenk && !z.test_benutzt && !pro,
     wartet: !!z.wartet, widerrufBis: widerruf ? iso(z.vertrag_am + WIDERRUF_TAGE * TAG) : null,
+    rabatt: rabatt && { code: rabatt.code, prozent: rabatt.prozent },
     zahl: { monat: z.monat, exporte: z.exporte, fotos: z.fotos }, momente, kasse: geld(env) || (nurLinks(env) ? 'test' : null),
   };
 }
@@ -128,11 +134,12 @@ const gebucht = async (env, id) => !!(await sql(env, 'select 1 from pro_zahlunge
  * Zahlung merken und Pro anmachen, beides oder keins (ein batch ist bei D1 eine Transaktion): Es gibt nie eine Zahlung ohne Pro.
  * @returns neue Zeile, oder null wenn diese Zahlung schon gebucht ist
  */
-async function buchen(env, { id, konto, plan, cent, am, bezug }, felder) {
+async function buchen(env, { id, konto, plan, cent, am, bezug, code }, felder) {
   const k = Object.keys(felder);
   const [r] = await env.DB.batch([
     env.DB.prepare(`update pro_konten set ${k.map((x, i) => `${x} = ?${i + 3}`).join(', ')} where konto = ?1 and not exists (select 1 from pro_zahlungen where id = ?2) returning *`).bind(konto, id, ...k.map((x) => felder[x] ?? null)),
     env.DB.prepare('insert into pro_zahlungen (id, konto, plan, cent, am, bezug) values (?1, ?2, ?3, ?4, ?5, ?6) on conflict (id) do nothing').bind(id, konto, plan, cent, am, bezug ?? null),
+    ...(code ? [env.DB.prepare('update pro_eingeloest set benutzt = ?3 where code = ?1 and konto = ?2 and benutzt is null').bind(code, konto, am)] : []),
   ]);
   return r.results?.[0] || null;
 }
@@ -164,10 +171,10 @@ async function verbuchen(env, doFetch, sitzung, jetzt, gemeldet) {
   if (s.status !== 'complete') return z;
   const fertig = { ...(aktuell ? { sitzung: null, wartet: 0 } : {}), ...(s.metadata.teilen || !s.customer ? {} : { kunde: typeof s.customer === 'string' ? s.customer : s.customer.id }), problem: 0 }; // geteilter Link: Kunde bei Stripe ist jemand anders
   if (await gebucht(env, s.id)) return z;
-  const zahlung = { id: s.id, konto: wer, plan, am: jetzt };
+  const zahlung = { id: s.id, konto: wer, plan, am: jetzt, code: s.metadata.code };
 
   if (s.mode === 'setup' || (gemeldet && s.mode === 'subscription')) {
-    const cent = preis('jahr', !!z.geschenk);
+    const cent = Number(s.metadata.cent) || preis('jahr', !!z.geschenk); // der Preis, der bei der Bestellung dastand
     const bis = gemeldet ? jetzt + PLAENE.jahr.test * TAG : Number(s.metadata.bis);
     const abo = gemeldet ? s.subscription : await vormerken(env, doFetch, s, cent, bis);
     const neu = await buchen(env, { ...zahlung, cent: 0, bezug: abo }, { ...fertig, art: 'test', plan, bis, cent, bezahlt_am: null, vertrag_am: jetzt, vor: standVor(z), gekuendigt: 0, test_benutzt: 1, abo, erinnerung: null, erinnert: 0, momente: mitMoment(z, 'testwoche') });
@@ -275,24 +282,25 @@ const BESCHREIBUNG = {
   de: { jahr: ['Handschrift Pro, 1 Jahr', 'Endet nach einem Jahr von selbst.'], monat: ['Handschrift Pro, 30 Tage', 'Endet nach 30 Tagen von selbst.'], immer: ['Handschrift Pro, für immer', 'Einmal zahlen, nie wieder.'] },
   en: { jahr: ['Handschrift Pro, 1 year', 'Ends by itself after one year.'], monat: ['Handschrift Pro, 30 days', 'Ends by itself after 30 days.'], immer: ['Handschrift Pro, forever', 'Pay once, never again.'] },
 };
-async function kasse(req, env, doFetch, nutzer, z, daten, jetzt) {
+async function kasse(req, env, doFetch, nutzer, z, daten, jetzt, rabatt) {
   const { plan, sofort, teilen } = daten;
   if (!Object.hasOwn(PLAENE, String(plan))) throw new Nein(400, 'plan', 'Diesen Plan gibt es nicht.');
   if (sofort !== true) throw new Nein(400, 'sofort', 'Setz das Häkchen, dann ist Pro gleich da.');
   const og = !!z.geschenk;
   if (!geld(env) && (og || !nurLinks(env))) throw new Nein(503, 'not_configured', 'Bezahlen ist noch nicht eingerichtet.');
-  if (istPro(z, jetzt) && z.art === 'pro' && z.cent != null && z.bis == null) throw new Nein(409, 'schon', 'Du hast Pro schon für immer.');
+  if (istPro(z, jetzt) && z.art === 'pro' && z.bis == null) throw new Nein(409, 'schon', 'Du hast Pro schon für immer.');
   if (istPro(z, jetzt) && z.art === 'test' && !z.gekuendigt && plan !== 'immer') throw new Nein(409, 'schon', 'Deine Testwoche läuft schon.');
   if (z.wartet) throw new Nein(409, 'wartet', 'Deine letzte Zahlung ist noch unterwegs.');
   const site = herkunft(req, env);
   const en = daten.sprache === 'en';
   const test = plan === 'jahr' && !og && !z.test_benutzt && !istPro(z, jetzt); // läuft Pro schon, gibt es nichts zu testen: Das Jahr kommt hintendran
   if (nurLinks(env)) {
+    if (rabatt) throw new Nein(503, 'rabatt', 'Mit Rabatt zahlen geht erst auf der echten Seite. Gratis-Codes gehen auch hier.');
     await setzen(env, nutzer.id, { mail: nutzer.mail || null, sprache: en ? 'en' : 'de' });
     return { url: link({ plan, test, teilen, konto: nutzer.id, mail: nutzer.mail, en }) };
   }
-  const cent = preis(plan, og);
-  const art = [plan, cent, test ? 'test' : '', teilen ? 'link' : '', en ? 'en' : 'de'].join(':');
+  const cent = preis(plan, og, rabatt?.prozent);
+  const art = [plan, cent, test ? 'test' : '', teilen ? 'link' : '', en ? 'en' : 'de', rabatt?.code || ''].join(':');
 
   // Schon eine offene Kasse? Dieselbe weiter benutzen, eine andere schließen: So kann niemand aus Versehen zweimal zahlen.
   if (z.sitzung) {
@@ -312,7 +320,7 @@ async function kasse(req, env, doFetch, nutzer, z, daten, jetzt) {
     ? en ? `${name}: free until ${am}, then ${preisText} once. No renewal: Pro ends by itself after one year. Cancel before ${am} and you pay nothing.`
       : `${name}: gratis bis zum ${am}, dann einmal ${preisText}. Keine Verlängerung: Pro endet nach einem Jahr von selbst. Wer vor dem ${am} kündigt, zahlt nichts.`
     : en ? 'Paid once. No subscription, no renewal.' : 'Einmalige Zahlung. Kein Abo, keine Verlängerung.';
-  const meta = { konto: nutzer.id, plan, sofort: new Date(jetzt).toISOString(), sprache: en ? 'en' : 'de', ...(teilen ? { teilen: 1 } : {}), ...(test ? { bis } : {}) };
+  const meta = { konto: nutzer.id, plan, sofort: new Date(jetzt).toISOString(), sprache: en ? 'en' : 'de', ...(teilen ? { teilen: 1 } : {}), ...(test ? { bis, cent } : {}), ...(rabatt ? { code: rabatt.code } : {}) };
   const neu = (kunde) => stripe(env, doFetch, 'POST', 'checkout/sessions', {
     mode: test ? 'setup' : 'payment', // setup: nur die Karte hinterlegen. Ein Abo mit Testzeit ginge auch, aber dann steht bei Stripe „abonnieren“ und „pro Jahr“.
     client_reference_id: nutzer.id,
@@ -329,7 +337,7 @@ async function kasse(req, env, doFetch, nutzer, z, daten, jetzt) {
       }),
     excluded_payment_method_types: ['klarna'], // kein Kauf auf Rechnung oder Raten: Viele hier sind Schüler
     custom_text: { submit: { message: hinweis } },
-    branding_settings: { display_name: 'Handschrift', background_color: '#f4f2ec', button_color: '#2b4acb', border_style: 'rounded', font_family: 'inter' },
+    branding_settings: { display_name: 'Handschrift', background_color: '#f4f2ec', button_color: '#2b4acb', border_style: 'rounded', font_family: 'inter', icon: { type: 'url', url: 'https://deinehandschrift.com/icon-512.png' } },
     success_url: teilen ? `${site}/pro-danke${en ? '?lang=en' : ''}` : `${site}/?pro=fertig&sitzung={CHECKOUT_SESSION_ID}`,
     cancel_url: teilen ? `${site}/pro-danke?abgebrochen` : `${site}/?pro=zurueck`,
   });
@@ -340,6 +348,46 @@ async function kasse(req, env, doFetch, nutzer, z, daten, jetzt) {
   });
   await setzen(env, nutzer.id, { sitzung: s.id, sitzung_art: art, mail: nutzer.mail || null, sprache: en ? 'en' : 'de' });
   return { url: s.url };
+}
+
+// ------------------------------------------------------------------ Codes
+async function einloesen(env, doFetch, nutzer, z, text, jetzt) {
+  // höchstens 5 Versuche in der Minute je Konto, sonst könnte man Codes erraten
+  if (env.CONTACT_LIMIT?.limit && !(await env.CONTACT_LIMIT.limit({ key: `code:${nutzer.id}` }).catch(() => ({ success: true }))).success) throw new Nein(429, 'limit', 'Zu viele Versuche. Warte eine Minute.');
+  const c = (await sql(env, 'select *, (select count(*) from pro_eingeloest e where e.code = c.code) as n from pro_codes c where code = ?1', sauber(text)))[0];
+  if (!c) throw new Nein(404, 'code', 'Diesen Code gibt es nicht. Schau noch einmal genau hin.');
+  const schon = (await sql(env, 'select benutzt from pro_eingeloest where code = ?1 and konto = ?2', c.code, nutzer.id))[0];
+  if (schon && c.art === 'rabatt' && !schon.benutzt && c.an) return z; // hängt schon am Konto
+  if (schon) throw new Nein(409, 'schon', 'Diesen Code hast du schon eingelöst.');
+  if (!c.an || (c.bis && jetzt >= c.bis)) throw new Nein(410, 'vorbei', 'Dieser Code gilt nicht mehr.');
+  if (c.max != null && c.n >= c.max) throw new Nein(410, 'leer', 'Dieser Code ist schon aufgebraucht.');
+  const pro = istPro(z, jetzt);
+  if (pro && z.art === 'pro' && z.bis == null) throw new Nein(409, 'immer', 'Du hast Pro schon für immer.');
+  if (z.wartet) throw new Nein(409, 'wartet', 'Deine letzte Zahlung ist noch unterwegs.');
+  const nr = crypto.randomUUID();
+  const merken = env.DB.prepare(EINLOESEN).bind(c.code, nutzer.id, jetzt, nr);
+  const zuSpaet = new Nein(410, 'leer', 'Dieser Code ist schon aufgebraucht.');
+  if (c.art === 'rabatt') {
+    if (!(await merken.all()).results?.length) throw zuSpaet;
+    return z;
+  }
+  // Ab hier wird Pro verschenkt: nichts mehr abbuchen, keine Kasse offen lassen
+  if (z.sitzung && geld(env)) await stripe(env, doFetch, 'POST', `checkout/sessions/${z.sitzung}/expire`).catch(weg);
+  if (z.abo) await aboBeenden(env, doFetch, z);
+  const bezahlt = pro && z.art === 'pro' && z.cent != null; // gekaufte Zeit läuft noch: Preis und Widerruf bleiben stehen
+  const ab = (start) => (c.plan === 'immer' ? null : c.plan === 'jahr' ? einJahrNach(start) : start + PLAENE[c.plan].tage * TAG);
+  const neu = { art: 'pro', plan: c.plan, bis: ab(pro && z.art === 'pro' ? Math.max(z.bis, jetzt) : jetzt), gekuendigt: 0 };
+  const felder = {
+    ...neu, problem: 0, abo: null, erinnerung: null, sitzung: null, momente: mitMoment(z, 'main'),
+    ...(bezahlt ? { plan: neu.bis == null ? 'immer' : z.plan, vor: JSON.stringify({ ...neu, bis: ab(jetzt), cent: null, bezahlt_am: null }) } : { cent: null, bezahlt_am: null, vertrag_am: null, vor: null }),
+  };
+  const k = Object.keys(felder);
+  const [, r] = await env.DB.batch([
+    merken,
+    env.DB.prepare(`update pro_konten set ${k.map((x, i) => `${x} = ?${i + 3}`).join(', ')} where konto = ?1 and exists (select 1 from pro_eingeloest where nr = ?2) returning *`).bind(nutzer.id, nr, ...k.map((x) => felder[x] ?? null)),
+  ]);
+  if (!r.results?.length) throw zuSpaet;
+  return r.results[0];
 }
 
 async function kuendigen(env, doFetch, z, jetzt) {
@@ -437,8 +485,13 @@ export async function handlePro(req, env = {}, doFetch = fetch, jetzt = Date.now
     if (pfad === 'stripe') return req.method === 'POST' ? await meldung(req, env, doFetch, jetzt) : fail(405, 'method', 'Nicht erlaubt.');
     const origin = req.headers.get('origin');
     if (origin && origin !== new URL(req.url).origin) return fail(403, 'origin', 'Nicht erlaubt.');
-    const erlaubt = pfad === '' ? ['GET', 'DELETE'] : ['POST'];
+    const erlaubt = { '': ['GET', 'DELETE'], codes: ['GET', 'POST', 'PATCH'] }[pfad] || ['POST'];
     if (!erlaubt.includes(req.method)) return fail(405, 'method', 'Nicht erlaubt.');
+    if (pfad === 'codes') {
+      const darf = await zentrale(req, doFetch, jetzt);
+      if (darf !== true) return darf === false ? fail(401, 'auth', 'Bitte melde dich in der Zentrale neu an.') : fail(503, 'unavailable', 'Das hat gerade nicht geklappt. Probier es gleich nochmal.');
+      return json(...(await verwalten(sql, env, req.method, (req.method !== 'GET' && (await req.json().catch(() => null))) || {}, jetzt)));
+    }
     const nutzer = await anmeldung(req, env, doFetch);
     if (!nutzer) return fail(401, 'unauthorized', 'Bitte melde dich erneut an.');
     let z = await konto(env, nutzer, jetzt);
@@ -462,7 +515,9 @@ export async function handlePro(req, env = {}, doFetch = fetch, jetzt = Date.now
       if (neu.length && !istPro(z, jetzt)) z = (await sql(env, `update pro_konten set ${daten.was} = ${daten.was} + 1 where konto = ?1 returning *`, nutzer.id))[0]; // daten.was ist oben auf die beiden Spalten geprüft
       if (neu.length && Math.random() < 0.01) await sql(env, 'delete from pro_gezaehlt where am < ?1', jetzt - 40 * TAG);
     } else if (pfad === 'kasse') {
-      return json(200, await kasse(req, env, doFetch, nutzer, await nachsehen(env, doFetch, z, jetzt), daten, jetzt));
+      return json(200, await kasse(req, env, doFetch, nutzer, await nachsehen(env, doFetch, z, jetzt), daten, jetzt, await rabattVon(sql, env, nutzer.id)));
+    } else if (pfad === 'code') {
+      z = await einloesen(env, doFetch, nutzer, await nachsehen(env, doFetch, z, jetzt), daten.code, jetzt);
     } else if (pfad === 'abholen') {
       if (!/^cs_(test|live)_\w{5,200}$/.test(String(daten.sitzung))) throw new Nein(400, 'bad_request', 'Die Anfrage konnte nicht gelesen werden.');
       if (nurLinks(env)) { // die Meldung von Stripe ist oft erst ein paar Sekunden nach dem Kunden da
@@ -474,7 +529,7 @@ export async function handlePro(req, env = {}, doFetch = fetch, jetzt = Date.now
     else if (pfad === 'gesehen') {
       z = await setzen(env, z.konto, daten.name === 'erinnerung' ? { erinnert: 1 } : { momente: JSON.stringify(JSON.parse(z.momente || '[]').filter((m) => m !== daten.name)) });
     } else return fail(404, 'weg', 'Nicht gefunden.');
-    return json(200, ansicht(z, env, jetzt));
+    return json(200, ansicht(z, env, jetzt, await rabattVon(sql, env, nutzer.id)));
   } catch (err) {
     if (err instanceof Nein) return fail(err.status, err.code, err.message);
     console.error('pro:', pfad, err?.message || 'unbekannt', err?.grund || ''); // nie Konto, Mail oder Schlüssel

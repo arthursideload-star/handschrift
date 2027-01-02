@@ -1,6 +1,6 @@
 // Wann welche Szene läuft und wo Pro anfängt. Wird nur geladen, wenn in js/pro-schalter.js etwas an ist.
 import { callRpc } from './cloud.js';
-import { proAn, szenenAn } from './pro-schalter.js';
+import { GUTSCHEIN, proAn, szenenAn } from './pro-schalter.js';
 import { bekannt, euro, gesehen, istPro, kasse, laden, lesen, uebrig, zaehlen } from './pro-stand.js';
 import { karte, schrift, sprache, szene, tag, vorladen } from './szene.js';
 import { paywall } from './pro-paywall.js';
@@ -104,7 +104,7 @@ const in_ = (iso, tage = 0) => new Date(Date.parse(iso) + tage * 86400e3);
 const lang_ = { day: 'numeric', month: 'long', year: 'numeric' };
 const kurz_ = { day: 'numeric', month: 'short' };
 const WERTE = {
-  main: (s) => ({ sub: s.plan === 'immer' ? 'Bezahlt. Fertig. Nie wieder etwas zahlen.' : `Bis ${tag(0, lang_, in_(s.bis))}. Endet von selbst.` }),
+  main: (s) => ({ sub: s.plan === 'immer' ? (s.geschenk ? 'Geschenkt. Für immer.' : 'Bezahlt. Fertig. Nie wieder etwas zahlen.') : `Bis ${tag(0, lang_, in_(s.bis))}. Endet von selbst.` }),
   testwoche: (s) => ({
     preis: euro(s.cent), remind: tag(0, kurz_, in_(s.bis, -2)), charge: tag(0, kurz_, in_(s.bis)),
     ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`d${i}`, in_(s.bis, i - 7).getDate()])),
@@ -165,6 +165,16 @@ async function beimStart() {
   await auffrischen();
   if (!gerade) await warte(3500); // Begrüßung (js/anim.js)
   await momente();
+  await gutschein();
+}
+
+/** Über einen Link mit Code gekommen: Das Feld ist schon ausgefüllt, einlösen tippt man selbst */
+async function gutschein() {
+  let code = null;
+  try { code = localStorage.getItem(GUTSCHEIN); } catch (_) { /* privater Modus */ }
+  if (!code || !(await frei())) return;
+  localStorage.removeItem(GUTSCHEIN);
+  await paywall('konto', { code });
 }
 
 // ------------------------------------------------------------------ Start
@@ -178,7 +188,9 @@ export function starten(user) {
     document.addEventListener('handschrift:exported', (e) => nachExport(e.detail || {}).catch(console.error));
     addEventListener('online', internet);
     addEventListener('offline', internet);
-    (globalThis.requestIdleCallback || setTimeout)(() => schrift() && sprache() && ['keininternet', 'wiederonline'].forEach((n) => vorladen(n).catch(() => {})));
+    // Mit Offline-Speicher liegt alles schon da (SHELL in sw.js). Ein Abruf beim Start würde dort nur den Wechsel auf eine neue
+    // Version aufhalten: Chrome wartet damit rund 30 Sekunden, wenn gerade noch etwas lädt.
+    if (!navigator.serviceWorker?.controller) (globalThis.requestIdleCallback || setTimeout)(() => schrift() && sprache() && ['keininternet', 'wiederonline'].forEach((n) => vorladen(n).catch(() => {})));
   }
   if (!proAn()) return;
   addEventListener('click', grenze, true);

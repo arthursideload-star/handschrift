@@ -14,6 +14,8 @@ const zeile = (a, b) => `<div class="pro-zeile"><span>${a}</span><b>${b}</b></di
 
 export const abzeichen = (s) => (s.wartet && !istPro(s) ? 'Wartet' : !istPro(s) ? 'Gratis' : s.art === 'test' ? 'Testwoche' : { jahr: 'Pro, 1 Jahr', monat: 'Pro, 30 Tage', immer: 'Pro, für immer' }[s.plan]);
 
+const CODE = '<button type="button" class="btn" data-pro="code">Code einlösen</button>';
+
 function inhalt(s) {
   if (s.wartet && !istPro(s)) return '<div class="pro-kasten"><b>Deine Zahlung ist unterwegs.</b><p>Sobald das Geld da ist, startet Pro von selbst.</p></div>';
   if (!istPro(s)) {
@@ -22,18 +24,18 @@ function inhalt(s) {
     return `${s.problem ? '<div class="pro-kasten"><b>Deine Zahlung hat nicht geklappt.</b><p>Es wurde nichts abgebucht. Willst du Pro behalten, bestell es noch einmal.</p></div>' : ''}
       <div class="pro-kasten"><div class="pro-zeile"><b>Exporte im ${monat()}</b><span>${e} von ${GRATIS.exporte}</span></div>${balken(e, GRATIS.exporte, 'Exporten')}
         <div class="pro-zeile"><b>Fotos im ${monat()}</b><span>${f} von ${GRATIS.fotos}</span></div>${balken(f, GRATIS.fotos, 'Fotos')}<p>Am 1. ${monat(1)} geht es wieder von vorn los.</p></div>
-      <div class="pro-werbung"><div><b>Schreib ohne Limit.</b><p>Ein Jahr für ${euro(preis('jahr', s.og))}. Endet von selbst.</p></div><img src="img/maskottchen/zack-hero.svg" alt="" width="84" height="84"><button type="button" class="btn primary" data-pro="ansehen">${s.testFrei ? '7 Tage gratis testen' : 'Pro ansehen'}</button></div>`;
+      <div class="pro-werbung"><div><b>Schreib ohne Limit.</b><p>Ein Jahr für ${euro(preis('jahr', s.og, s.rabatt?.prozent))}. Endet von selbst.</p></div><img src="img/maskottchen/zack-hero.svg" alt="" width="84" height="84"><button type="button" class="btn primary" data-pro="ansehen">${s.testFrei ? '7 Tage gratis testen' : 'Pro ansehen'}</button></div>${CODE}`;
   }
   const kuendigen = s.gekuendigt || s.geschenk || s.plan === 'immer' ? '' : '<button type="button" class="btn" data-pro="kuendigen">Verträge hier kündigen</button>';
   const widerruf = s.widerrufBis ? '<button type="button" class="btn" data-pro="widerrufen">Vertrag widerrufen</button>' : '';
   const knoepfe = `<div class="pro-knoepfe">${kuendigen}${widerruf}</div>`;
-  if (s.plan === 'immer') return `<div class="pro-immer"><img src="img/maskottchen/zack-cool.svg" alt="" width="96" height="96"><div><b>Bezahlt. Fertig.</b><p>Alles ohne Limit, solange es die App gibt. Es wird nie wieder etwas abgebucht.</p></div></div>${knoepfe}`;
+  if (s.plan === 'immer') return `<div class="pro-immer"><img src="img/maskottchen/zack-cool.svg" alt="" width="96" height="96"><div><b>${s.geschenk ? 'Geschenkt. Für immer.' : 'Bezahlt. Fertig.'}</b><p>${s.geschenk ? 'Alles ohne Limit, solange es die App gibt. Du zahlst nichts.' : 'Alles ohne Limit, solange es die App gibt. Es wird nie wieder etwas abgebucht.'}</p></div></div>${knoepfe}`;
   const test = s.art === 'test';
   const kopf = `<div class="pro-kopf"><img src="img/maskottchen/zack-gesicht-zwinkern.svg" alt="" width="50" height="50"><div><b>${test ? 'Testwoche' : 'Pro'} bis ${datum(s.bis)}</b><span>${s.gekuendigt ? 'Gekündigt, läuft noch bis dahin' : 'Läuft, alles ohne Limit'}</span></div></div>`;
   const infos = test
     ? s.gekuendigt ? zeile('Danach', 'Kostet nichts') : zeile(`Am ${datum(s.bis, false)}`, `Einmal ${euro(s.cent)}`)
     : zeile('Bezahlt', s.geschenk ? 'Geschenkt' : `${euro(s.cent)} am ${datum(s.bezahltAm)}`) + zeile('Danach', 'Endet von selbst');
-  return `<div class="pro-kasten an">${kopf}${infos}</div>${s.geschenk ? '<div class="pro-knoepfe"><button type="button" class="btn" data-pro="ansehen">Pro zum halben Preis ansehen</button></div>' : knoepfe}`;
+  return `<div class="pro-kasten an">${kopf}${infos}</div>${s.geschenk ? `<div class="pro-knoepfe"><button type="button" class="btn" data-pro="ansehen">${s.og ? 'Pro zum halben Preis ansehen' : 'Pro ansehen'}</button></div>` : knoepfe}${test ? CODE : ''}`;
 }
 
 /** Block in das offene Konto-Fenster setzen (js/cloud.js meldet es mit handschrift:account), dann frisch vom Server */
@@ -57,7 +59,7 @@ export async function kontoBlock(dlg) {
     const was = e.target.closest('[data-pro]')?.dataset.pro;
     if (!was) return;
     dlg.close();
-    ({ ansehen: () => paywall('konto'), kuendigen, widerrufen })[was]();
+    ({ ansehen: () => paywall('konto'), code: () => paywall('konto', { code: '' }), kuendigen, widerrufen })[was]();
   };
   zeichnen();
   await laden().then(() => box.isConnected && zeichnen(), () => {}); // ohne Internet bleibt der gemerkte Stand stehen

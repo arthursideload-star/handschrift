@@ -10,7 +10,7 @@ const TAG = 86400e3;
 const API = new URL('../api/pro', import.meta.url).href;
 const KEY = 'handschrift.pro'; // { wer, stand, offen: [{ was, id }] }  offen = noch nicht beim Server gezählt
 
-export const LEER = { art: 'gratis', plan: null, bis: null, cent: null, bezahltAm: null, gekuendigt: false, problem: false, geschenk: false, og: false, testFrei: true, wartet: false, widerrufBis: null, zahl: { monat: '', exporte: 0, fotos: 0 }, momente: [], kasse: null };
+export const LEER = { art: 'gratis', plan: null, bis: null, cent: null, bezahltAm: null, gekuendigt: false, problem: false, geschenk: false, og: false, testFrei: true, wartet: false, widerrufBis: null, rabatt: null, zahl: { monat: '', exporte: 0, fotos: 0 }, momente: [], kasse: null };
 export const monatVon = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 
 /** Gemerkten Stand auf heute bringen (abgelaufen, neuer Monat) und dazurechnen, was der Server noch nicht weiß */
@@ -91,6 +91,8 @@ export const kasse = {
   /** @returns {Promise<string>} Adresse der Bezahlseite bei Stripe */
   bestellen: async ({ plan, teilen = false }) => (await api('POST', '/kasse', { plan, teilen, sofort: true, sprache: lang() })).url,
   abholen: (sitzung) => api('POST', '/abholen', { sitzung }).then(uebernehmen),
+  /** Gratis- oder Rabatt-Code */
+  einloesen: (code) => api('POST', '/code', { code }).then(uebernehmen),
   kuendigen: () => api('POST', '/kuendigen', {}).then(uebernehmen),
   widerrufen: (name) => api('POST', '/widerrufen', { name }).then(uebernehmen),
   /** Konto wird gelöscht: laufende Testwoche beenden, Stand löschen */

@@ -8,7 +8,7 @@ import { chatErlaubt, erinnern, handlePro, monatVon } from '../scripts/pro-handl
 import { handleChat } from '../scripts/chat-handler.mjs';
 import { form } from '../scripts/stripe.mjs';
 import { BELEHRUNG, FORMULAR, VERKAEUFER, mail } from '../scripts/pro-mails.mjs';
-import { fakeStripe } from './fake-stripe.mjs';
+import { ZENTRALE, fakeStripe } from './fake-stripe.mjs';
 
 const TAG = 86400e3;
 const SITE = 'https://test.deinehandschrift.com';
@@ -446,4 +446,98 @@ test('ohne Schlüssel: falsche, alte und echte Meldungen bewirken nichts', async
   assert.equal((await ruf('GET')).art, 'gratis');
   assert.equal(await post('checkout.session.completed', { ...sitzung, client_reference_id: 'gibt es nicht' }), 200);
   assert.equal((await ruf('GET')).art, 'gratis');
+});
+
+// ------------------------------------------------------------------ Codes (scripts/pro-codes.mjs)
+/** Anfrage der Zentrale */
+function zentraleVon({ env, fake, t }) {
+  return async (methode, daten, token = ZENTRALE) => {
+    const r = await handlePro(new Request(`${SITE}/api/pro/codes`, { method: methode, headers: { authorization: `Bearer ${token}` }, body: daten && JSON.stringify(daten) }), env, fake.fetch, t.jetzt);
+    return { status: r.status, ...(await r.json()) };
+  };
+}
+test('Codes anlegen: nur die Zentrale, mit Prüfung, Liste und Abschalten', async () => {
+  const a = aufbau();
+  const z = zentraleVon(a);
+  assert.equal((await z('GET', undefined, 'eine-fremde-sitzung-1')).status, 401);
+  assert.equal((await z('POST', { art: 'gratis', plan: 'immer' }, 'fake-a')).status, 401, 'ein normales Konto darf das nicht');
+  for (const falsch of [{}, { art: 'gratis', plan: 'ewig' }, { art: 'rabatt', prozent: 100 }, { art: 'rabatt', prozent: 12.5 }, { art: 'gratis', plan: 'jahr', max: 0 }, { art: 'gratis', plan: 'jahr', code: 'ÄÖÜ!' }, { art: 'gratis', plan: 'jahr', bis: '2020-01-01' }]) assert.equal((await z('POST', falsch)).status, 400, JSON.stringify(falsch));
+  assert.equal((await z('POST', { code: ' freunde–26 ', art: 'gratis', plan: 'immer', max: 20, notiz: 'Freunde' })).code.code, 'FREUNDE-26');
+  assert.equal((await z('POST', { code: 'Freunde-26', art: 'rabatt', prozent: 20 })).status, 409);
+  const zufall = await z('POST', { art: 'rabatt', prozent: 20 });
+  assert.match(zufall.code.code, /^[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$/);
+  const { codes } = await z('GET');
+  assert.deepEqual(codes.map((c) => [c.art, c.max, c.benutzt, c.an]).sort(), [['gratis', 20, 0, true], ['rabatt', null, 0, true]]);
+  assert.equal((await z('PATCH', { code: 'FREUNDE-26', an: false })).status, 200);
+  assert.equal((await a.ruf('POST', '/code', { code: 'FREUNDE-26' })).error, 'vorbei');
+  assert.equal((await z('PATCH', { code: 'GIBTSNICHT', an: true })).status, 404);
+});
+test('Gratis-Code: Pro für immer ohne Karte, je Konto einmal, höchstens so oft wie erlaubt', async () => {
+  const a = aufbau();
+  const { ruf, fake } = a;
+  await zentraleVon(a)('POST', { code: 'FREUNDE', art: 'gratis', plan: 'immer', max: 2 });
+  assert.equal((await ruf('POST', '/code', { code: 'FREUND' })).status, 404);
+  const s = await ruf('POST', '/code', { code: ' freunde ' });
+  assert.deepEqual([s.art, s.plan, s.bis, s.geschenk, s.widerrufBis, s.momente], ['pro', 'immer', null, true, null, ['main']]);
+  assert.equal((await ruf('POST', '/code', { code: 'FREUNDE' })).error, 'schon');
+  assert.equal((await ruf('POST', '/kasse', { plan: 'jahr', sofort: true })).error, 'schon', 'nichts mehr zu kaufen');
+  assert.equal((await ruf('POST', '/kuendigen')).status, 409);
+  const beide = await Promise.all(['fake-b', 'fake-c'].map((w) => ruf('POST', '/code', { code: 'FREUNDE' }, w)));
+  assert.deepEqual(beide.map((r) => r.status).sort(), [200, 410], 'der letzte Platz geht nur einmal weg');
+  const verlierer = ['fake-b', 'fake-c'][beide.findIndex((r) => r.status === 410)];
+  assert.equal((await ruf('GET', '', undefined, verlierer)).art, 'gratis');
+  assert.equal(Object.keys(fake.st.sitzungen).length, 0, 'ganz ohne Stripe');
+});
+test('Gratis-Code mitten in der Testwoche: Es wird nie etwas abgebucht', async () => {
+  const a = aufbau();
+  const { ruf, fake, kaufen, t } = a;
+  await zentraleVon(a)('POST', { code: 'GRATIS30', art: 'gratis', plan: 'monat' });
+  const nr = await kaufen('jahr');
+  fake.zahlen(nr);
+  assert.equal((await ruf('POST', '/abholen', { sitzung: nr })).art, 'test');
+  assert.ok(rechnung(fake));
+  const s = await ruf('POST', '/code', { code: 'GRATIS30' });
+  assert.deepEqual([s.art, s.plan, Date.parse(s.bis), s.cent], ['pro', 'monat', t.jetzt + 30 * TAG, null]);
+  assert.equal(rechnung(fake), undefined, 'vorgemerkte Rechnung ist gelöscht');
+  t.jetzt += 31 * TAG;
+  assert.equal((await ruf('GET')).art, 'gratis', 'endet von selbst');
+});
+test('Gratis-Code auf ein gekauftes Jahr: Zeit kommt dazu, Widerruf geht weiter und lässt das Geschenk stehen', async () => {
+  const a = aufbau();
+  const { ruf, fake, kaufen, t } = a;
+  await zentraleVon(a)('POST', { code: 'PLUS30', art: 'gratis', plan: 'monat' });
+  const nr = await kaufen('monat');
+  fake.zahlen(nr);
+  const vorher = await ruf('POST', '/abholen', { sitzung: nr });
+  const s = await ruf('POST', '/code', { code: 'PLUS30' });
+  assert.deepEqual([Date.parse(s.bis) - Date.parse(vorher.bis), s.cent, s.geschenk], [30 * TAG, 499, false]);
+  assert.ok(s.widerrufBis);
+  const w = await ruf('POST', '/widerrufen');
+  assert.deepEqual([w.art, w.geschenk, Date.parse(w.bis)], ['pro', true, t.jetzt + 30 * TAG]);
+});
+test('Rabatt-Code: kleinerer Preis bei Stripe, auch nach der Testwoche, und nach einer Bestellung verbraucht', async () => {
+  const a = aufbau();
+  const { ruf, fake, kaufen } = a;
+  const z = zentraleVon(a);
+  await z('POST', { code: 'MINUS20', art: 'rabatt', prozent: 20, max: 1 });
+  assert.deepEqual((await ruf('POST', '/code', { code: 'minus20' })).rabatt, { code: 'MINUS20', prozent: 20 });
+  assert.equal((await ruf('POST', '/code', { code: 'minus20' })).status, 200, 'noch einmal eingeben schadet nicht');
+  assert.equal((await ruf('POST', '/code', { code: 'MINUS20' }, 'fake-b')).error, 'leer');
+  const nr = await kaufen('jahr');
+  assert.match(fake.st.sitzungen[nr].d.custom_text.submit.message, /einmal 19,99 €/);
+  await z('PATCH', { code: 'MINUS20', an: false }); // nach der Bestellung abgeschaltet: Der Preis von der Bestellung gilt
+  fake.zahlen(nr);
+  const s = await ruf('POST', '/abholen', { sitzung: nr });
+  assert.deepEqual([s.art, s.cent, s.rabatt], ['test', 1999, null]);
+  assert.equal(rechnung(fake).total, 1999);
+  const b = await kaufen('immer');
+  assert.equal(fake.st.sitzungen[b].d.line_items[0].price_data.unit_amount, '4999', 'nur einmal');
+});
+test('Codes: nur wenige Versuche, und Rabatt nicht über die festen Bezahl-Links der Testseite', async () => {
+  const a = aufbau({ STRIPE_SECRET_KEY: undefined, STRIPE_MELDUNG: 'whsec_test', CONTACT_LIMIT: { n: 0, async limit() { return { success: ++this.n <= 2 }; } } });
+  await zentraleVon(a)('POST', { code: 'MINUS50', art: 'rabatt', prozent: 50 });
+  await a.ruf('POST', '/code', { code: 'MINUS50' });
+  assert.equal((await a.ruf('POST', '/kasse', { plan: 'monat', sofort: true })).error, 'rabatt');
+  assert.equal((await a.ruf('POST', '/code', { code: 'RATE-1' })).status, 404);
+  assert.equal((await a.ruf('POST', '/code', { code: 'RATE-2' })).status, 429);
 });
